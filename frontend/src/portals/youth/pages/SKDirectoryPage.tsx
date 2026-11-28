@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Users, Search, CheckCircle2, Circle, ChevronDown, ChevronUp, X, Mail, Phone, MapPin, Award, Camera, Star, MessageSquare, ImagePlus, User as UserIcon, ArrowLeft, ZoomIn, Trash2, Facebook, Crown, Pencil, ExternalLink } from 'lucide-react'
+import { Users, Search, CheckCircle2, Circle, ChevronDown, ChevronUp, X, Mail, Phone, MapPin, Award, Camera, Star, MessageSquare, ImagePlus, User as UserIcon, ArrowLeft, ZoomIn, Trash2, Facebook, Crown, Pencil, ExternalLink, Trophy } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { skFeedbackApi } from '@/api/skFeedback'
@@ -811,14 +811,36 @@ function SKProfileModal({ barangay, onClose }: { barangay: SKBarangay; onClose: 
   )
 }
 
+/** Every barangay has its own vivid color, fixed by its name, so a council is recognized by its color. (Full class names so Tailwind keeps them.) */
+const CARD_COLORS = [
+  'from-indigo-600 via-violet-600 to-fuchsia-600',
+  'from-sky-600 via-blue-600 to-indigo-700',
+  'from-teal-500 via-emerald-600 to-green-700',
+  'from-rose-500 via-pink-600 to-fuchsia-700',
+  'from-orange-500 via-rose-500 to-pink-600',
+  'from-slate-700 via-slate-800 to-zinc-900',
+  'from-violet-600 via-purple-600 to-indigo-700',
+  'from-amber-600 via-orange-600 to-red-600',
+]
+const colorOfBarangay = (name: string) => {
+  // "Barangay 7" -> by its number, so neighbours never share a color; other names -> by their letters
+  const n = name.match(/(\d+)/)
+  if (n) return CARD_COLORS[(Number(n[1]) * 3) % CARD_COLORS.length]
+  let h = 0
+  for (const ch of name.trim().toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return CARD_COLORS[h % CARD_COLORS.length]
+}
+
 function BarangayCard({
   b,
+  rank,
   onViewProfile,
   canEditLogo,
   isOwn,
   onSendFeedback,
 }: {
   b: SKBarangay
+  rank?: number
   onViewProfile: (b: SKBarangay) => void
   canEditLogo: boolean
   isOwn: boolean
@@ -862,18 +884,18 @@ function BarangayCard({
 
   return (
     <div className={cn(
-      'bg-white rounded-2xl border-2 shadow-lg shadow-primary-900/15 overflow-hidden hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary-900/25 transition-all',
+      'bg-white rounded-2xl border-2 shadow-lg shadow-ink-900/15 overflow-hidden hover:-translate-y-0.5 hover:shadow-xl transition-all',
       // the card of YOUR barangay is framed in yellow
-      isOwn ? 'border-accent-400 ring-4 ring-accent-400/25' : 'border-primary-700',
+      isOwn ? 'border-accent-400 ring-4 ring-accent-400/25' : 'border-transparent',
     )}>
       <div role="button" tabIndex={0}
-        className="group/row relative w-full cursor-pointer flex items-stretch text-left"
+        className={cn('group/row relative w-full cursor-pointer flex items-stretch text-left text-white bg-gradient-to-br hover:brightness-110 transition-[filter]', colorOfBarangay(b.barangay_name))}
         onClick={() => setExpanded(e => !e)}
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(x => !x) } }}
       >
-        <div className="relative overflow-hidden flex items-center gap-4 min-w-0 flex-1 sm:flex-none sm:basis-[56%] p-4 sm:p-5 bg-gradient-to-br from-primary-600 to-primary-800 text-white group-hover/row:from-primary-500 group-hover/row:to-primary-700 transition-colors">
-        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '24px 24px' }} />
-        <div aria-hidden className="pointer-events-none absolute -bottom-12 -left-10 h-36 w-36 rounded-full bg-accent-400/20 blur-2xl" />
+        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.10]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
+        <div aria-hidden className="pointer-events-none absolute -bottom-12 -left-10 h-36 w-36 rounded-full bg-white/15 blur-2xl" />
+        <div className="relative flex items-center gap-4 min-w-0 flex-1 p-4 sm:p-5">
           {/* Logo / icon — bigger so uploaded logos are visible */}
           {b.group_photo_url ? (
             <button
@@ -925,7 +947,12 @@ function BarangayCard({
 
           <div className="relative min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <p className="font-extrabold text-base text-white">{b.barangay_name}</p>
+              <p className="font-extrabold text-base text-white drop-shadow-sm">{b.barangay_name}</p>
+              {rank && rank <= 3 && pct > 0 && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white text-primary-900 text-xs font-extrabold leading-none flex-shrink-0 shadow-sm" title={`Number ${rank} in compliance`}>
+                  <Trophy size={10} className="text-amber-500" /> #{rank}
+                </span>
+              )}
               {isOwn && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-accent-400 text-primary-900 text-xs font-bold leading-none flex-shrink-0 shadow-sm">
                   <Star size={10} className="fill-current" /> Yours
@@ -936,7 +963,7 @@ function BarangayCard({
               <button
                 type="button"
                 onClick={e => { e.stopPropagation(); onViewProfile(b) }}
-                className="block text-sm text-accent-300 hover:text-accent-200 hover:underline font-semibold transition-colors mt-0.5 text-left"
+                className="block text-sm text-white/90 hover:text-white hover:underline font-semibold transition-colors mt-0.5 text-left"
               >
                 {b.sk_chairperson}
               </button>
@@ -958,19 +985,21 @@ function BarangayCard({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-3 sm:flex-1 min-w-0 px-3 sm:px-5 bg-white group-hover/row:bg-primary-50 transition-colors">
-          {/* Progress bar — desktop */}
-          <div className="hidden sm:flex items-center gap-2">
-            <div className="w-28 h-2.5 bg-ink-200 rounded-full overflow-hidden">
-              <div className={cn('h-full rounded-full transition-all', tile.bar)} style={{ width: `${pct}%` }} />
+        <div className="relative flex items-center justify-end gap-3 sm:flex-1 min-w-0 px-3 sm:px-5">
+          {/* The compliance, in a white pill so it reads on any color */}
+          <div className="hidden sm:flex items-center gap-3 rounded-2xl bg-white/95 px-3.5 py-2 shadow-md text-ink-900">
+            <div className="flex items-center gap-2">
+              <div className="w-24 h-2.5 bg-ink-200 rounded-full overflow-hidden">
+                <div className={cn('h-full rounded-full transition-all', tile.bar)} style={{ width: `${pct}%` }} />
+              </div>
+              <span className={cn('text-sm font-extrabold min-w-[2.75rem] whitespace-nowrap', tile.text)}>{pct}%</span>
             </div>
-            <span className={cn('text-sm font-extrabold min-w-[2.75rem] whitespace-nowrap', tile.text)}>{pct}%</span>
+            <div className="hidden lg:flex gap-1.5">
+              <span className="badge badge-green text-xs">{b.submitted_count} done</span>
+              <span className="badge badge-gray text-xs">{notYet} left</span>
+            </div>
           </div>
-          <div className="hidden lg:flex gap-1.5">
-            <span className="badge badge-green text-xs">{b.submitted_count} done</span>
-            <span className="badge badge-gray text-xs">{notYet} left</span>
-          </div>
-          {expanded ? <ChevronUp size={18} className="text-primary-600" /> : <ChevronDown size={18} className="text-primary-600" />}
+          {expanded ? <ChevronUp size={20} className="text-white" /> : <ChevronDown size={20} className="text-white" />}
         </div>
       </div>
 
@@ -1069,6 +1098,16 @@ export default function SKDirectoryPage() {
     return pctB - pctA
   })
 
+  // the number of a barangay in compliance (only the ones that already submitted something are ranked)
+  const rankOf = new Map<number, number>()
+  ;[...barangays]
+    .filter(x => x.submitted_count > 0)
+    .sort((a, b) => {
+      const ta = a.submitted_count + a.pending_count + a.overdue_count, tb = b.submitted_count + b.pending_count + b.overdue_count
+      return (tb > 0 ? b.submitted_count / tb : 0) - (ta > 0 ? a.submitted_count / ta : 0)
+    })
+    .forEach((x, i) => rankOf.set(x.id, i + 1))
+
 const isSearching = search.trim().length > 0
 
   const filtered = isSearching
@@ -1145,6 +1184,7 @@ const isSearching = search.trim().length > 0
                     <BarangayCard
                       key={b.id}
                       b={b}
+                      rank={rankOf.get(b.id)}
                       onViewProfile={setProfileBarangay}
                       canEditLogo={isAdmin || (isSKUser && isOwnCard)}
                       isOwn={isOwnCard}
