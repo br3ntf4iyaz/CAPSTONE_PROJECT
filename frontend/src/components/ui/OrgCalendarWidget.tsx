@@ -6,6 +6,7 @@ import CalendarIcon from '@/components/ui/CalendarIcon'
 import apiClient from '@/api/client'
 import { cn } from '@/utils'
 import { holidayOn, HOLIDAY_KIND_LABEL } from '@/utils/phHolidays'
+import { isUpcomingEvent } from '@/utils/events'
 
 interface Event {
   id: number
@@ -35,6 +36,9 @@ function sameDay(a: Date, y: number, m: number, d: number) {
 }
 
 type Cursor = { year: number; month: number }
+
+/** A day is past once it has ended (today is not past). */
+const isPastDay = (y: number, m: number, d: number) => new Date(y, m, d, 23, 59, 59, 999).getTime() < Date.now()
 
 function MiniCalendar({ events, selected, onSelect, cursor, setCursor }: {
   events: Event[]; selected: number | null; onSelect: (day: number | null) => void
@@ -114,7 +118,7 @@ function MiniCalendar({ events, selected, onSelect, cursor, setCursor }: {
               >
                 {day}
               </button>
-              {hasEvent && <div className={cn('w-1.5 h-1.5 rounded-full mt-0.5', isToday ? 'bg-white' : 'bg-primary-500')} />}
+              {hasEvent && <div className={cn('w-1.5 h-1.5 rounded-full mt-0.5', isToday ? 'bg-white' : isPastDay(cursor.year, cursor.month, day) ? 'bg-gray-300 dark:bg-gray-600' : 'bg-primary-500')} />}
             </div>
           )
         })}
@@ -144,9 +148,11 @@ export default function OrgCalendarWidget({ title = 'Calendar', className, admin
   const [cursor, setCursor] = useState<Cursor>({ year: new Date().getFullYear(), month: new Date().getMonth() })
   const selectedHoliday = selectedDay == null ? undefined : holidayOn(cursor.year, cursor.month, selectedDay)
   const dayEvents = selectedDay == null ? [] : events.filter(e => sameDay(new Date(e.start_datetime), cursor.year, cursor.month, selectedDay))
-  const now = new Date()
+  // an event of a day that is over is a PAST event, never an upcoming one
+  const selectedIsPast = selectedDay != null && isPastDay(cursor.year, cursor.month, selectedDay)
+  const selectedIsToday = selectedDay != null && sameDay(new Date(), cursor.year, cursor.month, selectedDay)
   const upcoming = events
-    .filter(e => new Date(e.start_datetime) >= now)
+    .filter(e => isUpcomingEvent(e))
     .slice(0, 5)
 
   return (
@@ -160,7 +166,8 @@ export default function OrgCalendarWidget({ title = 'Calendar', className, admin
       <MiniCalendar events={events} selected={selectedDay} onSelect={setSelectedDay} cursor={cursor} setCursor={setCursor} />
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-gray-500 dark:text-gray-400">
-        <span className="flex items-center gap-1"><span className="inline-block h-1.5 w-1.5 rounded-full bg-primary-500" /> Event</span>
+        <span className="flex items-center gap-1"><span className="inline-block h-1.5 w-1.5 rounded-full bg-primary-500" /> Upcoming event</span>
+        <span className="flex items-center gap-1"><span className="inline-block h-1.5 w-1.5 rounded-full bg-gray-300 dark:bg-gray-600" /> Past event</span>
         <span className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-full bg-red-50 text-center text-[8px] font-bold leading-3 text-red-600 ring-1 ring-red-200">1</span> Holiday</span>
         <span className="font-bold text-red-600">Sunday</span>
       </div>
@@ -179,9 +186,9 @@ export default function OrgCalendarWidget({ title = 'Calendar', className, admin
       )}
 
       {selectedDay != null && dayEvents.length > 0 && (
-        <div className="rounded-xl border border-primary-200 bg-primary-50/60 p-3 dark:border-primary-900 dark:bg-primary-900/20" role="status">
-          <p className="mb-2 text-xs font-bold text-primary-800 dark:text-primary-200">
-            Upcoming event{dayEvents.length > 1 ? 's' : ''} on {MONTH_NAMES[cursor.month]} {selectedDay}, {cursor.year}
+        <div className={cn('rounded-xl border p-3', selectedIsPast ? 'border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800/60' : 'border-primary-200 bg-primary-50/60 dark:border-primary-900 dark:bg-primary-900/20')} role="status">
+          <p className={cn('mb-2 text-xs font-bold', selectedIsPast ? 'text-gray-600 dark:text-gray-300' : 'text-primary-800 dark:text-primary-200')}>
+            {selectedIsPast ? 'Past' : selectedIsToday ? "Today's" : 'Upcoming'} event{dayEvents.length > 1 ? 's' : ''} on {MONTH_NAMES[cursor.month]} {selectedDay}, {cursor.year}
           </p>
           <div className="space-y-2">
             {dayEvents.map(ev => (

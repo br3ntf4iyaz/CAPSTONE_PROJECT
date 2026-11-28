@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { CalendarDays, MapPin, Users, ArrowRight, Clock } from 'lucide-react'
 import apiClient from '@/api/client'
+import { isUpcomingEvent } from '@/utils/events'
 import { toArray, cn } from '@/utils'
 import { ListSkeleton } from '@/components/ui/Skeleton'
 import { QueryError } from '@/components/ui/QueryError'
@@ -37,7 +38,7 @@ export default function PublicEventsPage() {
     queryKey: ['public-events-page'],
     queryFn: () =>
       apiClient.get('/events/?ordering=start_datetime')
-        .then(r => toArray<PublicEvent>(r.data)),
+        .then(r => toArray<PublicEvent>(r.data).filter(isUpcomingEvent)),  // past events are not upcoming
   })
 
   const events = eventsQ.data ?? []

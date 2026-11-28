@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import apiClient from '@/api/client'
+import { isUpcomingEvent } from '@/utils/events'
 import { toArray } from '@/utils'
 import { useAuthStore } from '@/store/authStore'
 import { HeroSection } from './home/HeroSection'
@@ -46,7 +47,7 @@ export default function YouthHomePage() {
     queryKey: ['public-events-home'],
     queryFn: () =>
       apiClient.get('/events/?ordering=start_datetime')
-        .then(r => toArray<PublicEvent>(r.data).slice(0, 4))
+        .then(r => toArray<PublicEvent>(r.data).filter(isUpcomingEvent).slice(0, 4))
         .catch(() => []),
   })
 

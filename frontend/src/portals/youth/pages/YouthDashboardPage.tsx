@@ -10,6 +10,7 @@ import {
   Building2, ChevronRight,
 } from 'lucide-react'
 import apiClient from '@/api/client'
+import { isUpcomingEvent } from '@/utils/events'
 import { communityApi } from '@/api/community'
 import type { CommunityPost } from '@/api/community'
 import { useMe } from '@/hooks/useAuth'
@@ -25,6 +26,7 @@ interface Event {
   title: string
   event_type: string
   start_datetime: string
+  end_datetime?: string | null
   location?: string
   is_registered?: boolean
 }
@@ -174,7 +176,7 @@ export default function YouthDashboardPage() {
 
   const pendingOrg = (myOrgQ.data ?? []).find(o => o.status === 'pending')
 
-  const allEvents     = eventsQ.data ?? []
+  const allEvents     = (eventsQ.data ?? []).filter(isUpcomingEvent) // only what has not ended
   const announcements = announcementsQ.data ?? []
   const submissions   = submissionsQ.data ?? []
   const browsePgms    = programsQ.data ?? []
