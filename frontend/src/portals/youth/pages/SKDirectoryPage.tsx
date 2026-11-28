@@ -877,7 +877,7 @@ function BarangayCard({
       !isOwn && rank && rank <= 3 && pct > 0 && 'border-amber-300 shadow-[0_0_22px_rgba(251,191,36,0.55)]',
     )}>
       <div role="button" tabIndex={0}
-        className={cn('group/row relative w-full cursor-pointer flex items-stretch text-left text-white bg-gradient-to-br from-primary-600 via-primary-700 to-primary-900 hover:brightness-110 transition-[filter]', compact && 'xl:flex-col')}
+        className={cn('group/row relative w-full cursor-pointer flex items-stretch text-left text-white bg-gradient-to-br from-primary-600 via-primary-700 to-primary-900 hover:from-primary-500 hover:via-primary-600 hover:to-primary-800 transition-colors', compact && 'xl:flex-col')}
         onClick={() => setExpanded(e => !e)}
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(x => !x) } }}
       >
@@ -1119,11 +1119,35 @@ const isSearching = search.trim().length > 0
       <div>
         <h1 className="page-title">SK Barangay Directory</h1>
         <p className="page-subtitle">Sangguniang Kabataan councils and their compliance status</p>
-        <p className="mt-1.5 flex items-start gap-1.5 text-xs text-blue-700 sm:text-sm">
-          <Info size={15} className="mt-0.5 flex-shrink-0 text-blue-500" aria-hidden />
-          <span><strong>Not listed yet?</strong> Coordinate with LYDO for SK verification and registration.</span>
+        <p className="mt-2 flex items-start gap-2 text-sm text-primary-800">
+          <Info size={16} className="mt-0.5 flex-shrink-0 text-primary-500" aria-hidden />
+          <span><strong className="text-primary-900">Not listed yet?</strong> Coordinate with LYDO for SK verification and registration.</span>
         </p>
       </div>
+
+      {/* The numbers of the whole city, computed from the list */}
+      {!isLoading && barangays.length > 0 && (() => {
+        const pcts = barangays.map(x => compliancePercent(x.submitted_count, x.submitted_count + x.pending_count + x.overdue_count))
+        const full = pcts.filter(v => v >= 100).length
+        const avg = Math.round(pcts.reduce((a, v) => a + v, 0) / pcts.length)
+        return (
+          <div className="grid grid-cols-3 gap-3" aria-label="SK compliance of the city">
+            {[
+              { label: 'Barangays', value: String(barangays.length), Icon: Users, tint: 'bg-primary-50 text-primary-700 border-primary-100' },
+              { label: 'Fully compliant', value: String(full), Icon: Trophy, tint: 'bg-amber-50 text-amber-700 border-amber-200' },
+              { label: 'Average compliance', value: `${avg}%`, Icon: Award, tint: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+            ].map(({ label, value, Icon, tint }) => (
+              <div key={label} className="flex items-center gap-3 rounded-2xl border bg-white px-3.5 py-3 shadow-sm">
+                <span className={cn('inline-flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl border', tint)}><Icon size={18} /></span>
+                <div className="min-w-0">
+                  <p className="font-display text-xl font-extrabold leading-none text-primary-900">{value}</p>
+                  <p className="mt-1 truncate text-[11px] font-medium text-ink-500 sm:text-xs">{label}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )
+      })()}
 
       <div className="flex flex-col lg:flex-row gap-6">
         {/* Left: Barangay list */}
@@ -1139,7 +1163,8 @@ const isSearching = search.trim().length > 0
             />
           </div>
 
-          <p className="text-xs text-ink-500">
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-primary-900">
+            {!isLoading && !isSearching && !showAll && <Trophy size={15} className="text-amber-500" aria-hidden />}
             {isLoading
               ? 'Loading...'
               : isSearching
