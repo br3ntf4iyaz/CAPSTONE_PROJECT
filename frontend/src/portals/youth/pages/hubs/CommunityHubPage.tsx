@@ -281,24 +281,28 @@ export default function CommunityHubPage() {
           <p className="text-primary-100 text-lg leading-relaxed mb-6">
             The Sangguniang Kabataan is your barangay's youth voice. Recognized youth orgs run programs across the city. Discover both, join in, and reach out.
           </p>
-          <div className="flex flex-wrap gap-4 text-sm">
+          {/* Live numbers: the same pills as the other page banners, and each one opens the list it counts */}
+          <div className="flex flex-wrap gap-3">
             {visibleOrgs.length > 0 && (
-              <span className="flex items-center gap-1.5 text-white/80">
-                <Building2 size={14} className="text-accent-300" />
-                <span className="font-bold text-white">{visibleOrgs.length}</span> youth organizations
-              </span>
+              <Link to="/organizations" className="group inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm transition-colors hover:bg-white/20">
+                <Building2 size={15} className="text-accent-300" />
+                <span><span className="font-extrabold">{visibleOrgs.length}</span> youth organizations</span>
+                <ChevronRight size={14} className="-mr-1 text-white/60 transition-transform group-hover:translate-x-0.5 group-hover:text-white" aria-hidden />
+              </Link>
             )}
             {barangays.length > 0 && (
-              <span className="flex items-center gap-1.5 text-white/80">
-                <Users size={14} className="text-accent-300" />
-                <span className="font-bold text-white">{barangays.length}</span> SK barangays
-              </span>
+              <Link to="/sk-directory" className="group inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm transition-colors hover:bg-white/20">
+                <Users size={15} className="text-accent-300" />
+                <span><span className="font-extrabold">{barangays.length}</span> SK barangays</span>
+                <ChevronRight size={14} className="-mr-1 text-white/60 transition-transform group-hover:translate-x-0.5 group-hover:text-white" aria-hidden />
+              </Link>
             )}
             {avgCompliance !== null && (
-              <span className="flex items-center gap-1.5 text-white/80">
-                <Shield size={14} className="text-accent-300" />
-                <span className="font-bold text-white">{avgCompliance}%</span> avg. SK compliance
-              </span>
+              <Link to="/sk-directory" className="group inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm transition-colors hover:bg-white/20">
+                <Shield size={15} className="text-accent-300" />
+                <span><span className="font-extrabold">{avgCompliance}%</span> avg. SK compliance</span>
+                <ChevronRight size={14} className="-mr-1 text-white/60 transition-transform group-hover:translate-x-0.5 group-hover:text-white" aria-hidden />
+              </Link>
             )}
           </div>
         </div>
