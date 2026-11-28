@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import {
   Briefcase, Award, School, ArrowRight, MapPin,
   Clock, Star, Building2, AlertCircle, TrendingUp,
-  BookOpen, GraduationCap, DollarSign, Calendar,
+  BookOpen, GraduationCap, DollarSign, Calendar, ChevronRight,
 } from 'lucide-react'
 import apiClient from '@/api/client'
 import { formatDate, cn, toArray } from '@/utils'
@@ -133,20 +133,18 @@ export default function OpportunitiesHubPage() {
           <p className="text-primary-100 text-lg leading-relaxed mb-6">
             From your first job to your next degree — a single place to find what is open to Lucena youth right now.
           </p>
-          {/* Live numbers: big tiles that open the list they count */}
+          {/* Live numbers: the same pills as the other page banners, and each one opens the list it counts */}
           <div className="flex flex-wrap gap-3">
             {[
-              { to: '/jobs', Icon: Briefcase, value: openJobs.length, label: 'Open jobs' },
-              { to: '/scholarships', Icon: Award, value: openScholarships.length, label: 'Scholarships' },
-              ...(schools.length > 0 ? [{ to: '/schools', Icon: School, value: schools.length, label: 'Schools' }] : []),
+              { to: '/jobs', Icon: Briefcase, value: openJobs.length, label: 'open jobs' },
+              { to: '/scholarships', Icon: Award, value: openScholarships.length, label: 'scholarships' },
+              ...(schools.length > 0 ? [{ to: '/schools', Icon: School, value: schools.length, label: 'schools' }] : []),
             ].map(({ to, Icon, value, label }) => (
               <Link key={label} to={to}
-                className="group flex min-w-[8.5rem] items-center gap-3 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur-sm transition-colors hover:bg-white/20">
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-accent-300 transition-transform group-hover:scale-110"><Icon size={18} /></span>
-                <span>
-                  <span className="block font-display text-3xl font-extrabold leading-none">{value}</span>
-                  <span className="mt-1 block text-[11px] font-semibold uppercase tracking-wider text-primary-100">{label}</span>
-                </span>
+                className="group inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm transition-colors hover:bg-white/20">
+                <Icon size={15} className="text-accent-300" />
+                <span><span className="font-extrabold">{value}</span> {label}</span>
+                <ChevronRight size={14} className="-mr-1 text-white/60 transition-transform group-hover:translate-x-0.5 group-hover:text-white" aria-hidden />
               </Link>
             ))}
           </div>
