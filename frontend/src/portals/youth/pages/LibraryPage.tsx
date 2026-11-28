@@ -111,7 +111,7 @@ function ResourceCard({ resource, featured = false }: { resource: Resource; feat
   return (
     <div
       className={cn(
-        'flex flex-col gap-3 p-5 bg-white rounded-2xl border border-l-4 border-primary-100 border-l-primary-500 shadow-sm hover:shadow-lg hover:shadow-primary-600/10 hover:border-primary-300 hover:-translate-y-0.5 transition-all duration-200',
+        'flex h-full flex-col gap-3 p-5 bg-white rounded-2xl border border-l-4 border-primary-100 border-l-primary-500 shadow-sm hover:shadow-lg hover:shadow-primary-600/10 hover:border-primary-300 hover:-translate-y-0.5 transition-all duration-200',
         featured && 'border-l-accent-400 bg-gradient-to-br from-accent-50/60 to-white',
       )}
     >
@@ -126,11 +126,6 @@ function ResourceCard({ resource, featured = false }: { resource: Resource; feat
           )}
           {resource.year_enacted && (
             <span className="text-[10px] text-ink-400 font-medium">{resource.year_enacted}</span>
-          )}
-          {featured && (
-            <span className="inline-flex items-center gap-1 text-[9px] font-semibold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded">
-              <Star size={8} fill="currentColor" /> Featured
-            </span>
           )}
         </div>
         <span className={cn('flex-shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full', TYPE_COLORS[resource.resource_type] ?? TYPE_COLORS.link)}>
@@ -173,32 +168,44 @@ function ResourceCard({ resource, featured = false }: { resource: Resource; feat
         </div>
       )}
 
-      {/* Footer */}
-      <div className="flex flex-wrap items-center justify-between gap-2 mt-auto pt-2 border-t border-ink-50" onClick={e => e.stopPropagation()}>
-        <span className="text-[11px] font-semibold text-ink-400">View details</span>
-        <div className="flex items-center gap-3">
-          {readUrl(resource) && (
-            <a
-              href={readUrl(resource)}
-              onClick={handleOpen}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-primary-700 hover:text-primary-800 transition-colors"
-            >
-              <ExternalLink size={12} /> Read Online
-            </a>
-          )}
-          {downloadUrl(resource) && (
+      {/* Footer: one main button, the download as a small icon, the details by clicking the card */}
+      <div className="flex items-center justify-between gap-2 mt-auto pt-3 border-t border-ink-50" onClick={e => e.stopPropagation()}>
+        <span className="text-[11px] font-semibold text-ink-400">Details</span>
+        <div className="flex items-center gap-2">
+          {readUrl(resource) && downloadUrl(resource) && (
             <a
               href={downloadUrl(resource)}
               onClick={() => trackDownload.mutate(resource.id)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-ink-600 hover:text-primary-800 transition-colors"
+              title="Download"
+              aria-label={`Download ${resource.title}`}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-ink-200 text-ink-600 transition-colors hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700"
+            >
+              <Download size={14} />
+            </a>
+          )}
+          {readUrl(resource) ? (
+            <a
+              href={readUrl(resource)}
+              onClick={handleOpen}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-primary-700"
+            >
+              <ExternalLink size={12} /> Read Online
+            </a>
+          ) : downloadUrl(resource) ? (
+            <a
+              href={downloadUrl(resource)}
+              onClick={() => trackDownload.mutate(resource.id)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-primary-700"
             >
               <Download size={12} /> Download
             </a>
-          )}
+          ) : null}
         </div>
       </div>
     </div>
@@ -507,12 +514,12 @@ export default function LibraryPage() {
         <section>
           <div className="flex items-center gap-2 mb-4">
             <Star size={15} className="text-amber-500" fill="currentColor" />
-            <h2 className="font-display font-bold text-base text-ink-900">Featured Resources</h2>
+            <h2 className="font-display font-bold text-base text-ink-900">Start here</h2>
             <span className="text-xs text-ink-400">Essential reading for SK officials and youth leaders</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-            {featured.map(r => (
-              <div key={r.id} onClick={() => setSelectedResource(r)} className="cursor-pointer">
+            {featured.slice(0, 3).map(r => (
+              <div key={r.id} onClick={() => setSelectedResource(r)} className="cursor-pointer h-full">
                 <ResourceCard resource={r} featured />
               </div>
             ))}
@@ -554,8 +561,8 @@ export default function LibraryPage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
             {filtered.map(r => (
-              <div key={r.id} onClick={() => setSelectedResource(r)} className="cursor-pointer">
-                <ResourceCard resource={r} featured={r.is_featured} />
+              <div key={r.id} onClick={() => setSelectedResource(r)} className="cursor-pointer h-full">
+                <ResourceCard resource={r} />
               </div>
             ))}
           </div>
