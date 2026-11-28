@@ -97,3 +97,24 @@ class SKContactTests(TestCase):
         self.assertEqual(mine['address'], self.a.address)
         self.assertEqual(self.post(self.sk, {'address': 'x' * 300}).status_code, 400)
         self.assertEqual(self.post(self.other, {'address': 'Somewhere else'}).status_code, 403)
+
+    def test_the_facebook_page_of_the_council_can_be_set_and_is_checked(self):
+        self.verify(self.sk)
+        r = self.post(self.sk, {'facebook_url': 'facebook.com/SKIlayangTalim'})
+        self.assertEqual(r.status_code, 200)
+        self.a.refresh_from_db()
+        self.assertEqual(self.a.facebook_url, 'https://facebook.com/SKIlayangTalim')
+        self.assertEqual(self.a.contact_email, 'old@x.ph')  # only what was sent changes
+        for bad in ('https://evil.example/facebook.com', 'javascript:alert(1)', 'https://notfacebook.com/x'):
+            self.assertEqual(self.post(self.sk, {'facebook_url': bad}).status_code, 400, bad)
+        self.a.refresh_from_db()
+        self.assertEqual(self.a.facebook_url, 'https://facebook.com/SKIlayangTalim')
+        # the public directory shows it
+        listed = APIClient().get('/api/sk-requirements/barangays/').data
+        rows = listed['results'] if isinstance(listed, dict) else listed
+        self.assertEqual([x['facebook_url'] for x in rows if x['id'] == self.a.id], ['https://facebook.com/SKIlayangTalim'])
+        # blank clears it; another barangay's SK cannot change it
+        self.assertEqual(self.post(self.other, {'facebook_url': 'https://facebook.com/x'}).status_code, 403)
+        self.assertEqual(self.post(self.sk, {'facebook_url': ''}).status_code, 200)
+        self.a.refresh_from_db()
+        self.assertEqual(self.a.facebook_url, '')

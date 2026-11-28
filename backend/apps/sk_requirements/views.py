@@ -317,7 +317,7 @@ class SKBarangayViewSet(viewsets.ModelViewSet):
         throttle_classes=[SKPhotoThrottle],
     )
     def contact(self, request, pk=None):
-        """Change the public email and phone number of the barangay's SK. Verified SK of this barangay (or admin). Blank clears it."""
+        """Change the public email, phone number and Facebook page of the barangay's SK. Verified SK of this barangay (or admin). Blank clears it."""
         import re
         from django.core.exceptions import ValidationError as DjangoValidationError
         from django.core.validators import validate_email
@@ -345,6 +345,18 @@ class SKBarangayViewSet(viewsets.ModelViewSet):
                     )
             barangay.contact_phone = phone
             fields.append('contact_phone')
+        if 'facebook_url' in request.data:
+            from urllib.parse import urlparse
+            link = str(request.data.get('facebook_url') or '').strip()
+            if link:
+                if not re.match(r'^https?://', link, re.I):
+                    link = 'https://' + link
+                host = (urlparse(link).hostname or '').lower()
+                allowed = ('facebook.com', 'fb.com', 'fb.me', 'm.me')
+                if len(link) > 200 or not any(host == h or host.endswith('.' + h) for h in allowed):
+                    return Response({'detail': 'Please enter the link of a Facebook page, like https://www.facebook.com/your-sk-page.'}, status=status.HTTP_400_BAD_REQUEST)
+            barangay.facebook_url = link
+            fields.append('facebook_url')
         if 'address' in request.data:
             import bleach
             address = bleach.clean(str(request.data.get('address') or ''), tags=[], strip=True).strip()
@@ -356,7 +368,7 @@ class SKBarangayViewSet(viewsets.ModelViewSet):
             return Response({'detail': 'Nothing to change.'}, status=status.HTTP_400_BAD_REQUEST)
         barangay.save(update_fields=fields)
         _audit_picture(request, barangay, 'contact', 'sk_contact_changed')
-        return Response({'contact_email': barangay.contact_email, 'contact_phone': barangay.contact_phone, 'address': barangay.address})
+        return Response({'contact_email': barangay.contact_email, 'contact_phone': barangay.contact_phone, 'facebook_url': barangay.facebook_url, 'address': barangay.address})
 
     # ------------------------------------------------------------------
     # Facebook links, public contact and public activities of ONE official

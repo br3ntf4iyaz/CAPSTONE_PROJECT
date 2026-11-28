@@ -55,6 +55,7 @@ interface SKBarangay {
   sk_chairperson: string
   contact_email: string
   contact_phone: string
+  facebook_url?: string
   address?: string
   logo_url: string | null
   submitted_count: number
@@ -502,18 +503,19 @@ function SKProfileModal({ barangay, onClose }: { barangay: SKBarangay; onClose: 
   const [editingContact, setEditingContact] = useState(false)
   const [emailDraft, setEmailDraft] = useState('')
   const [phoneDraft, setPhoneDraft] = useState('')
+  const [fbDraft, setFbDraft] = useState('')
   const [addressDraft, setAddressDraft] = useState('')
   const saveContact = useMutation({
-    mutationFn: () => apiClient.post(`/sk-requirements/barangays/${barangay.id}/contact/`, { contact_email: emailDraft.trim(), contact_phone: phoneDraft.trim(), address: addressDraft.trim() }).then(r => r.data),
-    onSuccess: (d: { contact_email: string; contact_phone: string; address: string }) => {
+    mutationFn: () => apiClient.post(`/sk-requirements/barangays/${barangay.id}/contact/`, { contact_email: emailDraft.trim(), contact_phone: phoneDraft.trim(), facebook_url: fbDraft.trim(), address: addressDraft.trim() }).then(r => r.data),
+    onSuccess: (d: { contact_email: string; contact_phone: string; facebook_url: string; address: string }) => {
       toast.success('Contact details updated')
-      qc.setQueryData<SKBarangay[]>(['sk-barangays-directory'], old => old?.map(b => b.id !== barangay.id ? b : { ...b, contact_email: d.contact_email, contact_phone: d.contact_phone, address: d.address }))
+      qc.setQueryData<SKBarangay[]>(['sk-barangays-directory'], old => old?.map(b => b.id !== barangay.id ? b : { ...b, contact_email: d.contact_email, contact_phone: d.contact_phone, facebook_url: d.facebook_url, address: d.address }))
       qc.invalidateQueries({ queryKey: ['sk-barangays-directory'] })
       setEditingContact(false)
     },
     onError: (e: any) => toast.error(e?.response?.data?.detail ?? 'Could not save the contact details.'),
   })
-  const startEditContact = () => { setEmailDraft(barangay.contact_email ?? ''); setPhoneDraft(barangay.contact_phone ?? ''); setAddressDraft(barangay.address ?? ''); setEditingContact(true) }
+  const startEditContact = () => { setEmailDraft(barangay.contact_email ?? ''); setPhoneDraft(barangay.contact_phone ?? ''); setFbDraft(barangay.facebook_url ?? ''); setAddressDraft(barangay.address ?? ''); setEditingContact(true) }
 
   const [zoomKey, setZoomKey] = useState<string | null>(null)
   const [groupZoom, setGroupZoom] = useState(false)
@@ -656,6 +658,10 @@ function SKProfileModal({ barangay, onClose }: { barangay: SKBarangay; onClose: 
                   <input type="text" value={addressDraft} onChange={e => setAddressDraft(e.target.value)} maxLength={255} placeholder="Barangay Hall, Street, Ilayang Talim, Lucena City" className="mt-0.5 w-full rounded-lg border border-primary-200 bg-white px-3 py-1.5 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200" />
                 </label>
                 <label className="block">
+                  <span className="text-xs font-medium text-ink-500">Facebook page <span className="font-semibold text-primary-700">(how the youth message your SK)</span></span>
+                  <input type="url" value={fbDraft} onChange={e => setFbDraft(e.target.value)} maxLength={200} placeholder="https://www.facebook.com/your-sk-page" className="mt-0.5 w-full rounded-lg border border-primary-200 bg-white px-3 py-1.5 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200" />
+                </label>
+                <label className="block">
                   <span className="text-xs font-medium text-ink-500">Email</span>
                   <input type="email" value={emailDraft} onChange={e => setEmailDraft(e.target.value)} maxLength={254} placeholder="sk.barangay@lucena.gov.ph" className="mt-0.5 w-full rounded-lg border border-primary-200 bg-white px-3 py-1.5 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200" />
                 </label>
@@ -663,13 +669,25 @@ function SKProfileModal({ barangay, onClose }: { barangay: SKBarangay; onClose: 
                   <span className="text-xs font-medium text-ink-500">Phone <span className="font-semibold text-primary-700">(Philippine number, +63)</span></span>
                   <input type="tel" value={phoneDraft} onChange={e => setPhoneDraft(e.target.value)} maxLength={20} placeholder="+63 9XX XXX XXXX" className="mt-0.5 w-full rounded-lg border border-primary-200 bg-white px-3 py-1.5 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200" />
                 </label>
-                <p className="text-[11px] text-ink-500">Use a Philippine number: <strong>+63 917 123 4567</strong> or <strong>0917 123 4567</strong> (it is saved in the +63 form). For a landline, include the area code, like (042) 710 1234. These are shown to the public; leave a box empty to remove it.</p>
+                <p className="text-[11px] text-ink-500">Use a Philippine number: <strong>+63 917 123 4567</strong> or <strong>0917 123 4567</strong> (it is saved in the +63 form). For a landline, include the area code, like (042) 710 1234. These are shown to the public; leave a box empty to remove it. Paste the link of your SK's Facebook page: it opens in a new tab.</p>
                 <div className="flex gap-2">
                   <button type="submit" disabled={saveContact.isPending} className="rounded-full bg-primary-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-primary-700 disabled:opacity-60">{saveContact.isPending ? 'Saving…' : 'Save'}</button>
                   <button type="button" onClick={() => setEditingContact(false)} disabled={saveContact.isPending} className="rounded-full border border-ink-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-ink-700 hover:bg-ink-50">Cancel</button>
                 </div>
               </form>
             ) : (<>
+            {barangay.facebook_url && (
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-[#1877F2] shadow-md shadow-[#1877F2]/30 flex items-center justify-center shrink-0"><Facebook size={15} className="text-white" /></div>
+                <div className="min-w-0">
+                  <p className="text-xs text-ink-500 font-medium">Facebook</p>
+                  <a href={barangay.facebook_url} target="_blank" rel="noopener noreferrer" className="font-semibold text-sm text-primary-700 hover:underline inline-flex items-center gap-1">
+                    Message or follow our page <ExternalLink size={11} aria-hidden />
+                    <span className="sr-only"> (opens Facebook in a new tab)</span>
+                  </a>
+                </div>
+              </div>
+            )}
             {barangay.contact_email && (
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-lg bg-primary-600 shadow-md shadow-primary-600/30 flex items-center justify-center shrink-0"><Mail size={15} className="text-white" /></div>
@@ -688,8 +706,8 @@ function SKProfileModal({ barangay, onClose }: { barangay: SKBarangay; onClose: 
                 </div>
               </div>
             )}
-            {canEdit && !barangay.contact_email && !barangay.contact_phone && (
-              <p className="text-sm text-ink-500">No email or phone yet. Use <strong>Edit contact</strong> to add them.</p>
+            {canEdit && !barangay.facebook_url && !barangay.contact_email && !barangay.contact_phone && (
+              <p className="text-sm text-ink-500">No Facebook page, email or phone yet. Use <strong>Edit contact</strong> to add them.</p>
             )}
             </>)}
           </div>
