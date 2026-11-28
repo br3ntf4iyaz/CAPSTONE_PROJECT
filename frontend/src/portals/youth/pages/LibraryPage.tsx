@@ -53,13 +53,13 @@ const CATEGORIES: { key: CategoryKey; label: string; icon: React.ReactNode; colo
 
 // Soft tinted filter tabs (the "All Materials" tab is the solid blue one). The color of a tab is the color of the pill on its cards: one color for each category.
 const TAB_TONES: Record<string, string> = {
-  legal:      'bg-blue-50 text-blue-800 border-blue-200 hover:border-blue-400 ring-blue-300',
-  governance: 'bg-violet-50 text-violet-800 border-violet-200 hover:border-violet-400 ring-violet-300',
-  education:  'bg-emerald-50 text-emerald-800 border-emerald-200 hover:border-emerald-400 ring-emerald-300',
-  health:     'bg-rose-50 text-rose-800 border-rose-200 hover:border-rose-400 ring-rose-300',
-  financial:  'bg-amber-50 text-amber-800 border-amber-200 hover:border-amber-400 ring-amber-300',
-  leadership: 'bg-teal-50 text-teal-800 border-teal-200 hover:border-teal-400 ring-teal-300',
-  other:      'bg-gray-100 text-gray-700 border-gray-200 hover:border-gray-400 ring-gray-300',
+  legal:      'bg-blue-100 text-blue-800 border-blue-300 hover:bg-blue-200 hover:border-blue-500 ring-blue-400',
+  governance: 'bg-violet-100 text-violet-800 border-violet-300 hover:bg-violet-200 hover:border-violet-500 ring-violet-400',
+  education:  'bg-emerald-100 text-emerald-800 border-emerald-300 hover:bg-emerald-200 hover:border-emerald-500 ring-emerald-400',
+  health:     'bg-rose-100 text-rose-800 border-rose-300 hover:bg-rose-200 hover:border-rose-500 ring-rose-400',
+  financial:  'bg-amber-100 text-amber-800 border-amber-300 hover:bg-amber-200 hover:border-amber-500 ring-amber-400',
+  leadership: 'bg-teal-100 text-teal-800 border-teal-300 hover:bg-teal-200 hover:border-teal-500 ring-teal-400',
+  other:      'bg-gray-100 text-gray-700 border-gray-300 hover:bg-gray-200 hover:border-gray-400 ring-gray-300',
 }
 
 const CATEGORY_MAP =Object.fromEntries(CATEGORIES.map(c => [c.key, c]))
@@ -494,7 +494,7 @@ export default function LibraryPage() {
               className={cn(
                 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all border',
                 isAll
-                  ? cn('bg-primary-600 text-white border-primary-600 shadow-md shadow-primary-600/20 hover:bg-primary-700', isActive && 'ring-2 ring-primary-300')
+                  ? cn('bg-primary-700 text-white border-primary-800 shadow-lg shadow-primary-700/35 hover:bg-primary-800', isActive && 'ring-2 ring-primary-300')
                   : cn(tone, isActive && 'ring-2 shadow-sm font-bold'),
               )}
             >
