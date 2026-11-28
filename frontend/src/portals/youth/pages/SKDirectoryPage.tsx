@@ -873,6 +873,8 @@ function BarangayCard({
       'bg-white rounded-2xl border-2 shadow-lg shadow-ink-900/15 overflow-hidden hover:-translate-y-0.5 hover:shadow-xl transition-all',
       // the card of YOUR barangay is framed in yellow
       isOwn ? 'border-accent-400 ring-4 ring-accent-400/25' : 'border-transparent',
+      // the top 3 in compliance (once they have submitted something) get a golden edge and a soft glow
+      !isOwn && rank && rank <= 3 && pct > 0 && 'border-amber-300 shadow-[0_0_22px_rgba(251,191,36,0.55)]',
     )}>
       <div role="button" tabIndex={0}
         className={cn('group/row relative w-full cursor-pointer flex items-stretch text-left text-white bg-gradient-to-br from-primary-600 via-primary-700 to-primary-900 hover:brightness-110 transition-[filter]', compact && 'xl:flex-col')}
@@ -890,12 +892,12 @@ function BarangayCard({
               onKeyDown={e => e.stopPropagation()}
               aria-label={`View a larger group picture of the ${b.barangay_name} SK council`}
               title={`Compliance ${pct}% · click to enlarge`}
-              className={cn('group relative block h-16 w-20 sm:h-[4.5rem] sm:w-24 flex-shrink-0 cursor-zoom-in overflow-hidden rounded-2xl bg-primary-100', tile.ring)}
+              className={cn('group relative block h-[4.5rem] w-24 sm:h-20 sm:w-28 flex-shrink-0 cursor-zoom-in overflow-hidden rounded-2xl bg-primary-100', tile.ring)}
             >
               <img src={b.group_photo_url} alt={`${b.barangay_name} SK council`} loading="lazy" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105" />
             </button>
           ) : (
-          <div className={cn('relative w-14 h-14 rounded-2xl flex items-center justify-center flex-shrink-0 overflow-hidden group', tile.ring, b.logo_url ? 'bg-primary-100' : tile.bg)} title={`Compliance ${pct}%`}>
+          <div className={cn('relative w-16 h-16 rounded-2xl flex items-center justify-center flex-shrink-0 overflow-hidden group', tile.ring, b.logo_url ? 'bg-primary-100' : tile.bg)} title={`Compliance ${pct}%`}>
             {b.logo_url
               ? <img src={b.logo_url} alt={b.barangay_name} className="w-full h-full object-cover" />
               : <tile.Icon size={26} className={tile.icon} />
