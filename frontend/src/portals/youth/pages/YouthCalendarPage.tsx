@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, MapPin, Users, ExternalLink, ShieldCheck, Lock, UserMinus, Download, Hash, CheckCircle2 } from 'lucide-react'
+import { CalendarDays, MapPin, Users, ExternalLink, ShieldCheck, Lock, UserMinus, Download, Hash, CheckCircle2, ChevronDown } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { formatDateTime, cn, toArray } from '@/utils'
+import { isUpcomingEvent } from '@/utils/events'
 import { ListSkeleton } from '@/components/ui/Skeleton'
 import { QueryError } from '@/components/ui/QueryError'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -73,13 +74,14 @@ export default function YouthCalendarPage() {
   const qc = useQueryClient()
   const [tab, setTab] = useState<'all' | 'upcoming' | 'registered'>('all')
   const [typeFilter, setTypeFilter] = useState<string>('all')
+  const [showPast, setShowPast] = useState(false) // the events that already ended are folded away until asked for
   // /events?event=12 opens the details of that event (the calendars link here)
   const [searchParams] = useSearchParams()
   const [selectedId, setSelectedId] = useState<number | null>(() => { const n = Number(searchParams.get('event')); return Number.isInteger(n) && n > 0 ? n : null })
 
   const { data: events = [], isLoading, isError, refetch } = useQuery<Event[]>({
     queryKey: ['youth-events'],
-    queryFn: () => apiClient.get('/events/').then(r => toArray<Event>(r.data)),
+    queryFn: () => apiClient.get('/events/', { params: { page_size: 200 } }).then(r => toArray<Event>(r.data)),
   })
 
   const { data: verification } = useQuery<{ is_verified: boolean }>({
@@ -132,16 +134,36 @@ export default function YouthCalendarPage() {
   if (isLoading) return <ListSkeleton />
   if (isError) return <QueryError onRetry={() => refetch()} />
 
-  const now = new Date()
   const filteredEvents = events
     .filter(event => {
-      const eventDate = new Date(event.start_datetime)
-      if (tab === 'upcoming' && eventDate < now) return false
+      if (tab === 'upcoming' && !isUpcomingEvent(event)) return false
       if (tab === 'registered' && !event.is_registered) return false
       if (typeFilter !== 'all' && event.event_type !== typeFilter) return false
       return true
     })
     .sort((a, b) => new Date(a.start_datetime).getTime() - new Date(b.start_datetime).getTime())
+
+  // The events that are still to come come first, by month. The ones that ended are folded under "Past events", the newest first.
+  type Item = { kind: 'heading'; label: string } | { kind: 'pastToggle'; count: number; open: boolean } | { kind: 'event'; event: Event }
+  const monthOf = (e: Event) => new Date(e.start_datetime).toLocaleString('en-US', { month: 'long', year: 'numeric' })
+  const upcomingList = filteredEvents.filter(isUpcomingEvent)
+  const pastList = filteredEvents.filter(e => !isUpcomingEvent(e)).reverse()
+  const upcomingCount = events.filter(isUpcomingEvent).length
+  const displayItems: Item[] = []
+  const pushGrouped = (list: Event[]) => {
+    let last = ''
+    for (const e of list) {
+      const m = monthOf(e)
+      if (m !== last) { displayItems.push({ kind: 'heading', label: m }); last = m }
+      displayItems.push({ kind: 'event', event: e })
+    }
+  }
+  pushGrouped(upcomingList)
+  if (tab !== 'upcoming' && pastList.length > 0) {
+    const open = showPast || upcomingList.length === 0
+    displayItems.push({ kind: 'pastToggle', count: pastList.length, open })
+    if (open) pushGrouped(pastList)
+  }
 
   return (
     <div className="space-y-6">
@@ -153,6 +175,10 @@ export default function YouthCalendarPage() {
           <p className="eyebrow-on-dark mb-3">Events</p>
           <h1 className="font-display font-extrabold text-4xl sm:text-5xl tracking-tighter2 leading-[1.05] mb-3">Calendar &amp; Events</h1>
           <p className="text-primary-100 text-lg leading-relaxed">Stay updated on upcoming events and activities across Lucena City.</p>
+          <span className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm">
+            <CalendarDays size={15} className="text-accent-300" />
+            {upcomingCount === 0 ? 'No upcoming events yet' : `${upcomingCount} upcoming event${upcomingCount === 1 ? '' : 's'}`}
+          </span>
         </div>
       </header>
 
@@ -237,8 +263,25 @@ export default function YouthCalendarPage() {
             className="py-12"
           />
         ) : (
-          filteredEvents.map(event => {
-            const isPast = new Date(event.start_datetime) < now
+          displayItems.map(item => {
+            if (item.kind === 'heading') {
+              return (
+                <h2 key={`h-${item.label}-${displayItems.indexOf(item)}`} className="flex items-center gap-2 pt-2 text-sm font-extrabold uppercase tracking-wider text-primary-800">
+                  <span className="h-px flex-1 bg-primary-100" />{item.label}<span className="h-px flex-1 bg-primary-100" />
+                </h2>
+              )
+            }
+            if (item.kind === 'pastToggle') {
+              return (
+                <button key="past-toggle" type="button" onClick={() => setShowPast(v => !v)} aria-expanded={item.open}
+                  className="flex w-full items-center justify-between rounded-2xl border border-dashed border-gray-300 bg-gray-50 px-5 py-3 text-sm font-semibold text-gray-600 transition-colors hover:bg-gray-100">
+                  <span>Past events <span className="font-normal text-gray-400">({item.count})</span></span>
+                  <ChevronDown size={16} className={cn('transition-transform', item.open && 'rotate-180')} />
+                </button>
+              )
+            }
+            const event = item.event
+            const isPast = !isUpcomingEvent(event)
             const isFull = event.capacity != null && event.registration_count >= event.capacity
 
             return (
@@ -250,7 +293,7 @@ export default function YouthCalendarPage() {
                 onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) setSelectedId(event.id) }}
                 className={cn(
                 'cursor-pointer bg-white rounded-2xl border border-l-4 shadow-sm overflow-hidden transition-all duration-200 hover:shadow-lg hover:shadow-primary-600/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400',
-                isPast ? 'border-gray-200 border-l-gray-300' : 'border-primary-100 border-l-primary-500 hover:border-primary-300',
+                isPast ? 'border-gray-200 border-l-gray-300 bg-gray-50/70 opacity-80' : 'border-primary-100 border-l-primary-500 hover:border-primary-300',
                 event.is_registered && 'ring-1 ring-emerald-200',
               )}>
                 {/* Thumbnail */}
@@ -266,13 +309,16 @@ export default function YouthCalendarPage() {
 
                 <div className="p-6">
                   <div className="flex items-start justify-between gap-4">
-                    <CalendarIcon date={new Date(event.start_datetime)} />
+                    <CalendarIcon date={new Date(event.start_datetime)} className={cn('hidden sm:flex', isPast && 'grayscale opacity-60')} />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap mb-2">
                         <h3 className={cn('text-lg font-bold', isPast ? 'text-ink-700' : 'text-primary-900')}>{event.title}</h3>
                         <span className={cn('badge', EVENT_TYPE_COLORS[event.event_type] || 'badge-gray')}>
                           {event.event_type.replace('_', ' ')}
                         </span>
+                        {!isPast && !isFull && !event.is_registered && (
+                          <span className="badge badge-green">Open</span>
+                        )}
                         {event.is_registered && (
                           <span className="badge badge-green flex items-center gap-1">
                             <ShieldCheck size={10} /> Registered
@@ -432,7 +478,7 @@ export default function YouthCalendarPage() {
       {(() => {
         const ev = events.find(e => e.id === selectedId)
         if (!ev) return null
-        const past = new Date(ev.start_datetime) < now
+        const past = !isUpcomingEvent(ev)
         const full = ev.capacity != null && ev.registration_count >= ev.capacity
         const close = () => setSelectedId(null)
         return (

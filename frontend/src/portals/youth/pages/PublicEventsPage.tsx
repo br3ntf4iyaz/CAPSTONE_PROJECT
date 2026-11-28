@@ -37,7 +37,7 @@ export default function PublicEventsPage() {
   const eventsQ = useQuery({
     queryKey: ['public-events-page'],
     queryFn: () =>
-      apiClient.get('/events/?ordering=start_datetime')
+      apiClient.get('/events/?upcoming=1&ordering=start_datetime&page_size=100')
         .then(r => toArray<PublicEvent>(r.data).filter(isUpcomingEvent)),  // past events are not upcoming
   })
 

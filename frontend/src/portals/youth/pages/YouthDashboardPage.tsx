@@ -95,7 +95,7 @@ export default function YouthDashboardPage() {
   const eventsQ = useQuery({
     queryKey: ['dashboard-events'],
     queryFn: () =>
-      apiClient.get('/events/?ordering=start_datetime&page_size=20').then(r => toArray<Event>(r.data)),
+      apiClient.get('/events/?upcoming=1&ordering=start_datetime&page_size=20').then(r => toArray<Event>(r.data)),
   })
 
   const announcementsQ = useQuery({

@@ -137,7 +137,7 @@ interface OrgCalendarWidgetProps {
 export default function OrgCalendarWidget({ title = 'Calendar', className, admin }: OrgCalendarWidgetProps) {
   const { data: events = [], isLoading } = useQuery<Event[]>({
     queryKey: ['org-calendar-events'],
-    queryFn: () => apiClient.get('/events/?ordering=start_datetime&page_size=50').then(r => {
+    queryFn: () => apiClient.get('/events/?ordering=start_datetime&page_size=200').then(r => {
       const raw = r.data
       return Array.isArray(raw) ? raw : (raw.results ?? [])
     }),

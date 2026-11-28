@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import viewsets, status, filters
 from rest_framework.decorators import action
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
@@ -44,6 +45,13 @@ from .serializers import (
 # EventViewSet
 # ---------------------------------------------------------------------------
 
+class EventPagination(PageNumberPagination):
+    """20 events a page, but a page can ask for more (page_size=200), so the old events never hide the new ones."""
+    page_size = 20
+    page_size_query_param = 'page_size'
+    max_page_size = 200
+
+
 class EventViewSet(viewsets.ModelViewSet):
     """
     list/retrieve: authenticated users see published+active events.
@@ -52,6 +60,7 @@ class EventViewSet(viewsets.ModelViewSet):
     attendance: admin only.
     """
 
+    pagination_class = EventPagination
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['title', 'description', 'location']
     ordering_fields = ['start_datetime', 'created_at', 'title']
@@ -65,6 +74,9 @@ class EventViewSet(viewsets.ModelViewSet):
         is_featured = self.request.query_params.get('is_featured')
         if is_featured in ('true', '1'):
             qs = qs.filter(is_featured=True)
+        # ?upcoming=1: only the events that have not ended yet (an ongoing event is still upcoming)
+        if self.request.query_params.get('upcoming') in ('true', '1'):
+            qs = qs.filter(end_datetime__gte=timezone.now())
         return qs
 
     def get_serializer_class(self):

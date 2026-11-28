@@ -46,7 +46,7 @@ export default function YouthHomePage() {
   const publicEventsQ = useQuery({
     queryKey: ['public-events-home'],
     queryFn: () =>
-      apiClient.get('/events/?ordering=start_datetime')
+      apiClient.get('/events/?upcoming=1&ordering=start_datetime&page_size=4')
         .then(r => toArray<PublicEvent>(r.data).filter(isUpcomingEvent).slice(0, 4))
         .catch(() => []),
   })
