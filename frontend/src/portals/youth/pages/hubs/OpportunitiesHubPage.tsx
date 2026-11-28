@@ -207,6 +207,7 @@ export default function OpportunitiesHubPage() {
             image="/images/icons/jobs.png"
             to="/jobs"
             accent="primary"
+            tone="blue"
             badge={openJobs.length > 0 ? `${openJobs.length} open` : undefined}
             samples={['Full-time & part-time roles', 'Internships & OJT', 'Government & private sector']}
           />
@@ -216,6 +217,7 @@ export default function OpportunitiesHubPage() {
             icon={Award}
             to="/scholarships"
             accent="accent"
+            tone="gold"
             badge={openScholarships.length > 0 ? `${openScholarships.length} available` : undefined}
             samples={['CHED UniFAST · DOST-SEI', 'Lucena City scholarships', 'Private & NGO grants']}
           />
@@ -226,6 +228,7 @@ export default function OpportunitiesHubPage() {
             image="/images/icons/school-finder.png"
             to="/schools"
             accent="neutral"
+            tone="teal"
             badge={schools.length > 0 ? `${schools.length} schools` : undefined}
             samples={['College & university programs', 'TESDA tech-voc courses', 'Admission requirements']}
           />
@@ -317,8 +320,15 @@ export default function OpportunitiesHubPage() {
 
 // ── Sub-components ─────────────────────────────────────────────────────────────
 
+// each category has its own color, in the same family as the rest of the site (full class names so Tailwind keeps them)
+const HUB_TONES = {
+  blue: { bg: 'from-blue-600 via-blue-700 to-indigo-900', shadow: 'shadow-blue-900/25 hover:shadow-blue-900/35', dot: 'bg-sky-300', open: 'text-sky-200 group-hover:text-white', glow: 'bg-sky-300/25' },
+  gold: { bg: 'from-amber-600 via-orange-600 to-orange-800', shadow: 'shadow-orange-900/25 hover:shadow-orange-900/35', dot: 'bg-white', open: 'text-amber-100 group-hover:text-white', glow: 'bg-yellow-200/30' },
+  teal: { bg: 'from-teal-600 via-emerald-700 to-emerald-900', shadow: 'shadow-emerald-900/25 hover:shadow-emerald-900/35', dot: 'bg-teal-200', open: 'text-teal-100 group-hover:text-white', glow: 'bg-teal-200/25' },
+}
+
 function HubCard({
-  title, description, icon: Icon, image, to, accent = 'primary', badge, samples,
+  title, description, icon: Icon, image, to, accent = 'primary', badge, samples, tone = 'blue',
 }: {
   title: string
   description: string
@@ -328,7 +338,9 @@ function HubCard({
   accent?: 'primary' | 'accent' | 'neutral'
   badge?: string
   samples?: string[]
+  tone?: keyof typeof HUB_TONES
 }) {
+  const hub = HUB_TONES[tone]
   const iconCls = {
     primary: 'bg-white text-primary-700 group-hover:bg-primary-50',
     accent:  'bg-accent-400 text-primary-900 group-hover:bg-accent-300',
@@ -338,10 +350,10 @@ function HubCard({
   return (
     <Link
       to={to}
-      className="group relative overflow-hidden bg-gradient-to-br from-primary-700 to-primary-900 text-white rounded-3xl shadow-lg shadow-primary-900/20 hover:shadow-xl hover:shadow-primary-900/30 hover:-translate-y-0.5 p-6 flex flex-col transition-all cursor-pointer"
+      className={cn('group relative overflow-hidden bg-gradient-to-br text-white rounded-3xl shadow-lg hover:shadow-xl hover:-translate-y-0.5 p-6 flex flex-col transition-all cursor-pointer', hub.bg, hub.shadow)}
     >
       <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '24px 24px' }} />
-      <div aria-hidden className="pointer-events-none absolute -bottom-16 -right-12 h-44 w-44 rounded-full bg-accent-400/20 blur-2xl" />
+      <div aria-hidden className={cn('pointer-events-none absolute -bottom-16 -right-12 h-44 w-44 rounded-full blur-2xl', hub.glow)} />
       <div className="relative flex items-start justify-between mb-5">
         {image ? (
           <span className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-white shadow-md p-1.5">
@@ -364,13 +376,13 @@ function HubCard({
         <ul className="relative mt-3 space-y-1.5">
           {samples.map(s => (
             <li key={s} className="flex items-start gap-2 text-xs text-primary-100">
-              <span className="mt-1 w-1.5 h-1.5 rounded-full bg-accent-400 flex-shrink-0" />
+              <span className={cn('mt-1 w-1.5 h-1.5 rounded-full flex-shrink-0', hub.dot)} />
               {s}
             </li>
           ))}
         </ul>
       )}
-      <div className="relative mt-5 inline-flex items-center gap-1 text-sm font-bold text-accent-300 group-hover:text-accent-200 group-hover:gap-2 transition-all">
+      <div className={cn('relative mt-5 inline-flex items-center gap-1 text-sm font-bold group-hover:gap-2 transition-all', hub.open)}>
         Open <ArrowRight size={14} />
       </div>
     </Link>
