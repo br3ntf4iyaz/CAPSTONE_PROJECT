@@ -377,11 +377,11 @@ export default function YouthRegisterPage() {
                   />
                   <span className="text-sm text-ink-700 leading-relaxed">
                     I have read and agree to the{' '}
-                    <Link to="/terms" target="_blank" className="rounded bg-primary-50 px-1 font-semibold text-primary-700 hover:bg-primary-100">Terms of Use</Link>{' '}
+                    <Link to="/terms" target="_blank" className="font-semibold text-primary-700 hover:text-primary-900">Terms of Use</Link>{' '}
                     and the{' '}
-                    <Link to="/privacy" target="_blank" className="rounded bg-primary-50 px-1 font-semibold text-primary-700 hover:bg-primary-100">Privacy Policy</Link>.
+                    <Link to="/privacy" target="_blank" className="font-semibold text-primary-700 hover:text-primary-900">Privacy Policy</Link>.
                     {' '}See also the{' '}
-                    <Link to="/cookies" target="_blank" className="rounded bg-primary-50 px-1 font-semibold text-primary-700 hover:bg-primary-100">Cookie Policy</Link>.
+                    <Link to="/cookies" target="_blank" className="font-semibold text-primary-700 hover:text-primary-900">Cookie Policy</Link>.
                   </span>
                 </label>
                 {errors.terms && <p className="error-msg">{errors.terms.message}</p>}
