@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Users, Search, CheckCircle2, Circle, ChevronDown, ChevronUp, X, Mail, Phone, MapPin, Award, Camera, Star, MessageSquare, ImagePlus, User as UserIcon, ArrowLeft, ZoomIn, Trash2, Facebook, Crown, Pencil, ExternalLink, Trophy } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -818,6 +818,7 @@ function BarangayCard({
   canEditLogo,
   isOwn,
   onSendFeedback,
+  onExpandedChange,
 }: {
   b: SKBarangay
   rank?: number
@@ -825,8 +826,13 @@ function BarangayCard({
   canEditLogo: boolean
   isOwn: boolean
   onSendFeedback?: () => void
+  /** tells the list when this card is open, so an open card can take the whole width */
+  onExpandedChange?: (open: boolean) => void
 }) {
   const [expanded, setExpanded] = useState(false)
+  useEffect(() => { onExpandedChange?.(expanded) }, [expanded]) // eslint-disable-line react-hooks/exhaustive-deps
+  // in two columns a card is compact (the compliance under the name); YOUR card and an open card are wide
+  const compact = !isOwn && !expanded
   const [groupZoom, setGroupZoom] = useState(false)
   const [submitting, setSubmitting] = useState<MyRequirement | null>(null)
   const authUser = useAuthStore().user
@@ -869,13 +875,13 @@ function BarangayCard({
       isOwn ? 'border-accent-400 ring-4 ring-accent-400/25' : 'border-transparent',
     )}>
       <div role="button" tabIndex={0}
-        className={'group/row relative w-full cursor-pointer flex items-stretch text-left text-white bg-gradient-to-br from-primary-600 via-primary-700 to-primary-900 hover:brightness-110 transition-[filter]'}
+        className={cn('group/row relative w-full cursor-pointer flex items-stretch text-left text-white bg-gradient-to-br from-primary-600 via-primary-700 to-primary-900 hover:brightness-110 transition-[filter]', compact && 'xl:flex-col')}
         onClick={() => setExpanded(e => !e)}
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(x => !x) } }}
       >
         <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
         <div aria-hidden className="pointer-events-none absolute -bottom-12 -left-10 h-36 w-36 rounded-full bg-accent-400/20 blur-2xl" />
-        <div className="relative flex items-center gap-4 min-w-0 flex-1 p-4 sm:p-5">
+        <div className={cn('relative flex items-center gap-4 min-w-0 flex-1 p-4 sm:p-5', compact && 'xl:flex-none xl:pb-3')}>
           {/* Logo / icon — bigger so uploaded logos are visible */}
           {b.group_photo_url ? (
             <button
@@ -965,11 +971,11 @@ function BarangayCard({
           </div>
         </div>
 
-        <div className="relative flex items-center justify-end gap-3 sm:flex-1 min-w-0 px-3 sm:px-5">
+        <div className={cn('relative flex items-center justify-end gap-3 sm:flex-1 min-w-0 px-3 sm:px-5', compact && 'xl:flex-none xl:justify-between xl:px-4 xl:pb-4')}>
           {/* The compliance, in a white pill so it reads on any color */}
-          <div className="hidden sm:flex items-center gap-3 rounded-2xl bg-white/95 px-3.5 py-2 shadow-md text-ink-900">
-            <div className="flex items-center gap-2">
-              <div className="w-24 h-2.5 bg-ink-200 rounded-full overflow-hidden">
+          <div className={cn('hidden sm:flex items-center gap-3 rounded-2xl bg-white/95 px-3.5 py-2 shadow-md text-ink-900', compact && 'xl:flex-1')}>
+            <div className={cn('flex items-center gap-2', compact && 'xl:flex-1')}>
+              <div className={cn('w-24 h-2.5 bg-ink-200 rounded-full overflow-hidden', compact && 'xl:w-auto xl:flex-1')}>
                 <div className={cn('h-full rounded-full transition-all', tile.bar)} style={{ width: `${pct}%` }} />
               </div>
               <span className={cn('text-sm font-extrabold min-w-[2.75rem] whitespace-nowrap', tile.text)}>{pct}%</span>
@@ -1048,6 +1054,7 @@ const TOP_N = 10
 export default function SKDirectoryPage() {
   const [search, setSearch] = useState('')
   const [showAll, setShowAll] = useState(false)
+  const [openCards, setOpenCards] = useState<Set<number>>(new Set()) // the cards that are open take the whole width
   const [profileBarangay, setProfileBarangay] = useState<SKBarangay | null>(null)
   const [feedbackBarangay, setFeedbackBarangay] = useState<SKBarangay | null>(null)
 
@@ -1157,19 +1164,21 @@ const isSearching = search.trim().length > 0
             </div>
           ) : (
             <>
-              <div className="space-y-2">
+              <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
                 {filtered.map(b => {
                   const isOwnCard = !!userBarangay && b.barangay_name.trim().toLowerCase() === userBarangay
                   return (
+                    <div key={b.id} className={cn('min-w-0', (isOwnCard || openCards.has(b.id)) && 'xl:col-span-2')}>
                     <BarangayCard
-                      key={b.id}
                       b={b}
+                      onExpandedChange={open => setOpenCards(prev => { const next = new Set(prev); if (open) next.add(b.id); else next.delete(b.id); return next })}
                       rank={rankOf.get(b.id)}
                       onViewProfile={setProfileBarangay}
                       canEditLogo={isAdmin || (isSKUser && isOwnCard)}
                       isOwn={isOwnCard}
                       onSendFeedback={canSendFeedback && isOwnCard ? () => setFeedbackBarangay(b) : undefined}
                     />
+                    </div>
                   )
                 })}
               </div>
