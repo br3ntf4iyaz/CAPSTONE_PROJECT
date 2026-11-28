@@ -210,6 +210,13 @@ export default function YouthDashboardPage() {
       ? { kind: 'event' as const, event: allEvents[0] }
       : { kind: 'default' as const }
 
+  // the numbers shown in the greeting
+  const heroStats = [
+    enrollmentsQ.isSuccess ? { label: 'Courses', value: String((enrollmentsQ.data ?? []).length) } : null,
+    eventsQ.isSuccess ? { label: 'Events joined', value: String(myEvents.length) } : null,
+    completeness !== null ? { label: 'Profile', value: `${completeness}%` } : null,
+  ].filter(Boolean) as { label: string; value: string }[]
+
   const activeSubmissions = submissions.filter(s =>
     ['in_progress', 'pending', 'revision_requested', 'approved', 'completion_submitted'].includes(s.status)
   )
@@ -248,7 +255,18 @@ export default function YouthDashboardPage() {
             </p>
           </div>
 
-          {/* Notification badge */}
+          {/* The numbers of this person (all real) and the unread notifications */}
+          <div className="flex flex-col gap-3 lg:items-end">
+            {heroStats.length > 0 && (
+              <div className="flex flex-wrap gap-3">
+                {heroStats.map(st => (
+                  <div key={st.label} className="min-w-[6.5rem] rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur-sm">
+                    <p className="font-display text-2xl font-extrabold leading-none">{st.value}</p>
+                    <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-wider text-primary-100">{st.label}</p>
+                  </div>
+                ))}
+              </div>
+            )}
           {unreadCount > 0 && (
             <Link
               to="/notifications"
@@ -263,6 +281,7 @@ export default function YouthDashboardPage() {
               <span className="text-sm font-semibold text-white">{unreadCount} unread</span>
             </Link>
           )}
+          </div>
         </div>
       </header>
 
@@ -351,59 +370,64 @@ export default function YouthDashboardPage() {
         <Spotlight prompt={spotlight} />
       </section>
 
-      {/* ── Continue Learning ────────────────────────────────────────────── */}
-      {inProgressCourses.length > 0 && (
-        <section className="card p-6">
-          <header className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-teal-50 text-teal-700">
-                <BookOpen size={18} />
-              </span>
-              <h2 className="section-title !mb-0">Continue Learning</h2>
-            </div>
-            <Link to="/lms" className="text-xs font-semibold text-primary-700 hover:text-primary-800 flex items-center gap-1">
-              All courses <ArrowRight size={12} />
-            </Link>
-          </header>
-          <div className="space-y-3">
-            {inProgressCourses.map(enr => (
-              <Link
-                key={enr.id}
-                to={`/lms/${enr.course.id}`}
-                className="group flex items-center gap-4 p-3 -mx-3 rounded-xl hover:bg-teal-50/60 transition-colors"
-              >
-                <div className="flex-shrink-0 w-12 h-12 rounded-xl bg-teal-100 flex items-center justify-center text-teal-700 overflow-hidden">
-                  {enr.course.thumbnail_url
-                    ? <img src={enr.course.thumbnail_url} alt="" className="w-full h-full object-cover" />
-                    : <BookOpen size={20} />
-                  }
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-ink-900 truncate">{enr.course.title}</p>
-                  <div className="flex items-center gap-2 mt-1.5">
-                    <div className="flex-1 h-1.5 bg-teal-100 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-teal-500 rounded-full transition-all"
-                        style={{ width: `${enr.progress_percent}%` }}
-                      />
-                    </div>
-                    <span className="text-xs font-semibold text-teal-700 flex-shrink-0">{enr.progress_percent}%</span>
-                  </div>
-                </div>
-                <span className="flex-shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-teal-700 bg-teal-100 px-2.5 py-1 rounded-lg group-hover:bg-teal-600 group-hover:text-white transition-colors">
-                  <PlayCircle size={12} /> Resume
+      {/* ── Two columns on wide screens: what to do on the left, news and activity on the right ── */}
+      <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="min-w-0 space-y-8">
+        {/* ── Continue Learning ────────────────────────────────────────────── */}
+        {inProgressCourses.length > 0 && (
+          <section className="card p-6 border-t-4 border-t-teal-400">
+            <header className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-teal-50 text-teal-700">
+                  <BookOpen size={18} />
                 </span>
+                <h2 className="section-title !mb-0">Continue Learning</h2>
+              </div>
+              <Link to="/lms" className="text-xs font-semibold text-primary-700 hover:text-primary-800 flex items-center gap-1">
+                All courses <ArrowRight size={12} />
               </Link>
-            ))}
-          </div>
-        </section>
-      )}
+            </header>
+            <div className="space-y-3">
+              {inProgressCourses.map(enr => (
+                <Link
+                  key={enr.id}
+                  to={`/lms/${enr.course.id}`}
+                  className="group flex items-center gap-4 p-3 -mx-3 rounded-xl hover:bg-teal-50/60 transition-colors"
+                >
+                  <div className="flex-shrink-0 w-12 h-12 rounded-xl bg-teal-100 flex items-center justify-center text-teal-700 overflow-hidden">
+                    {enr.course.thumbnail_url
+                      ? <img src={enr.course.thumbnail_url} alt="" className="w-full h-full object-cover" />
+                      : <BookOpen size={20} />
+                    }
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-ink-900 truncate">{enr.course.title}</p>
+                    <div className="flex items-center gap-2 mt-1.5">
+                      <div className="flex-1 h-1.5 bg-teal-100 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-teal-500 rounded-full transition-all"
+                          style={{ width: `${enr.progress_percent}%` }}
+                        />
+                      </div>
+                      <span className="text-xs font-semibold text-teal-700 flex-shrink-0">{enr.progress_percent}%</span>
+                    </div>
+                  </div>
+                  <span className="flex-shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-teal-700 bg-teal-100 px-2.5 py-1 rounded-lg group-hover:bg-teal-600 group-hover:text-white transition-colors">
+                    <PlayCircle size={12} /> Resume
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
 
-      <OpportunitiesTracker />
+
+        <OpportunitiesTracker />
+
 
       {/* ── Submissions (SK/org leaders) OR Programs browse (everyone else) ─ */}
       {canSubmit ? (
-        <section className="card p-6">
+        <section className="card p-6 border-t-4 border-t-purple-400">
           <header className="flex items-center justify-between mb-5">
             <div className="flex items-center gap-2.5">
               <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-purple-50 text-purple-700">
@@ -473,7 +497,7 @@ export default function YouthDashboardPage() {
         </section>
       ) : (
         browsePgms.length > 0 && (
-          <section className="card p-6">
+          <section className="card p-6 border-t-4 border-t-emerald-400">
             <header className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-2.5">
                 <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-green-50 text-green-700">
@@ -513,10 +537,9 @@ export default function YouthDashboardPage() {
         )
       )}
 
-      {/* ── Two columns: Events · Announcements ───────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
         {/* Events with All / Registered tabs */}
-        <section className="card p-6">
+        <section className="card p-6 border-t-4 border-t-sky-400">
           <header className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2.5">
               <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-primary-50 text-primary-700">
@@ -584,8 +607,11 @@ export default function YouthDashboardPage() {
           </FeedState>
         </section>
 
+
+        </div>
+        <aside className="min-w-0 space-y-8">
         {/* Announcements */}
-        <section className="card p-6">
+        <section className="card p-6 border-t-4 border-t-amber-400">
           <header className="flex items-center justify-between mb-5">
             <div className="flex items-center gap-2.5">
               <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-accent-100">
@@ -624,11 +650,10 @@ export default function YouthDashboardPage() {
             </ul>
           </FeedState>
         </section>
-      </div>
 
       {/* ── Activity / Notification feed ─────────────────────────────────── */}
       {activityItems.length > 0 && (
-        <section className="card p-6">
+        <section className="card p-6 border-t-4 border-t-violet-400">
           <header className="flex items-center justify-between mb-5">
             <div className="flex items-center gap-2.5">
               <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-violet-50 text-violet-700">
@@ -683,9 +708,10 @@ export default function YouthDashboardPage() {
         </section>
       )}
 
+
       {/* ── My Posts ─────────────────────────────────────────────────────── */}
       {(myPostsQ.data?.length ?? 0) > 0 && (
-        <section className="card p-6">
+        <section className="card p-6 border-t-4 border-t-rose-400">
           <header className="flex items-center justify-between mb-5">
             <div className="flex items-center gap-2.5">
               <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700">
@@ -735,6 +761,10 @@ export default function YouthDashboardPage() {
         </section>
       )}
 
+
+        </aside>
+      </div>
+
       {/* ── Quick links — 6 hubs ─────────────────────────────────────────── */}
       <section>
         <h2 className="section-title mb-4">Explore</h2>
@@ -768,12 +798,12 @@ function QuickLink({ to, icon: Icon, label, tone }: { to: string; icon: any; lab
   return (
     <Link
       to={to}
-      className={cn('group border rounded-2xl p-4 flex flex-col items-center gap-2.5 text-center transition-all hover:-translate-y-0.5 hover:shadow-md', t.box)}
+      className={cn('group border rounded-2xl p-5 flex flex-col items-center gap-3 text-center transition-all hover:-translate-y-1 hover:shadow-lg', t.box)}
     >
-      <span className={cn('inline-flex items-center justify-center w-10 h-10 rounded-xl shadow-sm', t.icon)}>
-        <Icon size={18} />
+      <span className={cn('inline-flex items-center justify-center w-12 h-12 rounded-2xl shadow-sm transition-transform group-hover:scale-110', t.icon)}>
+        <Icon size={22} />
       </span>
-      <span className={cn('font-semibold text-xs leading-tight', t.label)}>{label}</span>
+      <span className={cn('font-bold text-sm leading-tight', t.label)}>{label}</span>
     </Link>
   )
 }
