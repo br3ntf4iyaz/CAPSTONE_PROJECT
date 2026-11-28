@@ -811,6 +811,15 @@ function SKProfileModal({ barangay, onClose }: { barangay: SKBarangay; onClose: 
   )
 }
 
+/** The colour of the left edge of a barangay card is its compliance level (the whole class names are written out so Tailwind keeps them). */
+const ACCENT_EDGE: Record<string, string> = {
+  full: 'border-l-emerald-500',
+  high: 'border-l-emerald-500',
+  moderate: 'border-l-amber-400',
+  low: 'border-l-orange-500',
+  none: 'border-l-slate-300',
+}
+
 function BarangayCard({
   b,
   onViewProfile,
@@ -862,18 +871,16 @@ function BarangayCard({
 
   return (
     <div className={cn(
-      'bg-white rounded-2xl border-2 shadow-lg shadow-primary-900/15 overflow-hidden hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary-900/25 transition-all',
-      // the card of YOUR barangay is framed in yellow
-      isOwn ? 'border-accent-400 ring-4 ring-accent-400/25' : 'border-primary-700',
+      'bg-white rounded-2xl border border-l-[6px] shadow-sm overflow-hidden hover:-translate-y-0.5 hover:shadow-md transition-all',
+      // the card of YOUR barangay is framed in yellow; the others carry the colour of their compliance on the left edge
+      isOwn ? 'border-accent-400 ring-4 ring-accent-400/25' : cn('border-ink-200', ACCENT_EDGE[tile.level]),
     )}>
       <div role="button" tabIndex={0}
-        className="group/row relative w-full cursor-pointer flex items-stretch text-left"
+        className="group/row relative w-full cursor-pointer flex items-stretch text-left hover:bg-primary-50/50 transition-colors"
         onClick={() => setExpanded(e => !e)}
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(x => !x) } }}
       >
-        <div className="relative overflow-hidden flex items-center gap-4 min-w-0 flex-1 sm:flex-none sm:basis-[56%] p-4 sm:p-5 bg-gradient-to-br from-primary-600 to-primary-800 text-white group-hover/row:from-primary-500 group-hover/row:to-primary-700 transition-colors">
-        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '24px 24px' }} />
-        <div aria-hidden className="pointer-events-none absolute -bottom-12 -left-10 h-36 w-36 rounded-full bg-accent-400/20 blur-2xl" />
+        <div className="relative flex items-center gap-4 min-w-0 flex-1 sm:flex-none sm:basis-[56%] p-4 sm:p-5">
           {/* Logo / icon — bigger so uploaded logos are visible */}
           {b.group_photo_url ? (
             <button
@@ -925,7 +932,7 @@ function BarangayCard({
 
           <div className="relative min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <p className="font-extrabold text-base text-white">{b.barangay_name}</p>
+              <p className="font-extrabold text-base text-primary-900">{b.barangay_name}</p>
               {isOwn && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-accent-400 text-primary-900 text-xs font-bold leading-none flex-shrink-0 shadow-sm">
                   <Star size={10} className="fill-current" /> Yours
@@ -936,7 +943,7 @@ function BarangayCard({
               <button
                 type="button"
                 onClick={e => { e.stopPropagation(); onViewProfile(b) }}
-                className="block text-sm text-accent-300 hover:text-accent-200 hover:underline font-semibold transition-colors mt-0.5 text-left"
+                className="block text-sm text-primary-700 hover:text-primary-900 hover:underline font-semibold transition-colors mt-0.5 text-left"
               >
                 {b.sk_chairperson}
               </button>
@@ -944,21 +951,21 @@ function BarangayCard({
             <button
               type="button"
               onClick={e => { e.stopPropagation(); onViewProfile(b) }}
-              className="mt-1.5 ml-0 inline-flex items-center gap-1 text-xs font-semibold text-white bg-white/15 hover:bg-white/25 border border-white/25 rounded-full px-2.5 py-1 transition-colors"
+              className="mt-1.5 ml-0 inline-flex items-center gap-1 text-xs font-semibold text-primary-700 bg-primary-50 hover:bg-primary-100 border border-primary-200 rounded-full px-2.5 py-1 transition-colors"
             >
               <Users size={12} /> View SK officials
             </button>
             {/* Mobile compliance summary */}
             <div className="flex items-center gap-2 mt-1 sm:hidden">
-              <div className="flex-1 h-1.5 bg-white/25 rounded-full overflow-hidden max-w-[80px]">
+              <div className="flex-1 h-1.5 bg-ink-200 rounded-full overflow-hidden max-w-[80px]">
                 <div className={cn('h-full rounded-full', tile.bar)} style={{ width: `${pct}%` }} />
               </div>
-              <span className="text-xs font-bold whitespace-nowrap text-white">{pct}%</span>
+              <span className={cn('text-xs font-bold whitespace-nowrap', tile.text)}>{pct}%</span>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-3 sm:flex-1 min-w-0 px-3 sm:px-5 bg-white group-hover/row:bg-primary-50 transition-colors">
+        <div className="flex items-center justify-end gap-3 sm:flex-1 min-w-0 px-3 sm:px-5">
           {/* Progress bar — desktop */}
           <div className="hidden sm:flex items-center gap-2">
             <div className="w-28 h-2.5 bg-ink-200 rounded-full overflow-hidden">
