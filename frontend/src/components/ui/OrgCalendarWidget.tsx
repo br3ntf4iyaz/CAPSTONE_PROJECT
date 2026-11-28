@@ -2,6 +2,7 @@
 import { CalendarDays, MapPin, Clock, ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import CalendarIcon from '@/components/ui/CalendarIcon'
 import apiClient from '@/api/client'
 import { cn } from '@/utils'
 import { holidayOn, HOLIDAY_KIND_LABEL } from '@/utils/phHolidays'
@@ -217,13 +218,8 @@ export default function OrgCalendarWidget({ title = 'Calendar', className, admin
                   title={`Open ${event.title}`}
                   className="group flex items-start gap-3 rounded-xl p-2 transition-colors hover:bg-primary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:hover:bg-gray-800"
                 >
-                  {/* Date block: small and square, it no longer stretches with the text */}
-                  <div className="flex h-12 w-12 flex-shrink-0 flex-col items-center justify-center rounded-xl bg-gradient-to-b from-primary-600 to-primary-800 text-white shadow-sm">
-                    <p className="text-[9px] font-bold uppercase leading-none tracking-wider text-primary-100">
-                      {MONTH_NAMES[d.getMonth()].slice(0,3)}
-                    </p>
-                    <p className="mt-0.5 text-lg font-extrabold leading-none">{d.getDate()}</p>
-                  </div>
+                  {/* The same turquoise calendar tile as the Events page, a little smaller */}
+                  <CalendarIcon date={d} className="flex" sizeClass="w-11 h-11 rounded-xl" />
                   {/* Info */}
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-semibold leading-snug text-gray-800 group-hover:text-primary-800 dark:text-gray-200 line-clamp-2">{event.title}</p>

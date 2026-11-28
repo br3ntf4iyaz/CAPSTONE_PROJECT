@@ -1,9 +1,9 @@
 /** A flat tear-off calendar (red header with the month, big day on white) for the given date, on a turquoise tile the same size as the hub icon tiles. */
-export default function CalendarIcon({ date, className = 'hidden sm:flex' }: { date: Date; className?: string }) {
+export default function CalendarIcon({ date, className = 'hidden sm:flex', sizeClass = 'w-14 h-14 rounded-2xl' }: { date: Date; className?: string; sizeClass?: string }) {
   const month = date.toLocaleString('en-US', { month: 'long' }).toUpperCase()
   const day = date.getDate()
   return (
-    <span className={`${className} shrink-0 items-center justify-center w-14 h-14 rounded-2xl bg-[#4dd0d4] shadow-md shadow-[#1d8f93]/30`}>
+    <span className={`${className} shrink-0 items-center justify-center ${sizeClass} bg-[#4dd0d4] shadow-md shadow-[#1d8f93]/30`}>
       <svg viewBox="0 0 100 100" className="w-full h-full" role="img" aria-label={`${month} ${day}`} xmlns="http://www.w3.org/2000/svg">
         {/* soft shadow of the page on the tile */}
         <rect x="21" y="27" width="64" height="62" rx="5" fill="#0b6f73" opacity="0.35" />
