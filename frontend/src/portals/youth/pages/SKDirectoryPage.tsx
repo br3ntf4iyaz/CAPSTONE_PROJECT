@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Users, Search, CheckCircle2, Circle, ChevronDown, ChevronUp, X, Mail, Phone, MapPin, Award, Camera, Star, MessageSquare, ImagePlus, User as UserIcon, ArrowLeft, ZoomIn, Trash2, Facebook, Crown, Pencil, ExternalLink, Trophy } from 'lucide-react'
+import { Users, Search, CheckCircle2, Circle, ChevronDown, ChevronUp, X, Mail, Phone, MapPin, Award, Camera, Star, MessageSquare, ImagePlus, User as UserIcon, ArrowLeft, ZoomIn, Trash2, Facebook, Crown, Pencil, ExternalLink, Trophy, Info } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { skFeedbackApi } from '@/api/skFeedback'
@@ -1119,14 +1119,9 @@ const isSearching = search.trim().length > 0
       <div>
         <h1 className="page-title">SK Barangay Directory</h1>
         <p className="page-subtitle">Sangguniang Kabataan councils and their compliance status</p>
-      </div>
-
-<div className="bg-blue-50 border border-blue-200 rounded-lg p-4 flex gap-3 items-start">
-        <svg className="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
-          <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
-        </svg>
-        <p className="text-sm text-blue-700">
-          If you are interested in being listed in the SK Directory, please coordinate with <strong>LYDO</strong> for verification and registration.
+        <p className="mt-1.5 flex items-start gap-1.5 text-xs text-blue-700 sm:text-sm">
+          <Info size={15} className="mt-0.5 flex-shrink-0 text-blue-500" aria-hidden />
+          <span><strong>Not listed yet?</strong> Coordinate with LYDO for SK verification and registration.</span>
         </p>
       </div>
 
