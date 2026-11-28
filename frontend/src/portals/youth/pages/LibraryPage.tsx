@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   BookOpen, Search, ExternalLink, Download, Star, Scale,
   GraduationCap, HeartPulse, ShieldCheck, Landmark, Users,
-  ScrollText, FileText, X, Gavel,
+  ScrollText, FileText, X, Gavel, Building2, ChevronRight,
 } from 'lucide-react'
 import apiClient from '@/api/client'
 import { cn, formatDate } from '@/utils'
@@ -111,7 +111,7 @@ function ResourceCard({ resource, featured = false }: { resource: Resource; feat
   return (
     <div
       className={cn(
-        'flex h-full flex-col gap-3 p-5 bg-white rounded-2xl border border-l-4 border-primary-100 border-l-primary-500 shadow-sm hover:shadow-lg hover:shadow-primary-600/10 hover:border-primary-300 hover:-translate-y-0.5 transition-all duration-200',
+        'group/card flex h-full flex-col gap-3 p-5 bg-white rounded-2xl border border-l-4 border-primary-100 border-l-primary-500 shadow-sm hover:shadow-lg hover:shadow-primary-600/10 hover:border-primary-300 hover:-translate-y-0.5 transition-all duration-200',
         featured && 'border-l-accent-400 bg-gradient-to-br from-accent-50/60 to-white',
       )}
     >
@@ -119,13 +119,13 @@ function ResourceCard({ resource, featured = false }: { resource: Resource; feat
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2 flex-wrap">
           {resource.law_number && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary-100 text-primary-800 text-[10px] font-bold tracking-wide">
-              <Gavel size={9} />
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary-800 text-white text-[10px] font-bold tracking-wide shadow-sm">
+              <Gavel size={9} className="text-accent-300" />
               {resource.law_number}
             </span>
           )}
           {resource.year_enacted && (
-            <span className="text-[10px] text-ink-400 font-medium">{resource.year_enacted}</span>
+            <span className="text-[11px] text-ink-600 font-semibold">{resource.year_enacted}</span>
           )}
         </div>
         <span className={cn('flex-shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full', TYPE_COLORS[resource.resource_type] ?? TYPE_COLORS.link)}>
@@ -147,12 +147,15 @@ function ResourceCard({ resource, featured = false }: { resource: Resource; feat
       </h3>
 
       {resource.author && (
-        <p className="text-[11px] font-medium text-ink-600 -mt-1.5">{resource.author}</p>
+        <p className="-mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-primary-700">
+          <Building2 size={12} className="flex-shrink-0 text-primary-400" />
+          <span className="line-clamp-1">{resource.author}</span>
+        </p>
       )}
 
       {/* Description */}
       {resource.description && (
-        <p className="text-xs text-ink-500 leading-relaxed line-clamp-3 flex-1">
+        <p className="text-xs text-ink-700 leading-relaxed line-clamp-3 flex-1">
           {resource.description}
         </p>
       )}
@@ -161,7 +164,7 @@ function ResourceCard({ resource, featured = false }: { resource: Resource; feat
       {tags.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {tags.slice(0, 4).map(tag => (
-            <span key={tag} className="text-[9px] px-1.5 py-0.5 bg-paper-100 text-ink-500 rounded">
+            <span key={tag} className="text-[10px] font-medium px-2 py-0.5 bg-primary-50 text-primary-700 border border-primary-100 rounded-full">
               {tag}
             </span>
           ))}
@@ -170,7 +173,7 @@ function ResourceCard({ resource, featured = false }: { resource: Resource; feat
 
       {/* Footer: one main button, the download as a small icon, the details by clicking the card */}
       <div className="flex items-center justify-between gap-2 mt-auto pt-3 border-t border-ink-50" onClick={e => e.stopPropagation()}>
-        <span className="text-[11px] font-semibold text-ink-400">Details</span>
+        <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-primary-700 group-hover/card:gap-1.5 transition-all">Details <ChevronRight size={13} /></span>
         <div className="flex items-center gap-2">
           {readUrl(resource) && downloadUrl(resource) && (
             <a
