@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, MapPin, Users, ExternalLink, ShieldCheck, Lock, UserMinus, Download, Hash, CheckCircle2 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { formatDateTime, cn, toArray } from '@/utils'
@@ -73,7 +73,9 @@ export default function YouthCalendarPage() {
   const qc = useQueryClient()
   const [tab, setTab] = useState<'all' | 'upcoming' | 'registered'>('all')
   const [typeFilter, setTypeFilter] = useState<string>('all')
-  const [selectedId, setSelectedId] = useState<number | null>(null)
+  // /events?event=12 opens the details of that event (the calendars link here)
+  const [searchParams] = useSearchParams()
+  const [selectedId, setSelectedId] = useState<number | null>(() => { const n = Number(searchParams.get('event')); return Number.isInteger(n) && n > 0 ? n : null })
 
   const { data: events = [], isLoading, isError, refetch } = useQuery<Event[]>({
     queryKey: ['youth-events'],

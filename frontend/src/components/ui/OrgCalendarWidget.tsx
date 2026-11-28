@@ -1,6 +1,7 @@
 ﻿import { useQuery } from '@tanstack/react-query'
-import { CalendarDays, MapPin, Clock, ChevronLeft, ChevronRight } from 'lucide-react'
+import { CalendarDays, MapPin, Clock, ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import apiClient from '@/api/client'
 import { cn } from '@/utils'
 import { holidayOn, HOLIDAY_KIND_LABEL } from '@/utils/phHolidays'
@@ -183,14 +184,14 @@ export default function OrgCalendarWidget({ title = 'Calendar', className, admin
           </p>
           <div className="space-y-2">
             {dayEvents.map(ev => (
-              <div key={ev.id} className="rounded-lg bg-white p-2.5 text-xs dark:bg-gray-800">
+              <Link key={ev.id} to={`/events?event=${ev.id}`} className="block rounded-lg bg-white p-2.5 text-xs transition-shadow hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:bg-gray-800">
                 <p className="font-semibold text-gray-900 dark:text-gray-100">{ev.title}</p>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-gray-500 dark:text-gray-400">
                   <span className="flex items-center gap-1"><Clock size={10} />{new Date(ev.start_datetime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                   {ev.location && <span className="flex items-center gap-1"><MapPin size={10} />{ev.location}</span>}
                   <span className={cn('rounded px-1.5 py-0.5 font-medium', EVENT_TYPE_COLORS[ev.event_type] ?? EVENT_TYPE_COLORS.other)}>{ev.event_type.replace('_', ' ')}</span>
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
         </div>
@@ -206,41 +207,48 @@ export default function OrgCalendarWidget({ title = 'Calendar', className, admin
         ) : upcoming.length === 0 ? (
           <p className="text-xs text-gray-400 text-center py-4">No upcoming events</p>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {upcoming.map(event => {
               const d = new Date(event.start_datetime)
               return (
-                <div key={event.id} className="flex gap-3 p-2.5 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
-                  {/* Date block */}
-                  <div className="flex-shrink-0 w-10 text-center bg-primary-50 dark:bg-primary-900/30 rounded-lg py-1">
-                    <p className="text-[10px] font-bold text-primary-600 dark:text-primary-400 uppercase">
+                <Link
+                  key={event.id}
+                  to={`/events?event=${event.id}`}
+                  title={`Open ${event.title}`}
+                  className="group flex items-start gap-3 rounded-xl p-2 transition-colors hover:bg-primary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:hover:bg-gray-800"
+                >
+                  {/* Date block: small and square, it no longer stretches with the text */}
+                  <div className="flex h-12 w-12 flex-shrink-0 flex-col items-center justify-center rounded-xl bg-gradient-to-b from-primary-600 to-primary-800 text-white shadow-sm">
+                    <p className="text-[9px] font-bold uppercase leading-none tracking-wider text-primary-100">
                       {MONTH_NAMES[d.getMonth()].slice(0,3)}
                     </p>
-                    <p className="text-base font-extrabold text-primary-700 dark:text-primary-300 leading-none">
-                      {d.getDate()}
-                    </p>
+                    <p className="mt-0.5 text-lg font-extrabold leading-none">{d.getDate()}</p>
                   </div>
                   {/* Info */}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold text-gray-800 dark:text-gray-200 truncate">{event.title}</p>
-                    <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                      <span className={cn('text-[10px] px-1.5 py-0.5 rounded font-medium', EVENT_TYPE_COLORS[event.event_type] ?? EVENT_TYPE_COLORS.other)}>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold leading-snug text-gray-800 group-hover:text-primary-800 dark:text-gray-200 line-clamp-2">{event.title}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className={cn('text-[10px] px-1.5 py-0.5 rounded font-medium capitalize', EVENT_TYPE_COLORS[event.event_type] ?? EVENT_TYPE_COLORS.other)}>
                         {event.event_type.replace('_', ' ')}
                       </span>
-                      {event.location && (
-                        <span className="flex items-center gap-1 text-[10px] text-gray-400">
-                          <MapPin size={9} /> {event.location}
-                        </span>
-                      )}
-                      <span className="flex items-center gap-1 text-[10px] text-gray-400">
+                      <span className="flex items-center gap-1 text-[10px] text-gray-500 dark:text-gray-400">
                         <Clock size={9} />
                         {d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </span>
                     </div>
+                    {event.location && (
+                      <p className="mt-0.5 flex items-start gap-1 text-[10px] leading-snug text-gray-500 dark:text-gray-400">
+                        <MapPin size={9} className="mt-0.5 flex-shrink-0" /> <span className="line-clamp-2">{event.location}</span>
+                      </p>
+                    )}
                   </div>
-                </div>
+                  <ChevronRight size={14} className="mt-3 flex-shrink-0 text-gray-300 transition-colors group-hover:text-primary-500" aria-hidden />
+                </Link>
               )
             })}
+            <Link to="/events" className="mt-2 flex items-center justify-center gap-1.5 rounded-xl border border-primary-100 bg-primary-50/60 py-2 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-100">
+              See all events <ArrowRight size={13} />
+            </Link>
           </div>
         )}
       </div>
