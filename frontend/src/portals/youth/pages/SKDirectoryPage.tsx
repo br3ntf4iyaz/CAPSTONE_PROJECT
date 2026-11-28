@@ -811,26 +811,6 @@ function SKProfileModal({ barangay, onClose }: { barangay: SKBarangay; onClose: 
   )
 }
 
-/** Every barangay has its own vivid color, fixed by its name, so a council is recognized by its color. (Full class names so Tailwind keeps them.) */
-const CARD_COLORS = [
-  'from-indigo-600 via-violet-600 to-fuchsia-600',
-  'from-sky-600 via-blue-600 to-indigo-700',
-  'from-teal-500 via-emerald-600 to-green-700',
-  'from-rose-500 via-pink-600 to-fuchsia-700',
-  'from-orange-500 via-rose-500 to-pink-600',
-  'from-slate-700 via-slate-800 to-zinc-900',
-  'from-violet-600 via-purple-600 to-indigo-700',
-  'from-amber-600 via-orange-600 to-red-600',
-]
-const colorOfBarangay = (name: string) => {
-  // "Barangay 7" -> by its number, so neighbours never share a color; other names -> by their letters
-  const n = name.match(/(\d+)/)
-  if (n) return CARD_COLORS[(Number(n[1]) * 3) % CARD_COLORS.length]
-  let h = 0
-  for (const ch of name.trim().toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0
-  return CARD_COLORS[h % CARD_COLORS.length]
-}
-
 function BarangayCard({
   b,
   rank,
@@ -889,12 +869,12 @@ function BarangayCard({
       isOwn ? 'border-accent-400 ring-4 ring-accent-400/25' : 'border-transparent',
     )}>
       <div role="button" tabIndex={0}
-        className={cn('group/row relative w-full cursor-pointer flex items-stretch text-left text-white bg-gradient-to-br hover:brightness-110 transition-[filter]', colorOfBarangay(b.barangay_name))}
+        className={'group/row relative w-full cursor-pointer flex items-stretch text-left text-white bg-gradient-to-br from-primary-600 via-primary-700 to-primary-900 hover:brightness-110 transition-[filter]'}
         onClick={() => setExpanded(e => !e)}
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(x => !x) } }}
       >
-        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.10]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
-        <div aria-hidden className="pointer-events-none absolute -bottom-12 -left-10 h-36 w-36 rounded-full bg-white/15 blur-2xl" />
+        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
+        <div aria-hidden className="pointer-events-none absolute -bottom-12 -left-10 h-36 w-36 rounded-full bg-accent-400/20 blur-2xl" />
         <div className="relative flex items-center gap-4 min-w-0 flex-1 p-4 sm:p-5">
           {/* Logo / icon — bigger so uploaded logos are visible */}
           {b.group_photo_url ? (
@@ -963,7 +943,7 @@ function BarangayCard({
               <button
                 type="button"
                 onClick={e => { e.stopPropagation(); onViewProfile(b) }}
-                className="block text-sm text-white/90 hover:text-white hover:underline font-semibold transition-colors mt-0.5 text-left"
+                className="block text-sm text-accent-300 hover:text-accent-200 hover:underline font-semibold transition-colors mt-0.5 text-left"
               >
                 {b.sk_chairperson}
               </button>
