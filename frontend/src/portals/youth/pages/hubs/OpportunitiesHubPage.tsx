@@ -8,6 +8,9 @@ import {
 import apiClient from '@/api/client'
 import { formatDate, cn, toArray } from '@/utils'
 import VerifyBanner from '../../components/VerifyBanner'
+// the number of cards decides the columns, so one or two cards are not stranded in a row of three
+const GRID_COLS: Record<number, string> = { 1: 'sm:grid-cols-1', 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3' }
+
 const ROLLING_DEADLINES = new Set(['Rolling', 'Per semester', 'Per batch', 'Rolling — anytime'])
 
 function isDeadlinePassed(deadline: string): boolean {
@@ -101,7 +104,7 @@ export default function OpportunitiesHubPage() {
   const closingSoonJobs = jobs.filter(j => j.deadline_status === 'soon')
   const featured      = openJobs.filter(j => j.is_featured).slice(0, 3)
   const recent        = openJobs.filter(j => !j.is_featured).slice(0, 3)
-  const previewJobs   = featured.length > 0 ? featured : recent
+  const previewJobs   = [...featured, ...recent].slice(0, 3)  // featured first, then the latest, so the row is not left with one lonely card
 
   const closingSoonScholarships = scholarships.filter(s => isDeadlineSoon(s.deadline) && !isDeadlinePassed(s.deadline))
   const openScholarships        = scholarships.filter(s => !isDeadlinePassed(s.deadline))
@@ -130,22 +133,22 @@ export default function OpportunitiesHubPage() {
           <p className="text-primary-100 text-lg leading-relaxed mb-6">
             From your first job to your next degree — a single place to find what is open to Lucena youth right now.
           </p>
-          {/* Live stats */}
-          <div className="flex flex-wrap gap-4 text-sm">
-            <span className="flex items-center gap-1.5 text-white/80">
-              <Briefcase size={14} className="text-accent-300" />
-              <span className="font-bold text-white">{openJobs.length}</span> open jobs
-            </span>
-            <span className="flex items-center gap-1.5 text-white/80">
-              <Award size={14} className="text-accent-300" />
-              <span className="font-bold text-white">{openScholarships.length}</span> scholarships
-            </span>
-            {schools.length > 0 && (
-              <span className="flex items-center gap-1.5 text-white/80">
-                <School size={14} className="text-accent-300" />
-                <span className="font-bold text-white">{schools.length}</span> schools
-              </span>
-            )}
+          {/* Live numbers: big tiles that open the list they count */}
+          <div className="flex flex-wrap gap-3">
+            {[
+              { to: '/jobs', Icon: Briefcase, value: openJobs.length, label: 'Open jobs' },
+              { to: '/scholarships', Icon: Award, value: openScholarships.length, label: 'Scholarships' },
+              ...(schools.length > 0 ? [{ to: '/schools', Icon: School, value: schools.length, label: 'Schools' }] : []),
+            ].map(({ to, Icon, value, label }) => (
+              <Link key={label} to={to}
+                className="group flex min-w-[8.5rem] items-center gap-3 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur-sm transition-colors hover:bg-white/20">
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-accent-300 transition-transform group-hover:scale-110"><Icon size={18} /></span>
+                <span>
+                  <span className="block font-display text-3xl font-extrabold leading-none">{value}</span>
+                  <span className="mt-1 block text-[11px] font-semibold uppercase tracking-wider text-primary-100">{label}</span>
+                </span>
+              </Link>
+            ))}
           </div>
         </div>
       </header>
@@ -235,7 +238,7 @@ export default function OpportunitiesHubPage() {
           <div>
             <h2 className="section-title !mb-0 flex items-center gap-2">
               {featured.length > 0
-                ? <><Star size={16} className="text-amber-500" fill="currentColor" /> Featured Positions</>
+                ? <><Star size={16} className="text-amber-500" fill="currentColor" /> Featured &amp; Latest Positions</>
                 : <><TrendingUp size={16} className="text-primary-700" /> Latest Openings</>}
             </h2>
             <p className="text-xs text-ink-500 mt-1">Click any listing to see full details and apply</p>
@@ -255,7 +258,7 @@ export default function OpportunitiesHubPage() {
             <p className="text-sm">No open positions right now — check back soon.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className={cn('grid grid-cols-1 gap-4', GRID_COLS[Math.min(previewJobs.length, 3)])}>
             {previewJobs.map(job => <JobPreviewCard key={job.id} job={job} />)}
           </div>
         )}
@@ -275,7 +278,7 @@ export default function OpportunitiesHubPage() {
               All scholarships <ArrowRight size={12} />
             </Link>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className={cn('grid grid-cols-1 gap-4', GRID_COLS[Math.min(previewScholarships.length, 3)])}>
             {previewScholarships.map(s => <ScholarshipPreviewCard key={s.id} s={s} />)}
           </div>
         </section>
@@ -289,6 +292,7 @@ export default function OpportunitiesHubPage() {
           body="LYDO's library has resume templates and cover letter guides for fresh graduates and first-time applicants."
           to="/library"
           linkLabel="Browse resources"
+          tone="blue"
         />
         <TipCard
           icon={GraduationCap}
@@ -296,6 +300,7 @@ export default function OpportunitiesHubPage() {
           body="Financial aid deadlines move fast. Bookmark the scholarships you're interested in so you don't miss them."
           to="/scholarships"
           linkLabel="See scholarships"
+          tone="amber"
         />
         <TipCard
           icon={TrendingUp}
@@ -303,6 +308,7 @@ export default function OpportunitiesHubPage() {
           body="New jobs and opportunities are posted regularly. Check back often — listings update as LYDO receives them from partners."
           to="/jobs"
           linkLabel="View all jobs"
+          tone="emerald"
         />
       </section>
     </div>
@@ -467,27 +473,35 @@ function ScholarshipPreviewCard({ s }: { s: Scholarship }) {
   )
 }
 
+const TIP_TONES = {
+  blue:    { icon: 'bg-blue-100 text-blue-700',       edge: 'hover:border-blue-300',    link: 'text-blue-700' },
+  amber:   { icon: 'bg-amber-100 text-amber-700',     edge: 'hover:border-amber-300',   link: 'text-amber-700' },
+  emerald: { icon: 'bg-emerald-100 text-emerald-700', edge: 'hover:border-emerald-300', link: 'text-emerald-700' },
+}
+
 function TipCard({
-  icon: Icon, title, body, to, linkLabel,
+  icon: Icon, title, body, to, linkLabel, tone = 'blue',
 }: {
   icon: React.ElementType
   title: string
   body: string
   to: string
   linkLabel: string
+  tone?: keyof typeof TIP_TONES
 }) {
+  const t = TIP_TONES[tone]
   return (
-    <div className="bg-ink-50/60 rounded-2xl border border-ink-100 p-5 flex flex-col gap-3">
-      <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-white border border-ink-100 text-primary-700">
-        <Icon size={16} />
+    <Link to={to} className={cn('group flex flex-col gap-3 rounded-2xl border border-ink-100 bg-white p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md', t.edge)}>
+      <span className={cn('inline-flex h-10 w-10 items-center justify-center rounded-xl transition-transform group-hover:scale-110', t.icon)}>
+        <Icon size={18} />
       </span>
       <div>
         <p className="font-semibold text-sm text-ink-900 mb-1">{title}</p>
         <p className="text-xs text-ink-500 leading-relaxed">{body}</p>
       </div>
-      <Link to={to} className="text-xs font-semibold text-primary-700 hover:text-primary-800 flex items-center gap-1 mt-auto">
+      <span className={cn('mt-auto flex items-center gap-1 text-xs font-semibold group-hover:gap-2 transition-all', t.link)}>
         {linkLabel} <ArrowRight size={11} />
-      </Link>
-    </div>
+      </span>
+    </Link>
   )
 }
