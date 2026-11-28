@@ -92,6 +92,12 @@ const SHS_CHIPS = [
   { value: 'private', label: 'Private' },
 ]
 const SHS_NO_STRANDS = 'Strand information not yet available.'
+// the left edge of a card tells the kind of school at a glance (the same colors as the Public / Private / State University badges)
+const SECTOR_EDGE: Record<string, string> = {
+  suc: 'border-l-primary-600',
+  public: 'border-l-emerald-500',
+  private: 'border-l-purple-500',
+}
 
 /** A school that teaches Senior High only has strands, not courses. */
 const shsOnly = (s: { offers_college?: boolean; offers_senior_high?: boolean }) => !!s.offers_senior_high && s.offers_college === false
@@ -417,14 +423,14 @@ function SchoolCard({
   visitor?: boolean
 }) {
   return (
-    <div className="relative">
+    <div className="relative h-full">
     <button
       onClick={onClick}
       className={cn(
-        'w-full text-left bg-white rounded-2xl border border-l-4 shadow-sm transition-all duration-200 p-4 group hover:-translate-y-0.5',
+        'w-full h-full text-left bg-white rounded-2xl border border-l-[5px] shadow-sm transition-all duration-200 p-4 group hover:-translate-y-0.5',
         school.is_featured
           ? 'border-primary-100 border-l-accent-400 bg-gradient-to-r from-accent-50/60 to-white hover:border-primary-300 hover:shadow-lg hover:shadow-primary-600/10'
-          : 'border-primary-100 border-l-primary-500 hover:border-primary-300 hover:border-l-primary-600 hover:shadow-lg hover:shadow-primary-600/10'
+          : cn('border-primary-100 hover:border-primary-300 hover:shadow-lg hover:shadow-primary-600/10', SECTOR_EDGE[school.sector ?? (school.school_type === 'state_university' ? 'suc' : school.school_type === 'public' ? 'public' : 'private')])
       )}
     >
       <div className="flex items-start gap-3">
@@ -467,11 +473,7 @@ function SchoolCard({
               <span className="flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-medium text-emerald-800">
                 <BadgeCheck size={10} /> {school.program_count} verified program{school.program_count !== 1 ? 's' : ''}
               </span>
-            ) : visitor ? null : (
-              <span className="flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-medium text-amber-700">
-                <AlertCircle size={10} /> {shsOnly(school) ? 'Strand list not published yet' : 'Course list not published yet'}
-              </span>
-            )}
+            ) : null}
           </div>
           {school.address && (
             <p className={cn('text-xs text-ink-600 mt-1.5', school._shs || school._tesda ? 'line-clamp-2' : 'line-clamp-1')}>{school.address}</p>
@@ -484,7 +486,7 @@ function SchoolCard({
                   {(school.tesda_programs ?? []).slice(0, 3).map(x => <span key={x.id} className="rounded-full border border-teal-300 bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-800">{x.name}{x.code ? ` ${x.code}` : ''}</span>)}
                   {(school.tesda_programs ?? []).length > 3 && <span className="text-[10px] text-gray-500 self-center">+{(school.tesda_programs ?? []).length - 3} more</span>}
                 </div>
-              ) : <p className="text-[11px] text-amber-700">TESDA qualification information not yet available.</p>}
+              ) : <p className="text-[11px] text-ink-500">TESDA qualification information not yet available.</p>}
             </div>
           )}
           {school._shs && school.offers_senior_high && !visitor && (
@@ -494,7 +496,7 @@ function SchoolCard({
                   {(school.strands ?? []).slice(0, 3).map(x => <span key={x.id} className="rounded-full border border-primary-200 bg-primary-50 px-2 py-0.5 text-[10px] font-semibold text-primary-800">{x.code || x.name}</span>)}
                   {(school.strands ?? []).length > 3 && <span className="text-[10px] text-gray-500 self-center">+{(school.strands ?? []).length - 3} more</span>}
                 </div>
-              ) : <p className="text-[11px] text-amber-700">{SHS_NO_STRANDS}</p>}
+              ) : <p className="text-[11px] text-ink-500">{SHS_NO_STRANDS}</p>}
               {(school.tesda_programs ?? []).length > 0 && (
                 <div className="flex flex-wrap gap-1">
                   {(school.tesda_programs ?? []).slice(0, 2).map(x => <span key={x.id} className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">{x.name}{x.code ? ` ${x.code}` : ''}</span>)}
@@ -597,6 +599,19 @@ export default function YouthSchoolsPage() {
     queryKey: ['youth-schools-shs-all', signedIn, level],
     queryFn: () => apiClient.get(`/schools/?level=${level === 'tvl' ? 'senior_high&tvl=1' : level}&page_size=200`).then(r => toArray<School>(r.data)),
   })
+  // the number of schools of each tab, shown on the tab
+  const { data: tabCounts } = useQuery({
+    queryKey: ['youth-schools-tab-counts'],
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const one = (p: Record<string, string>) => apiClient.get('/schools/', { params: { page_size: 1, ...p } })
+        .then(r => (typeof r.data?.count === 'number' ? r.data.count as number : toArray<School>(r.data).length))
+      const [college, senior_high, tvl, tesda] = await Promise.all([
+        one({ level: 'college' }), one({ level: 'senior_high' }), one({ level: 'senior_high', tvl: '1' }), one({ level: 'tesda' }),
+      ])
+      return { college, senior_high, tvl, tesda } as Record<string, number>
+    },
+  })
   const shsCount = (kind: string, sub = '') => (shsAll ?? []).filter(x => {
     const sec = x.sector ?? 'private'
     if (kind === 'sector') return !sub || sec === sub
@@ -616,7 +631,7 @@ export default function YouthSchoolsPage() {
   countBase.forEach(s => { const k = s.sector ?? (s.school_type === 'state_university' ? 'suc' : s.school_type === 'public' ? 'public' : 'private'); typeCounts[k] = (typeCounts[k] ?? 0) + 1 })
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-5">
       {/* Header */}
       <div>
         <h1 className="page-title flex items-center gap-2">
@@ -633,11 +648,12 @@ export default function YouthSchoolsPage() {
 
       {/* College and Senior High are two separate lists */}
       {view === 'schools' && (
-        <div className="inline-flex rounded-xl border border-gray-200 bg-white p-1 text-sm" role="tablist" aria-label="Level">
+        <div className="inline-flex max-w-full overflow-x-auto rounded-2xl border border-gray-200 bg-white p-1 text-sm shadow-sm" role="tablist" aria-label="Level">
           {([['college', 'College'], ['senior_high', 'Senior High School'], ['tvl', 'Tech-Voc (TVL)'], ['tesda', 'TESDA / TVET']] as const).map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={level === k} onClick={() => { setLevel(k); setSchoolType(''); setShsKind(''); setTvKind(''); if (k !== 'college') { setView('schools'); setField(''); setPtype(''); setSchoolFilter('') } }}
-              className={cn('rounded-lg px-4 py-1.5 font-semibold transition-colors', level === k ? 'bg-primary-600 text-white shadow-sm' : 'text-gray-600 hover:text-primary-700')}>
+              className={cn('whitespace-nowrap rounded-xl px-4 py-2 font-semibold transition-colors', level === k ? 'bg-primary-600 text-white shadow-sm' : 'text-gray-600 hover:bg-primary-50 hover:text-primary-700')}>
               {l}
+              {tabCounts && <span className={cn('ml-1.5 text-xs font-medium', level === k ? 'text-primary-100' : 'text-gray-400')}>{tabCounts[k]}</span>}
             </button>
           ))}
         </div>
@@ -825,7 +841,7 @@ export default function YouthSchoolsPage() {
               <p className="text-xs font-bold uppercase tracking-widest text-amber-600 flex items-center gap-1.5">
                 <Star size={10} fill="currentColor" /> Featured Schools
               </p>
-              <div className="space-y-2">
+              <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
                 {featured.map(s => (
                   <SchoolCard key={s.id} school={s} onClick={() => setSelected(s)} visitor={visitor}
                     compared={compare.some(x => x.id === s.id)} canAdd={compare.length < MAX_COMPARE} onToggleCompare={() => toggleCompare(s)} />
@@ -839,7 +855,7 @@ export default function YouthSchoolsPage() {
             {featured.length > 0 && !schoolType && !search && (
               <p className="text-xs font-bold uppercase tracking-widest text-gray-400">All Schools</p>
             )}
-            <div className="space-y-2">
+            <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
               {(schoolType || search ? schools : rest).map(s => (
                 <SchoolCard key={s.id} school={s} onClick={() => setSelected(s)} visitor={visitor}
                   compared={compare.some(x => x.id === s.id)} canAdd={compare.length < MAX_COMPARE} onToggleCompare={() => toggleCompare(s)} />
