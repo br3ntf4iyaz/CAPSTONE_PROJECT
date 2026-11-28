@@ -7,7 +7,7 @@ import {
   BookOpen, Briefcase, ShieldCheck, ShieldAlert, FileText,
   CheckCircle2, RotateCcw, Edit3, Users, Award,
   Activity, MessageSquare, Trophy, PlayCircle, Heart, Trash2,
-  Building2, ChevronRight,
+  Building2, ChevronRight, Megaphone,
 } from 'lucide-react'
 import apiClient from '@/api/client'
 import { isUpcomingEvent } from '@/utils/events'
@@ -608,6 +608,59 @@ export default function YouthDashboardPage() {
         </section>
 
 
+      {/* ── My Posts ─────────────────────────────────────────────────────── */}
+      {(myPostsQ.data?.length ?? 0) > 0 && (
+        <section className="card p-6 border-t-4 border-t-rose-400">
+          <header className="flex items-center justify-between mb-5">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700">
+                <MessageSquare size={18} />
+              </span>
+              <h2 className="section-title !mb-0">My Posts</h2>
+            </div>
+            <Link to="/community" className="text-xs font-semibold text-primary-700 hover:text-primary-800 flex items-center gap-1">
+              Community feed <ArrowRight size={12} />
+            </Link>
+          </header>
+          <ul className="space-y-3">
+            {(myPostsQ.data ?? []).slice(0, 3).map(post => (
+              <li key={post.id} className="group flex items-start gap-3 p-3 -mx-3 rounded-xl hover:bg-indigo-50/40 transition-colors">
+                {post.images.length > 0 && (
+                  <img
+                    src={post.images[0].url}
+                    alt=""
+                    className="flex-shrink-0 w-12 h-12 rounded-xl object-cover border border-ink-100"
+                  />
+                )}
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-ink-800 line-clamp-2 leading-snug">{post.content}</p>
+                  <div className="flex items-center gap-3 mt-1.5">
+                    <span className="flex items-center gap-1 text-xs text-ink-400">
+                      <Heart size={11} className={post.is_liked ? 'fill-red-400 text-red-400' : ''} />
+                      {post.like_count > 0 ? post.like_count : ''}
+                    </span>
+                    <span className="flex items-center gap-1 text-xs text-ink-400">
+                      <MessageSquare size={11} />
+                      {post.comment_count > 0 ? post.comment_count : ''}
+                    </span>
+                    <span className="text-[11px] text-ink-400">{formatDate(post.created_at)}</span>
+                  </div>
+                </div>
+                <button
+                  onClick={() => deletePostMutation.mutate(post.id)}
+                  disabled={deletePostMutation.isPending}
+                  className="flex-shrink-0 opacity-0 group-hover:opacity-100 text-ink-300 hover:text-red-500 transition-all disabled:opacity-30"
+                  title="Delete post"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+
         </div>
         <aside className="min-w-0 space-y-8">
         {/* Announcements */}
@@ -667,7 +720,7 @@ export default function YouthDashboardPage() {
           </header>
 
           <div className="relative space-y-0 pl-5 before:absolute before:left-[7px] before:top-2 before:bottom-2 before:w-px before:bg-ink-100">
-            {activityItems.slice(0, 6).map((item) => {
+            {activityItems.slice(0, 4).map((item) => {
               const type = item.notification_type ?? ''
               const iconEl = type === 'badge'
                 ? <Trophy size={13} className="text-amber-500" />
@@ -709,59 +762,6 @@ export default function YouthDashboardPage() {
       )}
 
 
-      {/* ── My Posts ─────────────────────────────────────────────────────── */}
-      {(myPostsQ.data?.length ?? 0) > 0 && (
-        <section className="card p-6 border-t-4 border-t-rose-400">
-          <header className="flex items-center justify-between mb-5">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700">
-                <MessageSquare size={18} />
-              </span>
-              <h2 className="section-title !mb-0">My Posts</h2>
-            </div>
-            <Link to="/community" className="text-xs font-semibold text-primary-700 hover:text-primary-800 flex items-center gap-1">
-              Community feed <ArrowRight size={12} />
-            </Link>
-          </header>
-          <ul className="space-y-3">
-            {(myPostsQ.data ?? []).slice(0, 3).map(post => (
-              <li key={post.id} className="group flex items-start gap-3 p-3 -mx-3 rounded-xl hover:bg-indigo-50/40 transition-colors">
-                {post.images.length > 0 && (
-                  <img
-                    src={post.images[0].url}
-                    alt=""
-                    className="flex-shrink-0 w-12 h-12 rounded-xl object-cover border border-ink-100"
-                  />
-                )}
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm text-ink-800 line-clamp-2 leading-snug">{post.content}</p>
-                  <div className="flex items-center gap-3 mt-1.5">
-                    <span className="flex items-center gap-1 text-xs text-ink-400">
-                      <Heart size={11} className={post.is_liked ? 'fill-red-400 text-red-400' : ''} />
-                      {post.like_count > 0 ? post.like_count : ''}
-                    </span>
-                    <span className="flex items-center gap-1 text-xs text-ink-400">
-                      <MessageSquare size={11} />
-                      {post.comment_count > 0 ? post.comment_count : ''}
-                    </span>
-                    <span className="text-[11px] text-ink-400">{formatDate(post.created_at)}</span>
-                  </div>
-                </div>
-                <button
-                  onClick={() => deletePostMutation.mutate(post.id)}
-                  disabled={deletePostMutation.isPending}
-                  className="flex-shrink-0 opacity-0 group-hover:opacity-100 text-ink-300 hover:text-red-500 transition-all disabled:opacity-30"
-                  title="Delete post"
-                >
-                  <Trash2 size={14} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-
         </aside>
       </div>
 
@@ -785,12 +785,12 @@ export default function YouthDashboardPage() {
 
 // A light tint per link: soft box, matching border, icon and label.
 const QUICK_TONES = {
-  blue:   { box: 'bg-blue-50 border-blue-200 hover:border-blue-400',       icon: 'bg-white text-blue-600',     label: 'text-blue-800' },
-  indigo: { box: 'bg-indigo-50 border-indigo-200 hover:border-indigo-400', icon: 'bg-white text-indigo-600',   label: 'text-indigo-800' },
-  green:  { box: 'bg-emerald-50 border-emerald-200 hover:border-emerald-400', icon: 'bg-white text-emerald-600', label: 'text-emerald-800' },
-  rose:   { box: 'bg-rose-50 border-rose-200 hover:border-rose-400',       icon: 'bg-white text-rose-600',     label: 'text-rose-800' },
-  amber:  { box: 'bg-amber-50 border-amber-200 hover:border-amber-400',    icon: 'bg-white text-amber-600',    label: 'text-amber-800' },
-  teal:   { box: 'bg-teal-50 border-teal-200 hover:border-teal-400',       icon: 'bg-white text-teal-600',     label: 'text-teal-800' },
+  blue:   { box: 'bg-gradient-to-br from-blue-500 to-blue-700 border-blue-600 shadow-blue-600/25',       icon: 'bg-white/20 text-white', label: 'text-white' },
+  indigo: { box: 'bg-gradient-to-br from-indigo-500 to-violet-700 border-indigo-600 shadow-indigo-600/25', icon: 'bg-white/20 text-white', label: 'text-white' },
+  green:  { box: 'bg-gradient-to-br from-emerald-500 to-green-700 border-emerald-600 shadow-emerald-600/25', icon: 'bg-white/20 text-white', label: 'text-white' },
+  rose:   { box: 'bg-gradient-to-br from-rose-500 to-pink-700 border-rose-600 shadow-rose-600/25',       icon: 'bg-white/20 text-white', label: 'text-white' },
+  amber:  { box: 'bg-gradient-to-br from-amber-500 to-orange-600 border-amber-600 shadow-amber-600/25',  icon: 'bg-white/20 text-white', label: 'text-white' },
+  teal:   { box: 'bg-gradient-to-br from-teal-500 to-cyan-700 border-teal-600 shadow-teal-600/25',       icon: 'bg-white/20 text-white', label: 'text-white' },
 }
 
 function QuickLink({ to, icon: Icon, label, tone }: { to: string; icon: any; label: string; tone: keyof typeof QUICK_TONES }) {
@@ -798,9 +798,9 @@ function QuickLink({ to, icon: Icon, label, tone }: { to: string; icon: any; lab
   return (
     <Link
       to={to}
-      className={cn('group border rounded-2xl p-5 flex flex-col items-center gap-3 text-center transition-all hover:-translate-y-1 hover:shadow-lg', t.box)}
+      className={cn('group border rounded-2xl p-5 flex flex-col items-center gap-3 text-center shadow-md transition-all hover:-translate-y-1 hover:shadow-xl', t.box)}
     >
-      <span className={cn('inline-flex items-center justify-center w-12 h-12 rounded-2xl shadow-sm transition-transform group-hover:scale-110', t.icon)}>
+      <span className={cn('inline-flex items-center justify-center w-12 h-12 rounded-2xl ring-1 ring-white/30 transition-transform group-hover:scale-110', t.icon)}>
         <Icon size={22} />
       </span>
       <span className={cn('font-bold text-sm leading-tight', t.label)}>{label}</span>
@@ -835,8 +835,15 @@ function Spotlight({
             <p className="text-ink-600 line-clamp-2 leading-relaxed max-w-2xl">
               {prompt.ann.content}
             </p>
-            <span className="inline-flex items-center gap-1 mt-4 text-sm font-semibold text-primary-700 group-hover:gap-2 transition-all">
+            <span className="inline-flex items-center gap-1.5 mt-4 rounded-full bg-primary-600 px-4 py-2 text-sm font-semibold text-white transition-all group-hover:bg-primary-700 group-hover:gap-2.5">
               Read more <ArrowRight size={14} />
+            </span>
+          </div>
+          <div aria-hidden className="relative hidden md:flex md:w-56 lg:w-72 flex-shrink-0 items-center justify-center overflow-hidden bg-gradient-to-br from-primary-600 via-primary-700 to-primary-900">
+            <div className="absolute inset-0 opacity-[0.10]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '20px 20px' }} />
+            <div className="absolute -bottom-10 -right-10 h-40 w-40 rounded-full bg-accent-400/30 blur-2xl" />
+            <span className="relative inline-flex h-20 w-20 items-center justify-center rounded-3xl bg-white/15 text-white shadow-lg ring-1 ring-white/25 transition-transform group-hover:scale-105">
+              <Megaphone size={36} />
             </span>
           </div>
         </div>
@@ -869,8 +876,15 @@ function Spotlight({
                 </span>
               )}
             </div>
-            <span className="inline-flex items-center gap-1 text-sm font-semibold text-primary-700 group-hover:text-primary-800 group-hover:gap-2 transition-all">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-600 px-4 py-2 text-sm font-semibold text-white transition-all group-hover:bg-primary-700 group-hover:gap-2.5">
               View calendar <ArrowRight size={14} />
+            </span>
+          </div>
+          <div aria-hidden className="relative hidden md:flex md:w-56 lg:w-72 flex-shrink-0 items-center justify-center overflow-hidden bg-gradient-to-br from-primary-600 via-primary-700 to-primary-900">
+            <div className="absolute inset-0 opacity-[0.10]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '20px 20px' }} />
+            <div className="absolute -bottom-10 -right-10 h-40 w-40 rounded-full bg-accent-400/30 blur-2xl" />
+            <span className="relative inline-flex h-20 w-20 items-center justify-center rounded-3xl bg-white/15 text-white shadow-lg ring-1 ring-white/25 transition-transform group-hover:scale-105">
+              <CalendarDays size={36} />
             </span>
           </div>
         </div>
