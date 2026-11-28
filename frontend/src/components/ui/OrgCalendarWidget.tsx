@@ -226,7 +226,7 @@ export default function OrgCalendarWidget({ title = 'Calendar', className, admin
                   className="group flex items-start gap-3 rounded-xl p-2 transition-colors hover:bg-primary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:hover:bg-gray-800"
                 >
                   {/* The same turquoise calendar tile as the Events page, a little smaller */}
-                  <CalendarIcon date={d} className="flex" sizeClass="w-11 h-11 rounded-xl" />
+                  <CalendarIcon date={d} className="flex" sizeClass="w-9 h-9 rounded-lg" />
                   {/* Info */}
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-semibold leading-snug text-gray-800 group-hover:text-primary-800 dark:text-gray-200 line-clamp-2">{event.title}</p>
