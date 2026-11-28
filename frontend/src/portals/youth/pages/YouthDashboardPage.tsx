@@ -785,12 +785,12 @@ export default function YouthDashboardPage() {
 
 // A light tint per link: soft box, matching border, icon and label.
 const QUICK_TONES = {
-  blue:   { box: 'bg-gradient-to-br from-blue-500 to-blue-700 border-blue-600 shadow-blue-600/25',       icon: 'bg-white/20 text-white', label: 'text-white' },
-  indigo: { box: 'bg-gradient-to-br from-indigo-500 to-violet-700 border-indigo-600 shadow-indigo-600/25', icon: 'bg-white/20 text-white', label: 'text-white' },
-  green:  { box: 'bg-gradient-to-br from-emerald-500 to-green-700 border-emerald-600 shadow-emerald-600/25', icon: 'bg-white/20 text-white', label: 'text-white' },
-  rose:   { box: 'bg-gradient-to-br from-rose-500 to-pink-700 border-rose-600 shadow-rose-600/25',       icon: 'bg-white/20 text-white', label: 'text-white' },
-  amber:  { box: 'bg-gradient-to-br from-amber-500 to-orange-600 border-amber-600 shadow-amber-600/25',  icon: 'bg-white/20 text-white', label: 'text-white' },
-  teal:   { box: 'bg-gradient-to-br from-teal-500 to-cyan-700 border-teal-600 shadow-teal-600/25',       icon: 'bg-white/20 text-white', label: 'text-white' },
+  blue:   { box: 'bg-gradient-to-br from-blue-500 to-blue-700 border-blue-600 shadow-blue-600/25',       icon: 'bg-white text-blue-600', label: 'text-white' },
+  indigo: { box: 'bg-gradient-to-br from-indigo-500 to-violet-700 border-indigo-600 shadow-indigo-600/25', icon: 'bg-white text-indigo-600', label: 'text-white' },
+  green:  { box: 'bg-gradient-to-br from-emerald-500 to-green-700 border-emerald-600 shadow-emerald-600/25', icon: 'bg-white text-emerald-600', label: 'text-white' },
+  rose:   { box: 'bg-gradient-to-br from-rose-500 to-pink-700 border-rose-600 shadow-rose-600/25',       icon: 'bg-white text-rose-600', label: 'text-white' },
+  amber:  { box: 'bg-gradient-to-br from-amber-500 to-orange-600 border-amber-600 shadow-amber-600/25',  icon: 'bg-white text-orange-600', label: 'text-white' },
+  teal:   { box: 'bg-gradient-to-br from-teal-500 to-cyan-700 border-teal-600 shadow-teal-600/25',       icon: 'bg-white text-teal-600', label: 'text-white' },
 }
 
 function QuickLink({ to, icon: Icon, label, tone }: { to: string; icon: any; label: string; tone: keyof typeof QUICK_TONES }) {
@@ -800,7 +800,7 @@ function QuickLink({ to, icon: Icon, label, tone }: { to: string; icon: any; lab
       to={to}
       className={cn('group border rounded-2xl p-5 flex flex-col items-center gap-3 text-center shadow-md transition-all hover:-translate-y-1 hover:shadow-xl', t.box)}
     >
-      <span className={cn('inline-flex items-center justify-center w-12 h-12 rounded-2xl ring-1 ring-white/30 transition-transform group-hover:scale-110', t.icon)}>
+      <span className={cn('inline-flex items-center justify-center w-12 h-12 rounded-2xl shadow-md transition-transform group-hover:scale-110', t.icon)}>
         <Icon size={22} />
       </span>
       <span className={cn('font-bold text-sm leading-tight', t.label)}>{label}</span>
