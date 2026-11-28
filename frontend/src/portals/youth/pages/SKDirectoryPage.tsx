@@ -882,7 +882,6 @@ function BarangayCard({
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(x => !x) } }}
       >
         <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
-        <div aria-hidden className="pointer-events-none absolute -bottom-12 -left-10 h-36 w-36 rounded-full bg-accent-400/20 blur-2xl" />
         <div className={cn('relative flex items-center gap-4 min-w-0 flex-1 p-4 sm:p-5', compact && 'xl:flex-none xl:pb-3')}>
           {/* Logo / icon — bigger so uploaded logos are visible */}
           {b.group_photo_url ? (
