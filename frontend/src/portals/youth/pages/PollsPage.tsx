@@ -6,6 +6,7 @@ import { cn } from '@/utils'
 import { ListSkeleton } from '@/components/ui/Skeleton'
 import { QueryError } from '@/components/ui/QueryError'
 import { EmptyState } from '@/components/ui/EmptyState'
+import PageHero, { HeroPill } from '@/components/ui/PageHero'
 
 interface PollOption {
   id: number
@@ -51,8 +52,9 @@ function PollCard({ poll }: { poll: Poll }) {
   })() : null
 
   return (
-    <div className="card p-6 space-y-4">
+    <div className="card p-6 space-y-4 border-t-4 border-t-violet-400">
       <div className="flex items-start justify-between gap-3">
+        <span className="inline-flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600 ring-1 ring-violet-100"><BarChart3 size={18} /></span>
         <h3 className="font-semibold text-ink-900 text-base leading-snug flex-1">{poll.question}</h3>
         <div className="flex flex-col items-end gap-1 flex-shrink-0">
           {timeLeft && (
@@ -63,7 +65,7 @@ function PollCard({ poll }: { poll: Poll }) {
               <Clock size={11} /> {timeLeft}
             </span>
           )}
-          <span className="text-xs text-ink-400">{total} vote{total !== 1 ? 's' : ''}</span>
+          <span className="rounded-full bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-700">{total} vote{total !== 1 ? 's' : ''}</span>
         </div>
       </div>
 
@@ -142,12 +144,19 @@ export default function PollsPage() {
   if (isLoading) return <ListSkeleton />
   if (isError) return <QueryError onRetry={() => refetch()} />
 
+  // a poll that has ended is not open any more
+  const openPolls = polls.filter(p => !p.ends_at || new Date(p.ends_at).getTime() > Date.now()).length
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="page-title">Polls</h1>
-        <p className="page-subtitle">Make your stance heard on live LYDO decisions</p>
-      </div>
+      <PageHero eyebrow="Participate" title="Polls" description="Make your stance heard on live LYDO decisions." icon={BarChart3}>
+        {polls.length > 0 && (
+          <>
+            <HeroPill><BarChart3 size={15} className="text-accent-300" /> {openPolls === 0 ? 'No open polls right now' : `${openPolls} open poll${openPolls === 1 ? '' : 's'}`}</HeroPill>
+            <HeroPill><CheckCircle2 size={15} className="text-emerald-300" /> {polls.filter(p => p.user_vote !== null).length} voted</HeroPill>
+          </>
+        )}
+      </PageHero>
 
       {polls.length === 0 ? (
         <EmptyState

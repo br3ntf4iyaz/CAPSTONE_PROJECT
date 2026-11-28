@@ -3,13 +3,14 @@ import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   ClipboardList, CheckCircle2, ChevronRight, ArrowLeft, Send,
-  Star, Lock, Users,
+  Star, Lock, Users, ArrowRight,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { ListSkeleton } from '@/components/ui/Skeleton'
 import { QueryError } from '@/components/ui/QueryError'
 import { EmptyState } from '@/components/ui/EmptyState'
+import PageHero, { HeroPill } from '@/components/ui/PageHero'
 import { formatDate, toArray } from '@/utils'
 import { useAuthStore } from '@/store/authStore'
 
@@ -393,23 +394,26 @@ function SurveyCard({ survey, onSelect }: { survey: Survey; onSelect: () => void
   return (
     <button
       onClick={onSelect}
-      className="card p-5 text-left hover:border-primary/30 hover:shadow-md transition-all group w-full"
+      className="card p-5 text-left border-t-4 border-t-teal-400 hover:border-teal-300 hover:shadow-lg hover:-translate-y-0.5 transition-all group w-full"
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
-          <ClipboardList size={18} className="text-primary" />
+        <div className="w-11 h-11 rounded-2xl bg-teal-50 ring-1 ring-teal-100 flex items-center justify-center flex-shrink-0 transition-transform group-hover:scale-110">
+          <ClipboardList size={20} className="text-teal-600" />
         </div>
-        <ChevronRight size={16} className="text-gray-400 group-hover:text-primary transition-colors mt-1 flex-shrink-0" />
+        <ChevronRight size={16} className="text-gray-400 group-hover:text-teal-600 transition-colors mt-1 flex-shrink-0" />
       </div>
       <h3 className="font-semibold text-gray-800 mt-3 text-sm leading-snug">{survey.title}</h3>
       {survey.description && (
         <p className="text-xs text-gray-500 mt-1 line-clamp-2">{survey.description}</p>
       )}
-      <div className="flex items-center gap-3 mt-3 text-xs text-gray-400 flex-wrap">
-        <span>{survey.questions.length} questions</span>
+      <div className="flex items-center gap-2 mt-3 text-xs text-gray-400 flex-wrap">
+        <span className="rounded-full bg-teal-50 px-2 py-0.5 font-semibold text-teal-700">{survey.questions.length} questions</span>
         <span className="flex items-center gap-1"><Users size={11} />{survey.response_count} responses</span>
         <span className="ml-auto">{formatDate(survey.created_at)}</span>
       </div>
+      <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-teal-700 transition-all group-hover:gap-2">
+        Take the survey <ArrowRight size={12} />
+      </span>
     </button>
   )
 }
@@ -436,10 +440,14 @@ export default function YouthSurveysPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="page-title">Surveys &amp; Feedback</h1>
-        <p className="page-subtitle">Share your opinions to help improve youth programs in Lucena City.</p>
-      </div>
+      <PageHero eyebrow="Participate" title="Surveys & Feedback" description="Share your opinions to help improve youth programs in Lucena City." icon={ClipboardList}>
+        {isAuthenticated && surveys.length > 0 && (
+          <>
+            <HeroPill><ClipboardList size={15} className="text-accent-300" /> {pending.length} awaiting your response</HeroPill>
+            <HeroPill><CheckCircle2 size={15} className="text-emerald-300" /> {answered.length} answered</HeroPill>
+          </>
+        )}
+      </PageHero>
 
       {!isAuthenticated && (
         <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-sm">
@@ -465,8 +473,9 @@ export default function YouthSurveysPage() {
           {/* Pending surveys */}
           {pending.length > 0 && (
             <div className="space-y-3">
-              <h2 className="text-sm font-semibold text-gray-600 uppercase tracking-wide">
-                Awaiting Your Response ({pending.length})
+              <h2 className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide text-teal-800">
+                <span className="h-2 w-2 rounded-full bg-teal-500" /> Awaiting Your Response
+                <span className="rounded-full bg-teal-100 px-2 py-0.5 text-xs font-bold text-teal-700">{pending.length}</span>
               </h2>
               <div className="grid sm:grid-cols-2 gap-4">
                 {pending.map(s => (
@@ -479,8 +488,9 @@ export default function YouthSurveysPage() {
           {/* Answered surveys */}
           {answered.length > 0 && (
             <div className="space-y-3">
-              <h2 className="text-sm font-semibold text-gray-400 uppercase tracking-wide">
-                Already Answered ({answered.length})
+              <h2 className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide text-gray-500">
+                <span className="h-2 w-2 rounded-full bg-gray-300" /> Already Answered
+                <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-bold text-gray-500">{answered.length}</span>
               </h2>
               <div className="grid sm:grid-cols-2 gap-4">
                 {answered.map(s => (

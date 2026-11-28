@@ -6,6 +6,7 @@ import apiClient from '@/api/client'
 import { cn } from '@/utils'
 import { ListSkeleton } from '@/components/ui/Skeleton'
 import { QueryError } from '@/components/ui/QueryError'
+import PageHero, { HeroPill } from '@/components/ui/PageHero'
 
 interface FeedbackEntry {
   id: number
@@ -106,15 +107,19 @@ export default function FeedbackPage() {
   if (isError) return <QueryError onRetry={() => refetch()} />
 
   return (
-    <div className="space-y-6 max-w-2xl">
-      <div>
-        <h1 className="page-title">Feedback</h1>
-        <p className="page-subtitle">Help us improve LYDO programs and services</p>
-      </div>
+    <div className="space-y-6">
+      <PageHero eyebrow="Participate" title="Feedback" description="Help us improve LYDO programs and services." icon={MessageSquare}>
+        <HeroPill><Send size={15} className="text-accent-300" /> {myFeedback.length === 0 ? 'Be the first to share' : `${myFeedback.length} shared by you`}</HeroPill>
+      </PageHero>
 
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="space-y-6">
       {/* Submit form */}
-      <div className="card p-6 space-y-5">
-        <h2 className="font-semibold text-ink-900 text-base">Share your feedback</h2>
+      <div className="card p-6 space-y-5 border-t-4 border-t-amber-400">
+        <div className="flex items-center gap-3">
+          <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-amber-100"><MessageSquare size={18} /></span>
+          <h2 className="font-display font-bold text-ink-900 text-lg">Share your feedback</h2>
+        </div>
 
         {/* Optional event selector */}
         {events.length > 0 && (
@@ -181,7 +186,7 @@ export default function FeedbackPage() {
         <section className="space-y-3">
           <h2 className="font-semibold text-ink-900">Your past submissions</h2>
           {myFeedback.map(fb => (
-            <div key={fb.id} className="card p-4 space-y-2">
+            <div key={fb.id} className="card p-4 space-y-2 border-l-4 border-l-amber-300">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex gap-0.5">
                   {[1,2,3,4,5].map(n => (
@@ -205,6 +210,22 @@ export default function FeedbackPage() {
           ))}
         </section>
       )}
+      </div>
+
+      {/* A short guide, so the message is useful to the team that reads it */}
+      <aside className="card space-y-3 border-t-4 border-t-primary-400 bg-primary-50/40 p-6">
+        <h2 className="font-display text-base font-bold text-primary-900">A useful message</h2>
+        <ul className="space-y-2.5 text-sm text-ink-700">
+          {['Say what you used: a program, an event, or the portal.', 'Tell us what worked well.', 'Tell us what could be better, and how.'].map(t => (
+            <li key={t} className="flex items-start gap-2">
+              <CheckCircle2 size={15} className="mt-0.5 flex-shrink-0 text-emerald-600" />
+              <span>{t}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="border-t border-primary-100 pt-3 text-xs text-ink-500">Your feedback goes to the LYDO team. Please do not put passwords or private numbers in the message.</p>
+      </aside>
+      </div>
     </div>
   )
 }
