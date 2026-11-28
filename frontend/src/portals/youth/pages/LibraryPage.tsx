@@ -42,23 +42,23 @@ type CategoryKey = 'all' | 'legal' | 'governance' | 'education' | 'health' | 'fi
 
 const CATEGORIES: { key: CategoryKey; label: string; icon: React.ReactNode; color: string; bg: string }[] = [
   { key: 'all',        label: 'All Materials',  icon: <BookOpen size={16} />,     color: 'text-ink-700',       bg: 'bg-ink-100' },
-  { key: 'legal',      label: 'Laws & Acts',     icon: <Scale size={16} />,        color: 'text-primary-700',   bg: 'bg-primary-100' },
-  { key: 'governance', label: 'Governance',      icon: <Landmark size={16} />,     color: 'text-indigo-700',    bg: 'bg-indigo-100' },
+  { key: 'legal',      label: 'Laws & Acts',     icon: <Scale size={16} />,        color: 'text-blue-700',      bg: 'bg-blue-100' },
+  { key: 'governance', label: 'Governance',      icon: <Landmark size={16} />,     color: 'text-violet-700',    bg: 'bg-violet-100' },
   { key: 'education',  label: 'Education',       icon: <GraduationCap size={16} />, color: 'text-emerald-700',  bg: 'bg-emerald-100' },
   { key: 'health',     label: 'Health',          icon: <HeartPulse size={16} />,   color: 'text-rose-700',      bg: 'bg-rose-100' },
   { key: 'financial',  label: 'Financial',       icon: <ScrollText size={16} />,   color: 'text-amber-700',     bg: 'bg-amber-100' },
-  { key: 'leadership', label: 'Leadership',      icon: <Users size={16} />,        color: 'text-violet-700',    bg: 'bg-violet-100' },
+  { key: 'leadership', label: 'Leadership',      icon: <Users size={16} />,        color: 'text-teal-700',      bg: 'bg-teal-100' },
   { key: 'other',      label: 'Other',           icon: <FileText size={16} />,     color: 'text-gray-700',      bg: 'bg-gray-100' },
 ]
 
-// Soft tinted filter tabs (the "All Materials" tab is the solid blue one)
+// Soft tinted filter tabs (the "All Materials" tab is the solid blue one). The color of a tab is the color of the pill on its cards: one color for each category.
 const TAB_TONES: Record<string, string> = {
   legal:      'bg-blue-50 text-blue-800 border-blue-200 hover:border-blue-400 ring-blue-300',
-  governance: 'bg-indigo-50 text-indigo-800 border-indigo-200 hover:border-indigo-400 ring-indigo-300',
+  governance: 'bg-violet-50 text-violet-800 border-violet-200 hover:border-violet-400 ring-violet-300',
   education:  'bg-emerald-50 text-emerald-800 border-emerald-200 hover:border-emerald-400 ring-emerald-300',
   health:     'bg-rose-50 text-rose-800 border-rose-200 hover:border-rose-400 ring-rose-300',
-  financial:  'bg-teal-50 text-teal-800 border-teal-200 hover:border-teal-400 ring-teal-300',
-  leadership: 'bg-amber-50 text-amber-800 border-amber-200 hover:border-amber-400 ring-amber-300',
+  financial:  'bg-amber-50 text-amber-800 border-amber-200 hover:border-amber-400 ring-amber-300',
+  leadership: 'bg-teal-50 text-teal-800 border-teal-200 hover:border-teal-400 ring-teal-300',
   other:      'bg-gray-100 text-gray-700 border-gray-200 hover:border-gray-400 ring-gray-300',
 }
 
@@ -495,9 +495,7 @@ export default function LibraryPage() {
                   : cn(tone, isActive && 'ring-2 shadow-sm font-bold'),
               )}
             >
-              {isAll ? (
-                <img src="/images/icons/all-materials.png" alt="" className="w-6 h-6 -ml-1 object-contain" />
-              ) : cat.icon}
+              {cat.icon}
               {cat.label}
               <span className={cn('ml-0.5', isAll ? 'text-primary-100' : 'opacity-70')}>
                 ({count})
