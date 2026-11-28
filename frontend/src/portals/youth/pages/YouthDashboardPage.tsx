@@ -801,7 +801,7 @@ function QuickLink({ to, icon: Icon, label, tone }: { to: string; icon: any; lab
       className={cn('group border rounded-2xl p-5 flex flex-col items-center gap-3 text-center shadow-md transition-all hover:-translate-y-1 hover:shadow-xl', t.box)}
     >
       <span className={cn('inline-flex items-center justify-center w-12 h-12 rounded-2xl shadow-md transition-transform group-hover:scale-110', t.icon)}>
-        <Icon size={22} />
+        <Icon size={24} />
       </span>
       <span className={cn('font-bold text-sm leading-tight', t.label)}>{label}</span>
     </Link>
