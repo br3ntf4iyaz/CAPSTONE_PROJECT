@@ -216,7 +216,7 @@ export default function YouthLoginPage() {
               By signing in you agree to our <Link to="/terms" className="font-semibold text-primary-700 hover:text-primary-900">Terms of Use</Link>,{' '}
               <Link to="/privacy" className="font-semibold text-primary-700 hover:text-primary-900">Privacy Policy</Link> and{' '}
               <Link to="/cookies" className="font-semibold text-primary-700 hover:text-primary-900">Cookie Policy</Link>.{' '}
-              <button type="button" onClick={openCookieSettings} className="text-ink-500 hover:text-primary-700">Change cookie settings</button>
+              <button type="button" onClick={openCookieSettings} className="font-semibold text-primary-700 hover:text-primary-900">Change cookie settings</button>
             </p>
           </div>
         </main>

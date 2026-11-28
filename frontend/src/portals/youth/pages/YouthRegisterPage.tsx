@@ -423,7 +423,7 @@ export default function YouthRegisterPage() {
             </p>
             {/* The agreement above already links the Terms, the Privacy Policy and the Cookie Policy: only the cookie settings are left here */}
             <p className="mt-3 text-center">
-              <button type="button" onClick={openCookieSettings} className="text-xs text-ink-500 hover:text-primary-700">Cookie settings</button>
+              <button type="button" onClick={openCookieSettings} className="text-xs font-semibold text-primary-700 hover:text-primary-900">Cookie settings</button>
             </p>
           </div>
         </main>
