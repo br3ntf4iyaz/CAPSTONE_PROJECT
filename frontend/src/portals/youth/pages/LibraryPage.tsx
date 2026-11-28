@@ -420,30 +420,21 @@ export default function LibraryPage() {
 
   return (
     <div className="space-y-8">
-      {/* ── Hero Header ───────────────────────────────────────────────── */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary-700 to-primary-900 text-white p-8 lg:p-10">
+      {/* ── Hero Header: the same banner as the other pages, with the search inside ──────── */}
+      <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 to-primary-900 text-white p-8 sm:p-10">
         <div
-          className="absolute inset-0 opacity-[0.06] pointer-events-none"
-          style={{
-            backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)',
-            backgroundSize: '24px 24px',
-          }}
+          className="absolute inset-0 opacity-[0.07] pointer-events-none"
+          style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '24px 24px' }}
         />
-        <div aria-hidden className="absolute -top-10 -right-10 w-64 h-64 rounded-full bg-accent-400/20 blur-3xl" />
+        <div aria-hidden className="absolute -bottom-16 -right-16 w-64 h-64 rounded-full bg-accent-400/20 blur-2xl pointer-events-none" />
 
-        <div className="relative max-w-2xl">
-          <div className="flex items-center gap-2 mb-3">
-            <Scale size={18} className="text-accent-300" />
-            <span className="text-xs font-bold uppercase tracking-widest text-primary-200">
-              Philippine Youth Resource Library
-            </span>
-          </div>
-          <h1 className="font-display font-extrabold text-3xl lg:text-4xl tracking-tighter2 leading-tight mb-3">
-            Laws, Policies & Government Materials
+        <div className="relative max-w-3xl">
+          <p className="eyebrow-on-dark mb-3">Resource library</p>
+          <h1 className="font-display font-extrabold text-4xl sm:text-5xl tracking-tighter2 leading-[1.05] mb-3">
+            Laws, Policies &amp; Government Materials
           </h1>
-          <p className="text-primary-200 text-base leading-relaxed mb-6">
-            A curated collection of Republic Acts, DILG circulars, and official government
-            materials covering SK governance, youth rights, education, health, and more.
+          <p className="text-primary-100 text-lg leading-relaxed mb-5">
+            Republic Acts, DILG circulars, and official government materials on SK governance, youth rights, education, health, and more.
           </p>
 
           {/* Search */}
@@ -459,23 +450,30 @@ export default function LibraryPage() {
             {search && (
               <button
                 onClick={() => setSearch('')}
+                aria-label="Clear the search"
                 className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded text-ink-400 hover:text-ink-700"
               >
                 <X size={14} />
               </button>
             )}
           </div>
-        </div>
 
-        {/* Tagline strip */}
-        <div className="relative flex items-center gap-3 mt-6 pt-5 border-t border-primary-600/50">
-          <Scale size={14} className="text-accent-300 flex-shrink-0" />
-          <p className="text-xs text-primary-200 leading-relaxed">
-            Covers Republic Acts, DILG circulars, NYC manuals and plans, learning portals, and guides
-            on finance, safety, the environment and careers relevant to the Filipino youth sector.
-          </p>
+          {/* The numbers of the library: the same pills as the other banners, and each one opens its list */}
+          <div className="mt-5 flex flex-wrap gap-3">
+            {[
+              { key: 'all' as CategoryKey, Icon: BookOpen, value: resources.filter(r => r.is_published).length, label: 'materials' },
+              { key: 'legal' as CategoryKey, Icon: Scale, value: countByCategory['legal'] ?? 0, label: 'laws & acts' },
+              { key: 'governance' as CategoryKey, Icon: Landmark, value: countByCategory['governance'] ?? 0, label: 'on governance' },
+            ].filter(x => x.value > 0).map(({ key, Icon, value, label }) => (
+              <button key={key} type="button" onClick={() => { setSearch(''); setActiveCategory(key) }}
+                className="group inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm transition-colors hover:bg-white/20">
+                <Icon size={15} className="text-accent-300" />
+                <span><span className="font-extrabold">{value}</span> {label}</span>
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      </header>
 
       {/* ── Category tabs ─────────────────────────────────────────────── */}
       <div className="flex gap-2 flex-wrap">
