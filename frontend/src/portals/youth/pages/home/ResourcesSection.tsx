@@ -6,7 +6,7 @@ import { TAB_TONES, HOME_CATEGORIES, CATEGORY_EMOJI } from '../libraryCategories
 export function ResourcesSection() {
   // ── Resources ───────────────────────────────────────────────────
   return (
-    <section id="resources" className="bg-white border-y border-ink-100 py-20 sm:py-24 px-4 sm:px-6 lg:px-8">
+    <section id="resources" className="mx-2 rounded-[2rem] bg-accent-50/60 py-20 sm:mx-4 sm:rounded-[3rem] sm:py-24 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto">
         <header className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-10">
           <div>

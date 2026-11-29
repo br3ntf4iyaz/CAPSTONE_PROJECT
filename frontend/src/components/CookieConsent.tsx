@@ -29,21 +29,21 @@ export default function CookieConsent() {
     <>
       {!decided && !panel && (
         <div role="dialog" aria-label="Cookie notice" className="fixed inset-x-0 bottom-0 z-[60] p-3 sm:p-4">
-          <div className="mx-auto max-w-4xl rounded-2xl border border-ink-200 bg-white p-4 shadow-2xl sm:p-5">
+          <div className="mx-auto max-w-4xl rounded-2xl border border-ink-200 bg-white p-3 shadow-2xl sm:p-5">
             <div className="flex items-start gap-3">
-              <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-700"><Cookie size={18} /></span>
+              <span className="mt-0.5 hidden h-9 w-9 shrink-0 sm:inline-flex items-center justify-center rounded-xl bg-primary-50 text-primary-700"><Cookie size={18} /></span>
               <div className="min-w-0 flex-1">
-                <p className="font-display text-base font-bold text-ink-900">We use cookies</p>
-                <p className="mt-1 text-sm leading-relaxed text-ink-600">
+                <p className="font-display text-sm sm:text-base font-bold text-ink-900">We use cookies</p>
+                <p className="mt-0.5 text-xs sm:text-sm leading-snug sm:leading-relaxed text-ink-600">
                   Essential storage keeps you signed in and the site secure, and is always on. With your permission we also remember your
                   preferences, such as light or dark theme and your chat history. Read our{' '}
                   <Link to="/cookies" className="font-semibold text-primary-700 underline underline-offset-2">Cookie Policy</Link> and{' '}
                   <Link to="/privacy" className="font-semibold text-primary-700 underline underline-offset-2">Privacy Policy</Link>.
                 </p>
-                <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                  <button type="button" className="btn-primary btn-sm" onClick={() => choose(true)}>Accept All Cookies</button>
-                  <button type="button" className="btn-secondary btn-sm" onClick={() => choose(false)}>Reject Non-Essential Cookies</button>
-                  <button type="button" className="btn-secondary btn-sm" onClick={() => { setPrefs(false); setPanel(true) }}>Manage Preferences</button>
+                <div className="mt-2.5 flex flex-wrap gap-2 sm:mt-3">
+                  <button type="button" className="btn-primary btn-sm" onClick={() => choose(true)} aria-label="Accept All Cookies"><span className="sm:hidden">Accept all</span><span className="hidden sm:inline">Accept All Cookies</span></button>
+                  <button type="button" className="btn-secondary btn-sm" onClick={() => choose(false)} aria-label="Reject Non-Essential Cookies"><span className="sm:hidden">Reject</span><span className="hidden sm:inline">Reject Non-Essential Cookies</span></button>
+                  <button type="button" className="btn-secondary btn-sm" onClick={() => { setPrefs(false); setPanel(true) }} aria-label="Manage Preferences"><span className="sm:hidden">Manage</span><span className="hidden sm:inline">Manage Preferences</span></button>
                 </div>
               </div>
             </div>

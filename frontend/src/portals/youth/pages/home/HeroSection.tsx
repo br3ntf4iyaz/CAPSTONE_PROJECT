@@ -1,12 +1,30 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Sparkles } from 'lucide-react'
+import { ArrowRight, ChevronDown, Sparkles } from 'lucide-react'
 import type { PublicStats } from './types'
 
 const HERO_IMAGES = [
   '/images/activities/hero-youth-1.jpg',
   '/images/activities/hero-youth-2.jpg',
 ]
+
+/** Counts up to a number once, unless the visitor prefers reduced motion. */
+function CountUp({ value }: { value: number }) {
+  const [n, setN] = useState(0)
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setN(value); return }
+    let raf = 0
+    const start = performance.now()
+    const tick = (t: number) => {
+      const p = Math.min(1, (t - start) / 1200)
+      setN(Math.round(value * (1 - Math.pow(1 - p, 3))))
+      if (p < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [value])
+  return <>{n.toLocaleString()}</>
+}
 
 export function HeroSection({ isAuthenticated, stats }: { isAuthenticated: boolean; stats?: PublicStats | null }) {
   // Background slideshow: crossfade + Ken Burns zoom
@@ -98,31 +116,37 @@ export function HeroSection({ isAuthenticated, stats }: { isAuthenticated: boole
                   Create your account <ArrowRight size={16} />
                 </Link>
               )}
-              <a href="#features" className="btn-ghost-on-dark text-base">
+              <a href="#how-it-works" className="btn-ghost-on-dark text-base">
                 Explore the platform
               </a>
             </div>
 
             {/* Social proof stats strip */}
             <div
-              className="reveal flex flex-wrap justify-center gap-6 mt-10 pt-8 border-t border-white/10"
+              className="reveal grid grid-cols-2 sm:grid-cols-4 gap-3 mt-12"
               style={{ ['--delay' as any]: '480ms' }}
             >
               {[
-                { value: stats?.registered_youth != null ? stats.registered_youth.toLocaleString() : '—', label: 'Registered youth' },
-                { value: stats?.barangay_sk_councils != null ? `${stats.barangay_sk_councils}` : '—',                  label: 'Barangay SK councils' },
-                { value: stats?.youth_organizations != null ? `${stats.youth_organizations}` : '—',                  label: 'Youth organizations' },
-                { value: stats?.active_jobs != null ? `${stats.active_jobs}` : '—',                           label: 'Open jobs' },
+                { value: stats?.registered_youth, label: 'Registered youth' },
+                { value: stats?.barangay_sk_councils, label: 'Barangay SK councils' },
+                { value: stats?.youth_organizations, label: 'Youth organizations' },
+                { value: stats?.active_jobs, label: 'Open jobs' },
               ].map(({ value, label }) => (
-                <div key={label} className="text-center">
-                  <p className="font-display font-extrabold text-2xl text-accent-300 leading-none">{value}</p>
-                  <p className="text-xs text-primary-200 mt-1">{label}</p>
+                <div key={label} className="rounded-2xl border border-white/15 bg-white/10 px-4 py-4 text-center backdrop-blur-sm">
+                  <p className="font-display font-extrabold text-3xl sm:text-4xl text-accent-300 leading-none">
+                    {value != null ? <CountUp value={Number(value)} /> : '—'}
+                  </p>
+                  <p className="mt-2 text-[11px] font-semibold uppercase tracking-wider text-primary-100">{label}</p>
                 </div>
               ))}
             </div>
           </div>
         </div>
       </div>
+
+      <a href="#how-it-works" aria-label="Scroll down" className="absolute bottom-10 left-1/2 hidden -translate-x-1/2 text-white/60 transition-colors hover:text-accent-300 sm:block">
+        <ChevronDown size={26} className="animate-bounce" />
+      </a>
 
       {/* Bottom curve */}
       <svg className="absolute bottom-0 left-0 right-0 w-full text-paper-50" viewBox="0 0 1440 60" fill="currentColor" preserveAspectRatio="none" aria-hidden>
