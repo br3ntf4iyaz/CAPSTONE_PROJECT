@@ -77,7 +77,7 @@ const LUCENA_BARANGAYS = [
   'Mayao Silangan', 'Ransohan', 'Salinas', 'Talao-Talao',
 ]
 
-function AvatarUpload({ avatarUrl, name }: { avatarUrl: string | null; name: string }) {
+function AvatarUpload({ avatarUrl, name, big = false }: { avatarUrl: string | null; name: string; big?: boolean }) {
   const qc = useQueryClient()
   const fileRef = useRef<HTMLInputElement>(null)
   const [cropFile, setCropFile] = useState<File | null>(null) // the chosen photo, until the person has framed it
@@ -105,11 +105,12 @@ function AvatarUpload({ avatarUrl, name }: { avatarUrl: string | null; name: str
     <div className="relative inline-block">
       {avatarUrl ? (
         <button type="button" onClick={() => setViewing(true)} title="View photo" aria-label="View your profile photo"
-          className="block w-24 h-24 rounded-2xl overflow-hidden bg-gray-100 border-2 border-white shadow-md cursor-zoom-in transition hover:shadow-lg hover:ring-2 hover:ring-primary/30 focus-visible:ring-2 focus-visible:ring-primary/50 outline-none">
+          className={cn('block overflow-hidden bg-gray-100 border-2 border-white shadow-md cursor-zoom-in transition hover:shadow-lg hover:ring-2 hover:ring-primary/30 focus-visible:ring-2 focus-visible:ring-primary/50 outline-none',
+            big ? 'w-28 h-28 sm:w-36 sm:h-36 rounded-3xl border-4 border-white/90 shadow-2xl shadow-black/30' : 'w-24 h-24 rounded-2xl')}>
           <img src={avatarUrl} alt={name} className="w-full h-full object-cover" />
         </button>
       ) : (
-        <div className="w-24 h-24 rounded-2xl overflow-hidden bg-gray-100 border-2 border-white shadow-md">
+        <div className={cn('overflow-hidden bg-gray-100 border-2 border-white shadow-md', big ? 'w-28 h-28 sm:w-36 sm:h-36 rounded-3xl border-4 border-white/90 shadow-2xl shadow-black/30' : 'w-24 h-24 rounded-2xl')}>
           <div className="w-full h-full flex items-center justify-center bg-primary/10">
             <User size={36} className="text-primary/60" />
           </div>
@@ -118,10 +119,10 @@ function AvatarUpload({ avatarUrl, name }: { avatarUrl: string | null; name: str
       {viewing && avatarUrl && <PhotoViewer src={avatarUrl} alt={name} onClose={() => setViewing(false)} onChange={() => { setViewing(false); fileRef.current?.click() }} />}
       <button
         onClick={() => fileRef.current?.click()}
-        className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-primary text-white flex items-center justify-center shadow-md hover:bg-primary/90 transition-colors"
+        className={cn('absolute rounded-full bg-accent-400 text-primary-900 flex items-center justify-center shadow-lg hover:bg-accent-300 transition-colors', big ? '-bottom-2 -right-2 w-9 h-9' : '-bottom-1 -right-1 w-7 h-7')}
         title="Change avatar"
       >
-        <Camera size={13} />
+        <Camera size={big ? 16 : 13} />
       </button>
       <input
         ref={fileRef}
@@ -342,22 +343,21 @@ export default function YouthProfilePage() {
   const incomplete = checklist.filter(c => !c.done)
 
   return (
-    <div className="space-y-5 max-w-2xl">
-      <div>
-        <h1 className="page-title">My Profile</h1>
-        <p className="page-subtitle">Manage your personal information and preferences.</p>
-      </div>
+    <div className="space-y-6">
+      {/* ── The cover: a big photo, the name, who you are, and your numbers ───────────────── */}
+      <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 via-primary-800 to-primary-900 text-white shadow-xl shadow-primary-900/20">
+        <div className="absolute inset-0 opacity-[0.08] pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
+        <div aria-hidden className="absolute -top-20 -right-16 h-72 w-72 rounded-full bg-accent-400/25 blur-3xl pointer-events-none" />
+        <div aria-hidden className="absolute -bottom-24 -left-10 h-64 w-64 rounded-full bg-sky-400/15 blur-3xl pointer-events-none" />
 
-      <MyApplicationsCard verification={verification} />
-
-      {/* Hero card */}
-      <div className="card p-5">
-        <div className="flex items-start gap-4">
-          <AvatarUpload avatarUrl={me.avatar_url} name={me.full_name} />
-          <div className="flex-1 min-w-0">
-            <div className="flex items-start justify-between gap-2">
-              {editingBasic ? (
-                <div className="flex-1 space-y-2">
+        <div className="relative p-6 sm:p-8 lg:p-10">
+          <div className="flex flex-col gap-6 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex min-w-0 flex-col gap-5 sm:flex-row sm:items-center sm:gap-7">
+              <AvatarUpload avatarUrl={me.avatar_url} name={me.full_name} big />
+              <div className="min-w-0">
+                <p className="eyebrow-on-dark mb-2">My Space</p>
+                {editingBasic ? (
+                <div className="space-y-2 text-ink-900">
                   <div className="flex gap-2">
                     <input
                       type="text"
@@ -383,84 +383,75 @@ export default function YouthProfilePage() {
                     </button>
                   </div>
                 </div>
-              ) : (
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-lg font-bold text-gray-800 break-words">{me.full_name}</h2>
-                    {verification?.is_verified && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
-                        <ShieldCheck size={11} /> Verified
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-sm text-gray-500 flex items-center gap-1 min-w-0">
-                    <Mail size={12} className="flex-shrink-0" /> <span className="truncate">{me.email}</span>
-                  </p>
-                  {profile?.sk_position && (
-                    <p className="text-xs text-primary mt-0.5 flex items-center gap-1">
-                      <Shield size={11} /> {profile.sk_position}
+                ) : (
+                  <>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tighter2 break-words sm:text-5xl">{me.full_name}</h1>
+                      {verification?.is_verified && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/40 bg-emerald-400/20 px-3 py-1 text-sm font-bold text-emerald-200 backdrop-blur-sm">
+                          <ShieldCheck size={14} /> Verified
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1.5 flex min-w-0 items-center gap-1.5 text-primary-100">
+                      <Mail size={14} className="flex-shrink-0" /> <span className="truncate">{me.email}</span>
                     </p>
-                  )}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {me.youth_type && (
+                        <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold capitalize backdrop-blur-sm">{me.youth_type.replace(/_/g, ' ')}</span>
+                      )}
+                      {profile?.barangay && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold backdrop-blur-sm"><MapPin size={11} /> {profile.barangay}</span>
+                      )}
+                      {profile?.sk_position && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-accent-300/40 bg-accent-400/20 px-3 py-1 text-xs font-semibold text-accent-200"><Shield size={11} /> {profile.sk_position}</span>
+                      )}
+                      <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold backdrop-blur-sm">Member since {new Date(me.date_joined).toLocaleDateString('en-PH', { month: 'short', year: 'numeric' })}</span>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 xl:justify-end">
+              {[
+                { label: 'Badges', value: myBadges.length },
+                { label: 'Certificates', value: myCerts.length },
+                { label: 'Posts', value: myPosts.length },
+              ].map(st => (
+                <div key={st.label} className="min-w-[6.5rem] rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur-sm">
+                  <p className="font-display text-3xl font-extrabold leading-none">{st.value}</p>
+                  <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-wider text-primary-100">{st.label}</p>
                 </div>
-              )}
+              ))}
               {!editingBasic && (
-                <button onClick={startEditBasic} className="btn-secondary btn-sm text-xs flex-shrink-0">
-                  <Edit3 size={12} /> Edit
+                <button onClick={startEditBasic} className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-sm font-semibold backdrop-blur-sm transition-colors hover:bg-white/20">
+                  <Edit3 size={14} /> Edit name
                 </button>
               )}
             </div>
-            <div className="mt-3">
-              <CompletenessBar pct={pct} />
+          </div>
+
+          {/* How complete the profile is */}
+          <div className="mt-7">
+            <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-primary-100">
+              <span>Profile completeness</span>
+              <span className={pct === 100 ? 'text-emerald-300' : 'text-accent-300'}>{pct}%</span>
+            </div>
+            <div className="h-2.5 overflow-hidden rounded-full bg-white/15">
+              <div className={cn('h-full rounded-full transition-all', pct === 100 ? 'bg-emerald-400' : 'bg-accent-400')} style={{ width: `${pct}%` }} />
             </div>
           </div>
         </div>
-      </div>
+      </header>
 
-      {/* ── Profile completion checklist ─────────────────────────────── */}
-      {incomplete.length > 0 && (
-        <div className="card p-5">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="font-semibold text-ink-800 text-sm flex items-center gap-2">
-              <CheckCircle2 size={15} className="text-primary-600" /> Complete your profile
-            </h3>
-            <span className="text-xs font-bold text-primary-700">{pct}%</span>
-          </div>
-          <div className="h-1.5 bg-gray-200 rounded-full overflow-hidden mb-4">
-            <div
-              className={cn('h-full rounded-full transition-all', pct === 100 ? 'bg-green-500' : pct >= 50 ? 'bg-amber-500' : 'bg-red-400')}
-              style={{ width: `${pct}%` }}
-            />
-          </div>
-          <ul className="space-y-2">
-            {checklist.map(item => {
-              const content = (
-                <span className={cn(
-                  'flex items-center gap-2.5 text-sm py-1 rounded-lg transition-colors',
-                  item.done ? 'text-ink-400 line-through' : 'text-ink-700',
-                  !item.done && (item.action || (item as any).href) && 'hover:text-primary-700 cursor-pointer',
-                )}>
-                  {item.done
-                    ? <CheckCircle2 size={15} className="text-emerald-500 flex-shrink-0" />
-                    : <Circle size={15} className="text-ink-300 flex-shrink-0" />
-                  }
-                  <span className="font-medium">{item.label}</span>
-                  {!item.done && <span className="text-xs text-ink-400 font-normal">{item.note}</span>}
-                </span>
-              )
-              if (!item.done && (item as any).href) {
-                return <li key={item.label}><Link to={(item as any).href}>{content}</Link></li>
-              }
-              if (!item.done && item.action) {
-                return <li key={item.label}><button type="button" onClick={item.action} className="w-full text-left">{content}</button></li>
-              }
-              return <li key={item.label}>{content}</li>
-            })}
-          </ul>
-        </div>
-      )}
+      {/* ── Two columns on wide screens: what you share on the left, your account on the right ── */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 space-y-5">
+      <MyApplicationsCard verification={verification} />
 
       {/* Profile details */}
-      <div className="card p-5">
+      <div className="card p-5 border-t-4 border-t-sky-400">
         <div className="flex items-center justify-between mb-4">
           <h3 className="font-semibold text-gray-800 flex items-center gap-2">
             <User size={16} className="text-primary" /> Personal Information
@@ -625,7 +616,7 @@ export default function YouthProfilePage() {
       </div>
 
       {/* Skills & Interests */}
-      <div className="card p-5">
+      <div className="card p-5 border-t-4 border-t-violet-400">
         <div className="flex items-center justify-between mb-4">
           <h3 className="font-semibold text-gray-800 flex items-center gap-2">
             <Tag size={16} className="text-primary" /> Skills & Interests
@@ -696,7 +687,7 @@ export default function YouthProfilePage() {
 
       {/* ── Achievements strip ───────────────────────────────────────── */}
       {(myBadges.length > 0 || myCerts.length > 0) && (
-        <div className="card p-5">
+        <div className="card p-5 border-t-4 border-t-amber-400">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-semibold text-gray-800 flex items-center gap-2">
               <Award size={16} className="text-primary" /> My Achievements
@@ -756,7 +747,7 @@ export default function YouthProfilePage() {
       )}
 
       {/* My Posts */}
-      <div className="card p-5">
+      <div className="card p-5 border-t-4 border-t-rose-400">
         <div className="flex items-center justify-between mb-4">
           <h3 className="font-semibold text-gray-800 flex items-center gap-2">
             <MessageSquare size={16} className="text-primary" /> My Posts
@@ -828,8 +819,53 @@ export default function YouthProfilePage() {
         )}
       </div>
 
+        </div>
+        <aside className="min-w-0 space-y-5">
+      {/* ── Profile completion checklist ─────────────────────────────── */}
+      {incomplete.length > 0 && (
+        <div className="card p-5 border-t-4 border-t-primary-500">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="font-semibold text-ink-800 text-sm flex items-center gap-2">
+              <CheckCircle2 size={15} className="text-primary-600" /> Complete your profile
+            </h3>
+            <span className="text-xs font-bold text-primary-700">{pct}%</span>
+          </div>
+          <div className="h-1.5 bg-gray-200 rounded-full overflow-hidden mb-4">
+            <div
+              className={cn('h-full rounded-full transition-all', pct === 100 ? 'bg-green-500' : pct >= 50 ? 'bg-amber-500' : 'bg-red-400')}
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+          <ul className="space-y-2">
+            {checklist.map(item => {
+              const content = (
+                <span className={cn(
+                  'flex items-center gap-2.5 text-sm py-1 rounded-lg transition-colors',
+                  item.done ? 'text-ink-400 line-through' : 'text-ink-700',
+                  !item.done && (item.action || (item as any).href) && 'hover:text-primary-700 cursor-pointer',
+                )}>
+                  {item.done
+                    ? <CheckCircle2 size={15} className="text-emerald-500 flex-shrink-0" />
+                    : <Circle size={15} className="text-ink-300 flex-shrink-0" />
+                  }
+                  <span className="font-medium">{item.label}</span>
+                  {!item.done && <span className="text-xs text-ink-400 font-normal">{item.note}</span>}
+                </span>
+              )
+              if (!item.done && (item as any).href) {
+                return <li key={item.label}><Link to={(item as any).href}>{content}</Link></li>
+              }
+              if (!item.done && item.action) {
+                return <li key={item.label}><button type="button" onClick={item.action} className="w-full text-left">{content}</button></li>
+              }
+              return <li key={item.label}>{content}</li>
+            })}
+          </ul>
+        </div>
+      )}
+
       {/* Account details */}
-      <div className="card p-5">
+      <div className="card p-5 border-t-4 border-t-slate-400">
         <h3 className="font-semibold text-gray-800 flex items-center gap-2 mb-4">
           <Shield size={16} className="text-primary" /> Account Details
         </h3>
@@ -842,7 +878,7 @@ export default function YouthProfilePage() {
       </div>
 
       {/* Identity Verification */}
-      <div className="card p-5">
+      <div className="card p-5 border-t-4 border-t-emerald-400">
         <h3 className="font-semibold text-gray-800 flex items-center gap-2 mb-4">
           <ShieldCheck size={16} className="text-primary" /> Identity Verification
         </h3>
@@ -887,6 +923,8 @@ export default function YouthProfilePage() {
             </div>
           </div>
         )}
+      </div>
+        </aside>
       </div>
     </div>
   )
