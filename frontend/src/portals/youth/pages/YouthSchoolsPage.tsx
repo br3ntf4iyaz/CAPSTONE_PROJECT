@@ -626,7 +626,7 @@ export default function YouthSchoolsPage() {
         </h1>
         <p className="page-subtitle">Find and compare schools, programs, and admission paths in Lucena City.</p>
         <p className="mt-1 text-sm font-medium text-gray-700">
-          {level === 'senior_high' ? 'Senior High Schools in Lucena City' : level === 'tvl' ? 'Tech-Voc (TVL) Senior High Schools in Lucena City' : level === 'tesda' ? 'TESDA / TVET Schools in Lucena City' : 'College Schools in Lucena City'}
+          {level === 'senior_high' ? 'Senior High Schools in Lucena City' : level === 'tvl' ? 'Tech-Voc (TVL) Senior High Schools in Lucena City' : level === 'tesda' ? 'TESDA / TVET Schools in Lucena City' : 'Colleges in Lucena City'}
           {!isLoading && schools.length > 0 && (
             <span className="ml-1 text-primary-700 font-medium">· {schools.length} schools</span>
           )}
@@ -636,7 +636,7 @@ export default function YouthSchoolsPage() {
       {/* College and Senior High are two separate lists */}
       {view === 'schools' && (
         <div className="inline-flex max-w-full overflow-x-auto rounded-2xl border border-gray-200 bg-white p-1 text-sm shadow-sm" role="tablist" aria-label="Level">
-          {([['college', 'College Schools'], ['senior_high', 'Senior High School'], ['tvl', 'Tech-Voc (TVL)'], ['tesda', 'TESDA / TVET']] as const).map(([k, l]) => (
+          {([['college', 'Colleges'], ['senior_high', 'Senior High Schools'], ['tvl', 'Tech-Voc (TVL)'], ['tesda', 'TESDA / TVET']] as const).map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={level === k} onClick={() => { setLevel(k); setSchoolType(''); setShsKind(''); setTvKind(''); if (k !== 'college') { setView('schools'); setField(''); setPtype(''); setSchoolFilter('') } }}
               className={cn('whitespace-nowrap rounded-xl px-4 py-2 font-semibold transition-colors', level === k ? 'bg-primary-600 text-white shadow-sm' : 'text-gray-600 hover:bg-primary-50 hover:text-primary-700')}>
               {l}
