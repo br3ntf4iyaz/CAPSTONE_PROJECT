@@ -105,3 +105,18 @@ class EventApprovalTests(TestCase):
         self._reg(self.gated)
         rows = self.a.get(f'/api/events/{self.gated.pk}/attendance/').data
         self.assertEqual(rows[0]['status'], 'pending')
+
+
+class UpcomingEventsApprovalMigrationTests(TestCase):
+    def test_only_events_that_have_not_ended_are_switched_on(self):
+        from importlib import import_module
+        from django.apps import apps as real_apps
+        now = timezone.now()
+        soon = Event.objects.create(title='Soon', description='d', start_datetime=now + timedelta(days=2), end_datetime=now + timedelta(days=2, hours=2), is_published=True)
+        running = Event.objects.create(title='Running', description='d', start_datetime=now - timedelta(hours=1), end_datetime=now + timedelta(hours=1), is_published=True)
+        gone = Event.objects.create(title='Gone', description='d', start_datetime=now - timedelta(days=3), end_datetime=now - timedelta(days=3) + timedelta(hours=2), is_published=True)
+        import_module('apps.events.migrations.0007_require_approval_for_upcoming_events').turn_on(real_apps, None)
+        soon.refresh_from_db(); running.refresh_from_db(); gone.refresh_from_db()
+        self.assertTrue(soon.requires_approval)
+        self.assertTrue(running.requires_approval)
+        self.assertFalse(gone.requires_approval)
