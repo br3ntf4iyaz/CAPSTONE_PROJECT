@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { UserCog, Download, Filter, X, CheckCircle, XCircle, ShieldCheck, ShieldAlert } from 'lucide-react'
+import { UserCog, Download, Filter, X, CheckCircle, PauseCircle, Trash2, ShieldCheck, ShieldAlert } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { PageSpinner } from '@/components/ui/Spinner'
@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { formatDate, cn, toArray } from '@/utils'
 import { useAuthStore } from '@/store/authStore'
 import PageHero, { HeroPill } from '@/components/ui/PageHero'
-import { confirmDialog } from '@/components/ui/ConfirmDialog'
+import { confirmDialog, confirmDeletion } from '@/components/ui/ConfirmDialog'
 
 interface AdminUser {
   id: number
@@ -71,15 +71,29 @@ export default function AdminUsersPage() {
     queryFn: () => apiClient.get('/auth/admin/users/').then(r => toArray<AdminUser>(r.data)),
   })
 
+  // Suspend / reactivate use their own endpoints, so each one is written in the audit log.
   const toggleActive = useMutation({
     mutationFn: ({ id, is_active }: { id: number; is_active: boolean }) =>
-      apiClient.patch(`/auth/admin/users/${id}/`, { is_active }),
-    onSuccess: () => {
+      apiClient.post(`/auth/admin/users/${id}/${is_active ? 'activate' : 'deactivate'}/`),
+    onSuccess: (_d, v) => {
       qc.invalidateQueries({ queryKey: ['admin-users-full'] })
-      toast.success('User status updated')
+      toast.success(v.is_active ? 'Account reactivated' : 'Account suspended')
     },
     onError: (e) => toast.error(apiError(e, 'Failed to update user')),
   })
+
+  const removeUser = useMutation({
+    mutationFn: (id: number) => apiClient.delete(`/auth/admin/users/${id}/`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin-users-full'] })
+      toast.success('Account deleted')
+    },
+    onError: (e) => toast.error(apiError(e, 'Failed to delete the account')),
+  })
+
+  // Only a Super Admin can act on staff accounts; nobody can act on their own account.
+  const cannotManage = (u: AdminUser) => u.id === myId || (u.role !== 'youth' && !isSuperAdmin)
+  const whyNot = (u: AdminUser) => u.id === myId ? 'You cannot do this to your own account' : (u.role !== 'youth' && !isSuperAdmin) ? 'Only a Super Admin can manage staff accounts' : undefined
 
   const changeType = useMutation({
     mutationFn: ({ id, youth_type }: { id: number; youth_type: string }) =>
@@ -177,7 +191,7 @@ export default function AdminUsersPage() {
           <select value={filters.is_active} onChange={e => setFilters(f => ({ ...f, is_active: e.target.value }))} className="input">
             <option value="">All Status</option>
             <option value="true">Active</option>
-            <option value="false">Inactive</option>
+            <option value="false">Suspended</option>
           </select>
           <select value={filters.is_verified} onChange={e => setFilters(f => ({ ...f, is_verified: e.target.value }))} className="input">
             <option value="">All Verification</option>
@@ -303,7 +317,7 @@ export default function AdminUsersPage() {
                   <td className="text-xs text-gray-500">{formatDate(u.date_joined)}</td>
                   <td>
                     <span className={u.is_active ? 'badge-green' : 'badge-red'}>
-                      {u.is_active ? 'Active' : 'Inactive'}
+                      {u.is_active ? 'Active' : 'Suspended'}
                     </span>
                   </td>
                   <td>
@@ -318,25 +332,42 @@ export default function AdminUsersPage() {
                     )}
                   </td>
                   <td>
-                    <button
-                      onClick={async () => {
-                        if (u.is_active && !(await confirmDialog({
-                          title: `Deactivate ${u.full_name}?`,
-                          description: 'They will no longer be able to sign in until you activate the account again.',
-                          confirmLabel: 'Deactivate',
-                          tone: 'danger',
-                        }))) return
-                        toggleActive.mutate({ id: u.id, is_active: !u.is_active })
-                      }}
-                      disabled={toggleActive.isPending || u.id === myId || (u.role === 'super_admin' && !isSuperAdmin)}
-                      title={u.id === myId ? 'You cannot deactivate your own account' : (u.role === 'super_admin' && !isSuperAdmin) ? 'Only a Super Admin can manage Super Admins' : undefined}
-                      className={cn(
-                        'text-xs flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed',
-                        u.is_active ? 'rounded-lg border border-red-200 bg-white px-3 py-1.5 font-semibold text-red-600 transition-colors hover:bg-red-50' : 'btn-sm btn-primary'
-                      )}
-                    >
-                      {u.is_active ? <><XCircle size={13} /> Deactivate</> : <><CheckCircle size={13} /> Activate</>}
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={async () => {
+                          if (u.is_active && !(await confirmDialog({
+                            title: `Suspend ${u.full_name}?`,
+                            description: 'They will not be able to sign in until you reactivate the account. Nothing of theirs is deleted.',
+                            confirmLabel: 'Suspend',
+                            tone: 'danger',
+                          }))) return
+                          toggleActive.mutate({ id: u.id, is_active: !u.is_active })
+                        }}
+                        disabled={toggleActive.isPending || cannotManage(u)}
+                        title={whyNot(u)}
+                        className={cn(
+                          'text-xs flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed',
+                          u.is_active ? 'rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-semibold text-amber-700 transition-colors hover:bg-amber-50' : 'btn-sm btn-primary'
+                        )}
+                      >
+                        {u.is_active ? <><PauseCircle size={13} /> Suspend</> : <><CheckCircle size={13} /> Reactivate</>}
+                      </button>
+                      <button
+                        onClick={async () => {
+                          if (await confirmDeletion({
+                            what: 'account',
+                            name: `${u.full_name} (${u.email})`,
+                            note: 'Their ID photos and everything they submitted are deleted too. If you only want to stop them from signing in, use Suspend instead.',
+                          })) removeUser.mutate(u.id)
+                        }}
+                        disabled={removeUser.isPending || cannotManage(u)}
+                        title={whyNot(u) ?? 'Delete this account for good'}
+                        aria-label={`Delete the account of ${u.full_name}`}
+                        className="rounded-lg border border-red-200 bg-white p-1.5 text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

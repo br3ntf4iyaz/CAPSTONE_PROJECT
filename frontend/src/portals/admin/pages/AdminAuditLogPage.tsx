@@ -31,8 +31,9 @@ const ACTION_LABELS: Record<string, { label: string; color: string }> = {
   google_login:      { label: 'Google Login',    color: 'bg-indigo-100 text-indigo-700' },
   google_register:   { label: 'Google Register', color: 'bg-purple-100 text-purple-700' },
   password_reset:    { label: 'Password Reset',  color: 'bg-amber-100 text-amber-700' },
-  user_deactivated:  { label: 'Deactivated',     color: 'bg-red-100 text-red-700' },
-  user_activated:    { label: 'Activated',       color: 'bg-green-100 text-green-700' },
+  user_deactivated:  { label: 'Suspended',       color: 'bg-amber-100 text-amber-700' },
+  user_activated:    { label: 'Reactivated',     color: 'bg-green-100 text-green-700' },
+  user_deleted:      { label: 'Account Deleted', color: 'bg-red-100 text-red-700' },
   role_changed:      { label: 'Role Changed',    color: 'bg-orange-100 text-orange-700' },
   verification_approved: { label: 'ID Approved', color: 'bg-emerald-100 text-emerald-700' },
   verification_rejected: { label: 'ID Rejected', color: 'bg-red-100 text-red-700' },
@@ -50,7 +51,8 @@ const ACTION_FILTER_OPTIONS = [
   { value: 'google', label: 'Google auth' },
   { value: 'password_reset', label: 'Password resets' },
   { value: 'verification', label: 'Verifications' },
-  { value: 'user_deactivated', label: 'Deactivations' },
+  { value: 'user_deactivated', label: 'Suspensions' },
+  { value: 'user_deleted', label: 'Deleted accounts' },
   { value: 'role_changed', label: 'Role changes' },
 ]
 

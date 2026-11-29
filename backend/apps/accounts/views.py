@@ -727,6 +727,9 @@ class CompleteOnboardingView(generics.GenericAPIView):
         return Response({"detail": "Onboarding complete."})
 
 
+from .user_removal import delete_user_completely
+
+
 class UserAdminViewSet(viewsets.ModelViewSet):
     queryset = User.objects.select_related("profile").all()
     serializer_class = UserAdminSerializer
@@ -745,6 +748,8 @@ class UserAdminViewSet(viewsets.ModelViewSet):
             return Response({"detail": f"You cannot {verb} your own account."}, status=403)
         if user.role == User.Role.SUPER_ADMIN and request.user.role != User.Role.SUPER_ADMIN:
             return Response({"detail": "Only a Super Admin can manage Super Admin accounts."}, status=403)
+        if verb in ("deactivate", "activate", "delete") and user.role != User.Role.YOUTH and request.user.role != User.Role.SUPER_ADMIN:
+            return Response({"detail": "Only a Super Admin can suspend or delete staff accounts."}, status=403)
         return None
 
     def update(self, request, *args, **kwargs):
@@ -769,13 +774,13 @@ class UserAdminViewSet(viewsets.ModelViewSet):
         blocked = self._guard_target(request, user, "delete")
         if blocked:
             return blocked
+        details = {"target_email": user.email, "target_name": user.get_full_name(), "target_role": user.role}
+        files = delete_user_completely(user)   # the account, all that belongs to it, and the ID photos on the disk
         AuditLog.objects.create(
-            user=request.user,
-            action="user_deleted",
-            ip_address=get_client_ip(request),
-            details={"target_email": user.email},
+            user=request.user, action="user_deleted", ip_address=get_client_ip(request),
+            details={**details, "files_removed": files},
         )
-        return super().destroy(request, *args, **kwargs)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=False, methods=["get"], url_path="youth-type-counts")
     def youth_type_counts(self, request):
