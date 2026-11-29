@@ -123,7 +123,7 @@ export default function DigitalIdCard({
                   <LydoLogo size={34} className="rounded-lg ring-1 ring-white/30" />
                   <div className="leading-tight">
                     <p className="font-display text-sm font-extrabold">LYDOP</p>
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-accent-300">{verified ? 'Verified member' : 'Member'}</p>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-accent-300">{verified ? 'Official Youth ID' : 'Youth member'}</p>
                   </div>
                 </div>
                 {verified ? (
@@ -165,7 +165,7 @@ export default function DigitalIdCard({
                 <div>
                   {verified ? (
                     <>
-                      {when && <p>Verified on <span className="font-semibold text-white">{when}</span></p>}
+                      {when && <p>Issued on <span className="font-semibold text-white">{when}</span></p>}
                       {data.referenceNumber && <p className="font-mono tracking-wide">{data.referenceNumber}</p>}
                     </>
                   ) : (
