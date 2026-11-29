@@ -599,19 +599,6 @@ export default function YouthSchoolsPage() {
     queryKey: ['youth-schools-shs-all', signedIn, level],
     queryFn: () => apiClient.get(`/schools/?level=${level === 'tvl' ? 'senior_high&tvl=1' : level}&page_size=200`).then(r => toArray<School>(r.data)),
   })
-  // the number of schools of each tab, shown on the tab
-  const { data: tabCounts } = useQuery({
-    queryKey: ['youth-schools-tab-counts'],
-    staleTime: 5 * 60 * 1000,
-    queryFn: async () => {
-      const one = (p: Record<string, string>) => apiClient.get('/schools/', { params: { page_size: 1, ...p } })
-        .then(r => (typeof r.data?.count === 'number' ? r.data.count as number : toArray<School>(r.data).length))
-      const [college, senior_high, tvl, tesda] = await Promise.all([
-        one({ level: 'college' }), one({ level: 'senior_high' }), one({ level: 'senior_high', tvl: '1' }), one({ level: 'tesda' }),
-      ])
-      return { college, senior_high, tvl, tesda } as Record<string, number>
-    },
-  })
   const shsCount = (kind: string, sub = '') => (shsAll ?? []).filter(x => {
     const sec = x.sector ?? 'private'
     if (kind === 'sector') return !sub || sec === sub
@@ -649,11 +636,10 @@ export default function YouthSchoolsPage() {
       {/* College and Senior High are two separate lists */}
       {view === 'schools' && (
         <div className="inline-flex max-w-full overflow-x-auto rounded-2xl border border-gray-200 bg-white p-1 text-sm shadow-sm" role="tablist" aria-label="Level">
-          {([['college', 'College'], ['senior_high', 'Senior High School'], ['tvl', 'Tech-Voc (TVL)'], ['tesda', 'TESDA / TVET']] as const).map(([k, l]) => (
+          {([['college', 'College Schools'], ['senior_high', 'Senior High School'], ['tvl', 'Tech-Voc (TVL)'], ['tesda', 'TESDA / TVET']] as const).map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={level === k} onClick={() => { setLevel(k); setSchoolType(''); setShsKind(''); setTvKind(''); if (k !== 'college') { setView('schools'); setField(''); setPtype(''); setSchoolFilter('') } }}
               className={cn('whitespace-nowrap rounded-xl px-4 py-2 font-semibold transition-colors', level === k ? 'bg-primary-600 text-white shadow-sm' : 'text-gray-600 hover:bg-primary-50 hover:text-primary-700')}>
               {l}
-              {tabCounts && <span className={cn('ml-1.5 text-xs font-medium', level === k ? 'text-primary-100' : 'text-gray-400')}>{tabCounts[k]}</span>}
             </button>
           ))}
         </div>
