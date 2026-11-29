@@ -42,8 +42,8 @@ class EventApprovalTests(TestCase):
         self.assertEqual(r.status_code, 201)
         self.assertEqual(r.data['status'], 'pending')
         self.assertFalse(Notification.objects.filter(user=self.person, title='Event registration confirmed').exists())
-        mine = Notification.objects.get(user=self.person, title='Registration request sent')
-        self.assertIn('not registered yet', mine.message)
+        # nothing is sent to the person while the request only waits: the card already says so
+        self.assertFalse(Notification.objects.filter(user=self.person, title__in=['Registration request sent', 'Event registration confirmed']).exists())
         lydo = Notification.objects.get(user=self.admin, title='Event registration to approve')
         self.assertEqual(lydo.link, f'/admin/calendar?event={self.gated.pk}')
 
@@ -94,6 +94,12 @@ class EventApprovalTests(TestCase):
             c.force_authenticate(u)
             self.assertEqual(c.post(f'/api/events/{self.gated.pk}/register/').status_code, 201)
         self.assertEqual(self._reg(self.gated).status_code, 400)
+
+    def test_cancelling_a_pending_request_sends_no_notice_to_anyone_new(self):
+        self._reg(self.gated)
+        before = Notification.objects.count()
+        self.c.post(f'/api/events/{self.gated.pk}/unregister/')
+        self.assertEqual(Notification.objects.count(), before)
 
     def test_a_person_can_cancel_a_pending_request(self):
         self._reg(self.gated)

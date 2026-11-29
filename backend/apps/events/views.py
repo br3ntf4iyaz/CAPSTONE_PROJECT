@@ -139,14 +139,15 @@ class EventViewSet(viewsets.ModelViewSet):
 
     def _tell_about_registration(self, user, event, registered, pending=False):
         """The person is told what happened, and LYDO is told who registered (or cancelled), with a link to that event's list. Never blocks the registration.
-        A person is only told "you are registered" when the registration is really confirmed."""
+        A person is only told "you are registered" when the registration is really confirmed: while a request is still waiting for approval
+        (or is cancelled before it was approved) the person gets no notice, because the page already shows it. LYDO is told about a new request."""
         who = user.full_name or user.email
         count = event.registrations.exclude(status='declined').count()
         seats = f'{count}/{event.capacity}' if event.capacity else str(count)
         when = timezone.localtime(event.start_datetime).strftime('%b %d, %Y %I:%M %p') if event.start_datetime else ''
         try:
-            if registered and pending:
-                create_notification(user, 'Registration request sent', f'Your request to join "{event.title}" was sent. LYDO will review it and you will be notified. You are not registered yet.', 'system', link='/events')
+            if pending:
+                pass
             elif registered:
                 create_notification(user, 'Event registration confirmed', f'You are registered for "{event.title}"' + (f' on {when}.' if when else '.'), 'system', link='/events')
             else:
@@ -155,6 +156,8 @@ class EventViewSet(viewsets.ModelViewSet):
             pass
         try:
             from django.contrib.auth import get_user_model
+            if pending and not registered:
+                return  # a request that was never approved is simply withdrawn: nobody needs a notice
             if registered and pending:
                 title = 'Event registration to approve'
                 text = f'{who} asked to join "{event.title}" ({seats} requested). It needs your approval.'
@@ -180,7 +183,7 @@ class EventViewSet(viewsets.ModelViewSet):
             )
         was_pending = registration.status == 'pending'
         registration.delete()
-        self._tell_about_registration(request.user, event, registered=False)
+        self._tell_about_registration(request.user, event, registered=False, pending=was_pending)
         if was_pending:
             return Response({'detail': 'Your registration request was cancelled.'}, status=status.HTTP_200_OK)
         return Response({'detail': 'Unregistered successfully.'}, status=status.HTTP_200_OK)
