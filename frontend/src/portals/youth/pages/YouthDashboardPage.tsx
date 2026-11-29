@@ -768,7 +768,7 @@ export default function YouthDashboardPage() {
       {/* ── Quick links — 6 hubs ─────────────────────────────────────────── */}
       <section>
         <h2 className="section-title mb-4">Explore</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
           <QuickLink to="/programs"      icon={FolderOpen}   label="Programs"      tone="blue" />
           <QuickLink to="/events"        icon={CalendarDays} label="Events"        tone="indigo" />
           <QuickLink to="/community"     icon={Users}        label="Community"     tone="green" />
@@ -795,15 +795,16 @@ const QUICK_TONES = {
 
 function QuickLink({ to, icon: Icon, label, tone }: { to: string; icon: any; label: string; tone: keyof typeof QUICK_TONES }) {
   const t = QUICK_TONES[tone]
+  // a low tile: the icon on the left, the name on the right, so Explore is a way to move around and not the loudest part of the page
   return (
     <Link
       to={to}
-      className={cn('group border rounded-2xl p-5 flex flex-col items-center gap-3 text-center shadow-md transition-all hover:-translate-y-1 hover:shadow-xl', t.box)}
+      className={cn('group border rounded-2xl px-3.5 py-3 flex items-center gap-3 shadow-md transition-all hover:-translate-y-0.5 hover:shadow-lg', t.box)}
     >
-      <span className={cn('inline-flex items-center justify-center w-12 h-12 rounded-2xl shadow-md transition-transform group-hover:scale-110', t.icon)}>
-        <Icon size={24} />
+      <span className={cn('inline-flex items-center justify-center w-9 h-9 flex-shrink-0 rounded-xl shadow-sm transition-transform group-hover:scale-110', t.icon)}>
+        <Icon size={20} />
       </span>
-      <span className={cn('font-bold text-sm leading-tight', t.label)}>{label}</span>
+      <span className={cn('min-w-0 truncate font-bold text-sm leading-tight', t.label)}>{label}</span>
     </Link>
   )
 }
