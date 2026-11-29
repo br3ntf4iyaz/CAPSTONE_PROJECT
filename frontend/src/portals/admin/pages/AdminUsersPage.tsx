@@ -7,6 +7,7 @@ import { PageSpinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { formatDate, cn, toArray } from '@/utils'
 import { useAuthStore } from '@/store/authStore'
+import PageHero, { HeroPill } from '@/components/ui/PageHero'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
 
 interface AdminUser {
@@ -138,15 +139,12 @@ export default function AdminUsersPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="page-title">User Management</h1>
-          <p className="page-subtitle">{filtered.length} of {users.length} users</p>
-        </div>
-        <button onClick={() => setShowExportModal(true)} className="btn-secondary btn-sm">
+      <PageHero compact eyebrow="Youth and community" title="User Management" description="Accounts, roles and access of everyone on the platform." icon={UserCog}>
+        <HeroPill><UserCog size={15} className="text-accent-300" /> {filtered.length} of {users.length} users</HeroPill>
+        <button onClick={() => setShowExportModal(true)} className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm transition-colors hover:bg-white/25 disabled:opacity-50">
           <Download size={14} /> Export Users
         </button>
-      </div>
+      </PageHero>
 
       {/* Filters */}
       <div className="card p-4">

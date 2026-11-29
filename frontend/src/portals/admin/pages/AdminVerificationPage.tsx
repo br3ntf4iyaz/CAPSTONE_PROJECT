@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import PageHero, { HeroPill } from '@/components/ui/PageHero'
 import {
   ShieldCheck, Eye, X, CheckCircle2, XCircle,
   Brain, AlertCircle, Download, CheckSquare, Settings2, RotateCcw, Trash2,
@@ -613,21 +614,16 @@ export default function AdminVerificationPage() {
 
   return (
     <div className="space-y-5">
-      {/* Header */}
-      <div className="flex items-start justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="page-title">ID Verification</h1>
-          <p className="page-subtitle">Review identity documents submitted by youth users</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button onClick={selectFaceMatches} className="btn-secondary btn-sm flex items-center gap-1.5" title="Select submissions whose face matched the ID photo">
-            <CheckSquare size={14} /> Select face matches
-          </button>
-          <button onClick={exportCSV} className="btn-secondary btn-sm flex items-center gap-1.5">
-            <Download size={14} /> Export CSV
-          </button>
-        </div>
-      </div>
+      <PageHero compact eyebrow="To review" title="ID Verification" description="Review identity documents submitted by youth users." icon={ShieldCheck}>
+        <HeroPill><AlertCircle size={15} className="text-accent-300" /> {pendingCount} pending</HeroPill>
+        <HeroPill><Eye size={15} className="text-sky-300" /> {reviewingCount} under review</HeroPill>
+        <button onClick={selectFaceMatches} className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm transition-colors hover:bg-white/25 disabled:opacity-50" title="Select submissions whose face matched the ID photo">
+          <CheckSquare size={14} /> Select face matches
+        </button>
+        <button onClick={exportCSV} className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm transition-colors hover:bg-white/25 disabled:opacity-50">
+          <Download size={14} /> Export CSV
+        </button>
+      </PageHero>
 
       <AcceptedIdTypes />
 

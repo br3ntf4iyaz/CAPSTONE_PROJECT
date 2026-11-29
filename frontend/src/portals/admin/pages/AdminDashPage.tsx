@@ -230,12 +230,28 @@ export default function AdminDashPage() {
                 : 'Nothing is waiting for you. Here is the overview of youth activities in Lucena City.'}
             </p>
           </div>
-          <button
-            onClick={() => navigate('/admin/audit-log')}
-            className="inline-flex items-center gap-2 self-start rounded-full border border-white/25 bg-white/10 px-4 py-2 text-sm font-semibold backdrop-blur-sm transition-colors hover:bg-white/20 lg:self-auto"
-          >
-            <History size={15} /> Audit Log
-          </button>
+        </div>
+
+        {/* The things done most often, one click away */}
+        <div className="relative mt-6 flex flex-wrap gap-2.5">
+          {[
+            { label: 'Review IDs', icon: Shield, to: '/admin/verification', main: true },
+            { label: 'Review submissions', icon: ClipboardList, to: '/admin/projects' },
+            { label: 'Create event', icon: Plus, to: '/admin/calendar' },
+            { label: 'Post an update', icon: FileCheck2, to: '/admin/featured' },
+            { label: 'Analytics', icon: BarChart3, to: '/admin/analytics' },
+            { label: 'Audit log', icon: History, to: '/admin/audit-log' },
+          ].map(({ label, icon: Icon, to, main }) => (
+            <button
+              key={to}
+              onClick={() => navigate(to)}
+              className={main
+                ? 'inline-flex items-center gap-2 rounded-full bg-accent-400 px-4 py-2 text-sm font-extrabold text-primary-900 shadow-lg shadow-accent-400/30 transition-colors hover:bg-accent-300'
+                : 'inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-sm font-semibold backdrop-blur-sm transition-colors hover:bg-white/20'}
+            >
+              <Icon size={15} /> {label}
+            </button>
+          ))}
         </div>
       </header>
 
@@ -473,31 +489,6 @@ export default function AdminDashPage() {
               </tbody>
             </table>
           )}
-        </div>
-      </div>
-
-      {/* ── Quick actions ──────────────────────────────────────────────── */}
-      <div className="card p-5">
-        <h3 className="section-title mb-4">Quick Actions</h3>
-        <div className="flex flex-wrap gap-3">
-          <button onClick={() => navigate('/admin/calendar')} className="btn-primary btn-sm">
-            <Plus size={15} /> Create Event
-          </button>
-          <button onClick={() => navigate('/admin/projects')} className="btn-secondary btn-sm">
-            <ClipboardList size={15} /> Review Submissions
-          </button>
-          <button onClick={() => navigate('/admin/users')} className="btn-secondary btn-sm">
-            <UserCog size={15} /> Manage Users
-          </button>
-          <button onClick={() => navigate('/admin/analytics')} className="btn-secondary btn-sm">
-            <BarChart3 size={15} /> Analytics
-          </button>
-          <button onClick={() => navigate('/admin/sk-compliance')} className="btn-secondary btn-sm">
-            <ClipboardCheck size={15} /> SK Tracker
-          </button>
-          <button onClick={() => navigate('/admin/audit-log')} className="btn-secondary btn-sm">
-            <History size={15} /> Audit Log
-          </button>
         </div>
       </div>
     </div>

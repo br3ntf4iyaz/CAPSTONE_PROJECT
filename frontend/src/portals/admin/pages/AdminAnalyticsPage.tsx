@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { BarChart3, Users, TrendingUp, Activity } from 'lucide-react'
+import PageHero from '@/components/ui/PageHero'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
   PieChart, Pie, Cell,
@@ -139,24 +140,26 @@ export default function AdminAnalyticsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-4">
-        <div>
-          <h1 className="page-title">Analytics</h1>
-          <p className="page-subtitle">Data insights for Lucena City youth development</p>
-        </div>
+      <PageHero compact eyebrow="Insights" title="Analytics" description="Data insights for Lucena City youth development." icon={BarChart3}>
         {/* Date range filter */}
-        <div className="flex items-center gap-2">
-          <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="input max-w-[150px] text-xs" />
-          <span className="text-gray-400 text-sm">to</span>
-          <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="input max-w-[150px] text-xs" />
-        </div>
-      </div>
+        <label className="flex items-center gap-2 text-sm font-semibold text-primary-50">
+          From
+          <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="rounded-lg border border-white/25 bg-white px-2.5 py-1.5 text-xs text-ink-900" />
+        </label>
+        <label className="flex items-center gap-2 text-sm font-semibold text-primary-50">
+          To
+          <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="rounded-lg border border-white/25 bg-white px-2.5 py-1.5 text-xs text-ink-900" />
+        </label>
+        {(dateFrom || dateTo) && (
+          <button type="button" onClick={() => { setDateFrom(''); setDateTo('') }} className="text-sm font-semibold text-accent-300 underline underline-offset-2">Clear dates</button>
+        )}
+      </PageHero>
 
       {/* Summary stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard label="Total Participants" value={totalParticipants} icon={Users} iconBg="bg-blue-50" iconColor="text-blue-600" />
-        <StatCard label="Male %" value={`${malePct}%`} icon={TrendingUp} iconBg="bg-indigo-50" iconColor="text-indigo-600" />
-        <StatCard label="Female %" value={`${femalePct}%`} icon={TrendingUp} iconBg="bg-pink-50" iconColor="text-pink-600" />
+        <StatCard label="Male %" value={totalParticipants > 0 ? `${malePct}%` : '—'} icon={TrendingUp} iconBg="bg-indigo-50" iconColor="text-indigo-600" />
+        <StatCard label="Female %" value={totalParticipants > 0 ? `${femalePct}%` : '—'} icon={TrendingUp} iconBg="bg-pink-50" iconColor="text-pink-600" />
         <StatCard label="Top Category" value={pretty(mostActiveCategory)} icon={Activity} iconBg="bg-green-50" iconColor="text-green-600" />
       </div>
 
@@ -209,7 +212,7 @@ export default function AdminAnalyticsPage() {
         <div className="card p-5">
           <h3 className="section-title mb-4">Gender Breakdown — Recent Accomplishment Reports</h3>
           {genderData.length === 0 ? (
-            <div className="flex items-center justify-center h-48 text-gray-400 text-sm">No data available</div>
+            <div className="flex h-48 flex-col items-center justify-center gap-1 text-center text-sm text-gray-400"><span className="font-semibold text-gray-500">Nothing to show yet</span><span className="text-xs">Numbers appear here once reports with this information are submitted.</span></div>
           ) : (
             <ResponsiveContainer width="100%" height={240}>
               <BarChart data={genderData} margin={{ top: 0, right: 10, left: -20, bottom: 0 }}>

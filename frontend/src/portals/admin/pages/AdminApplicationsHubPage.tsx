@@ -2,6 +2,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Briefcase, ClipboardCheck, GraduationCap } from 'lucide-react'
 import { cn } from '@/utils'
+import PageHero, { HeroPill } from '@/components/ui/PageHero'
 import AdminApplicationsPage from './AdminApplicationsPage'
 import AdminScholarshipApplicationsPage from './AdminScholarshipApplicationsPage'
 
@@ -18,10 +19,10 @@ export default function AdminApplicationsHubPage() {
   ]
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-900"><ClipboardCheck size={22} className="text-primary-700" /> Applications</h1>
-        <p className="mt-1 text-sm text-gray-500">Everything young people have applied for. The jobs and scholarships themselves are managed in Jobs, Scholarships &amp; Schools.</p>
-      </div>
+      <PageHero compact eyebrow="To review" title="Applications" description="Everything young people have applied for. The jobs and scholarships themselves are managed in Jobs, Scholarships & Schools." icon={ClipboardCheck}>
+        <HeroPill><Briefcase size={15} className="text-accent-300" /> {tabs[0].badge} new job applications</HeroPill>
+        <HeroPill><GraduationCap size={15} className="text-sky-300" /> {tabs[1].badge} new scholarship applications</HeroPill>
+      </PageHero>
       <div className="flex gap-2" role="tablist">
         {tabs.map(t => (
           <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setParams(t.key === 'jobs' ? {} : { tab: t.key }, { replace: true })}
