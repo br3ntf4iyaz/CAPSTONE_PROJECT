@@ -18,10 +18,8 @@ class RealEmailMigrationTests(TestCase):
     def test_contact_blanks_are_filled(self):
         PolicyDocument.objects.create(
             slug='privacy', title='P', version=2,
-            content='Data protection officer / privacy contact: [to be completed by LYDO]. General contact: lydolucenacity@gmail.com.
-'
-                    'Questions: [LYDO contact details to be confirmed], or email lydolucenacity@gmail.com.
-'
+            content='Data protection officer / privacy contact: [to be completed by LYDO]. General contact: lydolucenacity@gmail.com.\n'
+                    'Questions: [LYDO contact details to be confirmed], or email lydolucenacity@gmail.com.\n'
                     'Retention periods: [to be completed by LYDO].')
         importlib.import_module('apps.policies.migrations.0003_fill_contact_blanks').fill(apps, None)
         text = PolicyDocument.objects.get(slug='privacy').content
