@@ -25,7 +25,7 @@ export interface IdBackDetails { sex: string; bloodType: string; civilStatus: st
 const CIVIL: Record<string, string> = { single: 'SINGLE', married: 'MARRIED', widowed: 'WIDOWED', separated: 'SEPARATED' }
 
 /**
- * Builds the back of the card from the profile. A detail nobody gave is written UNKNOWN, never guessed.
+ * Builds the back of the card from the profile. A detail nobody gave is written UNKNOWN (the marital status is SINGLE).
  * The place of birth is CITY OF LUCENA unless the person wrote another one.
  */
 export function idBackDetails(profile: { gender?: string; birthdate?: string | null; blood_type?: string; civil_status?: string; place_of_birth?: string } | null | undefined): IdBackDetails {
@@ -36,7 +36,7 @@ export function idBackDetails(profile: { gender?: string; birthdate?: string | n
   return {
     sex: up(profile?.gender) || 'UNKNOWN',
     bloodType: up(profile?.blood_type) || 'UNKNOWN',
-    civilStatus: CIVIL[profile?.civil_status ?? ''] ?? 'UNKNOWN',
+    civilStatus: CIVIL[profile?.civil_status ?? ''] ?? 'SINGLE',
     placeOfBirth: up(profile?.place_of_birth) || 'CITY OF LUCENA',
     birthDate: birth || 'UNKNOWN',
   }
@@ -197,11 +197,11 @@ export default function DigitalIdCard({
                 </div>
               ))}
             </dl>
-            <div className="relative flex w-28 shrink-0 items-center justify-center sm:w-32">
+            <div className="relative flex w-32 shrink-0 items-center justify-center sm:w-44">
               {verified && qr ? (
                 <div className="rounded-xl bg-white p-1.5 shadow-xl">
                   {qr.image
-                    ? <img src={qr.image} alt="My verification QR code" className="h-24 w-24 sm:h-28 sm:w-28" draggable={false} />
+                    ? <img src={qr.image} alt="My verification QR code" className="h-28 w-28 sm:h-40 sm:w-40" draggable={false} />
                     : <div className="flex h-24 w-24 items-center justify-center text-[10px] text-ink-400 sm:h-28 sm:w-28">{qr.q.isError ? 'QR unavailable' : 'Making your QR…'}</div>}
                 </div>
               ) : (
