@@ -9,14 +9,14 @@ const PROGRAM_SLIDES = [
     tag: 'LYDO Program',
     title: 'Barangay-Level Youth Training & Orientation',
     description: 'Empowering youth across Lucena City barangays through skills training, rights awareness, and community engagement activities organized by LYDO.',
-    body: `The Lucena City Youth Development Office (LYDO) regularly conducts barangay-level youth training and orientation programs across all barangays of Lucena City.
+    body: `The Local Youth Development Office (LYDO) regularly conducts barangay-level youth training and orientation programs across all barangays of Lucena City.
 
 These sessions aim to equip young Lucenahins with essential life skills, awareness of their rights and responsibilities, and practical knowledge about community engagement and governance.
 
 Topics covered include youth leadership, SK roles and responsibilities, community-based project planning, and mental health awareness. Participants receive certificates of completion and are encouraged to cascade their learnings to fellow youth in their communities.
 
 The program is open to all registered youth aged 15–30 residing in Lucena City.`,
-    organizer: 'Lucena City Youth Development Office',
+    organizer: 'Local Youth Development Office',
   },
   {
     id: '2',

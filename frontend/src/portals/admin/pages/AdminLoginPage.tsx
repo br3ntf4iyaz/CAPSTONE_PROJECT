@@ -76,7 +76,7 @@ export default function AdminLoginPage() {
           <LydoLogo size={48} className="rounded-xl shadow-lg" />
           <div className="leading-tight">
             <p className="font-display text-lg font-extrabold">LYDO</p>
-            <p className="text-xs font-semibold uppercase tracking-wider text-primary-100">Lucena Youth Development Office</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-primary-100">Local Youth Development Office</p>
           </div>
         </div>
 
@@ -99,7 +99,7 @@ export default function AdminLoginPage() {
           </ul>
         </div>
 
-        <p className="relative text-xs text-primary-200">Lucena City Youth Development Portal &mdash; Admin System</p>
+        <p className="relative text-xs text-primary-200">Local Youth Development Office Platform &mdash; Admin System</p>
       </aside>
 
       {/* Right: the sign-in form */}
@@ -187,7 +187,7 @@ export default function AdminLoginPage() {
             </div>
           </div>
 
-          <p className="mt-6 text-center text-xs text-ink-500 lg:hidden">Lucena City Youth Development Portal &mdash; Admin System</p>
+          <p className="mt-6 text-center text-xs text-ink-500 lg:hidden">Local Youth Development Office Platform &mdash; Admin System</p>
         </div>
       </main>
     </div>

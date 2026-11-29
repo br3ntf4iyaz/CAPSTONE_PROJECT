@@ -710,7 +710,7 @@ export default function YouthLayout() {
               <ViewableLogo size={36} />
               <Link to="/dashboard" aria-label="LYDO home" className="hidden sm:flex flex-col leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded-lg">
                 <span className="font-display font-extrabold text-lg text-ink-900 tracking-tightish">LYDO</span>
-                <span className="text-[10px] font-semibold text-ink-500 uppercase tracking-wider">Lucena Youth</span>
+                <span className="text-[10px] font-semibold text-ink-500 uppercase tracking-wider">Local Youth</span>
               </Link>
             </div>
 

@@ -40,7 +40,7 @@ function LydoFallback({ size, className }: { size: number; className: string }) 
         fontFamily="system-ui, sans-serif"
         letterSpacing="0.5"
       >
-        LUCENA YOUTH
+        LOCAL YOUTH
       </text>
     </svg>
   )
@@ -105,7 +105,7 @@ export function ViewableLogo({ size = 36, className = '' }: LydoLogoProps) {
               ×
             </button>
             <LydoLogo size={320} className="mx-auto max-w-full h-auto" />
-            <p className="mt-3 font-display font-bold text-lg text-ink-900">Lucena Youth Development Office</p>
+            <p className="mt-3 font-display font-bold text-lg text-ink-900">Local Youth Development Office</p>
             <p className="text-xs text-ink-500">City Government of Lucena</p>
           </div>
         </div>,

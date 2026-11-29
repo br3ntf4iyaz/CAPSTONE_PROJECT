@@ -70,7 +70,7 @@ export default function PolicyPage({ slug }: { slug: PolicySlug }) {
             <LydoLogo size={36} />
             <span className="flex flex-col leading-none">
               <span className="font-display text-lg font-extrabold tracking-tightish text-ink-900">LYDO</span>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-500">Lucena Youth</span>
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-500">Local Youth</span>
             </span>
           </Link>
           <Link to="/" className="text-sm font-semibold text-ink-600 transition-colors hover:text-primary-700">← Back to home</Link>

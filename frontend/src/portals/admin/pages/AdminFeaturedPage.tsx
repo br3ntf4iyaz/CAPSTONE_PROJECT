@@ -567,7 +567,7 @@ function ActivitySlidesTab() {
           </div>
           <div>
             <label htmlFor="s-org" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Organizer *</label>
-            <input id="s-org" className="input w-full" value={form.organizer} onChange={e => setF('organizer', e.target.value)} required placeholder="e.g. Lucena City Youth Development Office" />
+            <input id="s-org" className="input w-full" value={form.organizer} onChange={e => setF('organizer', e.target.value)} required placeholder="e.g. Local Youth Development Office" />
           </div>
           <div>
             <label htmlFor="s-tag" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Category Tag *</label>

@@ -105,7 +105,7 @@ export default function OnboardingPage() {
             <LydoLogo size={36} />
             <span className="flex flex-col leading-none">
               <span className="font-display font-extrabold text-lg text-ink-900 tracking-tightish">LYDO</span>
-              <span className="text-[10px] font-semibold text-ink-500 uppercase tracking-wider">Lucena Youth</span>
+              <span className="text-[10px] font-semibold text-ink-500 uppercase tracking-wider">Local Youth</span>
             </span>
           </Link>
           {allDone && (
@@ -127,7 +127,7 @@ export default function OnboardingPage() {
               Welcome, {user?.first_name ?? 'there'}!
             </h1>
             <p className="text-ink-600 leading-relaxed">
-              Complete these steps to get the most out of the Lucena Youth Leadership Hub.
+              Complete these steps to get the most out of the Local Youth Development Office Platform (LYDOP).
             </p>
           </div>
 

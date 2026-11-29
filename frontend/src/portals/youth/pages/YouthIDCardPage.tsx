@@ -84,7 +84,7 @@ export default function YouthIDCardPage() {
             <LydoLogo size={36} className="rounded-xl" />
             <div>
               <p className="font-display font-extrabold text-sm leading-none tracking-tighter2">LYDO</p>
-              <p className="text-[10px] text-white/55 font-semibold uppercase tracking-wider">Lucena Youth Dev. Office</p>
+              <p className="text-[10px] text-white/55 font-semibold uppercase tracking-wider">Local Youth Dev. Office</p>
             </div>
           </div>
           <div className="text-right">
@@ -178,7 +178,7 @@ export default function YouthIDCardPage() {
 
         {/* Footer strip */}
         <div className="relative px-7 py-3 bg-black/20 flex items-center justify-between">
-          <p className="text-[10px] text-white/35">City Government of Lucena · LYDO Portal</p>
+          <p className="text-[10px] text-white/35">City Government of Lucena · LYDOP</p>
           <p className="text-[10px] text-white/35 font-mono">{new Date().getFullYear()}</p>
         </div>
       </div>

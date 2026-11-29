@@ -30,7 +30,7 @@ const PROGRAM_SLIDES = [
     tag: 'LYDO Program',
     title: 'Barangay-Level Youth Training & Orientation',
     description: 'Empowering youth across Lucena City barangays through skills training, rights awareness, and community engagement activities organized by LYDO.',
-    organizer: 'Lucena City Youth Development Office',
+    organizer: 'Local Youth Development Office',
   },
   {
     id: '2',

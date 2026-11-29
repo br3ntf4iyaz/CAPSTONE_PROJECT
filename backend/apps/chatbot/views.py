@@ -34,7 +34,7 @@ GROQ_MODELS = [m for m in [
 ] if m]
 
 SYSTEM_PROMPT = (
-    "You are a helpful AI assistant for the Lucena City Youth Development Portal (LYDO Hub). "
+    "You are a helpful AI assistant for the Local Youth Development Office Platform (LYDOP). "
     "You answer questions about: youth programs, SK (Sangguniang Kabataan), youth organization registration (YORP), "
     "Lucena City government programs, events, requirements, policies, scholarships, jobs, internships, "
     "and laws affecting Filipino youth aged 15-30. "

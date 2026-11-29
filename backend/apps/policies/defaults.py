@@ -7,7 +7,7 @@ Admin > Policies before relying on them. Until an administrator marks a policy a
 """
 
 TERMS = """## 1. About this platform
-The Lucena Youth Leadership Hub (LYDOP) is the online platform of the Lucena City Youth Development Office (LYDO). It gives young people, Sangguniang Kabataan (SK) officials and youth organization leaders access to programs, events, learning courses, opportunities, resources and compliance tools.
+The Local Youth Development Office Platform (LYDOP) is the online platform of the Local Youth Development Office (LYDO). It gives young people, Sangguniang Kabataan (SK) officials and youth organization leaders access to programs, events, learning courses, opportunities, resources and compliance tools.
 
 ## 2. Who may use it
 The platform is meant for youth residents of Lucena City, SK officials and youth organization leaders. Parts of the platform are public. Other parts need an account.
@@ -45,7 +45,7 @@ These terms may be updated. The date and version shown on this page tell you whi
 """
 
 PRIVACY = """## 1. Who is responsible
-The Lucena City Youth Development Office (LYDO), City Government of Lucena, operates this platform and decides how personal information on it is used. Data protection officer / privacy contact: [to be completed by LYDO]. General contact: lydo@lucena.gov.ph.
+The Local Youth Development Office (LYDO), City Government of Lucena, operates this platform and decides how personal information on it is used. Data protection officer / privacy contact: [to be completed by LYDO]. General contact: lydo@lucena.gov.ph.
 
 ## 2. What we collect
 - Account details: name, email address, barangay, account type (general youth, SK official or youth organization leader), and, where relevant, organization and position.

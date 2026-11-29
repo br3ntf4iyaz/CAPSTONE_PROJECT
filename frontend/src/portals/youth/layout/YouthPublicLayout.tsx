@@ -45,7 +45,7 @@ export default function YouthPublicLayout() {
                   LYDO
                 </span>
                 <span className="text-[10px] font-semibold text-ink-500 uppercase tracking-wider">
-                  Lucena Youth
+                  Local Youth
                 </span>
               </Link>
             </div>
@@ -172,7 +172,7 @@ export default function YouthPublicLayout() {
                 <span className="font-display font-extrabold text-xl tracking-tightish">LYDO</span>
               </div>
               <p className="text-sm text-primary-100/80 leading-relaxed max-w-xs">
-                The Lucena City Youth Development Office portal &mdash; programs,
+                The Local Youth Development Office portal &mdash; programs,
                 events, and opportunities for every young person in the city.
               </p>
             </div>

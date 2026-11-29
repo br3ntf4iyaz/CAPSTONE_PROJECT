@@ -74,7 +74,7 @@ def build_certificate_pdf(certificate):
     c.drawCentredString(cx, seal_y - 2, 'LYDO')
     c.setFillColor(GOLD)
     c.setFont('Helvetica-Bold', 5.5)
-    c.drawCentredString(cx, seal_y - 12, 'LUCENA YOUTH')
+    c.drawCentredString(cx, seal_y - 12, 'LOCAL YOUTH')
 
     c.setFillColor(BLUE)
     c.setFont('Helvetica-Bold', 11)

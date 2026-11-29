@@ -65,8 +65,8 @@ export default function CertificateViewPage() {
           <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary-700 ring-2 ring-amber-400 ring-offset-2">
             <span className="text-base font-extrabold text-white leading-none">LYDO</span>
           </span>
-          <p className="mt-3 text-xs font-bold uppercase tracking-widest text-primary-700">Lucena City Youth Development Office</p>
-          <p className="text-[11px] text-ink-500">LYDOP | Lucena Youth Leadership Hub</p>
+          <p className="mt-3 text-xs font-bold uppercase tracking-widest text-primary-700">Local Youth Development Office</p>
+          <p className="text-[11px] text-ink-500">LYDOP | Local Youth Development Office Platform</p>
 
           <h1 className="mt-5 font-display text-2xl font-extrabold tracking-wide text-ink-900 sm:text-4xl">CERTIFICATE OF COMPLETION</h1>
           <p className="mt-4 text-sm text-ink-500">This is to certify that</p>
@@ -100,7 +100,7 @@ export default function CertificateViewPage() {
           )}
 
           <p className="mt-6 font-mono text-xs font-bold text-ink-900">Certificate No. {c.certificate_number}</p>
-          <p className="mt-1 text-[10px] text-ink-400">Issued through the LYDOP learning platform of the Lucena City Youth Development Office.</p>
+          <p className="mt-1 text-[10px] text-ink-400">Issued through the LYDOP learning platform of the Local Youth Development Office.</p>
         </div>
       </article>
     </div>

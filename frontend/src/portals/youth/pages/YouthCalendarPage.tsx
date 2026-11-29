@@ -49,7 +49,7 @@ function downloadICS(event: Event) {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//LYDO//Lucena Youth Portal//EN',
+    'PRODID:-//LYDO//LYDOP//EN',
     'BEGIN:VEVENT',
     `DTSTART:${start}`,
     `DTEND:${end}`,

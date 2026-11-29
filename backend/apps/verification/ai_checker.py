@@ -26,7 +26,7 @@ def encode_image(image_field) -> tuple[str, str]:
     return b64, media_type
 
 
-SYSTEM_PROMPT = """You are an identity verification AI for the LYDO (Lucena City Youth Development Office) portal.
+SYSTEM_PROMPT = """You are an identity verification AI for the LYDO (Local Youth Development Office) portal.
 Your job is to analyse a Philippine government-issued ID image submitted by a youth registrant.
 
 You must respond with a single JSON object and nothing else. No markdown fences, no extra text.

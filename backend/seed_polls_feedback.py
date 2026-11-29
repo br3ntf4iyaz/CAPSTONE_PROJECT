@@ -47,7 +47,7 @@ POLLS = [
         'question': 'Which platform do you prefer for receiving news and updates from LYDO?',
         'options': [
             'Facebook / Social Media',
-            'This LYDO Hub portal',
+            'This LYDOP portal',
             'SMS / Text Notifications',
             'Barangay Bulletin Boards',
         ],

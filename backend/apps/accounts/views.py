@@ -47,7 +47,7 @@ def _send_verification_email(user, token):
     subject = "[LYDO] Verify your email address"
     text_body = (
         f"Hi {user.first_name},\n\n"
-        f"Thanks for registering on the Lucena Youth Leadership Hub.\n\n"
+        f"Thanks for registering on the Local Youth Development Office Platform (LYDOP).\n\n"
         f"Please verify your email address by clicking the link below:\n\n"
         f"{verify_link}\n\n"
         f"This link expires in 24 hours.\n\n"
@@ -67,7 +67,7 @@ def _send_verification_email(user, token):
           <td style="background:#0038a8;padding:24px 32px;">
             <p style="margin:0;color:#ffffff;font-size:13px;letter-spacing:.05em;
                       text-transform:uppercase;opacity:.8;">
-              Lucena City Youth Development Office
+              Local Youth Development Office
             </p>
             <h1 style="margin:8px 0 0;color:#ffffff;font-size:22px;line-height:1.3;">
               Verify your email address
@@ -78,7 +78,7 @@ def _send_verification_email(user, token):
           <td style="padding:32px;color:#334155;font-size:15px;line-height:1.7;">
             <p style="margin:0 0 16px;">Hi <strong>{html_escape(user.first_name)}</strong>,</p>
             <p style="margin:0 0 24px;">
-              Thanks for registering on the <strong>Lucena Youth Leadership Hub</strong>.
+              Thanks for registering on the <strong>Local Youth Development Office Platform (LYDOP)</strong>.
               Click the button below to verify your email address and activate your account.
             </p>
             <p style="text-align:center;margin:0 0 24px;">
@@ -103,7 +103,7 @@ def _send_verification_email(user, token):
           <td style="padding:20px 32px;background:#f8fafc;border-top:1px solid #e2e8f0;">
             <p style="margin:0;color:#94a3b8;font-size:12px;">
               You are receiving this because you created an account on the
-              <strong>Lucena Youth Leadership Hub</strong>.<br>
+              <strong>Local Youth Development Office Platform (LYDOP)</strong>.<br>
               Questions? Contact us at
               <a href="mailto:lydo@lucena.gov.ph" style="color:#3b82f6;">lydo@lucena.gov.ph</a>.
             </p>
@@ -442,7 +442,7 @@ def _send_password_reset_email(user, token):
     subject = "[LYDO] Reset your password"
     text_body = (
         f"Hi {user.first_name},\n\n"
-        f"We received a request to reset your password on the Lucena Youth Leadership Hub.\n\n"
+        f"We received a request to reset your password on the Local Youth Development Office Platform (LYDOP).\n\n"
         f"Click the link below to choose a new password:\n\n"
         f"{reset_link}\n\n"
         f"This link expires in 1 hour.\n\n"
@@ -462,7 +462,7 @@ def _send_password_reset_email(user, token):
           <td style="background:#0038a8;padding:24px 32px;">
             <p style="margin:0;color:#ffffff;font-size:13px;letter-spacing:.05em;
                       text-transform:uppercase;opacity:.8;">
-              Lucena City Youth Development Office
+              Local Youth Development Office
             </p>
             <h1 style="margin:8px 0 0;color:#ffffff;font-size:22px;line-height:1.3;">
               Reset your password
@@ -474,7 +474,7 @@ def _send_password_reset_email(user, token):
             <p style="margin:0 0 16px;">Hi <strong>{html_escape(user.first_name)}</strong>,</p>
             <p style="margin:0 0 24px;">
               We received a request to reset your password on the
-              <strong>Lucena Youth Leadership Hub</strong>.
+              <strong>Local Youth Development Office Platform (LYDOP)</strong>.
               Click the button below to choose a new password.
             </p>
             <p style="text-align:center;margin:0 0 24px;">
@@ -499,7 +499,7 @@ def _send_password_reset_email(user, token):
           <td style="padding:20px 32px;background:#f8fafc;border-top:1px solid #e2e8f0;">
             <p style="margin:0;color:#94a3b8;font-size:12px;">
               You are receiving this because a password reset was requested for your account on the
-              <strong>Lucena Youth Leadership Hub</strong>.<br>
+              <strong>Local Youth Development Office Platform (LYDOP)</strong>.<br>
               Questions? Contact us at
               <a href="mailto:lydo@lucena.gov.ph" style="color:#3b82f6;">lydo@lucena.gov.ph</a>.
             </p>

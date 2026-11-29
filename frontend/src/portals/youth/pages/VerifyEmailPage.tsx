@@ -50,7 +50,7 @@ export default function VerifyEmailPage() {
             <LydoLogo size={36} />
             <span className="flex flex-col leading-none">
               <span className="font-display font-extrabold text-lg text-ink-900 tracking-tightish">LYDO</span>
-              <span className="text-[10px] font-semibold text-ink-500 uppercase tracking-wider">Lucena Youth</span>
+              <span className="text-[10px] font-semibold text-ink-500 uppercase tracking-wider">Local Youth</span>
             </span>
           </Link>
         </div>

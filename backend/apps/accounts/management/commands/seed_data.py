@@ -1,5 +1,5 @@
 """
-Demo seed data for Lucena Youth Leadership Hub.
+Demo seed data for Local Youth Development Office Platform (LYDOP).
 Run: python manage.py seed_data
 """
 from django.core.management.base import BaseCommand
@@ -11,7 +11,7 @@ User = get_user_model()
 
 
 class Command(BaseCommand):
-    help = "Seed demo data for Lucena Youth Leadership Hub"
+    help = "Seed demo data for Local Youth Development Office Platform (LYDOP)"
 
     def handle(self, *args, **options):
         self.stdout.write("Seeding demo data...")
@@ -422,7 +422,7 @@ class Command(BaseCommand):
         announcements = [
             dict(title="SK Annual Report Submission Deadline", content="All SK officials are reminded to submit their annual activity reports by end of this month. Contact the Youth Affairs Office for the required form.", is_published=True, published_at=timezone.now(), target_roles=["youth"]),
             dict(title="New Internship Opportunities Available", content="Check the Internship section for new opportunities posted by our LGU partners. These are exclusively available to active SK members.", is_published=True, published_at=timezone.now(), target_roles=["youth"]),
-            dict(title="Platform Update: New Features Available", content="The Lucena Youth Leadership Hub has been updated with new features including the School Finder and improved dashboard. Explore the new modules today!", is_published=True, published_at=timezone.now(), target_roles=["youth", "lgu_admin"]),
+            dict(title="Platform Update: New Features Available", content="The Local Youth Development Office Platform (LYDOP) has been updated with new features including the School Finder and improved dashboard. Explore the new modules today!", is_published=True, published_at=timezone.now(), target_roles=["youth", "lgu_admin"]),
         ]
 
         for data in announcements:
@@ -435,7 +435,7 @@ class Command(BaseCommand):
         from apps.support.models import FAQ
 
         faqs = [
-            dict(question="Who can register on the Lucena Youth Leadership Hub?", answer="Any youth leader, SK official, or LGU staff from Lucena City and surrounding municipalities can register. Choose your appropriate role during registration.", category="General", order=1),
+            dict(question="Who can register on the Local Youth Development Office Platform (LYDOP)?", answer="Any youth leader, SK official, or LGU staff from Lucena City and surrounding municipalities can register. Choose your appropriate role during registration.", category="General", order=1),
             dict(question="How do I apply for an internship?", answer="Go to the Internships section, browse available opportunities, click View Details on an internship, and click Apply Now. You will need to upload your resume and write a cover letter.", category="Internships", order=2),
             dict(question="How are compliance scores calculated?", answer="Compliance scores are calculated based on your activity: course completions, event attendance, project contributions, volunteer activities, and internship participation each earn points tracked by your LGU admin.", category="Compliance", order=3),
             dict(question="Can I save schools to compare them?", answer="Yes! In the Find Schools section, click the bookmark icon to save a school or the compare icon to add it to your comparison list. You can compare up to 4 schools side by side.", category="Schools", order=4),
@@ -780,7 +780,7 @@ class Command(BaseCommand):
                 post_type='local_event',
                 title="Lucena City Youth Summit 2024",
                 content="Over 500 youth leaders gathered at the Lucena City Hall for the annual Youth Summit...",
-                source="Lucena City Youth Development Office",
+                source="Local Youth Development Office",
                 date_of_event=date(2024, 10, 5),
                 is_published=True,
                 order=2,
@@ -806,7 +806,7 @@ class Command(BaseCommand):
             dict(
                 post_type='update',
                 title="LYDO Program Updates for 2025",
-                content="The Lucena City Youth Development Office announces new programs for registered youth...",
+                content="The Local Youth Development Office announces new programs for registered youth...",
                 source="LYDO Lucena City",
                 date_of_event=date(2025, 1, 10),
                 is_published=True,

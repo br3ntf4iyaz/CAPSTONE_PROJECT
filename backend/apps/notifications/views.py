@@ -86,7 +86,7 @@ def _build_email_html(title: str, message: str) -> str:
           <td style="background:#1d4ed8;padding:24px 32px;">
             <p style="margin:0;color:#ffffff;font-size:13px;letter-spacing:.05em;
                       text-transform:uppercase;opacity:.8;">
-              Lucena City Youth Development Office
+              Local Youth Development Office
             </p>
             <h1 style="margin:8px 0 0;color:#ffffff;font-size:22px;line-height:1.3;">
               {title}
@@ -104,7 +104,7 @@ def _build_email_html(title: str, message: str) -> str:
           <td style="padding:20px 32px;background:#f8fafc;border-top:1px solid #e2e8f0;">
             <p style="margin:0;color:#94a3b8;font-size:12px;">
               You received this notification because you are registered on the
-              <strong>Lucena Youth Leadership Hub</strong>.<br>
+              <strong>Local Youth Development Office Platform (LYDOP)</strong>.<br>
               If you believe this was sent in error, please contact
               <a href="mailto:lydo@lucena.gov.ph"
                  style="color:#3b82f6;">lydo@lucena.gov.ph</a>.

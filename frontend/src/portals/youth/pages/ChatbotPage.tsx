@@ -100,7 +100,7 @@ export default function ChatbotPage() {
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
-      content: "Hi! I'm your Lucena City Youth Portal assistant. I can help you with questions about SK programs, youth organization registration, events, scholarships, and more. How can I help you today?",
+      content: "Hi! I'm your LYDOP assistant. I can help you with questions about SK programs, youth organization registration, events, scholarships, and more. How can I help you today?",
       timestamp: new Date(),
     },
   ])
@@ -163,7 +163,7 @@ export default function ChatbotPage() {
     setMessages([
       {
         role: 'assistant',
-        content: "Hi! I'm your Lucena City Youth Portal assistant. I can help you with questions about SK programs, youth organization registration, events, scholarships, and more. How can I help you today?",
+        content: "Hi! I'm your LYDOP assistant. I can help you with questions about SK programs, youth organization registration, events, scholarships, and more. How can I help you today?",
         timestamp: new Date(),
       },
     ])
@@ -192,7 +192,7 @@ export default function ChatbotPage() {
             <h1 className="page-title leading-none mb-0.5">Youth Assistant</h1>
             <p className="text-xs text-gray-500 flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-green-500 inline-block" />
-              Powered by AI · Lucena City Youth Portal
+              Powered by AI · LYDOP
             </p>
           </div>
         </div>

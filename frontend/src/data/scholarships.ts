@@ -79,7 +79,7 @@ export const STATIC_SCHOLARSHIPS: StaticScholarship[] = [
   {
     id: 's4',
     title: 'SK Youth Leaders Scholarship Grant',
-    provider: 'Lucena City Youth Development Office (LYDO)',
+    provider: 'Local Youth Development Office (LYDO)',
     type: 'local_government',
     coverage: 'Tuition assistance',
     amount: 'PHP 15,000/semester',

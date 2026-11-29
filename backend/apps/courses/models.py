@@ -297,13 +297,13 @@ class QuizAttemptAnswer(models.Model):
 
 class CertificateSetting(models.Model):
     """One row of certificate branding and signatories, managed by administrators."""
-    organization_name = models.CharField(max_length=200, default='Lucena City Youth Development Office')
-    platform_name = models.CharField(max_length=200, default='LYDOP | Lucena Youth Leadership Hub')
+    organization_name = models.CharField(max_length=200, default='Local Youth Development Office')
+    platform_name = models.CharField(max_length=200, default='LYDOP | Local Youth Development Office Platform')
     signatory_1_name = models.CharField(max_length=150, blank=True)
     signatory_1_title = models.CharField(max_length=150, blank=True)
     signatory_2_name = models.CharField(max_length=150, blank=True)
     signatory_2_title = models.CharField(max_length=150, blank=True)
-    footer_note = models.CharField(max_length=255, default='Issued through the LYDOP learning platform of the Lucena City Youth Development Office.')
+    footer_note = models.CharField(max_length=255, default='Issued through the LYDOP learning platform of the Local Youth Development Office.')
     updated_at = models.DateTimeField(auto_now=True)
 
     def save(self, *args, **kwargs):

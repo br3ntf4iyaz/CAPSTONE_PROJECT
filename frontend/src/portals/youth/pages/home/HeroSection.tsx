@@ -79,7 +79,7 @@ export function HeroSection({ isAuthenticated, stats }: { isAuthenticated: boole
               style={{ ['--delay' as any]: '0ms' }}
             >
               <Sparkles size={14} className="text-accent-300" />
-              <span>Lucena City Youth Development Office</span>
+              <span>Local Youth Development Office</span>
             </div>
 
             <h1
