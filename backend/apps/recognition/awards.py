@@ -6,7 +6,8 @@ is told once. It runs when something relevant is saved (see signals.py) and when
 their badges, so someone who already qualified gets the badge right away.
 
 Course badges (Course Completer, Learning Streak and the "<course> Graduate" badges) are given by
-apps.courses.progress when a course is finished.
+apps.courses.progress when a course is finished. Every course gets its own "Graduate" badge by itself,
+the moment the course exists (see sync_course_badge), and it is shown only to the accounts that may study it.
 """
 from django.db.models import Sum
 
@@ -30,8 +31,9 @@ def _checks():
     from apps.youth_orgs.models import OrgMembershipApplication, YouthOrganization
 
     def internship_ready(u):
+        # 100% already means a verified email and a verified ID as well as a full profile
         profile = getattr(u, 'profile', None)
-        return profile is not None and profile.completeness_percent >= 100 and _id_verified(u)
+        return profile is not None and profile.completeness_percent >= 100
 
     return {
         'Internship Ready': internship_ready,
@@ -62,16 +64,42 @@ def sync_badges(model=None):
     """Make the badge rows match badge_defs (text, category, active). Also used by the migration."""
     from .models import Badge
     model = model or Badge
-    for name, category, description, criteria in BADGES:
+    for name, category, description, criteria, only_for in BADGES:
         row, created = model.objects.get_or_create(
-            name=name, defaults={'category': category, 'description': description, 'criteria': criteria, 'is_active': True},
+            name=name, defaults={'category': category, 'description': description, 'criteria': criteria, 'is_active': True, 'only_for': only_for},
         )
         if not created:
-            changed = (row.category, row.description, row.criteria, row.is_active) != (category, description, criteria, True)
+            changed = (row.category, row.description, row.criteria, row.is_active, row.only_for) != (category, description, criteria, True, only_for)
             if changed:
-                row.category, row.description, row.criteria, row.is_active = category, description, criteria, True
+                row.category, row.description, row.criteria, row.is_active, row.only_for = category, description, criteria, True, only_for
                 row.save()
     model.objects.filter(name__in=RETIRED, is_active=True).update(is_active=False)
+
+
+def sync_course_badge(course, model=None):
+    """Every course has its own "<title> Graduate" badge. It is created when the course is, follows its title, and is hidden
+    while the course is not published. It is given when the person finishes the course (every lesson and assessment passed)."""
+    from .models import Badge
+    model = model or Badge
+    name = f'{course.title} Graduate'
+    description = f'Completed every lesson and assessment of "{course.title}".'
+    criteria = f'Finish every lesson and pass every assessment of "{course.title}" in Learn.'
+    badge = model.objects.filter(course=course).first() or model.objects.filter(name=name, course__isnull=True, category='course').first()
+    active = bool(course.is_published)
+    if badge is None:
+        return model.objects.create(name=name, category='course', description=description, criteria=criteria, is_active=active, course=course)
+    wanted = (name, 'course', description, criteria, active, course.pk)
+    if (badge.name, badge.category, badge.description, badge.criteria, badge.is_active, badge.course_id) != wanted:
+        badge.name, badge.category, badge.description, badge.criteria, badge.is_active, badge.course = name, 'course', description, criteria, active, course
+        badge.save()
+    return badge
+
+
+def applies_to(badge, user):
+    """Badges that are only for some kinds of account (SK members, organization leaders...) apply to those accounts only."""
+    if not badge.only_for:
+        return True
+    return (getattr(user, 'youth_type', '') or 'general_youth') in [t.strip() for t in badge.only_for.split(',')]
 
 
 def award_all(user):
@@ -94,7 +122,7 @@ def award_all(user):
         if badge is None:
             sync_badges()
             badge = Badge.objects.filter(name=name).first()
-        if badge is None or not badge.is_active:
+        if badge is None or not badge.is_active or not applies_to(badge, user):
             continue
         _, created = UserBadge.objects.get_or_create(user=user, badge=badge)
         if created:

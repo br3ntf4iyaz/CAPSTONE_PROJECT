@@ -28,7 +28,7 @@ class AudienceAcceptanceTests(APITestCase):
         }
         # who may use which audience (the rule from the specification)
         self.expect = {
-            'general': {'general_youth': True, 'sk_officials': False, 'youth_org_leaders': False},
+            'general': {'general_youth': True, 'sk_officials': True, 'youth_org_leaders': True},  # a General Youth may learn every track
             'sk': {'general_youth': True, 'sk_officials': True, 'youth_org_leaders': False},
             'org': {'general_youth': True, 'sk_officials': False, 'youth_org_leaders': True},
         }
@@ -92,14 +92,14 @@ class AudienceAcceptanceTests(APITestCase):
 
     def test_changing_a_course_audience_tells_the_admin_how_many_learners_it_hides(self):
         admin = User.objects.create_user(email='adm2@x.com', password='p', role='lgu_admin', is_active=True)
-        Enrollment.objects.create(user=self.accounts['general'], course=self.courses['general_youth'], certificate_name='A B')
+        Enrollment.objects.create(user=self.accounts['org'], course=self.courses['general_youth'], certificate_name='A B')
         Enrollment.objects.create(user=self.accounts['sk'], course=self.courses['general_youth'], certificate_name='A B')
         self.client.force_authenticate(admin)
         r = self.client.patch(f"/api/courses/admin/courses/{self.courses['general_youth'].id}/", {'audience': 'sk_officials'}, format='json')
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(r.data['audience_change'], {'from': 'general_youth', 'to': 'sk_officials', 'hidden_enrollments': 1})
-        # the general learner no longer sees it, the SK learner still does, and nothing was deleted
-        self.client.force_authenticate(self.accounts['general'])
+        # the organization leader no longer sees it, the SK learner still does, and nothing was deleted
+        self.client.force_authenticate(self.accounts['org'])
         self.assertEqual(self.client.get('/api/courses/enrollments/').data['results'], [])
         self.assertEqual(Enrollment.objects.filter(course=self.courses['general_youth']).count(), 2)
 

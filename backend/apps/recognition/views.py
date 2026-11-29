@@ -38,8 +38,18 @@ class BadgeViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = Badge.objects.all()
-        if not (self.request.user.is_authenticated and IsSuperAdmin().has_permission(self.request, self)):
+        user = self.request.user
+        if not (user.is_authenticated and IsSuperAdmin().has_permission(self.request, self)):
             qs = qs.filter(is_active=True)
+        # A young person sees the badges of the courses their account may study and the badges meant for their kind of
+        # account (an SK member sees SK badges, an organization leader sees organization badges, a General Youth sees
+        # them all, to learn from). A badge they already hold is always shown.
+        if user.is_authenticated and getattr(user, 'role', '') == 'youth':
+            from apps.courses.access import allowed_audiences
+            from .awards import applies_to
+            held = set(UserBadge.objects.filter(user=user).values_list('badge_id', flat=True))
+            hidden = [b.pk for b in qs.exclude(only_for='') if b.pk not in held and not applies_to(b, user)]
+            qs = qs.filter(Q(course__isnull=True) | Q(course__audience__in=allowed_audiences(user)) | Q(pk__in=list(held))).exclude(pk__in=hidden)
         return qs
 
     def get_permissions(self):

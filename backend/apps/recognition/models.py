@@ -19,6 +19,12 @@ class Badge(models.Model):
     criteria = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     is_active = models.BooleanField(default=True)
+    # The course this badge is for (every course gets its own badge automatically). The badge is shown only to the
+    # accounts that may study that course.
+    course = models.ForeignKey('courses.Course', null=True, blank=True, on_delete=models.SET_NULL, related_name='badges')
+    # Badges that are not about a course can be only for some kinds of account: the youth types, comma-separated
+    # ('sk', 'youth_org_leader', 'general_youth'). Empty means everyone.
+    only_for = models.CharField(max_length=80, blank=True)
 
     class Meta:
         ordering = ['category', 'name']

@@ -76,6 +76,11 @@ class BadgeRuleTests(TestCase):
         award_all(self.u)
         self.assertIn('First Steps', held(self.u))
 
+    def test_a_badge_for_other_kinds_of_account_is_never_given(self):
+        sk = User.objects.create_user(email='sk@t.local', password='x', role='youth', youth_type='sk', is_active=True)
+        YouthOrganization.objects.create(name='Club B', classification='community_based', status='approved', submitted_by=sk)
+        self.assertNotIn('Project Leader', held(sk))  # an organization badge is not an SK badge
+
     def test_only_youth_accounts_earn_badges(self):
         admin = User.objects.create_user(email='a@t.local', password='x', role='lgu_admin', is_active=True)
         admin.is_email_verified = True

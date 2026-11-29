@@ -1,6 +1,7 @@
 """Which course audiences an account may see and enroll in.
 
-  * General Youth account      -> General Youth courses
+  * General Youth account      -> every track (General Youth, SK Officials and Youth Organization Leaders courses),
+                                  so a young person can learn what leading an SK or an organization takes before they try it
   * SK official account        -> SK Officials courses + General Youth courses
   * Youth Org Leader account   -> Youth Organization Leaders courses + General Youth courses
 
@@ -14,7 +15,7 @@ SK = 'sk_officials'
 ALL_AUDIENCES = (GENERAL, ORG, SK)
 
 _BY_YOUTH_TYPE = {
-    'general_youth': (GENERAL,),
+    'general_youth': (GENERAL, SK, ORG),
     'sk': (GENERAL, SK),
     'youth_org_leader': (GENERAL, ORG),
 }

@@ -50,6 +50,7 @@ interface Me {
   youth_type: string
   avatar_url: string | null
   onboarding_complete: boolean
+  is_email_verified?: boolean
   date_joined: string
   profile: Profile | null
   skills: string[]
@@ -337,6 +338,7 @@ export default function YouthProfilePage() {
     { label: 'Birthdate',       done: !!profile?.birthdate,   action: () => { if (!editingProfile) startEditProfile() },   note: 'Needed for youth classification' },
     { label: 'Skills',          done: me.skills.length > 0,   action: () => { if (!editingSkills) startEditSkills() },     note: 'Match you with opportunities' },
     { label: 'Interests',       done: me.interests.length > 0, action: () => { if (!editingSkills) startEditSkills() },    note: 'Personalize your experience' },
+    { label: 'Email verified',  done: !!me.is_email_verified, action: undefined,           note: 'Open the link we sent to your email' },
     { label: 'ID Verified',     done: !!verification?.is_verified, action: undefined,      href: '/verify-identity',       note: 'Required for event registration' },
   ] as const
 

@@ -114,24 +114,34 @@ class Profile(models.Model):
     def __str__(self):
         return f"Profile of {self.user.full_name}"
 
-    _COMPLETENESS_CHECKS = [
-        ('bio', 'bio'),
-        ('phone', 'phone number'),
-        ('barangay', 'barangay'),
-        ('municipality', 'municipality'),
-        ('province', 'province'),
-        ('birthdate', 'birthdate'),
-        ('gender', 'gender'),
-    ]
+    def _completeness_checks(self):
+        """(label, done) for everything a complete profile has. 100% means the account is fully filled in AND verified:
+        the email is confirmed and the identity is approved by LYDO. This is the same list My Space shows."""
+        user = self.user
+        try:
+            id_ok = user.id_verification.status == 'approved'
+        except Exception:
+            id_ok = False
+        return [
+            ('profile photo', bool(user.avatar)),
+            ('bio', bool(self.bio)),
+            ('phone number', bool(self.phone)),
+            ('barangay', bool(self.barangay)),
+            ('birthdate', bool(self.birthdate)),
+            ('skills', user.user_skills.exists()),
+            ('interests', user.user_interests.exists()),
+            ('verified email', bool(user.is_email_verified)),
+            ('verified ID', id_ok),
+        ]
 
     @property
     def completeness_percent(self):
-        filled = sum(1 for field, _ in self._COMPLETENESS_CHECKS if getattr(self, field))
-        return int((filled / len(self._COMPLETENESS_CHECKS)) * 100)
+        checks = self._completeness_checks()
+        return int(sum(1 for _, done in checks if done) * 100 / len(checks))
 
     @property
     def missing_fields(self):
-        return [label for field, label in self._COMPLETENESS_CHECKS if not getattr(self, field)]
+        return [label for label, done in self._completeness_checks() if not done]
 
 
 class Skill(models.Model):

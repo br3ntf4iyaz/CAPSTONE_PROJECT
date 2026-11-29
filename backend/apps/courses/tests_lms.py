@@ -127,18 +127,17 @@ class LmsFlowTests(APITestCase):
         self.assertEqual(self.client.patch(url, {'certificate_name': 'Hacker Name'}, format='json').status_code, 404)
 
     # ── audience ─────────────────────────────────────────────────────────
-    def test_a_general_youth_account_only_sees_and_joins_general_youth_courses(self):
+    def test_a_general_youth_account_may_study_every_track_to_learn_before_leading(self):
         sk, _ = make_course('SK Course', audience='sk_officials')
         org, _ = make_course('Org Course', audience='youth_org_leaders')
         titles = lambda data: sorted(c['title'] for c in (data['results'] if isinstance(data, dict) else data))
-        self.assertEqual(titles(self.client.get('/api/courses/').data), ['Test Course'])
-        self.assertEqual(titles(self.client.get('/api/courses/', {'audience': 'sk_officials'}).data), [])
-        self.assertEqual(self.client.get('/api/courses/my-audiences/').data['audiences'], ['general_youth'])
+        self.assertEqual(titles(self.client.get('/api/courses/').data), ['Org Course', 'SK Course', 'Test Course'])
+        self.assertEqual(titles(self.client.get('/api/courses/', {'audience': 'sk_officials'}).data), ['SK Course'])
+        self.assertEqual(self.client.get('/api/courses/my-audiences/').data['audiences'], ['general_youth', 'sk_officials', 'youth_org_leaders'])
         for course in (sk, org):
-            self.assertEqual(self.client.get(f'/api/courses/{course.id}/').status_code, 404)
+            self.assertEqual(self.client.get(f'/api/courses/{course.id}/').status_code, 200)
             r = self.client.post('/api/courses/enrollments/', {'course_id': course.id, 'certificate_name': 'Juan Dela Cruz'}, format='json')
-            self.assertIn(r.status_code, (403, 400), r.data)
-            self.assertFalse(Enrollment.objects.filter(user=self.user, course=course).exists())
+            self.assertEqual(r.status_code, 201, r.data)
 
     def test_sk_and_org_leader_accounts_get_their_own_track_plus_the_general_courses(self):
         sk, _ = make_course('SK Course', audience='sk_officials')
@@ -160,7 +159,9 @@ class LmsFlowTests(APITestCase):
 
     def test_an_old_enrollment_outside_the_account_tracks_is_hidden_and_closed_but_not_deleted(self):
         sk, sk_lessons = make_course('SK Course', audience='sk_officials')
-        # this general account enrolled before the rule existed
+        # this organization leader enrolled in an SK course before the rule existed
+        self.user.youth_type = 'youth_org_leader'
+        self.user.save()
         old = Enrollment.objects.create(user=self.user, course=sk, certificate_name='Juan Dela Cruz')
         self.assertFalse(any(e['course']['title'] == 'SK Course' for e in self.client.get('/api/courses/enrollments/').data['results']))
         self.assertEqual(self.client.get(f'/api/courses/{sk.id}/').status_code, 404)

@@ -187,22 +187,22 @@ def award_course_badges(user, course):
     """Course Completer (first course), a badge for this course, and Learning Streak (3 courses)."""
     from apps.recognition.models import Badge, UserBadge
 
+    from apps.recognition.awards import sync_course_badge
+
     completed = Enrollment.objects.filter(user=user, status='completed').count()
-    wanted = [
-        ('Course Completer', 'Completed your first course on the LYDO learning platform.', 'Complete any one course.', completed >= 1),
-        (f'{course.title} Graduate', f'Completed every lesson and assessment of "{course.title}".', f'Complete "{course.title}".', True),
-        ('Learning Streak', 'Completed 3 or more courses.', 'Complete 3 courses.', completed >= 3),
-    ]
+    wanted = []
+    if completed >= 1:
+        wanted.append(Badge.objects.get_or_create(
+            name='Course Completer', defaults={'description': 'Completed your first course on the LYDO learning platform.', 'category': 'course', 'criteria': 'Finish every lesson of any course in Learn.'})[0])
+    wanted.append(sync_course_badge(course))  # the badge of this very course
+    if completed >= 3:
+        wanted.append(Badge.objects.get_or_create(
+            name='Learning Streak', defaults={'description': 'Completed 3 or more courses.', 'category': 'course', 'criteria': 'Finish 3 courses in Learn.'})[0])
     earned = []
-    for name, description, criteria, ok in wanted:
-        if not ok:
-            continue
-        badge, _ = Badge.objects.get_or_create(
-            name=name, defaults={'description': description, 'category': 'course', 'criteria': criteria},
-        )
+    for badge in wanted:
         _, created = UserBadge.objects.get_or_create(user=user, badge=badge)
         if created:
-            earned.append(name)
+            earned.append(badge.name)
     return earned
 
 
