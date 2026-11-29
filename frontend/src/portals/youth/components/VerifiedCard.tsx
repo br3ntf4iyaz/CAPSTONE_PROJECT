@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { QrControls, QrFullScreen, useVerificationQr } from './VerificationQr'
 import {
-  ArrowRight, BadgeCheck, Briefcase, CalendarDays, CheckCircle2, ClipboardCheck, Eye, EyeOff, GraduationCap, Landmark, Lock, QrCode, ShieldCheck, Users,
+  ArrowRight, BadgeCheck, Briefcase, CalendarDays, CheckCircle2, ClipboardCheck, Eye, EyeOff, GraduationCap, Landmark, Lock, RotateCw, ShieldCheck, Users,
 } from 'lucide-react'
 import apiClient from '@/api/client'
 import { LydoLogo } from '@/components/ui/LydoLogo'
@@ -212,6 +213,9 @@ function IdPhotoSlideshow({ watermark }: { watermark: string }) {
 /** The page of a verified account: a moving "verified member" card, and the private slideshow of the ID photos used. */
 export default function VerifiedCard({ data }: { data: VerifiedCardData }) {
   const cardRef = useRef<HTMLDivElement>(null)
+  const [flipped, setFlipped] = useState(false)
+  const [bigQr, setBigQr] = useState(false)
+  const qr = useVerificationQr(true)
   const reduced = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -270,66 +274,91 @@ export default function VerifiedCard({ data }: { data: VerifiedCardData }) {
           ref={cardRef}
           onPointerMove={onMove}
           onPointerLeave={onLeave}
-          className="vc-shine relative mx-auto aspect-[1.586/1] w-full max-w-md overflow-hidden rounded-3xl border border-white/20 bg-gradient-to-br from-primary-500 via-primary-700 to-primary-900 p-5 text-left text-white shadow-2xl shadow-black/40 ring-1 ring-accent-300/40 transition-transform duration-150 ease-out sm:p-6"
+          className="mx-auto aspect-[1.586/1] w-full max-w-md transition-transform duration-150 ease-out"
           style={{ transformStyle: 'preserve-3d' }}
         >
+          <div
+            role="button"
+            tabIndex={0}
+            aria-label={flipped ? 'Flip the card to show the front' : 'Flip the card to show my QR'}
+            onClick={() => setFlipped(f => !f)}
+            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFlipped(f => !f) } }}
+            className="relative h-full w-full cursor-pointer text-left text-white transition-transform duration-700 ease-in-out [transform-style:preserve-3d]"
+            style={{ transform: flipped ? 'rotateY(180deg)' : 'rotateY(0deg)' }}
+          >
+            {/* Front */}
+            <div className="vc-shine absolute inset-0 overflow-hidden rounded-3xl border border-white/20 bg-gradient-to-br from-primary-500 via-primary-700 to-primary-900 p-5 shadow-2xl shadow-black/40 ring-1 ring-accent-300/40 [backface-visibility:hidden] sm:p-6" aria-hidden={flipped}>
           <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.09]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '18px 18px' }} />
-          <div aria-hidden className="pointer-events-none absolute -bottom-16 -right-10 h-56 w-56 rounded-full bg-accent-400/30 blur-3xl" />
+    <div aria-hidden className="pointer-events-none absolute -bottom-16 -right-10 h-56 w-56 rounded-full bg-accent-400/30 blur-3xl" />
 
-          <div className="relative flex h-full flex-col justify-between">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <LydoLogo size={34} className="rounded-lg ring-1 ring-white/30" />
-                <div className="leading-tight">
-                  <p className="font-display text-sm font-extrabold">LYDOP</p>
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-accent-300">Verified member</p>
-                </div>
-              </div>
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/40 bg-emerald-400/20 px-2.5 py-1 text-[11px] font-bold text-emerald-100">
-                <BadgeCheck size={13} /> Verified
-              </span>
+    <div className="relative flex h-full flex-col justify-between">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <LydoLogo size={34} className="rounded-lg ring-1 ring-white/30" />
+          <div className="leading-tight">
+            <p className="font-display text-sm font-extrabold">LYDOP</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-accent-300">Verified member</p>
+          </div>
+        </div>
+        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/40 bg-emerald-400/20 px-2.5 py-1 text-[11px] font-bold text-emerald-100">
+          <BadgeCheck size={13} /> Verified
+        </span>
+      </div>
+
+      <div className="flex items-center gap-4">
+        {data.avatarUrl ? (
+          <img src={data.avatarUrl} alt="" className="h-20 w-20 shrink-0 rounded-2xl border-2 border-white/60 object-cover shadow-lg sm:h-24 sm:w-24" />
+        ) : (
+          <span className="inline-flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border-2 border-white/40 bg-white/10 font-display text-3xl font-extrabold sm:h-24 sm:w-24">{initials}</span>
+        )}
+        <div className="min-w-0">
+          <p className="truncate font-display text-xl font-extrabold leading-tight sm:text-2xl">{data.name}</p>
+          <p className="mt-0.5 text-sm font-semibold text-accent-300">{data.accountType}</p>
+          {data.idTypeLabel && (
+            <p className="mt-1.5 text-xs text-primary-100">
+              {data.idTypeLabel}{data.idNumberMasked ? <span className="ml-1 font-mono tracking-wider">{data.idNumberMasked}</span> : null}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="flex items-end justify-between gap-3 text-[11px] text-primary-100">
+        <div>
+          {when && <p>Verified on <span className="font-semibold text-white">{when}</span></p>}
+          {data.referenceNumber && <p className="font-mono tracking-wide">{data.referenceNumber}</p>}
+        </div>
+        <p className="flex items-center gap-1 text-right font-semibold"><ShieldCheck size={13} className="text-accent-300" /> Verified by LYDO<br />City Government of Lucena</p>
+      </div>
+    </div>
             </div>
 
-            <div className="flex items-center gap-4">
-              {data.avatarUrl ? (
-                <img src={data.avatarUrl} alt="" className="h-20 w-20 shrink-0 rounded-2xl border-2 border-white/60 object-cover shadow-lg sm:h-24 sm:w-24" />
-              ) : (
-                <span className="inline-flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border-2 border-white/40 bg-white/10 font-display text-3xl font-extrabold sm:h-24 sm:w-24">{initials}</span>
-              )}
-              <div className="min-w-0">
-                <p className="truncate font-display text-xl font-extrabold leading-tight sm:text-2xl">{data.name}</p>
-                <p className="mt-0.5 text-sm font-semibold text-accent-300">{data.accountType}</p>
-                {data.idTypeLabel && (
-                  <p className="mt-1.5 text-xs text-primary-100">
-                    {data.idTypeLabel}{data.idNumberMasked ? <span className="ml-1 font-mono tracking-wider">{data.idNumberMasked}</span> : null}
-                  </p>
-                )}
+            {/* Back: the QR that LYDO staff scan */}
+            <div className="absolute inset-0 flex items-center gap-4 overflow-hidden rounded-3xl border border-white/20 bg-gradient-to-br from-primary-500 via-primary-700 to-primary-900 p-5 shadow-2xl shadow-black/40 ring-1 ring-accent-300/40 [backface-visibility:hidden] [transform:rotateY(180deg)] sm:gap-5 sm:p-6" aria-hidden={!flipped}>
+              <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.09]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '18px 18px' }} />
+              <div className="relative shrink-0 rounded-2xl bg-white p-2 shadow-xl">
+                {qr.image
+                  ? <img src={qr.image} alt="My verification QR code" className="h-32 w-32 sm:h-40 sm:w-40" draggable={false} />
+                  : <div className="flex h-32 w-32 items-center justify-center text-xs text-ink-400 sm:h-40 sm:w-40">{qr.q.isError ? 'QR unavailable' : 'Making your QR…'}</div>}
               </div>
-            </div>
-
-            <div className="flex items-end justify-between gap-3 text-[11px] text-primary-100">
-              <div>
-                {when && <p>Verified on <span className="font-semibold text-white">{when}</span></p>}
-                {data.referenceNumber && <p className="font-mono tracking-wide">{data.referenceNumber}</p>}
+              <div className="relative min-w-0">
+                <p className="font-display text-base font-extrabold leading-tight sm:text-lg">Scan to check that I am verified</p>
+                <p className="mt-1.5 text-[11px] leading-snug text-primary-100 sm:text-xs">LYDO staff see only my name and that my account is verified. My ID and photos are never shown.</p>
+                <p className="mt-2 flex items-center gap-1 text-[11px] font-semibold text-accent-300"><RotateCw size={12} /> Tap to flip back</p>
               </div>
-              <p className="flex items-center gap-1 text-right font-semibold"><ShieldCheck size={13} className="text-accent-300" /> Verified by LYDO<br />City Government of Lucena</p>
             </div>
           </div>
         </div>
       </div>
-      <p className="mt-3 text-xs text-primary-200">This card shows that your account is verified on LYDOP. It is not a government ID.</p>
+      <p className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-accent-300 ring-1 ring-white/15"><RotateCw size={12} /> {flipped ? 'Tap the card to flip it back' : 'Tap the card to flip it and show your QR'}</p>
+      <p className="mt-2 text-xs text-primary-200">This card shows that your account is verified on LYDOP. It is not a government ID.</p>
         </div>
       </div>
 
-      {/* The QR lives on the back of the Digital ID */}
-      <Link to="/my-id-card" className="group mt-10 flex items-center gap-4 rounded-3xl border border-primary-100 bg-white p-5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-lg sm:p-6">
-        <span className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary-50 text-primary-700 ring-1 ring-primary-100"><QrCode size={26} /></span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-display text-lg font-extrabold text-ink-900">Your QR is on the back of your Digital ID</span>
-          <span className="mt-0.5 block text-sm text-ink-600">Flip your ID to show the QR. LYDO staff scan it and see that you are verified, with only your name and account type.</span>
-        </span>
-        <span className="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-primary-700">Open my Digital ID <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" /></span>
-      </Link>
+      {/* The QR is on the back of the card above: these are its buttons */}
+      <div className="mx-auto mt-6 max-w-2xl">
+        <QrControls qr={qr} onFull={() => qr.image && setBigQr(true)} />
+      </div>
+      {bigQr && qr.image && <QrFullScreen image={qr.image} onClose={() => setBigQr(false)} />}
 
       {/* What a verified account can do: each tile goes straight there */}
       <section className="mt-10">
