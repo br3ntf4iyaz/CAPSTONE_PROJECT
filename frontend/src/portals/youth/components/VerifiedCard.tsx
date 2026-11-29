@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BadgeCheck, Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react'
 import apiClient from '@/api/client'
 import { LydoLogo } from '@/components/ui/LydoLogo'
@@ -12,6 +12,52 @@ export interface VerifiedCardData {
   idNumberMasked?: string | null
   referenceNumber?: string
   verifiedAt?: string | null
+}
+
+const CONFETTI_COLORS = ['#fcd34d', '#fbbf24', '#ffffff', '#93c5fd', '#34d399', '#2563eb']
+const CELEBRATED_KEY = 'lydop-verified-celebrated'
+
+/** A short burst of confetti, once: the first time this browser opens the page of a verified account. */
+function Confetti() {
+  const [show, setShow] = useState(() => {
+    try {
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false
+      return !localStorage.getItem(CELEBRATED_KEY)
+    } catch { return false }
+  })
+  const pieces = useMemo(() => Array.from({ length: 70 }, (_, i) => ({
+    id: i,
+    left: Math.random() * 100,
+    delay: Math.random() * 0.9,
+    duration: 2.6 + Math.random() * 1.8,
+    size: 6 + Math.random() * 7,
+    drift: (Math.random() - 0.5) * 220,
+    spin: 360 + Math.random() * 540,
+    color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+    round: i % 3 === 0,
+  })), [])
+  useEffect(() => {
+    if (!show) return
+    try { localStorage.setItem(CELEBRATED_KEY, '1') } catch { /* the burst may repeat next time: harmless */ }
+    const t = window.setTimeout(() => setShow(false), 5200)
+    return () => window.clearTimeout(t)
+  }, [show])
+  if (!show) return null
+  return (
+    <div aria-hidden className="pointer-events-none fixed inset-0 z-40 overflow-hidden">
+      {pieces.map(p => (
+        <span
+          key={p.id}
+          className="vc-confetti absolute top-0 block"
+          style={{
+            left: `${p.left}%`, width: p.size, height: p.round ? p.size : p.size * 0.5, background: p.color,
+            borderRadius: p.round ? '9999px' : '2px', animationDelay: `${p.delay}s`, animationDuration: `${p.duration}s`,
+            ['--drift' as any]: `${p.drift}px`, ['--spin' as any]: `${p.spin}deg`,
+          }}
+        />
+      ))}
+    </div>
+  )
 }
 
 const SLIDE_MS = 3500
@@ -98,7 +144,7 @@ function IdPhotoSlideshow({ watermark }: { watermark: string }) {
             </div>
           </>
         ) : (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-primary-800 to-primary-950 text-center text-white">
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-primary-800 to-primary-900 text-center text-white">
             <div aria-hidden className="absolute inset-0 opacity-30 blur-md" style={{ backgroundImage: 'repeating-linear-gradient(45deg, rgba(255,255,255,.35) 0 14px, transparent 14px 28px)' }} />
             <Lock size={26} className="relative text-accent-300" />
             <p className="relative px-6 text-sm font-semibold">Your ID photos are hidden to keep them private</p>
@@ -143,25 +189,39 @@ export default function VerifiedCard({ data }: { data: VerifiedCardData }) {
   const when = data.verifiedAt ? new Date(data.verifiedAt).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' }) : null
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-12 text-center">
+    <div className="relative left-1/2 w-screen -translate-x-1/2 overflow-hidden">
+      <Confetti />
+      {/* The background: a navy spotlight with a dotted grid and two soft colored lights, a yellow glow right behind the card */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[660px] overflow-hidden rounded-b-[3.5rem] bg-gradient-to-b from-primary-900 via-primary-800 to-primary-700">
+        <div className="absolute inset-0 opacity-[0.09]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '24px 24px' }} />
+        <div className="vc-drift absolute -left-24 top-10 h-96 w-96 rounded-full bg-sky-500/25 blur-3xl" />
+        <div className="vc-drift absolute -right-20 top-40 h-96 w-96 rounded-full bg-accent-400/25 blur-3xl" style={{ animationDelay: '-7s' }} />
+        <div className="absolute left-1/2 top-[260px] h-80 w-[36rem] max-w-full -translate-x-1/2 rounded-full bg-accent-400/45 blur-3xl" />
+      </div>
+
+      <div className="relative mx-auto max-w-2xl px-4 py-12 text-center">
       <style>{`
         @keyframes vc-float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
         @keyframes vc-shine { 0% { transform: translateX(-130%) skewX(-18deg) } 55%,100% { transform: translateX(330%) skewX(-18deg) } }
         .vc-float { animation: vc-float 5s ease-in-out infinite }
         .vc-shine::after { content:''; position:absolute; top:0; bottom:0; width:32%; background:linear-gradient(90deg,transparent,rgba(255,255,255,.28),transparent); animation: vc-shine 4.6s ease-in-out infinite }
-        @media (prefers-reduced-motion: reduce) { .vc-float, .vc-shine::after { animation: none !important } }
+        @keyframes vc-fall { 0% { transform: translate3d(0,-20px,0) rotate(0); opacity: 1 } 85% { opacity: 1 } 100% { transform: translate3d(var(--drift),105vh,0) rotate(var(--spin)); opacity: 0 } }
+        .vc-confetti { animation-name: vc-fall; animation-timing-function: cubic-bezier(.25,.6,.4,1); animation-fill-mode: both }
+        @keyframes vc-drift { 0%,100% { transform: translate(0,0) } 50% { transform: translate(24px,-18px) } }
+        .vc-drift { animation: vc-drift 14s ease-in-out infinite }
+        @media (prefers-reduced-motion: reduce) { .vc-float, .vc-shine::after, .vc-drift, .vc-confetti { animation: none !important } }
       `}</style>
 
-      <p className="eyebrow mb-2">Verify ID</p>
-      <h1 className="font-display text-3xl font-extrabold tracking-tighter2 text-ink-900 sm:text-4xl">Identity Verified</h1>
-      <p className="mx-auto mt-2 max-w-md text-ink-600">LYDO confirmed who you are. You can now join events, apply for jobs and scholarships, and take part in everything that needs a verified account.</p>
+      <p className="eyebrow-on-dark mb-2">Verify ID</p>
+      <h1 className="font-display text-3xl font-extrabold tracking-tighter2 text-white sm:text-4xl">Identity Verified</h1>
+      <p className="mx-auto mt-2 max-w-md text-primary-100">LYDO confirmed who you are. You can now join events, apply for jobs and scholarships, and take part in everything that needs a verified account.</p>
 
       <div className="vc-float mt-8">
         <div
           ref={cardRef}
           onPointerMove={onMove}
           onPointerLeave={onLeave}
-          className="vc-shine relative mx-auto aspect-[1.586/1] w-full max-w-md overflow-hidden rounded-3xl border border-white/20 bg-gradient-to-br from-primary-600 via-primary-800 to-primary-950 p-5 text-left text-white shadow-2xl shadow-primary-900/40 transition-transform duration-150 ease-out sm:p-6"
+          className="vc-shine relative mx-auto aspect-[1.586/1] w-full max-w-md overflow-hidden rounded-3xl border border-white/20 bg-gradient-to-br from-primary-500 via-primary-700 to-primary-900 p-5 text-left text-white shadow-2xl shadow-black/40 ring-1 ring-accent-300/40 transition-transform duration-150 ease-out sm:p-6"
           style={{ transformStyle: 'preserve-3d' }}
         >
           <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.09]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '18px 18px' }} />
@@ -208,13 +268,14 @@ export default function VerifiedCard({ data }: { data: VerifiedCardData }) {
           </div>
         </div>
       </div>
-      <p className="mt-3 text-xs text-ink-500">This card shows that your account is verified on LYDOP. It is not a government ID.</p>
+      <p className="mt-3 text-xs text-primary-200">This card shows that your account is verified on LYDOP. It is not a government ID.</p>
 
-      <section className="mt-12">
+      <section className="mt-24">
         <h2 className="font-display text-xl font-extrabold text-ink-900">The ID you verified with</h2>
         <p className="mx-auto mb-5 mt-1 max-w-md text-sm text-ink-600">Your photos stay private. Show them only when you want to look at them.</p>
         <IdPhotoSlideshow watermark={`${data.name} · LYDOP`} />
       </section>
+      </div>
     </div>
   )
 }
