@@ -34,6 +34,8 @@ const ACTION_LABELS: Record<string, { label: string; color: string }> = {
   user_deactivated:  { label: 'Suspended',       color: 'bg-amber-100 text-amber-700' },
   user_activated:    { label: 'Reactivated',     color: 'bg-green-100 text-green-700' },
   user_deleted:      { label: 'Account Deleted', color: 'bg-red-100 text-red-700' },
+  community_content_removed:   { label: 'Community: Removed', color: 'bg-red-100 text-red-700' },
+  community_report_dismissed:  { label: 'Community: Dismissed', color: 'bg-emerald-100 text-emerald-700' },
   role_changed:      { label: 'Role Changed',    color: 'bg-orange-100 text-orange-700' },
   verification_approved: { label: 'ID Approved', color: 'bg-emerald-100 text-emerald-700' },
   verification_rejected: { label: 'ID Rejected', color: 'bg-red-100 text-red-700' },
@@ -53,6 +55,7 @@ const ACTION_FILTER_OPTIONS = [
   { value: 'verification', label: 'Verifications' },
   { value: 'user_deactivated', label: 'Suspensions' },
   { value: 'user_deleted', label: 'Deleted accounts' },
+  { value: 'community', label: 'Community moderation' },
   { value: 'role_changed', label: 'Role changes' },
 ]
 

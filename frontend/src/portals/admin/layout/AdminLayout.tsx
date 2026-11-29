@@ -7,7 +7,7 @@ import {
   LayoutDashboard, FolderOpen, Users, ClipboardCheck, BarChart3,
   CalendarDays, BookOpen, ClipboardList, GraduationCap, UserCog, Library,
   Briefcase, Bell, Shield, LogOut, ChevronLeft, ChevronRight, Menu,
-  Newspaper, FileText, CheckCheck, X, History, UserCheck, LifeBuoy, Landmark, Scale, MoreVertical, Trash2,
+  Newspaper, FileText, CheckCheck, X, History, UserCheck, LifeBuoy, Landmark, Scale, MoreVertical, Trash2, Flag,
 } from 'lucide-react'
 import { useAuthStore, authStore } from '@/store/authStore'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -274,6 +274,7 @@ const NAV_GROUPS = [
     { label: 'Applications', icon: ClipboardList, to: '/admin/applications' },
     { label: 'Account Verification', icon: Shield, to: '/admin/verification' },
     { label: 'Support Inbox', icon: LifeBuoy, to: '/admin/support' },
+    { label: 'Community Reports', icon: Flag, to: '/admin/community-reports' },
     { label: 'SK Compliance Monitoring', icon: Landmark, to: '/admin/sk-compliance' },
   ] },
   { title: 'Youth and community', items: [
@@ -340,6 +341,7 @@ export default function AdminLayout() {
       const sch = await list('/applications/scholarship/')
       const mem = await list('/youth-orgs/membership-applications/')
       const orgs = await list('/youth-orgs/')
+      const reports = await apiClient.get('/community/reports/counts/').then(r => Number(r.data?.open ?? 0)).catch(() => 0)
       const skq = await apiClient.get('/compliance/sk/queue/').then(r => (r.data?.to_verify?.length ?? 0) + (r.data?.ready_to_publish?.length ?? 0)).catch(() => 0)
       return {
         '/admin/sk-compliance': skq,
@@ -351,6 +353,7 @@ export default function AdminLayout() {
         // one entry for organizations and for the people applying to join them; the tabs inside show each one
         '/admin/yorp': orgs.filter(o => o.status === 'pending').length + mem.filter(m => m.status === 'pending' || m.status === 'reviewing').length,
         '/admin/support': tix.filter(t => t.status === 'open').length,
+        '/admin/community-reports': reports,
       }
     },
   })

@@ -6,7 +6,7 @@ import toast from 'react-hot-toast'
 import {
   Users, Building2, ArrowRight, MapPin, CheckCircle2,
   TrendingUp, Shield, Heart, Pin, ImagePlus, X, MessageSquare,
-  ChevronLeft, ChevronRight, Trash2, Trophy, MoreVertical, EyeOff, Eye, CornerDownRight,
+  ChevronLeft, ChevronRight, Trash2, Trophy, MoreVertical, EyeOff, Eye, CornerDownRight, Flag, Pencil, ShieldAlert,
 } from 'lucide-react'
 import { compliancePercent, complianceTile } from '@/components/ui/ComplianceBadge'
 import apiClient from '@/api/client'
@@ -14,6 +14,7 @@ import { communityApi } from '@/api/community'
 import { LikeButton, ReactionSummary, REACTIONS, REACTION_BY_KEY, type ReactionKey } from '../../components/Reactions'
 import type { CommunityPost, CommunityPostImage, CommunityPostPage, CommunityComment, CommunityReactor } from '@/api/community'
 import { useAuthStore } from '@/store/authStore'
+import ReportDialog from '../../components/ReportDialog'
 import { cn, toArray, timeAgo } from '@/utils'
 
 interface YouthOrg {
@@ -53,6 +54,19 @@ function serverMsg(e: any, fallback: string): string {
   return first ? String(first) : fallback
 }
 
+/** Sends a report to LYDO. Resolves when it was received (or was already sent before), so the dialog can close. */
+async function sendReport(postId: number, commentId: number | null, reason: string, details: string): Promise<boolean> {
+  try {
+    const url = commentId ? `/community/posts/${postId}/comments/${commentId}/report/` : `/community/posts/${postId}/report/`
+    const r = await apiClient.post(url, { reason, details })
+    toast.success(r.data?.detail ?? 'Thank you. LYDO will look at your report.')
+    return true
+  } catch (e: any) {
+    toast.error(serverMsg(e, 'Could not send the report. Try again.'))
+    return e?.response?.status === 409   // already reported: nothing more to do
+  }
+}
+
 export default function CommunityHubPage() {
   const auth = useAuthStore()
   const queryClient = useQueryClient()
@@ -68,6 +82,8 @@ export default function CommunityHubPage() {
   const [postToDelete, setPostToDelete] = useState<number | null>(null)
   const [editContent, setEditContent] = useState('')
   const [reactorsPostId, setReactorsPostId] = useState<number | null>(null)
+  const [reportPostId, setReportPostId] = useState<number | null>(null)
+  const [photosOk, setPhotosOk] = useState(false)   // the person confirmed they may share the photos
 
   // A notification opens the feed at  /community?post=ID&comment=ID : show and highlight that post
   const [searchParams, setSearchParams] = useSearchParams()
@@ -176,6 +192,7 @@ export default function CommunityHubPage() {
       setShowPostForm(false)
       setPostContent('')
       setPostImages([])
+      setPhotosOk(false)
     },
     onError: (e) => toast.error(serverMsg(e, 'Failed to post. Try again.')),
   })
@@ -233,7 +250,7 @@ export default function CommunityHubPage() {
   }
 
   const handleSubmit = () => {
-    if (!postContent.trim()) return
+    if (!postContent.trim() || (postImages.length > 0 && !photosOk)) return
     const fd = new FormData()
     fd.append('content', postContent)
     postImages.forEach(f => fd.append('images', f))
@@ -244,6 +261,7 @@ export default function CommunityHubPage() {
     setShowPostForm(false)
     setPostContent('')
     setPostImages([])
+    setPhotosOk(false)
   }
 
   const visibleOrgs = orgs.filter(o => o.classification !== 'sk_council')
@@ -452,6 +470,17 @@ export default function CommunityHubPage() {
                     </div>
                   )}
 
+                  {postImages.length > 0 && (
+                    <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                      <input type="checkbox" checked={photosOk} onChange={e => setPhotosOk(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-amber-600" />
+                      <span>
+                        <span className="flex items-center gap-1 font-bold"><ShieldAlert size={13} /> Before you post photos</span>
+                        I took these photos or I have permission to share them, and every person in them agreed to be posted.
+                        Do not post photos of children or of other people without their (or their parent's) permission.
+                      </span>
+                    </label>
+                  )}
+
                   <div className="flex items-center justify-between mt-2">
                     <button
                       onClick={() => fileInputRef.current?.click()}
@@ -470,7 +499,7 @@ export default function CommunityHubPage() {
                       </button>
                       <button
                         onClick={handleSubmit}
-                        disabled={!postContent.trim() || createPostMutation.isPending}
+                        disabled={!postContent.trim() || createPostMutation.isPending || (postImages.length > 0 && !photosOk)}
                         className="bg-primary-600 text-white text-sm px-4 py-1.5 rounded-lg hover:bg-primary-700 disabled:opacity-50"
                       >
                         Post
@@ -565,35 +594,16 @@ export default function CommunityHubPage() {
                           <Pin size={9} /> Pinned
                         </span>
                       )}
-                      {isAdmin && (
-                        <button
-                          onClick={() => pinMutation.mutate(post.id)}
-                          disabled={pinMutation.isPending}
-                          className={cn(
-                            'text-xs px-2 py-0.5 rounded border transition-colors',
-                            post.is_pinned
-                              ? 'text-amber-600 border-amber-300 hover:bg-amber-50'
-                              : 'text-ink-400 border-ink-200 hover:text-amber-600 hover:border-amber-300'
-                          )}
-                        >
-                          {post.is_pinned ? 'Unpin' : 'Pin'}
-                        </button>
-                      )}
-                      {post.is_own && editingPostId !== post.id && (
-                        <button
-                          onClick={() => { setEditingPostId(post.id); setEditContent(post.content) }}
-                          className="text-xs text-ink-400 hover:text-primary-600 transition-colors"
-                        >
-                          Edit
-                        </button>
-                      )}
-                      {(post.is_own || isAdmin) && editingPostId !== post.id && (
-                        <button
-                          onClick={() => setPostToDelete(post.id)}
-                          className="text-xs text-ink-400 hover:text-red-500 transition-colors"
-                        >
-                          Delete
-                        </button>
+                      {auth.user && editingPostId !== post.id && (
+                        <PostMenu
+                          mine={post.is_own}
+                          isAdmin={isAdmin}
+                          pinned={post.is_pinned}
+                          onEdit={() => { setEditingPostId(post.id); setEditContent(post.content) }}
+                          onDelete={() => setPostToDelete(post.id)}
+                          onPin={() => pinMutation.mutate(post.id)}
+                          onReport={() => setReportPostId(post.id)}
+                        />
                       )}
                     </div>
                   </div>
@@ -686,6 +696,11 @@ export default function CommunityHubPage() {
 
       {reactorsPostId !== null && <ReactorsModal postId={reactorsPostId} onClose={() => setReactorsPostId(null)} />}
 
+      {reportPostId !== null && (
+        <ReportDialog kind="post" onClose={() => setReportPostId(null)}
+          onSend={async (reason, details) => { if (await sendReport(reportPostId, null, reason, details)) setReportPostId(null) }} />
+      )}
+
       {postToDelete !== null && (
         <ConfirmDeleteDialog
           id="delete-post"
@@ -703,6 +718,48 @@ export default function CommunityHubPage() {
 }
 
 // ── Sub-components ─────────────────────────────────────────────────────────────
+
+/** The options of a post in one menu: Edit and Delete for the writer, Report for everybody else, Pin and Delete for LYDO. */
+function PostMenu({ mine, isAdmin, pinned, onEdit, onDelete, onPin, onReport }: {
+  mine: boolean; isAdmin: boolean; pinned: boolean
+  onEdit: () => void; onDelete: () => void; onPin: () => void; onReport: () => void
+}) {
+  const [at, setAt] = useState<{ top: number; right: number } | null>(null)
+  const item = 'w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold hover:bg-primary-50'
+  const done = (fn: () => void) => () => { setAt(null); fn() }
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Post options"
+        aria-haspopup="menu"
+        aria-expanded={!!at}
+        onClick={e => {
+          if (at) { setAt(null); return }
+          const r = e.currentTarget.getBoundingClientRect()
+          setAt({ top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) })
+        }}
+        className={cn('inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-500 transition-colors hover:bg-primary-50 hover:text-primary-700', at && 'bg-primary-50 text-primary-700')}
+      >
+        <MoreVertical size={17} />
+      </button>
+      {at && createPortal(
+        <div>
+          <div className="fixed inset-0 z-[60]" onMouseDown={() => setAt(null)} />
+          <div role="menu" className="fixed z-[61] min-w-[12rem] rounded-xl border border-ink-100 bg-white py-1 shadow-xl" style={{ top: at.top, right: at.right }}>
+            {isAdmin && (
+              <button role="menuitem" onClick={done(onPin)} className={cn(item, 'text-amber-700')}><Pin size={14} /> {pinned ? 'Unpin post' : 'Pin post'}</button>
+            )}
+            {mine && <button role="menuitem" onClick={done(onEdit)} className={cn(item, 'text-ink-700')}><Pencil size={14} /> Edit post</button>}
+            {!mine && <button role="menuitem" onClick={done(onReport)} className={cn(item, 'text-ink-700')}><Flag size={14} /> Report post</button>}
+            {(mine || isAdmin) && <button role="menuitem" onClick={done(onDelete)} className={cn(item, 'text-red-600 hover:bg-red-50')}><Trash2 size={14} /> Delete post</button>}
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
+  )
+}
 
 /** Centered confirmation for destructive actions. Cancel (also Esc or a click outside) changes nothing. */
 function ConfirmDeleteDialog({
@@ -810,11 +867,13 @@ function PhotoGrid({ images }: { images: CommunityPostImage[] }) {
     <>
       <div className="mt-3 rounded-xl overflow-hidden">
         {count === 1 && (
-          <div className="cursor-pointer overflow-hidden group" onClick={() => setLightboxIdx(0)}>
+          <div className="relative cursor-pointer overflow-hidden bg-ink-900 group" onClick={() => setLightboxIdx(0)} title="Open the photo">
+            {/* the whole photo is shown (never cropped); a blurred copy fills the sides of a tall or narrow photo */}
+            <img src={images[0].url} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-2xl" />
             <img
               src={images[0].url}
-              alt=""
-              className="w-full max-h-[480px] object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+              alt="Photo in the post. Click to open it larger."
+              className="relative mx-auto block max-h-[380px] w-auto max-w-full object-contain transition-transform duration-200 group-hover:scale-[1.02]"
             />
           </div>
         )}
@@ -1026,6 +1085,7 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
   const [replyTo, setReplyTo] = useState<{ id: number; name: string } | null>(null)
   const [commentToDelete, setCommentToDelete] = useState<number | null>(null)
   const [commentToHide, setCommentToHide] = useState<number | null>(null)
+  const [reportComment, setReportComment] = useState<number | null>(null)
   const [menu, setMenu] = useState<{ id: number; top: number; right: number } | null>(null)
 
   const { data: comments = [], isLoading } = useQuery<CommunityComment[]>({
@@ -1108,7 +1168,7 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
               <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700"><EyeOff size={10} /> {c.hidden_label || 'Hidden by post owner'}</p>
             )}
           </div>
-          {(c.can_delete || c.can_hide) && (
+          {currentUser && !c.is_deleted && (c.can_delete || c.can_hide || !c.is_own) && (
             <button
               type="button"
               aria-label="Comment options"
@@ -1183,6 +1243,11 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
                 <Eye size={14} /> Restore comment
               </button>
             )}
+            {!menuComment.is_own && (
+              <button role="menuitem" onClick={() => { setReportComment(menuComment.id); setMenu(null) }} className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-ink-700 hover:bg-primary-50">
+                <Flag size={14} /> Report comment
+              </button>
+            )}
             {menuComment.can_delete && (
               <button role="menuitem" onClick={() => { setCommentToDelete(menuComment.id); setMenu(null) }} className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50">
                 <Trash2 size={14} /> Delete comment
@@ -1203,6 +1268,11 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
           onCancel={() => setCommentToDelete(null)}
           onConfirm={() => deleteComment.mutate(commentToDelete)}
         />
+      )}
+
+      {reportComment !== null && (
+        <ReportDialog kind="comment" onClose={() => setReportComment(null)}
+          onSend={async (reason, details) => { if (await sendReport(postId, reportComment, reason, details)) setReportComment(null) }} />
       )}
 
       {commentToHide !== null && (

@@ -75,3 +75,70 @@ class CommunityComment(models.Model):
 
     class Meta:
         ordering = ['created_at']
+
+
+REPORT_REASONS = [
+    ('privacy_minor', 'Shows a minor or a person without their permission'),
+    ('inappropriate', 'Inappropriate or offensive'),
+    ('harassment', 'Bullying or harassment'),
+    ('spam', 'Spam or false information'),
+    ('other', 'Something else'),
+]
+
+
+class ContentReport(models.Model):
+    """A person tells LYDO that a post or a comment should be looked at. The report stays as a record after it is handled."""
+
+    class Status(models.TextChoices):
+        OPEN = 'open', 'Open'
+        DISMISSED = 'dismissed', 'Dismissed (no problem found)'
+        ACTIONED = 'actioned', 'Content removed or hidden'
+
+    reporter = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='+')
+    post = models.ForeignKey(CommunityPost, null=True, blank=True, on_delete=models.SET_NULL, related_name='reports')
+    comment = models.ForeignKey(CommunityComment, null=True, blank=True, on_delete=models.SET_NULL, related_name='reports')
+    target_kind = models.CharField(max_length=7, default='post')   # 'post' or 'comment'; kept even if the content is deleted later
+    reason = models.CharField(max_length=20, choices=REPORT_REASONS)
+    details = models.CharField(max_length=300, blank=True)
+    # What was reported, written down when the report is made, so the record is still readable if the content is deleted later
+    target_author = models.CharField(max_length=200, blank=True)
+    target_excerpt = models.CharField(max_length=200, blank=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.OPEN)
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolution_note = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(fields=['reporter', 'post'], condition=models.Q(post__isnull=False, comment__isnull=True), name='one_report_per_user_per_post'),
+            models.UniqueConstraint(fields=['reporter', 'comment'], condition=models.Q(comment__isnull=False), name='one_report_per_user_per_comment'),
+        ]
+
+
+# ── The photos of a post go from the disk when the post goes (also when the whole account of the writer is deleted) ──
+from django.db import transaction
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
+
+
+def _delete_file(storage, name):
+    try:
+        storage.delete(name)
+    except OSError:
+        pass
+
+
+@receiver(post_delete, sender=CommunityPostImage)
+def _remove_post_image_file(sender, instance, **kwargs):
+    if instance.image:
+        storage, name = instance.image.storage, instance.image.name
+        transaction.on_commit(lambda: _delete_file(storage, name))
+
+
+@receiver(post_delete, sender=CommunityPost)
+def _remove_post_cover_file(sender, instance, **kwargs):
+    if instance.image:
+        storage, name = instance.image.storage, instance.image.name
+        transaction.on_commit(lambda: _delete_file(storage, name))

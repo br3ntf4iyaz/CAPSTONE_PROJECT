@@ -245,6 +245,22 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
         notify.forget_comment(comment_id)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
+    @action(detail=True, methods=['post'], url_path='report', permission_classes=[IsVerifiedOrAdmin])
+    def report_post(self, request, pk=None):
+        """Tell LYDO a post should be looked at. {reason, details?}"""
+        from .reports import make_report
+        return make_report(request, post=self.get_object())
+
+    @action(detail=True, methods=['post'], url_path=r'comments/(?P<comment_id>[^/.]+)/report',
+            permission_classes=[IsVerifiedOrAdmin])
+    def report_comment(self, request, pk=None, comment_id=None):
+        from .reports import make_report
+        post = self.get_object()
+        comment = post.comments.filter(pk=comment_id, is_deleted=False).first()
+        if comment is None:
+            return Response({'detail': 'Comment not found.'}, status=status.HTTP_404_NOT_FOUND)
+        return make_report(request, post=post, comment=comment)
+
     @staticmethod
     def _can_moderate(user, post):
         """The post owner and LYDO admins may hide and restore comments on this post."""

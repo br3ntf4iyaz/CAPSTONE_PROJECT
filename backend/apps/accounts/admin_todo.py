@@ -25,9 +25,12 @@ class AdminTodoView(APIView):
         policies = sum(1 for p in PolicyDocument.objects.all() if p.needs_review or blank.search(p.content or ''))
         councils = SKBarangay.objects.filter(is_active=True, chairperson_photo='').count() + \
             SKBarangay.objects.filter(is_active=True, chairperson_photo__isnull=True).count()
+        from apps.community.models import ContentReport
+        reports = ContentReport.objects.filter(status='open').count()
         ids = IDVerification.objects.filter(status__in=['pending', 'reviewing']).count()
 
         items = [
+            {'key': 'reports', 'count': reports, 'label': 'Community posts or comments reported by members', 'to': '/admin/community-reports'},
             {'key': 'ids', 'count': ids, 'label': 'ID verifications waiting for review', 'to': '/admin/verification'},
             {'key': 'schools', 'count': schools, 'label': 'Schools with no published courses yet', 'to': '/admin/jobs-schools'},
             {'key': 'policies', 'count': policies, 'label': 'Policy pages that still need review or have blanks to fill', 'to': '/admin/policies'},
