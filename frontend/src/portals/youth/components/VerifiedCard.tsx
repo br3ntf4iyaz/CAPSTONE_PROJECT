@@ -267,7 +267,7 @@ export default function VerifiedCard({ data }: { data: VerifiedCardData }) {
 
       <p className="eyebrow-on-dark mb-2">Verify ID</p>
       <h1 className="font-display text-3xl font-extrabold tracking-tighter2 text-white sm:text-4xl">Identity Verified</h1>
-      <p className="mx-auto mt-2 max-w-md text-primary-100">LYDO confirmed who you are. You can now join events, apply for jobs and scholarships, and take part in everything that needs a verified account.</p>
+      <p className="mx-auto mt-2 max-w-md text-primary-100">LYDO confirmed who you are.</p>
 
       <div className="vc-float mt-8">
         <div
@@ -384,7 +384,6 @@ export default function VerifiedCard({ data }: { data: VerifiedCardData }) {
       <section className="mt-10 grid gap-5 text-left md:grid-cols-2">
         <div className="rounded-2xl border border-ink-100 bg-white p-5 shadow-sm">
           <h2 className="flex items-center gap-2 font-display text-lg font-extrabold text-ink-900"><ClipboardCheck size={18} className="text-primary-600" /> How you were verified</h2>
-          {data.referenceNumber && <p className="mt-1 text-xs text-ink-500">Reference <span className="font-mono font-semibold text-ink-700">{data.referenceNumber}</span></p>}
           <ol className="mt-4">
             {(timeline.length ? timeline : []).map((step, i) => (
               <li key={step.key} className="relative flex gap-3 pb-5 last:pb-0">

@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, LifeBuoy, Send, CheckCircle2, Clock } from 'lucide-react'
+import { ChevronDown, LifeBuoy, Send, CheckCircle2, Clock, Search } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { useAuthStore } from '@/store/authStore'
@@ -24,11 +25,18 @@ const STATUS_STYLE: Record<string, string> = {
 export default function HelpCenterPage() {
   const { user } = useAuthStore()
   const qc = useQueryClient()
+  const [params] = useSearchParams()
+  const [search, setSearch] = useState(params.get('q') ?? '')   // opened from the search box of Need Help
   const [open, setOpen] = useState<number | null>(null)
   const [subject, setSubject] = useState('')
   const [message, setMessage] = useState('')
 
   const faqs = useQuery({ queryKey: ['faqs'], queryFn: () => apiClient.get('/support/faqs/').then(r => list<FAQ>(r.data)) })
+  const shownFaqs = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    const all = faqs.data ?? []
+    return term ? all.filter(f => `${f.question} ${f.answer}`.toLowerCase().includes(term)) : all
+  }, [faqs.data, search])
   const tickets = useQuery({ queryKey: ['my-tickets'], queryFn: () => apiClient.get('/support/tickets/').then(r => list<Ticket>(r.data)) })
 
   const send = useMutation({
@@ -62,9 +70,23 @@ export default function HelpCenterPage() {
 
       <section className="space-y-2">
         <h2 className="font-display font-bold text-lg text-ink-900">Frequently asked questions</h2>
+        <div className="relative">
+          <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400" />
+          <input
+            type="search"
+            value={search}
+            onChange={e => { setSearch(e.target.value); setOpen(null) }}
+            placeholder="Search the questions"
+            aria-label="Search the frequently asked questions"
+            className="w-full rounded-xl border border-ink-200 bg-white py-2.5 pl-10 pr-3 text-sm text-ink-900 placeholder-ink-400 focus:border-primary-500 focus:outline-none focus:ring-4 focus:ring-primary-500/15"
+          />
+        </div>
         {faqs.isLoading && <p className="text-sm text-ink-500">Loading...</p>}
         {faqs.data?.length === 0 && <p className="text-sm text-ink-500">No FAQs yet.</p>}
-        {faqs.data?.map(f => (
+        {faqs.data && faqs.data.length > 0 && shownFaqs.length === 0 && (
+          <p className="rounded-xl border border-ink-100 bg-white p-4 text-sm text-ink-600">No question matches that. Try other words, or open a support ticket below.</p>
+        )}
+        {shownFaqs.map(f => (
           <div key={f.id} className="rounded-xl border border-ink-100 bg-white">
             <button
               type="button"
