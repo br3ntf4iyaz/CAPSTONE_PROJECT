@@ -27,6 +27,9 @@ interface Profile {
   province: string
   birthdate: string | null
   gender: string
+  blood_type: string
+  civil_status: string
+  place_of_birth: string
   sk_position: string
   term_start: string | null
   term_end: string | null
@@ -67,6 +70,8 @@ interface Verification {
 }
 
 const GENDER_OPTIONS = ['Male', 'Female', 'Non-binary', 'Prefer not to say']
+const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']
+const CIVIL_STATUSES: [string, string][] = [['single', 'Single'], ['married', 'Married'], ['widowed', 'Widowed'], ['separated', 'Separated']]
 
 const LUCENA_BARANGAYS = [
   'Barangay 1', 'Barangay 2', 'Barangay 3', 'Barangay 4', 'Barangay 5',
@@ -516,6 +521,24 @@ export default function YouthProfilePage() {
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">Birthdate</label>
                 <input type="date" value={profileForm.birthdate ?? ''} onChange={e => setProfileForm(f => ({ ...f, birthdate: e.target.value }))} className="input w-full text-sm" />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Blood type <span className="font-normal text-gray-400">(for your ID)</span></label>
+                <select value={profileForm.blood_type ?? ''} onChange={e => setProfileForm(f => ({ ...f, blood_type: e.target.value }))} className="input w-full text-sm">
+                  <option value="">Unknown</option>
+                  {BLOOD_TYPES.map(b => <option key={b} value={b}>{b}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Civil status <span className="font-normal text-gray-400">(for your ID)</span></label>
+                <select value={profileForm.civil_status ?? ''} onChange={e => setProfileForm(f => ({ ...f, civil_status: e.target.value }))} className="input w-full text-sm">
+                  <option value="">Unknown</option>
+                  {CIVIL_STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-gray-600 mb-1">Place of birth <span className="font-normal text-gray-400">(for your ID; City of Lucena if you leave it empty)</span></label>
+                <input type="text" value={profileForm.place_of_birth ?? ''} onChange={e => setProfileForm(f => ({ ...f, place_of_birth: e.target.value }))} className="input w-full text-sm" placeholder="City of Lucena" maxLength={100} />
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">Barangay</label>

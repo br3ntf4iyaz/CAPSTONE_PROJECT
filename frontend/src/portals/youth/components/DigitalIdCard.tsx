@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { Link } from 'react-router-dom'
-import { BadgeCheck, Lock, MapPin, RotateCw, Shield, ShieldCheck } from 'lucide-react'
+import { BadgeCheck, Lock, MapPin, Shield, ShieldCheck } from 'lucide-react'
 import { LydoLogo } from '@/components/ui/LydoLogo'
 import type { VerificationQrState } from './VerificationQr'
 
@@ -15,6 +15,31 @@ export interface IdCardData {
   idNumberMasked?: string | null
   referenceNumber?: string
   verifiedAt?: string | null
+  /** What is written on the back of the card. */
+  back?: IdBackDetails
+}
+
+/** The details on the back of the ID, written the way an ID writes them (capital letters). */
+export interface IdBackDetails { sex: string; bloodType: string; civilStatus: string; placeOfBirth: string; birthDate: string }
+
+const CIVIL: Record<string, string> = { single: 'SINGLE', married: 'MARRIED', widowed: 'WIDOWED', separated: 'SEPARATED' }
+
+/**
+ * Builds the back of the card from the profile. A detail nobody gave is written UNKNOWN, never guessed.
+ * The place of birth is CITY OF LUCENA unless the person wrote another one.
+ */
+export function idBackDetails(profile: { gender?: string; birthdate?: string | null; blood_type?: string; civil_status?: string; place_of_birth?: string } | null | undefined): IdBackDetails {
+  const up = (v?: string | null) => (v && v.trim() ? v.trim().toUpperCase() : '')
+  const birth = profile?.birthdate
+    ? new Date(`${profile.birthdate}T00:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }).toUpperCase()
+    : ''
+  return {
+    sex: up(profile?.gender) || 'UNKNOWN',
+    bloodType: up(profile?.blood_type) || 'UNKNOWN',
+    civilStatus: CIVIL[profile?.civil_status ?? ''] ?? 'UNKNOWN',
+    placeOfBirth: up(profile?.place_of_birth) || 'CITY OF LUCENA',
+    birthDate: birth || 'UNKNOWN',
+  }
 }
 
 /** Where a barangay is on the map (Google Maps search, in a new tab). */
@@ -58,6 +83,7 @@ export default function DigitalIdCard({
     if (cardRef.current) cardRef.current.style.transform = 'perspective(900px) rotateY(0deg) rotateX(0deg) scale(1)'
   }
 
+  const back = data.back ?? idBackDetails(null)
   const initials = data.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase()).join('') || 'Y'
   const when = data.verifiedAt ? new Date(data.verifiedAt).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' }) : null
 
@@ -132,11 +158,6 @@ export default function DigitalIdCard({
                       <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-primary-50"><MapPin size={12} className="shrink-0 text-accent-300" /> <span className="truncate">{data.location}</span></p>
                     )
                   )}
-                  {verified && data.idTypeLabel && (
-                    <p className="mt-1 text-xs text-primary-100">
-                      {data.idTypeLabel}{data.idNumberMasked ? <span className="ml-1 font-mono tracking-wider">{data.idNumberMasked}</span> : null}
-                    </p>
-                  )}
                 </div>
               </div>
 
@@ -159,30 +180,38 @@ export default function DigitalIdCard({
             </div>
           </div>
 
-          {/* ── Back ── */}
-          <div className={`flex items-center gap-4 [transform:rotateY(180deg)] sm:gap-5 ${FACE}`} aria-hidden={!flipped}>
+          {/* ── Back: the details, and the QR that LYDO staff scan ── */}
+          <div className={`flex items-stretch gap-3 [transform:rotateY(180deg)] sm:gap-4 ${FACE}`} aria-hidden={!flipped}>
             <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.09]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '18px 18px' }} />
-            {verified && qr ? (
-              <>
-                <div className="relative shrink-0 rounded-2xl bg-white p-2 shadow-xl">
+            <dl className="relative flex min-w-0 flex-1 flex-col justify-between">
+              {[
+                ['Kasarian / Sex', back.sex],
+                ['Uri ng dugo / Blood type', back.bloodType],
+                ['Kalagayang Sibil / Marital Status', back.civilStatus],
+                ['Lugar ng kapanganakan / Place of Birth', back.placeOfBirth],
+                ['Petsa ng Kapanganakan / Date of Birth', back.birthDate],
+              ].map(([label, value]) => (
+                <div key={label} className="min-w-0 leading-tight">
+                  <dt className="text-[9px] font-medium italic text-primary-100 sm:text-[10px]">{label}</dt>
+                  <dd className="truncate font-mono text-[13px] font-bold tracking-wide text-white sm:text-[15px]">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="relative flex w-28 shrink-0 items-center justify-center sm:w-32">
+              {verified && qr ? (
+                <div className="rounded-xl bg-white p-1.5 shadow-xl">
                   {qr.image
-                    ? <img src={qr.image} alt="My verification QR code" className="h-32 w-32 sm:h-40 sm:w-40" draggable={false} />
-                    : <div className="flex h-32 w-32 items-center justify-center text-xs text-ink-400 sm:h-40 sm:w-40">{qr.q.isError ? 'QR unavailable' : 'Making your QR…'}</div>}
+                    ? <img src={qr.image} alt="My verification QR code" className="h-24 w-24 sm:h-28 sm:w-28" draggable={false} />
+                    : <div className="flex h-24 w-24 items-center justify-center text-[10px] text-ink-400 sm:h-28 sm:w-28">{qr.q.isError ? 'QR unavailable' : 'Making your QR…'}</div>}
                 </div>
-                <div className="relative min-w-0">
-                  <p className="font-display text-base font-extrabold leading-tight sm:text-lg">Scan to check that I am verified</p>
-                  <p className="mt-1.5 text-[11px] leading-snug text-primary-100 sm:text-xs">LYDO staff see only my name and that my account is verified. My ID and photos are never shown.</p>
-                  <p className="mt-2 flex items-center gap-1 text-[11px] font-semibold text-accent-300"><RotateCw size={12} /> Tap to flip back</p>
+              ) : (
+                <div className="flex flex-col items-center text-center">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/10 ring-1 ring-white/20"><Lock size={18} className="text-accent-300" /></span>
+                  <p className="mt-2 text-[10px] leading-snug text-primary-100">QR after you verify</p>
+                  <Link to="/verify-identity" onClick={e => e.stopPropagation()} className="mt-1 text-[11px] font-bold text-accent-300 underline underline-offset-2">Verify my ID</Link>
                 </div>
-              </>
-            ) : (
-              <div className="relative flex w-full flex-col items-center text-center">
-                <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-white/10 ring-1 ring-white/20"><Lock size={24} className="text-accent-300" /></span>
-                <p className="mt-3 font-display text-lg font-extrabold">Your QR is not ready yet</p>
-                <p className="mt-1 max-w-xs text-xs text-primary-100">It appears here once LYDO has verified your identity.</p>
-                <Link to="/verify-identity" onClick={e => e.stopPropagation()} className="mt-3 text-sm font-bold text-accent-300 underline underline-offset-2">Verify my identity</Link>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
       </div>

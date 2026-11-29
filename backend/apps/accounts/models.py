@@ -96,6 +96,12 @@ class Profile(models.Model):
     province = models.CharField(max_length=100, blank=True)
     birthdate = models.DateField(null=True, blank=True)
     gender = models.CharField(max_length=20, blank=True)
+    # Shown on the back of the Digital ID. All optional: when a person has not said, the card shows UNKNOWN.
+    BLOOD_TYPES = [(t, t) for t in ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-')]
+    CIVIL_STATUSES = [('single', 'Single'), ('married', 'Married'), ('widowed', 'Widowed'), ('separated', 'Separated')]
+    blood_type = models.CharField(max_length=3, choices=BLOOD_TYPES, blank=True)
+    civil_status = models.CharField(max_length=10, choices=CIVIL_STATUSES, blank=True)
+    place_of_birth = models.CharField(max_length=100, blank=True)
     # SK-specific fields
     sk_position = models.CharField(max_length=100, blank=True)
     term_start = models.DateField(null=True, blank=True)

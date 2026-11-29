@@ -6,7 +6,7 @@ import { useMe } from '@/hooks/useAuth'
 import apiClient from '@/api/client'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { QueryError } from '@/components/ui/QueryError'
-import DigitalIdCard, { locationLabel, mapUrlFor } from '../components/DigitalIdCard'
+import DigitalIdCard, { idBackDetails, locationLabel, mapUrlFor } from '../components/DigitalIdCard'
 import { QrControls, QrFullScreen, useVerificationQr } from '../components/VerificationQr'
 
 const YOUTH_TYPE_LABEL: Record<string, string> = {
@@ -41,7 +41,7 @@ export default function YouthIDCardPage() {
   if (isError || !user) return <QueryError onRetry={() => refetch()} />
 
   const account = user as any
-  const profile = account.profile as { barangay?: string; municipality?: string; province?: string } | null | undefined
+  const profile = account.profile as { barangay?: string; municipality?: string; province?: string; gender?: string; birthdate?: string | null; blood_type?: string; civil_status?: string; place_of_birth?: string } | null | undefined
 
   return (
     <div className="mx-auto max-w-lg space-y-6 pb-12">
@@ -60,6 +60,7 @@ export default function YouthIDCardPage() {
           avatarUrl: account.avatar_url ?? null,
           location: locationLabel(profile),
           mapUrl: mapUrlFor(profile),
+          back: idBackDetails(profile),
           idTypeLabel: verification?.id_type_display,
           idNumberMasked: verification?.id_number_masked,
           referenceNumber: verification?.reference_number,
