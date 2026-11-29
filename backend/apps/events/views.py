@@ -213,6 +213,11 @@ class EventViewSet(viewsets.ModelViewSet):
         if attended is not None:
             registration.attended = bool(attended)
             registration.save(update_fields=['attended'])
+            from apps.compliance.auto import record_participation, remove_participation
+            if registration.attended:
+                record_participation(registration.user, 'event_attendance', event.pk, f'Attended "{event.title}"')
+            else:
+                remove_participation(registration.user, 'event_attendance', event.pk)
         return Response(AttendanceSerializer(registration).data)
 
     @action(
@@ -305,6 +310,8 @@ class EventViewSet(viewsets.ModelViewSet):
             return Response({'detail': 'You have already checked in.', 'attended': True})
         registration.attended = True
         registration.save(update_fields=['attended'])
+        from apps.compliance.auto import record_participation
+        record_participation(request.user, 'event_attendance', event.pk, f'Attended "{event.title}"')
         return Response({'detail': 'Checked in successfully!', 'attended': True})
 
 

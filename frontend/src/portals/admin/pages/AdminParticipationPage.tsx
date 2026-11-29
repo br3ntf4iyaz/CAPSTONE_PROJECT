@@ -229,7 +229,7 @@ export default function AdminParticipationPage() {
                   <p className="text-xs text-gray-400 mt-1">
                     <span className={cn('inline-block px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 mr-2')}>{r.record_type_display}</span>
                     {r.value > 1 ? `${r.value} credits · ` : ''}
-                    recorded {formatDate(r.recorded_at)}{r.recorded_by_name ? ` by ${r.recorded_by_name}` : ''}
+                    recorded {formatDate(r.recorded_at)}{r.recorded_by_name ? ` by ${r.recorded_by_name}` : ' automatically'}
                   </p>
                 </div>
                 <button

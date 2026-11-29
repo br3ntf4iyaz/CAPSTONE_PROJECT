@@ -232,6 +232,8 @@ def recalculate(enrollment):
         certificate, _ = issue_certificate(enrollment)
         award_course_badges(enrollment.user, enrollment.course)
         _notify_completion(enrollment, certificate)
+        from apps.compliance.auto import record_participation
+        record_participation(enrollment.user, 'course_completion', enrollment.course_id, f'Completed the course "{enrollment.course.title}"')
     return just_completed, certificate
 
 

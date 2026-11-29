@@ -25,7 +25,6 @@ class Command(BaseCommand):
         self._projects()
         self._announcements()
         self._faqs()
-        self._compliance_records()
         self._youth_orgs()
         self._sk_barangays()
         self._jobs()
@@ -445,32 +444,6 @@ class Command(BaseCommand):
             FAQ.objects.get_or_create(question=data["question"], defaults={**data, "is_published": True})
 
         self.stdout.write(self.style.SUCCESS("  [OK] FAQs seeded"))
-
-    # --- Compliance Records ---
-    def _compliance_records(self):
-        from apps.compliance.models import ComplianceRecord
-
-        try:
-            admin = User.objects.get(email="admin@lucena.gov.ph")
-            youth_users = list(User.objects.filter(role="youth"))
-        except User.DoesNotExist:
-            return
-
-        record_types = [
-            ("event_attendance", "Attended SK Leadership Summit", 10),
-            ("course_completion", "Completed Leadership Fundamentals", 20),
-            ("volunteer_activity", "Participated in Clean-up Drive", 5),
-            ("governance_participation", "Attended Barangay Council Meeting", 10),
-        ]
-
-        for user in youth_users:
-            for rtype, desc, val in record_types:
-                ComplianceRecord.objects.get_or_create(
-                    user=user, record_type=rtype, description=desc,
-                    defaults=dict(value=val, recorded_by=admin)
-                )
-
-        self.stdout.write(self.style.SUCCESS("  [OK] Compliance records seeded"))
 
     # --- Youth Organizations ---
     def _youth_orgs(self):
