@@ -211,7 +211,7 @@ function NotificationPanel() {
     queryFn: () => apiClient.get('/notifications/?page_size=50').then(r => r.data),
     enabled: open,
     staleTime: 0,
-    refetchInterval: open ? 5000 : false,
+    refetchInterval: open ? 3000 : false,
   })
 
   const unread = useQuery<number>({
@@ -219,7 +219,7 @@ function NotificationPanel() {
     queryFn: () =>
       apiClient.get('/notifications/unread_count/').then(r => r.data?.count ?? 0).catch(() => 0),
     staleTime: 0,
-    refetchInterval: 5000,
+    refetchInterval: 3000,
   })
 
   const markRead = useMutation({

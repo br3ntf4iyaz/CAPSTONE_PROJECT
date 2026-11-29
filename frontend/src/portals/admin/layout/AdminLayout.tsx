@@ -63,7 +63,7 @@ function useAdminNotifs(enabled = true) {
         return Array.isArray(d) ? d : (d.results ?? [])
       })
       .catch(() => []),
-    refetchInterval: 5000,
+    refetchInterval: 3000,
   })
 }
 
