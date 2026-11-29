@@ -189,17 +189,17 @@ export default function VerifiedCard({ data }: { data: VerifiedCardData }) {
   const when = data.verifiedAt ? new Date(data.verifiedAt).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' }) : null
 
   return (
-    <div className="relative left-1/2 w-screen -translate-x-1/2 overflow-hidden">
+    <div className="mx-auto max-w-5xl px-4 py-6 sm:py-8">
       <Confetti />
-      {/* The background: a navy spotlight with a dotted grid and two soft colored lights, a yellow glow right behind the card */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[660px] overflow-hidden rounded-b-[3.5rem] bg-gradient-to-b from-primary-900 via-primary-800 to-primary-700">
-        <div className="absolute inset-0 opacity-[0.09]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '24px 24px' }} />
-        <div className="vc-drift absolute -left-24 top-10 h-96 w-96 rounded-full bg-sky-500/25 blur-3xl" />
-        <div className="vc-drift absolute -right-20 top-40 h-96 w-96 rounded-full bg-accent-400/25 blur-3xl" style={{ animationDelay: '-7s' }} />
-        <div className="absolute left-1/2 top-[260px] h-80 w-[36rem] max-w-full -translate-x-1/2 rounded-full bg-accent-400/45 blur-3xl" />
-      </div>
-
-      <div className="relative mx-auto max-w-2xl px-4 py-12 text-center">
+      {/* The navy banner: boxed and rounded like the banners of the other pages, with a dotted grid, two soft colored lights and a yellow glow right behind the card */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 via-primary-800 to-primary-900 px-4 py-10 text-center shadow-xl shadow-primary-900/20 sm:py-12">
+        <div aria-hidden className="pointer-events-none absolute inset-0">
+          <div className="absolute inset-0 opacity-[0.09]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '24px 24px' }} />
+          <div className="vc-drift absolute -left-24 top-0 h-80 w-80 rounded-full bg-sky-500/25 blur-3xl" />
+          <div className="vc-drift absolute -right-20 bottom-0 h-80 w-80 rounded-full bg-accent-400/25 blur-3xl" style={{ animationDelay: '-7s' }} />
+          <div className="absolute left-1/2 top-[56%] h-72 w-[34rem] max-w-full -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent-400/40 blur-3xl" />
+        </div>
+        <div className="relative mx-auto max-w-2xl">
       <style>{`
         @keyframes vc-float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
         @keyframes vc-shine { 0% { transform: translateX(-130%) skewX(-18deg) } 55%,100% { transform: translateX(330%) skewX(-18deg) } }
@@ -269,13 +269,14 @@ export default function VerifiedCard({ data }: { data: VerifiedCardData }) {
         </div>
       </div>
       <p className="mt-3 text-xs text-primary-200">This card shows that your account is verified on LYDOP. It is not a government ID.</p>
+        </div>
+      </div>
 
-      <section className="mt-24">
+      <section className="mx-auto mt-10 max-w-2xl text-center">
         <h2 className="font-display text-xl font-extrabold text-ink-900">The ID you verified with</h2>
         <p className="mx-auto mb-5 mt-1 max-w-md text-sm text-ink-600">Your photos stay private. Show them only when you want to look at them.</p>
         <IdPhotoSlideshow watermark={`${data.name} · LYDOP`} />
       </section>
-      </div>
     </div>
   )
 }
