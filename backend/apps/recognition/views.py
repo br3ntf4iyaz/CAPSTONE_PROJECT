@@ -61,6 +61,13 @@ class UserBadgeViewSet(viewsets.ModelViewSet):
 
     serializer_class = UserBadgeSerializer
 
+    def list(self, request, *args, **kwargs):
+        # A person who already qualifies gets Internship Ready the moment they look at their badges.
+        if not IsAdminRole().has_permission(request, self):
+            from .awards import award_internship_ready
+            award_internship_ready(request.user)
+        return super().list(request, *args, **kwargs)
+
     def get_queryset(self):
         qs = UserBadge.objects.select_related('user', 'badge', 'awarded_by')
         if IsAdminRole().has_permission(self.request, self):
