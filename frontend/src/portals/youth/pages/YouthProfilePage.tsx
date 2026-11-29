@@ -869,11 +869,12 @@ export default function YouthProfilePage() {
         <h3 className="font-semibold text-gray-800 flex items-center gap-2 mb-4">
           <Shield size={16} className="text-primary" /> Account Details
         </h3>
-        <div className="grid sm:grid-cols-2 gap-3 text-sm text-gray-600">
-          <div><span className="text-gray-400 text-xs block">Role</span>{me.role.replace('_', ' ')}</div>
-          {me.youth_type && <div><span className="text-gray-400 text-xs block">Youth Type</span>{me.youth_type.replace('_', ' ')}</div>}
-          <div><span className="text-gray-400 text-xs block">Member Since</span>{new Date(me.date_joined).toLocaleDateString()}</div>
-          <div><span className="text-gray-400 text-xs block">Email</span>{me.email}</div>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm text-gray-700">
+          <div className="min-w-0"><span className="text-gray-400 text-xs block">Role</span><span className="capitalize">{me.role.replace('_', ' ')}</span></div>
+          {me.youth_type && <div className="min-w-0"><span className="text-gray-400 text-xs block">Youth Type</span><span className="capitalize">{me.youth_type.replace('_', ' ')}</span></div>}
+          <div className="min-w-0"><span className="text-gray-400 text-xs block">Member Since</span>{new Date(me.date_joined).toLocaleDateString()}</div>
+          {/* the email is long: it gets the whole row and breaks inside the box */}
+          <div className="col-span-2 min-w-0"><span className="text-gray-400 text-xs block">Email</span><span className="break-all">{me.email}</span></div>
         </div>
       </div>
 
