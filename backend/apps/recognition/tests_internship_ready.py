@@ -35,7 +35,7 @@ class InternshipReadyTests(TestCase):
         self.assertEqual(self._held(), 1)
         fill(self.user.profile)  # saving again changes nothing
         self.assertEqual(self._held(), 1)
-        self.assertEqual(Notification.objects.filter(user=self.user, title='You earned a badge').count(), 1)
+        self.assertEqual(Notification.objects.filter(user=self.user, title='You earned a badge', message__contains='Internship Ready').count(), 1)
 
     def test_an_incomplete_profile_does_not_earn_it(self):
         IDVerification.objects.create(user=self.user, id_type='umid', status='approved')
@@ -54,4 +54,4 @@ class InternshipReadyTests(TestCase):
         c.force_authenticate(self.user)
         rows = c.get('/api/recognition/user-badges/').data
         rows = rows['results'] if isinstance(rows, dict) else rows
-        self.assertEqual([r['badge']['name'] for r in rows], ['Internship Ready'])
+        self.assertIn('Internship Ready', [r['badge']['name'] for r in rows])

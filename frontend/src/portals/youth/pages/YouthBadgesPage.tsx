@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   Award, Lock, ArrowLeft, AlertCircle, RefreshCw, GraduationCap, Landmark, Briefcase, Rocket, Star,
-  Flame, Trophy, Crown, Footprints, Medal, Sparkles, Users, Target, BookOpenCheck,
+  Flame, Trophy, Crown, Footprints, Medal, Sparkles, Users, Target, BookOpenCheck, ArrowRight,
+  ShieldCheck, CalendarCheck, Megaphone, Vote, MessageCircle, Coins, HeartHandshake,
 } from 'lucide-react'
 import apiClient from '@/api/client'
 import { formatDate, cn } from '@/utils'
@@ -62,6 +63,26 @@ const BADGE_COLOURS: Theme[] = [
 ]
 const badgeTheme = (badge: { id: number }): Theme => BADGE_COLOURS[Math.abs(badge.id) % BADGE_COLOURS.length]
 
+// Where on the site each badge is earned, so a locked badge always points to the page that earns it.
+const EARN_PLACE: Record<string, { to: string; label: string }> = {
+  'Course Completer': { to: '/learn', label: 'Go to Learn' },
+  'Learning Streak': { to: '/learn', label: 'Go to Learn' },
+  'Governance Star': { to: '/calendar', label: 'Go to Events' },
+  'SK Champion': { to: '/sk-compliance', label: 'Go to SK Compliance' },
+  'Internship Ready': { to: '/profile', label: 'Go to My Space' },
+  'Career Starter': { to: '/opportunities', label: 'Go to Opportunities' },
+  'Community Builder': { to: '/calendar', label: 'Go to Events' },
+  'Project Leader': { to: '/organizations', label: 'Go to Organizations' },
+  'Team Player': { to: '/organizations', label: 'Go to Organizations' },
+  'First Steps': { to: '/profile', label: 'Go to My Space' },
+  'Verified Youth': { to: '/verify-identity', label: 'Go to Verify ID' },
+  'Event Goer': { to: '/calendar', label: 'Go to Events' },
+  'Voice of the Youth': { to: '/participate', label: 'Go to Participate' },
+  'Poll Voter': { to: '/participate', label: 'Go to Participate' },
+  'Community Voice': { to: '/community', label: 'Go to Community' },
+  'Points Collector': { to: '/calendar', label: 'Go to Events' },
+}
+
 const CATEGORY_ICON: Record<string, React.ElementType> = {
   course: GraduationCap, governance: Landmark, internship: Briefcase, project: Rocket, special: Star,
 }
@@ -72,6 +93,13 @@ function emblemFor(badge: Badge): React.ElementType {
   if (n.includes('streak')) return Flame
   if (n.includes('leaderboard') || n.includes('top')) return Trophy
   if (n.includes('champion')) return Crown
+  if (n.includes('verified')) return ShieldCheck
+  if (n.includes('event goer')) return CalendarCheck
+  if (n.includes('voice of')) return Megaphone
+  if (n.includes('poll')) return Vote
+  if (n.includes('community voice')) return MessageCircle
+  if (n.includes('points')) return Coins
+  if (n.includes('team player')) return HeartHandshake
   if (n.includes('first step')) return Footprints
   if (n.includes('graduate')) return BookOpenCheck
   if (n.includes('builder') || n.includes('community')) return Users
@@ -364,6 +392,11 @@ function BadgeCard({ badge, earned }: { badge: Badge; earned?: UserBadge }) {
             style={{ borderColor: t.a + '99', background: t.soft + '66' }}>
             <span className="mb-0.5 block text-[10px] font-extrabold uppercase tracking-wider" style={{ color: t.ink }}>How to earn</span>
             {badge.criteria}
+            {EARN_PLACE[badge.name] && (
+              <Link to={EARN_PLACE[badge.name].to} className="mt-1.5 inline-flex items-center gap-1 font-bold hover:underline" style={{ color: t.ink }}>
+                {EARN_PLACE[badge.name].label} <ArrowRight size={11} />
+              </Link>
+            )}
           </p>
         ) : null}
       </div>
