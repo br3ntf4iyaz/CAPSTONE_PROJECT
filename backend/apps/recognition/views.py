@@ -3,6 +3,7 @@ from django.utils import timezone
 from django.db.models import Q
 from rest_framework import viewsets, status, filters, generics
 from rest_framework.decorators import action
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
@@ -24,6 +25,13 @@ User = get_user_model()
 # BadgeViewSet
 # ---------------------------------------------------------------------------
 
+class BadgePagination(PageNumberPagination):
+    """The Badges page needs all the badges at once (the default page of 20 cut the list)."""
+    page_size = 200
+    page_size_query_param = 'page_size'
+    max_page_size = 500
+
+
 class BadgeViewSet(viewsets.ModelViewSet):
     """
     list/retrieve: any authenticated user.
@@ -31,6 +39,7 @@ class BadgeViewSet(viewsets.ModelViewSet):
     """
 
     serializer_class = BadgeSerializer
+    pagination_class = BadgePagination
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['name', 'description', 'category']
     ordering_fields = ['category', 'name', 'created_at']
@@ -39,17 +48,23 @@ class BadgeViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         qs = Badge.objects.all()
         user = self.request.user
-        if not (user.is_authenticated and IsSuperAdmin().has_permission(self.request, self)):
+        is_youth = user.is_authenticated and getattr(user, 'role', '') == 'youth'
+        if not (user.is_authenticated and IsSuperAdmin().has_permission(self.request, self)) and not is_youth:
             qs = qs.filter(is_active=True)
         # A young person sees the badges of the courses their account may study and the badges meant for their kind of
         # account (an SK member sees SK badges, an organization leader sees organization badges, a General Youth sees
         # them all, to learn from). A badge they already hold is always shown.
-        if user.is_authenticated and getattr(user, 'role', '') == 'youth':
+        if is_youth:
             from apps.courses.access import allowed_audiences
             from .awards import applies_to
             held = set(UserBadge.objects.filter(user=user).values_list('badge_id', flat=True))
+            qs = qs.filter(Q(is_active=True) | Q(pk__in=list(held)))  # a badge the person holds is shown even when it is retired
             hidden = [b.pk for b in qs.exclude(only_for='') if b.pk not in held and not applies_to(b, user)]
-            qs = qs.filter(Q(course__isnull=True) | Q(course__audience__in=allowed_audiences(user)) | Q(pk__in=list(held))).exclude(pk__in=hidden)
+            # only badges the platform really gives: one of its own (badge_defs) or a course badge; an old badge that nothing
+            # gives any more is not listed (unless the person already holds it)
+            from .badge_defs import BADGES
+            own = Q(name__in=[b[0] for b in BADGES]) | Q(course__isnull=False)
+            qs = qs.filter((own & (Q(course__isnull=True) | Q(course__audience__in=allowed_audiences(user))) & Q(is_active=True)) | Q(pk__in=list(held))).exclude(pk__in=hidden)
         return qs
 
     def get_permissions(self):
@@ -68,6 +83,8 @@ class UserBadgeViewSet(viewsets.ModelViewSet):
     award (POST /award/): admin awards a badge to a user.
     destroy: super_admin only.
     """
+
+    pagination_class = BadgePagination
 
     serializer_class = UserBadgeSerializer
 

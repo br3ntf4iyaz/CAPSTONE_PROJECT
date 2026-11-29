@@ -71,16 +71,12 @@ const EARN_PLACE: Record<string, { to: string; label: string }> = {
   'SK Champion': { to: '/sk-compliance', label: 'Go to SK Compliance' },
   'Internship Ready': { to: '/profile', label: 'Go to My Space' },
   'Career Starter': { to: '/opportunities', label: 'Go to Opportunities' },
-  'Community Builder': { to: '/calendar', label: 'Go to Events' },
   'Project Leader': { to: '/organizations', label: 'Go to Organizations' },
   'Team Player': { to: '/organizations', label: 'Go to Organizations' },
-  'First Steps': { to: '/profile', label: 'Go to My Space' },
-  'Verified Youth': { to: '/verify-identity', label: 'Go to Verify ID' },
   'Event Goer': { to: '/calendar', label: 'Go to Events' },
   'Voice of the Youth': { to: '/participate', label: 'Go to Participate' },
   'Poll Voter': { to: '/participate', label: 'Go to Participate' },
   'Community Voice': { to: '/community', label: 'Go to Community' },
-  'Points Collector': { to: '/calendar', label: 'Go to Events' },
 }
 
 const CATEGORY_ICON: Record<string, React.ElementType> = {

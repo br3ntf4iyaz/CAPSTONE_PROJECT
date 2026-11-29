@@ -18,16 +18,10 @@ BADGES = [
      'Complete your profile to 100%: photo, details, skills, interests, a verified email and a verified ID.', ''),
     ('Career Starter', 'internship', 'Applied for a job or a scholarship through the platform.',
      'Apply for a job or a scholarship in Opportunities.', ''),
-    ('Community Builder', 'project', 'Showed up at 3 or more LYDO events.',
-     'Check in to 3 different events.', ''),
     ('Project Leader', 'project', 'Registered a youth organization that LYDO approved.',
      'Register your youth organization in Organizations and get it approved.', 'general_youth,youth_org_leader'),
     ('Team Player', 'project', 'Became an approved member of a youth organization.',
      'Apply to join an organization in Organizations and get accepted.', 'general_youth,youth_org_leader'),
-    ('First Steps', 'special', 'Verified your email and joined the platform.',
-     'Verify your email address.', ''),
-    ('Verified Youth', 'special', 'Your identity is verified by LYDO.',
-     'Verify your ID in Verify ID.', ''),
     ('Event Goer', 'special', 'Checked in to your first event.',
      'Register for an event and check in with the event code.', ''),
     ('Voice of the Youth', 'special', 'Answered a LYDO survey.',
@@ -36,9 +30,9 @@ BADGES = [
      'Vote in a poll in Participate.', ''),
     ('Community Voice', 'special', 'Shared your first post in the community feed.',
      'Write a post in Community.', ''),
-    ('Points Collector', 'special', 'Earned 20 or more participation credits.',
-     'Check in to events and finish courses to earn credits (5 per event, 10 per course).', ''),
 ]
 
 # Badges that cannot be earned on the platform, so they are hidden instead of promising something impossible.
-RETIRED = ['Leaderboard Top 10']
+# (Leaderboard Top 10 has no leaderboard to earn it on. Community Builder, First Steps, Verified Youth and Points Collector were
+# earned by the same actions as Event Goer, Internship Ready and the course badges, so each action now earns one badge only.)
+RETIRED = ['Leaderboard Top 10', 'Community Builder', 'First Steps', 'Verified Youth', 'Points Collector']

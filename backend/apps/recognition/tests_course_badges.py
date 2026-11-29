@@ -74,6 +74,25 @@ class CourseBadgeTests(APITestCase):
         self.assertTrue({'Course Completer', 'SK Budgeting Graduate'} <= held)
         self.assertNotIn('Running a Club Graduate', self._badges(self.sk))
 
+    def test_an_old_badge_that_nothing_gives_is_not_listed_but_is_kept_by_whoever_holds_it(self):
+        old = Badge.objects.create(name='Old Unused Badge', category='special', description='x', is_active=True)
+        self.assertNotIn('Old Unused Badge', self._badges(self.sk))
+        UserBadge.objects.create(user=self.sk, badge=old)
+        self.assertIn('Old Unused Badge', self._badges(self.sk))
+
+    def test_a_retired_badge_already_held_is_still_shown_and_counted(self):
+        retired = Badge.objects.create(name='First Steps', category='special', description='x', is_active=False)
+        UserBadge.objects.create(user=self.sk, badge=retired)
+        self.assertIn('First Steps', self._badges(self.sk))
+        self.assertNotIn('First Steps', self._badges(self.org))
+
+    def test_the_whole_list_comes_at_once_not_only_the_first_20(self):
+        for i in range(25):
+            Course.objects.create(title=f'Extra {i}', description='d', category='leadership', is_published=True, audience='general_youth')
+        self.client.force_authenticate(self.general)
+        data = self.client.get('/api/recognition/badges/').data
+        self.assertGreater(len(data['results']), 25)
+
     def test_a_badge_already_held_stays_visible_even_if_the_course_moves_to_another_track(self):
         enrollment = Enrollment.objects.create(user=self.sk, course=self.sk_course, certificate_name='S K')
         complete_lesson(enrollment, self.sk_lessons[0])

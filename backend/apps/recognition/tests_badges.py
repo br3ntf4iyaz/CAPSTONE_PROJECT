@@ -5,7 +5,6 @@ from django.test import TestCase
 from django.utils import timezone
 
 from apps.community.models import CommunityPost
-from apps.compliance.models import ComplianceRecord
 from apps.events.models import Event, EventRegistration, Poll, PollOption, PollResponse
 from apps.youth_orgs.models import YouthOrganization
 
@@ -39,24 +38,25 @@ class BadgeRuleTests(TestCase):
             self.assertTrue(name in _checks() or name in by_courses, name)
 
     def test_the_badge_that_cannot_be_earned_is_hidden(self):
-        Badge.objects.create(name='Leaderboard Top 10', description='x', category='special', is_active=True)
+        for name in RETIRED:
+            Badge.objects.get_or_create(name=name, defaults={'description': 'x', 'category': 'special', 'is_active': True})
         sync_badges()
         for name in RETIRED:
             self.assertFalse(Badge.objects.get(name=name).is_active)
 
-    def test_first_check_in_gives_event_goer_and_credits_give_points_collector(self):
+    def test_first_check_in_gives_event_goer_and_a_town_hall_gives_governance_star(self):
         self._attend(self._event())
         self.assertIn('Event Goer', held(self.u))
-        self.assertNotIn('Community Builder', held(self.u))
-        ComplianceRecord.objects.create(user=self.u, record_type='course_completion', value=20, description='x')
-        self.assertIn('Points Collector', held(self.u))
-
-    def test_three_different_events_give_community_builder_and_a_town_hall_gives_governance_star(self):
-        for i in range(2):
-            self._attend(self._event(n=i))
-        self.assertNotIn('Community Builder', held(self.u))
+        self.assertNotIn('Governance Star', held(self.u))
         self._attend(self._event('town_hall', n=5))
-        self.assertTrue({'Community Builder', 'Governance Star'} <= held(self.u))
+        self.assertIn('Governance Star', held(self.u))
+
+    def test_no_two_badges_have_the_same_way_to_earn_and_no_name_repeats(self):
+        names = [b[0] for b in BADGES]
+        ways = [b[3] for b in BADGES]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertEqual(len(ways), len(set(ways)))
+        self.assertEqual(set(names) & set(RETIRED), set())
 
     def test_someone_who_did_not_check_in_gets_nothing(self):
         EventRegistration.objects.create(event=self._event(), user=self.u, status='approved', attended=False)
@@ -70,11 +70,11 @@ class BadgeRuleTests(TestCase):
         YouthOrganization.objects.create(name='Club A', classification='community_based', status='approved', submitted_by=self.u)
         self.assertTrue({'Community Voice', 'Poll Voter', 'Project Leader'} <= held(self.u))
 
-    def test_email_and_id_badges(self):
+    def test_only_internship_ready_covers_the_email_and_the_id(self):
         self.u.is_email_verified = True
         self.u.save()
         award_all(self.u)
-        self.assertIn('First Steps', held(self.u))
+        self.assertEqual(held(self.u), set())
 
     def test_a_badge_for_other_kinds_of_account_is_never_given(self):
         sk = User.objects.create_user(email='sk@t.local', password='x', role='youth', youth_type='sk', is_active=True)

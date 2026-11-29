@@ -9,12 +9,9 @@ Course badges (Course Completer, Learning Streak and the "<course> Graduate" bad
 apps.courses.progress when a course is finished. Every course gets its own "Graduate" badge by itself,
 the moment the course exists (see sync_course_badge), and it is shown only to the accounts that may study it.
 """
-from django.db.models import Sum
-
 from .badge_defs import BADGES, RETIRED
 
 INTERNSHIP_READY = 'Internship Ready'
-CREDITS_NEEDED = 20
 
 
 def _attended(user):
@@ -26,7 +23,7 @@ def _checks():
     """badge name -> function(user) -> bool"""
     from apps.applications.models import OpportunityApplication, ScholarshipApplication
     from apps.community.models import CommunityPost
-    from apps.compliance.models import ComplianceRecord, SKComplianceRecord
+    from apps.compliance.models import SKComplianceRecord
     from apps.events.models import PollResponse, SurveyResponse
     from apps.youth_orgs.models import OrgMembershipApplication, YouthOrganization
 
@@ -37,10 +34,7 @@ def _checks():
 
     return {
         'Internship Ready': internship_ready,
-        'Verified Youth': _id_verified,
-        'First Steps': lambda u: bool(u.is_email_verified),
         'Event Goer': lambda u: _attended(u).exists(),
-        'Community Builder': lambda u: _attended(u).values('event_id').distinct().count() >= 3,
         'Governance Star': lambda u: _attended(u).filter(event__event_type__in=['town_hall', 'consultation']).exists(),
         'SK Champion': lambda u: SKComplianceRecord.objects.filter(submitted_by=u, status__in=['verified', 'published']).exists(),
         'Career Starter': lambda u: OpportunityApplication.objects.filter(applicant=u).exists() or ScholarshipApplication.objects.filter(applicant=u).exists(),
@@ -49,7 +43,6 @@ def _checks():
         'Voice of the Youth': lambda u: SurveyResponse.objects.filter(user=u).exists(),
         'Poll Voter': lambda u: PollResponse.objects.filter(user=u).exists(),
         'Community Voice': lambda u: CommunityPost.objects.filter(author=u).exists(),
-        'Points Collector': lambda u: (ComplianceRecord.objects.filter(user=u).aggregate(t=Sum('value'))['t'] or 0) >= CREDITS_NEEDED,
     }
 
 
