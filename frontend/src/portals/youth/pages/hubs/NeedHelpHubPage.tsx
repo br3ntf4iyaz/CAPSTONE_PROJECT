@@ -8,6 +8,7 @@ const ITEMS: HubItem[] = [
     icon: MessageCircle,
     to: '/chatbot',
     accent: 'primary',
+    tone: 'violet',
   },
   {
     title: 'Help Center and Support',
@@ -15,6 +16,7 @@ const ITEMS: HubItem[] = [
     icon: LifeBuoy,
     to: '/help-center',
     accent: 'neutral',
+    tone: 'teal',
   },
   {
     title: 'Email LYDO directly',
@@ -23,6 +25,7 @@ const ITEMS: HubItem[] = [
     to: 'mailto:lydo@lucenacity.gov.ph',
     external: true,
     accent: 'neutral',
+    tone: 'rose',
   },
 ]
 

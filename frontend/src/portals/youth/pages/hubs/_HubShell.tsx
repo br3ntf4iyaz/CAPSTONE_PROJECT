@@ -18,6 +18,7 @@ export interface HubItem {
   badge?: string              // optional eyebrow tag (e.g. "New", "Coming soon")
   external?: boolean
   accent?: 'primary' | 'accent' | 'neutral'
+  tone?: 'violet' | 'teal' | 'rose' | 'amber' | 'sky'   // a colored icon box (white icon on a bright gradient)
   samples?: string[]          // short preview items shown inside the card
 }
 
@@ -65,7 +66,15 @@ export default function HubShell({ eyebrow, title, description, items, banner }:
   )
 }
 
-function HubCard({ title, description, icon: Icon, image, to, badge, accent = 'primary', samples }: HubItem) {
+const TONES: Record<NonNullable<HubItem['tone']>, string> = {
+  violet: 'bg-gradient-to-br from-violet-400 to-violet-600 text-white shadow-violet-900/40',
+  teal:   'bg-gradient-to-br from-teal-300 to-emerald-600 text-white shadow-emerald-900/40',
+  rose:   'bg-gradient-to-br from-rose-400 to-pink-600 text-white shadow-rose-900/40',
+  amber:  'bg-gradient-to-br from-amber-300 to-orange-500 text-white shadow-orange-900/40',
+  sky:    'bg-gradient-to-br from-sky-300 to-blue-600 text-white shadow-sky-900/40',
+}
+
+function HubCard({ title, description, icon: Icon, image, to, badge, accent = 'primary', tone, samples }: HubItem) {
   const accentClasses = {
     primary: 'bg-white text-primary-700 group-hover:bg-primary-50',
     accent:  'bg-accent-400 text-primary-900 group-hover:bg-accent-300',
@@ -84,7 +93,7 @@ function HubCard({ title, description, icon: Icon, image, to, badge, accent = 'p
             <img src={image} alt="" className="w-full h-full object-contain" />
           </span>
         ) : (
-          <span className={cn('inline-flex items-center justify-center w-14 h-14 rounded-2xl shadow-md transition-colors', accentClasses)}>
+          <span className={cn('inline-flex items-center justify-center w-14 h-14 rounded-2xl shadow-lg transition-all', tone ? cn(TONES[tone], 'group-hover:scale-105') : accentClasses)}>
             <Icon size={26} strokeWidth={2.2} />
           </span>
         )}
