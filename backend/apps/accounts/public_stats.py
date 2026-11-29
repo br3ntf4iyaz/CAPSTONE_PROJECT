@@ -57,7 +57,7 @@ class DashboardStatsView(APIView):
         user = request.user
         data = {
             "courses_enrolled": _courses_enrolled(user),
-            "events_registered": _safe_count("events", "EventRegistration", user=user),
+            "events_registered": _safe_count("events", "EventRegistration", user=user, status="approved"),
             "programs_nearby": _safe_count("programs", "YouthProgram", status="active"),
             "submissions_made": _safe_count("programs", "ProgramSubmission", submitted_by=user),
         }

@@ -26,6 +26,7 @@ interface Event {
   is_published: boolean
   is_featured: boolean
   check_in_active: boolean
+  requires_approval: boolean
   registration_count: number
 }
 
@@ -36,6 +37,7 @@ interface AttendanceRecord {
   user_full_name: string
   registered_at: string
   attended: boolean
+  status: 'pending' | 'approved' | 'declined'
 }
 
 const EVENT_TYPES = ['webinar', 'town_hall', 'workshop', 'consultation', 'training', 'other']
@@ -44,6 +46,7 @@ const EMPTY_FORM = {
   title: '', event_type: 'webinar', description: '', location: '',
   meeting_link: '', start_datetime: '', end_datetime: '', capacity: '',
   is_featured: false,
+  requires_approval: false,
 }
 
 // ── Attendance Modal ───────────────────────────────────────────────────────────
@@ -86,7 +89,21 @@ function AttendanceModal({ event, onClose }: { event: Event; onClose: () => void
     onError: () => toast.error('Failed to end check-in'),
   })
 
-  const attendedCount = records.filter(r => r.attended).length
+  const review = useMutation({
+    mutationFn: ({ regId, decision }: { regId: number; decision: 'approve' | 'decline' }) =>
+      apiClient.post(`/events/${event.id}/registrations/${regId}/review/`, { decision }).then(r => r.data),
+    onSuccess: (_d, v) => {
+      qc.invalidateQueries({ queryKey: ['event-attendance', event.id] })
+      qc.invalidateQueries({ queryKey: ['admin-events-full'] })
+      toast.success(v.decision === 'approve' ? 'Registration approved. The person was notified.' : 'Registration declined. The person was notified.')
+    },
+    onError: (e: any) => toast.error(e?.response?.data?.detail ?? 'Could not save your decision. Please try again.'),
+  })
+
+  const pendingRecords = records.filter(r => r.status === 'pending')
+  const approvedRecords = records.filter(r => r.status === 'approved')
+  const declinedRecords = records.filter(r => r.status === 'declined')
+  const attendedCount = approvedRecords.filter(r => r.attended).length
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6 overflow-y-auto">
@@ -94,7 +111,10 @@ function AttendanceModal({ event, onClose }: { event: Event; onClose: () => void
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-ink-800">Registrations and attendance — {event.title}</h2>
-            <p className="text-sm text-ink-500 mt-0.5">{records.length} registered{event.capacity ? ` of ${event.capacity}` : ''} · {attendedCount} attended</p>
+            <p className="text-sm text-ink-500 mt-0.5">
+              {approvedRecords.length} registered{event.capacity ? ` of ${event.capacity}` : ''} · {attendedCount} attended
+              {pendingRecords.length > 0 && <span className="font-semibold text-amber-700"> · {pendingRecords.length} waiting for approval</span>}
+            </p>
           </div>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><X size={18} /></button>
         </div>
@@ -160,29 +180,78 @@ function AttendanceModal({ event, onClose }: { event: Event; onClose: () => void
             No registrations yet.
           </div>
         ) : (
-          <div className="divide-y divide-ink-100 max-h-72 overflow-y-auto -mx-6 px-6">
-            {records.map(rec => (
-              <div key={rec.id} className="flex items-center justify-between gap-3 py-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-ink-800 truncate">{rec.user_full_name || '—'}</p>
-                  <p className="text-xs text-ink-500 truncate">{rec.user_email}</p>
+          <div className="max-h-80 overflow-y-auto -mx-6 px-6 space-y-4">
+            {pendingRecords.length > 0 && (
+              <div>
+                <p className="mb-1 text-xs font-bold uppercase tracking-wide text-amber-700">Waiting for your approval ({pendingRecords.length})</p>
+                <div className="divide-y divide-ink-100 rounded-xl border border-amber-200 bg-amber-50/50 px-3">
+                  {pendingRecords.map(rec => (
+                    <div key={rec.id} className="flex items-center justify-between gap-3 py-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-ink-800 truncate">{rec.user_full_name || '—'}</p>
+                        <p className="text-xs text-ink-500 truncate">{rec.user_email}</p>
+                      </div>
+                      <div className="flex flex-shrink-0 gap-1.5">
+                        <button
+                          onClick={() => review.mutate({ regId: rec.id, decision: 'approve' })}
+                          disabled={review.isPending}
+                          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                        >Approve</button>
+                        <button
+                          onClick={() => review.mutate({ regId: rec.id, decision: 'decline' })}
+                          disabled={review.isPending}
+                          className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                        >Decline</button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-                <button
-                  onClick={() => toggleAttendance.mutate({ regId: rec.id, attended: !rec.attended })}
-                  disabled={toggleAttendance.isPending}
-                  className={cn(
-                    'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border flex-shrink-0',
-                    rec.attended
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                      : 'bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100'
-                  )}
-                >
-                  {rec.attended
-                    ? <><CheckCircle2 size={13} /> Attended</>
-                    : <><Circle size={13} /> Mark Attended</>}
-                </button>
               </div>
-            ))}
+            )}
+
+            {approvedRecords.length > 0 && (
+              <div className="divide-y divide-ink-100">
+                {approvedRecords.map(rec => (
+                  <div key={rec.id} className="flex items-center justify-between gap-3 py-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-ink-800 truncate">{rec.user_full_name || '—'}</p>
+                      <p className="text-xs text-ink-500 truncate">{rec.user_email}</p>
+                    </div>
+                    <button
+                      onClick={() => toggleAttendance.mutate({ regId: rec.id, attended: !rec.attended })}
+                      disabled={toggleAttendance.isPending}
+                      className={cn(
+                        'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border flex-shrink-0',
+                        rec.attended
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                          : 'bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100'
+                      )}
+                    >
+                      {rec.attended
+                        ? <><CheckCircle2 size={13} /> Attended</>
+                        : <><Circle size={13} /> Mark Attended</>}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {declinedRecords.length > 0 && (
+              <div>
+                <p className="mb-1 text-xs font-bold uppercase tracking-wide text-ink-400">Declined ({declinedRecords.length})</p>
+                <div className="divide-y divide-ink-100">
+                  {declinedRecords.map(rec => (
+                    <div key={rec.id} className="flex items-center justify-between gap-3 py-2 opacity-70">
+                      <div className="min-w-0">
+                        <p className="text-sm text-ink-700 truncate">{rec.user_full_name || '—'}</p>
+                        <p className="text-xs text-ink-500 truncate">{rec.user_email}</p>
+                      </div>
+                      <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-600">Declined</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -210,7 +279,7 @@ export default function AdminCalendarPage() {
 
   const { data: events = [], isLoading } = useQuery<Event[]>({
     queryKey: ['admin-events-full'],
-    queryFn: () => apiClient.get('/events/').then(r => toArray<Event>(r.data)),
+    queryFn: () => apiClient.get('/events/', { params: { page_size: 200 } }).then(r => toArray<Event>(r.data)),
   })
 
   // a link such as /admin/calendar?event=5 (from the "New event registration" notice) opens the list of people who registered
@@ -233,6 +302,7 @@ export default function AdminCalendarPage() {
     if (form.end_datetime) fd.append('end_datetime', form.end_datetime)
     if (form.capacity) fd.append('capacity', form.capacity)
     fd.append('is_featured', String(form.is_featured))
+    fd.append('requires_approval', String(form.requires_approval))
     if (thumbnailFile) fd.append('thumbnail', thumbnailFile)
     return fd
   }
@@ -310,6 +380,7 @@ export default function AdminCalendarPage() {
       end_datetime:   e.end_datetime?.slice(0, 16) ?? '',
       capacity:       e.capacity?.toString() ?? '',
       is_featured:    e.is_featured,
+      requires_approval: e.requires_approval,
     })
     setThumbnailFile(null)
     setThumbnailPreview(e.thumbnail ?? null)
@@ -448,6 +519,7 @@ export default function AdminCalendarPage() {
                       <div className="flex items-center gap-1">
                         {e.is_featured && <Star size={12} className="text-yellow-500 fill-yellow-400 flex-shrink-0" />}
                         {e.title}
+                        {e.requires_approval && <span className="ml-1 rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700 ring-1 ring-sky-200">Needs approval</span>}
                       </div>
                     </div>
                   </td>
@@ -648,6 +720,26 @@ export default function AdminCalendarPage() {
                 {editTarget?.thumbnail && !thumbnailPreview && (
                   <p className="text-xs text-ink-400 mt-1">Current thumbnail removed. Upload a new one or leave blank to keep existing.</p>
                 )}
+              </div>
+
+              {/* Approval */}
+              <div className="flex items-start gap-3 p-4 rounded-xl border border-sky-200 bg-sky-50">
+                <input
+                  type="checkbox"
+                  id="requires_approval"
+                  checked={form.requires_approval}
+                  onChange={e => setForm(f => ({ ...f, requires_approval: e.target.checked }))}
+                  className="mt-0.5 h-4 w-4 rounded border-gray-300 text-sky-600 focus:ring-sky-400"
+                />
+                <label htmlFor="requires_approval" className="cursor-pointer">
+                  <div className="flex items-center gap-1.5 text-sm font-semibold text-sky-900">
+                    <UserCheck size={14} className="text-sky-600" />
+                    Registrations need LYDO approval
+                  </div>
+                  <p className="text-xs text-sky-800 mt-0.5">
+                    When on, a young person who registers is Pending until you approve them under Registrations. When off, they are registered right away.
+                  </p>
+                </label>
               </div>
 
               {/* Featured */}

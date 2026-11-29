@@ -72,7 +72,7 @@ export default function FeedbackPage() {
 
   const { data: events = [] } = useQuery<Event[]>({
     queryKey: ['youth-events-brief'],
-    queryFn: () => apiClient.get('/events/').then(r => {
+    queryFn: () => apiClient.get('/events/', { params: { page_size: 200 } }).then(r => {
       const d = r.data
       return Array.isArray(d) ? d : (d.results ?? [])
     }).catch(() => []),

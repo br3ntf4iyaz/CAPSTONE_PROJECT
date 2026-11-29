@@ -136,7 +136,7 @@ export default function AdminDashPage() {
   })
   const eventsQ = useQuery({
     queryKey: ['admin-events'],
-    queryFn: () => apiClient.get('/events/').then(r => toArray<Event>(r.data)),
+    queryFn: () => apiClient.get('/events/', { params: { page_size: 200 } }).then(r => toArray<Event>(r.data)),
   })
   const submissionsQ = useQuery({
     queryKey: ['admin-submissions-all'],

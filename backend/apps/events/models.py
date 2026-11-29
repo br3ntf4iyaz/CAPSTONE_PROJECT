@@ -34,6 +34,8 @@ class Event(models.Model):
     is_active = models.BooleanField(default=True)  # soft delete
     check_in_active = models.BooleanField(default=False)
     check_in_code = models.CharField(max_length=6, blank=True)
+    # When on, a registration waits for LYDO to approve it; when off it is confirmed at once.
+    requires_approval = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -60,8 +62,12 @@ class EventRegistration(models.Model):
         on_delete=models.CASCADE,
         related_name='event_registrations',
     )
+    STATUS_CHOICES = [('pending', 'Pending approval'), ('approved', 'Approved'), ('declined', 'Declined')]
+
     registered_at = models.DateTimeField(auto_now_add=True)
     attended = models.BooleanField(default=False)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='approved')
+    reviewed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ['-registered_at']

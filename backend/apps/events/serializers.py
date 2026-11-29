@@ -34,10 +34,19 @@ def sanitize(value):
 # Event
 # ---------------------------------------------------------------------------
 
+def _my_registration_status(request, event):
+    """'pending', 'approved' or 'declined' for the signed-in person, or None when they have not registered."""
+    if request and request.user.is_authenticated:
+        reg = event.registrations.filter(user=request.user).first()
+        return reg.status if reg else None
+    return None
+
+
 class EventListSerializer(serializers.ModelSerializer):
     registration_count = serializers.IntegerField(read_only=True)
     is_registered = serializers.SerializerMethodField()
     is_attended = serializers.SerializerMethodField()
+    registration_status = serializers.SerializerMethodField()
 
     class Meta:
         model = Event
@@ -55,15 +64,20 @@ class EventListSerializer(serializers.ModelSerializer):
             'is_published',
             'is_featured',
             'check_in_active',
+            'requires_approval',
             'registration_count',
             'is_registered',
             'is_attended',
+            'registration_status',
         ]
+
+    def get_registration_status(self, obj):
+        return _my_registration_status(self.context.get('request'), obj)
 
     def get_is_registered(self, obj):
         request = self.context.get('request')
         if request and request.user.is_authenticated:
-            return obj.registrations.filter(user=request.user).exists()
+            return obj.registrations.filter(user=request.user, status='approved').exists()
         return False
 
     def get_is_attended(self, obj):
@@ -78,6 +92,7 @@ class EventDetailSerializer(serializers.ModelSerializer):
     registration_count = serializers.IntegerField(read_only=True)
     is_registered = serializers.SerializerMethodField()
     is_attended = serializers.SerializerMethodField()
+    registration_status = serializers.SerializerMethodField()
 
     class Meta:
         model = Event
@@ -98,18 +113,20 @@ class EventDetailSerializer(serializers.ModelSerializer):
             'is_active',
             'check_in_active',
             'check_in_code',
+            'requires_approval',
             'created_at',
             'updated_at',
             'registration_count',
             'is_registered',
             'is_attended',
+            'registration_status',
         ]
         read_only_fields = ['created_at', 'updated_at', 'organizer', 'check_in_active', 'check_in_code']
 
     def get_is_registered(self, obj):
         request = self.context.get('request')
         if request and request.user.is_authenticated:
-            return obj.registrations.filter(user=request.user).exists()
+            return obj.registrations.filter(user=request.user, status='approved').exists()
         return False
 
     def get_is_attended(self, obj):
@@ -118,6 +135,9 @@ class EventDetailSerializer(serializers.ModelSerializer):
             reg = obj.registrations.filter(user=request.user).first()
             return reg.attended if reg else False
         return False
+
+    def get_registration_status(self, obj):
+        return _my_registration_status(self.context.get('request'), obj)
 
     def validate_title(self, value):
         return sanitize(value)
@@ -145,15 +165,15 @@ class EventRegistrationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = EventRegistration
-        fields = ['id', 'event', 'user', 'registered_at', 'attended']
-        read_only_fields = ['registered_at', 'attended']
+        fields = ['id', 'event', 'user', 'registered_at', 'attended', 'status']
+        read_only_fields = ['registered_at', 'attended', 'status']
 
     def validate(self, attrs):
         event = attrs.get('event')
         user = attrs.get('user')
         if EventRegistration.objects.filter(event=event, user=user).exists():
             raise serializers.ValidationError('You are already registered for this event.')
-        if event.capacity and event.registrations.count() >= event.capacity:
+        if event.capacity and event.registrations.exclude(status='declined').count() >= event.capacity:
             raise serializers.ValidationError('This event has reached its capacity.')
         return attrs
 
@@ -165,7 +185,7 @@ class AttendanceSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = EventRegistration
-        fields = ['id', 'user', 'user_email', 'user_full_name', 'registered_at', 'attended']
+        fields = ['id', 'user', 'user_email', 'user_full_name', 'registered_at', 'attended', 'status']
 
 
 # ---------------------------------------------------------------------------

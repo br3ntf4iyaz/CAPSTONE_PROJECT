@@ -26,6 +26,8 @@ interface Event {
   is_registered?: boolean
   is_attended?: boolean
   check_in_active?: boolean
+  requires_approval?: boolean
+  registration_status?: 'pending' | 'approved' | 'declined' | null
 }
 
 const EVENT_TYPE_COLORS: Record<string, string> = {
@@ -93,9 +95,10 @@ export default function YouthCalendarPage() {
 
   const registerMutation = useMutation({
     mutationFn: (eventId: number) => apiClient.post(`/events/${eventId}/register/`),
-    onSuccess: () => {
+    onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ['youth-events'] })
-      toast.success('Registered successfully!')
+      if (res?.data?.status === 'pending') toast.success('Request sent. LYDO will review it, and you are not registered until it is approved.', { duration: 6000 })
+      else toast.success('Registered successfully!')
     },
     onError: (err: any) => {
       const msg = err?.response?.data?.detail ?? 'Registration failed.'
@@ -105,9 +108,9 @@ export default function YouthCalendarPage() {
 
   const unregisterMutation = useMutation({
     mutationFn: (eventId: number) => apiClient.post(`/events/${eventId}/unregister/`),
-    onSuccess: () => {
+    onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ['youth-events'] })
-      toast.success('Unregistered from event.')
+      toast.success(res?.data?.detail?.includes('request') ? 'Registration request cancelled.' : 'Unregistered from event.')
     },
     onError: (err: any) => {
       const msg = err?.response?.data?.detail ?? 'Failed to unregister.'
@@ -137,7 +140,7 @@ export default function YouthCalendarPage() {
   const filteredEvents = events
     .filter(event => {
       if (tab === 'upcoming' && !isUpcomingEvent(event)) return false
-      if (tab === 'registered' && !event.is_registered) return false
+      if (tab === 'registered' && !event.registration_status) return false
       if (typeFilter !== 'all' && event.event_type !== typeFilter) return false
       return true
     })
@@ -316,15 +319,24 @@ export default function YouthCalendarPage() {
                         <span className={cn('badge', EVENT_TYPE_COLORS[event.event_type] || 'badge-gray')}>
                           {event.event_type.replace('_', ' ')}
                         </span>
-                        {!isPast && !isFull && !event.is_registered && (
+                        {!isPast && !isFull && !event.registration_status && (
                           <span className="badge badge-green">Open</span>
+                        )}
+                        {!event.registration_status && event.requires_approval && !isPast && (
+                          <span className="badge badge-gray" title="LYDO reviews each registration">Needs approval</span>
+                        )}
+                        {event.registration_status === 'pending' && (
+                          <span className="badge badge-yellow flex items-center gap-1">Pending approval</span>
+                        )}
+                        {event.registration_status === 'declined' && (
+                          <span className="badge badge-red flex items-center gap-1">Not approved</span>
                         )}
                         {event.is_registered && (
                           <span className="badge badge-green flex items-center gap-1">
                             <ShieldCheck size={10} /> Registered
                           </span>
                         )}
-                        {isFull && !event.is_registered && (
+                        {isFull && !event.registration_status && (
                           <span className="badge badge-red">Full</span>
                         )}
                       </div>
@@ -369,7 +381,27 @@ export default function YouthCalendarPage() {
                         </a>
                       )}
 
-                      {event.is_registered ? (
+                      {event.registration_status === 'pending' ? (
+                        <>
+                          <span className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-center text-xs font-semibold text-amber-800">
+                            Waiting for LYDO to approve
+                          </span>
+                          {!isPast && (
+                            <button
+                              className="btn-sm text-xs flex items-center gap-1 border border-red-200 text-red-600 bg-red-50 hover:bg-red-100 transition-colors rounded-lg px-3 py-1.5"
+                              disabled={unregisterMutation.isPending}
+                              onClick={() => unregisterMutation.mutate(event.id)}
+                            >
+                              <UserMinus size={13} />
+                              {unregisterMutation.isPending && unregisterMutation.variables === event.id ? 'Cancelling…' : 'Cancel request'}
+                            </button>
+                          )}
+                        </>
+                      ) : event.registration_status === 'declined' ? (
+                        <span className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-center text-xs font-semibold text-red-700">
+                          LYDO did not approve this
+                        </span>
+                      ) : event.is_registered ? (
                         <>
                           <button
                             onClick={() => downloadICS(event)}
@@ -389,7 +421,7 @@ export default function YouthCalendarPage() {
                               }}
                             >
                               <UserMinus size={13} />
-                              {unregisterMutation.isPending ? 'Removing…' : 'Unregister'}
+                              {unregisterMutation.isPending && unregisterMutation.variables === event.id ? 'Removing…' : 'Unregister'}
                             </button>
                           )}
                         </>
@@ -414,7 +446,7 @@ export default function YouthCalendarPage() {
                           disabled={registerMutation.isPending}
                           onClick={() => registerMutation.mutate(event.id)}
                         >
-                          {registerMutation.isPending ? 'Registering…' : 'Register'}
+                          {registerMutation.isPending && registerMutation.variables === event.id ? 'Registering…' : 'Register'}
                         </button>
                       )}
                     </div>
@@ -521,10 +553,27 @@ export default function YouthCalendarPage() {
                       <ExternalLink size={14} /> Join
                     </a>
                   )}
-                  <button onClick={() => downloadICS(ev)} className="btn-sm text-xs flex items-center gap-1 border border-primary-200 text-primary-700 bg-primary-50 hover:bg-primary-100 transition-colors rounded-lg px-3 py-1.5">
-                    <Download size={13} /> Add to Calendar
-                  </button>
-                  {ev.is_registered ? (
+                  {ev.registration_status !== 'pending' && ev.registration_status !== 'declined' && (
+                    <button onClick={() => downloadICS(ev)} className="btn-sm text-xs flex items-center gap-1 border border-primary-200 text-primary-700 bg-primary-50 hover:bg-primary-100 transition-colors rounded-lg px-3 py-1.5">
+                      <Download size={13} /> Add to Calendar
+                    </button>
+                  )}
+                  {ev.registration_status === 'pending' ? (
+                    <>
+                      <span className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">Waiting for LYDO to approve</span>
+                      {!past && (
+                        <button
+                          className="btn-sm text-xs flex items-center gap-1 border border-red-200 text-red-600 bg-red-50 hover:bg-red-100 transition-colors rounded-lg px-3 py-1.5"
+                          disabled={unregisterMutation.isPending}
+                          onClick={() => unregisterMutation.mutate(ev.id)}
+                        >
+                          <UserMinus size={13} /> Cancel request
+                        </button>
+                      )}
+                    </>
+                  ) : ev.registration_status === 'declined' ? (
+                    <span className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700">LYDO did not approve this</span>
+                  ) : ev.is_registered ? (
                     !past && (
                       <button
                         className="btn-sm text-xs flex items-center gap-1 border border-red-200 text-red-600 bg-red-50 hover:bg-red-100 transition-colors rounded-lg px-3 py-1.5"
@@ -544,7 +593,7 @@ export default function YouthCalendarPage() {
                     <span className="text-xs text-ink-400 font-medium px-3 py-1.5 bg-gray-100 rounded-lg">Event Full</span>
                   ) : (
                     <button className="btn-primary btn-sm" disabled={registerMutation.isPending} onClick={() => registerMutation.mutate(ev.id)}>
-                      {registerMutation.isPending ? 'Registering…' : 'Register'}
+                      {registerMutation.isPending && registerMutation.variables === ev.id ? 'Registering…' : 'Register'}
                     </button>
                   )}
                 </div>

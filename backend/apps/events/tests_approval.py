@@ -1,0 +1,107 @@
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from apps.notifications.models import Notification
+from apps.verification.models import IDVerification
+
+from .models import Event, EventRegistration
+
+User = get_user_model()
+
+
+class EventApprovalTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(email='ad@t.local', password='x', role='lgu_admin', is_active=True)
+        self.person = User.objects.create_user(email='p@t.local', password='x', first_name='Pat', last_name='Cruz', role='youth', is_active=True)
+        IDVerification.objects.create(user=self.person, id_type='umid', status='approved')
+        start = timezone.now() + timedelta(days=5)
+        self.open_event = Event.objects.create(title='Open Event', description='d', start_datetime=start, end_datetime=start + timedelta(hours=2),
+                                               capacity=2, is_published=True)
+        self.gated = Event.objects.create(title='Gated Event', description='d', start_datetime=start, end_datetime=start + timedelta(hours=2),
+                                          capacity=2, is_published=True, requires_approval=True)
+        self.c = APIClient()
+        self.c.force_authenticate(self.person)
+        self.a = APIClient()
+        self.a.force_authenticate(self.admin)
+
+    def _reg(self, event):
+        return self.c.post(f'/api/events/{event.pk}/register/')
+
+    def test_an_event_without_approval_confirms_at_once_as_before(self):
+        r = self._reg(self.open_event)
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.data['status'], 'approved')
+        self.assertTrue(Notification.objects.filter(user=self.person, title='Event registration confirmed').exists())
+
+    def test_an_event_with_approval_waits_and_never_says_you_are_registered(self):
+        r = self._reg(self.gated)
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.data['status'], 'pending')
+        self.assertFalse(Notification.objects.filter(user=self.person, title='Event registration confirmed').exists())
+        mine = Notification.objects.get(user=self.person, title='Registration request sent')
+        self.assertIn('not registered yet', mine.message)
+        lydo = Notification.objects.get(user=self.admin, title='Event registration to approve')
+        self.assertEqual(lydo.link, f'/admin/calendar?event={self.gated.pk}')
+
+    def test_a_pending_person_is_not_shown_as_registered_and_cannot_check_in(self):
+        self._reg(self.gated)
+        ev = self.c.get(f'/api/events/{self.gated.pk}/').data
+        self.assertFalse(ev['is_registered'])
+        self.assertEqual(ev['registration_status'], 'pending')
+        self.gated.check_in_active = True
+        self.gated.check_in_code = '123456'
+        self.gated.save()
+        r = self.c.post(f'/api/events/{self.gated.pk}/checkin/', {'code': '123456'}, format='json')
+        self.assertEqual(r.status_code, 400)
+
+    def test_approving_confirms_it_and_tells_the_person(self):
+        self._reg(self.gated)
+        reg = EventRegistration.objects.get(event=self.gated, user=self.person)
+        r = self.a.post(f'/api/events/{self.gated.pk}/registrations/{reg.pk}/review/', {'decision': 'approve'}, format='json')
+        self.assertEqual(r.status_code, 200)
+        reg.refresh_from_db()
+        self.assertEqual(reg.status, 'approved')
+        self.assertTrue(self.c.get(f'/api/events/{self.gated.pk}/').data['is_registered'])
+        self.assertTrue(Notification.objects.filter(user=self.person, title='Event registration approved').exists())
+
+    def test_declining_tells_the_person_and_frees_the_seat(self):
+        self._reg(self.gated)
+        reg = EventRegistration.objects.get(event=self.gated, user=self.person)
+        r = self.a.post(f'/api/events/{self.gated.pk}/registrations/{reg.pk}/review/', {'decision': 'decline'}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(Notification.objects.filter(user=self.person, title='Event registration declined').exists())
+        self.assertEqual(self.a.get(f'/api/events/{self.gated.pk}/').data['registration_count'], 0)
+        self.assertEqual(self._reg(self.gated).status_code, 400)  # a declined person cannot just try again
+
+    def test_only_an_admin_can_review_and_only_once(self):
+        self._reg(self.gated)
+        reg = EventRegistration.objects.get(event=self.gated, user=self.person)
+        url = f'/api/events/{self.gated.pk}/registrations/{reg.pk}/review/'
+        self.assertEqual(self.c.post(url, {'decision': 'approve'}, format='json').status_code, 403)
+        self.assertEqual(self.a.post(url, {'decision': 'approve'}, format='json').status_code, 200)
+        self.assertEqual(self.a.post(url, {'decision': 'decline'}, format='json').status_code, 400)
+        self.assertEqual(self.a.post(url, {'decision': 'maybe'}, format='json').status_code, 400)
+
+    def test_a_pending_request_holds_a_seat(self):
+        for i in range(2):
+            u = User.objects.create_user(email=f'q{i}@t.local', password='x', role='youth', is_active=True)
+            IDVerification.objects.create(user=u, id_type='umid', status='approved')
+            c = APIClient()
+            c.force_authenticate(u)
+            self.assertEqual(c.post(f'/api/events/{self.gated.pk}/register/').status_code, 201)
+        self.assertEqual(self._reg(self.gated).status_code, 400)
+
+    def test_a_person_can_cancel_a_pending_request(self):
+        self._reg(self.gated)
+        r = self.c.post(f'/api/events/{self.gated.pk}/unregister/')
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(EventRegistration.objects.filter(event=self.gated, user=self.person).exists())
+
+    def test_the_admin_list_shows_the_status_of_each_registration(self):
+        self._reg(self.gated)
+        rows = self.a.get(f'/api/events/{self.gated.pk}/attendance/').data
+        self.assertEqual(rows[0]['status'], 'pending')

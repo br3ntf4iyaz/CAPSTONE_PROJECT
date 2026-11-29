@@ -3,7 +3,7 @@ import secrets
 import string
 
 from django.db import transaction
-from django.db.models import Count, Prefetch
+from django.db.models import Count, Prefetch, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import viewsets, status, filters
@@ -67,7 +67,7 @@ class EventViewSet(viewsets.ModelViewSet):
     ordering = ['start_datetime']
 
     def get_queryset(self):
-        qs = Event.objects.select_related('organizer').annotate(registration_count=Count('registrations', distinct=True))
+        qs = Event.objects.select_related('organizer').annotate(registration_count=Count('registrations', filter=~Q(registrations__status='declined'), distinct=True))
         if not (self.request.user.is_authenticated and IsAdminRole().has_permission(self.request, self)):
             qs = qs.filter(is_published=True, is_active=True)
         # Optional filters
@@ -116,23 +116,35 @@ class EventViewSet(viewsets.ModelViewSet):
             return Response({'detail': 'This event has already ended.'}, status=status.HTTP_400_BAD_REQUEST)
         with transaction.atomic():
             locked_event = Event.objects.select_for_update().get(pk=event.pk)
-            if EventRegistration.objects.filter(event=locked_event, user=request.user).exists():
+            existing = EventRegistration.objects.filter(event=locked_event, user=request.user).first()
+            if existing:
+                if existing.status == 'declined':
+                    return Response({'detail': 'LYDO declined your registration for this event.'}, status=status.HTTP_400_BAD_REQUEST)
+                if existing.status == 'pending':
+                    return Response({'detail': 'Your registration is waiting for LYDO to approve it.'}, status=status.HTTP_400_BAD_REQUEST)
                 return Response({'detail': 'You are already registered for this event.'}, status=status.HTTP_400_BAD_REQUEST)
-            if locked_event.capacity and locked_event.registrations.count() >= locked_event.capacity:
+            # a pending request holds a seat too, so the event cannot be overbooked
+            if locked_event.capacity and locked_event.registrations.exclude(status='declined').count() >= locked_event.capacity:
                 return Response({'detail': 'This event has reached its capacity.'}, status=status.HTTP_400_BAD_REQUEST)
-            registration = EventRegistration.objects.create(event=locked_event, user=request.user)
-        self._tell_about_registration(request.user, locked_event, registered=True)
+            registration = EventRegistration.objects.create(
+                event=locked_event, user=request.user,
+                status='pending' if locked_event.requires_approval else 'approved',
+            )
+        self._tell_about_registration(request.user, locked_event, registered=True, pending=registration.status == 'pending')
         serializer = EventRegistrationSerializer(registration, context={'request': request})
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
-    def _tell_about_registration(self, user, event, registered):
-        """The person gets a confirmation, and LYDO is told who registered (or cancelled), with a link to that event's list. Never blocks the registration."""
+    def _tell_about_registration(self, user, event, registered, pending=False):
+        """The person is told what happened, and LYDO is told who registered (or cancelled), with a link to that event's list. Never blocks the registration.
+        A person is only told "you are registered" when the registration is really confirmed."""
         who = user.full_name or user.email
-        count = event.registrations.count()
+        count = event.registrations.exclude(status='declined').count()
         seats = f'{count}/{event.capacity}' if event.capacity else str(count)
         when = timezone.localtime(event.start_datetime).strftime('%b %d, %Y %I:%M %p') if event.start_datetime else ''
         try:
-            if registered:
+            if registered and pending:
+                create_notification(user, 'Registration request sent', f'Your request to join "{event.title}" was sent. LYDO will review it and you will be notified. You are not registered yet.', 'system', link='/events')
+            elif registered:
                 create_notification(user, 'Event registration confirmed', f'You are registered for "{event.title}"' + (f' on {when}.' if when else '.'), 'system', link='/events')
             else:
                 create_notification(user, 'Event registration cancelled', f'You are no longer registered for "{event.title}".', 'system', link='/events')
@@ -140,8 +152,15 @@ class EventViewSet(viewsets.ModelViewSet):
             pass
         try:
             from django.contrib.auth import get_user_model
-            title = 'New event registration' if registered else 'Event registration cancelled'
-            text = f'{who} registered for "{event.title}" ({seats} registered).' if registered else f'{who} cancelled their registration for "{event.title}" ({seats} registered).'
+            if registered and pending:
+                title = 'Event registration to approve'
+                text = f'{who} asked to join "{event.title}" ({seats} requested). It needs your approval.'
+            elif registered:
+                title = 'New event registration'
+                text = f'{who} registered for "{event.title}" ({seats} registered).'
+            else:
+                title = 'Event registration cancelled'
+                text = f'{who} cancelled their registration for "{event.title}" ({seats} registered).'
             for admin in get_user_model().objects.filter(role__in=['lgu_admin', 'super_admin'], is_active=True):
                 create_notification(admin, title, text, 'system', link=f'/admin/calendar?event={event.pk}')
         except Exception:
@@ -156,8 +175,11 @@ class EventViewSet(viewsets.ModelViewSet):
                 {'detail': 'You are not registered for this event.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        was_pending = registration.status == 'pending'
         registration.delete()
         self._tell_about_registration(request.user, event, registered=False)
+        if was_pending:
+            return Response({'detail': 'Your registration request was cancelled.'}, status=status.HTTP_200_OK)
         return Response({'detail': 'Unregistered successfully.'}, status=status.HTTP_200_OK)
 
     @action(
@@ -185,6 +207,34 @@ class EventViewSet(viewsets.ModelViewSet):
         if attended is not None:
             registration.attended = bool(attended)
             registration.save(update_fields=['attended'])
+        return Response(AttendanceSerializer(registration).data)
+
+    @action(
+        detail=True,
+        methods=['post'],
+        url_path=r'registrations/(?P<reg_pk>\d+)/review',
+        permission_classes=[IsAuthenticated, IsAdminRole],
+    )
+    def review_registration(self, request, pk=None, reg_pk=None):
+        # LYDO approves or declines a registration that was waiting for approval
+        event = self.get_object()
+        registration = get_object_or_404(EventRegistration.objects.select_related('user'), pk=reg_pk, event=event)
+        decision = str(request.data.get('decision', '')).lower()
+        if decision not in ('approve', 'decline'):
+            return Response({'detail': "decision must be 'approve' or 'decline'."}, status=status.HTTP_400_BAD_REQUEST)
+        if registration.status != 'pending':
+            return Response({'detail': 'This registration was already reviewed.'}, status=status.HTTP_400_BAD_REQUEST)
+        registration.status = 'approved' if decision == 'approve' else 'declined'
+        registration.reviewed_at = timezone.now()
+        registration.save(update_fields=['status', 'reviewed_at'])
+        try:
+            if decision == 'approve':
+                when = timezone.localtime(event.start_datetime).strftime('%b %d, %Y %I:%M %p') if event.start_datetime else ''
+                create_notification(registration.user, 'Event registration approved', f'LYDO approved your registration for "{event.title}"' + (f' on {when}.' if when else '.'), 'system', link='/events')
+            else:
+                create_notification(registration.user, 'Event registration declined', f'LYDO could not approve your registration for "{event.title}".', 'system', link='/events')
+        except Exception:
+            pass
         return Response(AttendanceSerializer(registration).data)
 
     @action(
@@ -238,6 +288,11 @@ class EventViewSet(viewsets.ModelViewSet):
         if not registration:
             return Response(
                 {'detail': 'You are not registered for this event.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if registration.status != 'approved':
+            return Response(
+                {'detail': 'Your registration is not approved yet, so you cannot check in.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         if registration.attended:
