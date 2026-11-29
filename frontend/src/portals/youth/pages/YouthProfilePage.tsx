@@ -198,6 +198,20 @@ function TagInput({
   )
 }
 
+/** What kind of account this is, written the way a person would say it. */
+const YOUTH_TYPE_LABEL: Record<string, string> = {
+  general_youth: 'General Youth',
+  sk: 'SK Official',
+  youth_org_leader: 'Youth Organization Leader',
+}
+const youthTypeLabel = (t: string) => YOUTH_TYPE_LABEL[t] ?? t.replace(/_/g, ' ')
+
+/** A link that opens the place on a map (Google Maps search, in a new tab). */
+function mapLink(p: { barangay?: string; municipality?: string; province?: string } | null | undefined) {
+  const parts = [p?.barangay, p?.municipality || 'Lucena City', p?.province || 'Quezon'].filter(Boolean)
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(parts.join(', '))}`
+}
+
 function CompletenessBar({ pct }: { pct: number }) {
   return (
     <div className="space-y-1">
@@ -400,10 +414,13 @@ export default function YouthProfilePage() {
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {me.youth_type && (
-                        <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold capitalize backdrop-blur-sm">{me.youth_type.replace(/_/g, ' ')}</span>
+                        <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold backdrop-blur-sm">{youthTypeLabel(me.youth_type)}</span>
                       )}
                       {profile?.barangay && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold backdrop-blur-sm"><MapPin size={11} /> {profile.barangay}</span>
+                        <a href={mapLink(profile)} target="_blank" rel="noopener noreferrer" title="Open on the map"
+                          className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold backdrop-blur-sm transition-colors hover:border-accent-300/60 hover:bg-white/20">
+                          <MapPin size={11} /> {profile.barangay}
+                        </a>
                       )}
                       {profile?.sk_position && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-accent-300/40 bg-accent-400/20 px-3 py-1 text-xs font-semibold text-accent-200"><Shield size={11} /> {profile.sk_position}</span>
@@ -585,10 +602,11 @@ export default function YouthProfilePage() {
                 </div>
               )}
               {(profile?.barangay || profile?.municipality || profile?.province) && (
-                <div className="flex items-center gap-2 text-sm text-gray-600">
+                <a href={mapLink(profile)} target="_blank" rel="noopener noreferrer" title="Open on the map"
+                  className="flex items-center gap-2 text-sm text-gray-600 hover:text-primary-700 hover:underline">
                   <MapPin size={13} className="text-gray-400 flex-shrink-0" />
                   {[profile.barangay, profile.municipality, profile.province].filter(Boolean).join(', ')}
-                </div>
+                </a>
               )}
               {profile?.facebook_url && (
                 <a href={profile.facebook_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-blue-600 hover:underline">
@@ -879,7 +897,7 @@ export default function YouthProfilePage() {
         </h3>
         <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm text-gray-700">
           <div className="min-w-0"><span className="text-gray-400 text-xs block">Role</span><span className="capitalize">{me.role.replace('_', ' ')}</span></div>
-          {me.youth_type && <div className="min-w-0"><span className="text-gray-400 text-xs block">Youth Type</span><span className="capitalize">{me.youth_type.replace('_', ' ')}</span></div>}
+          {me.youth_type && <div className="min-w-0"><span className="text-gray-400 text-xs block">Youth Type</span><span>{youthTypeLabel(me.youth_type)}</span></div>}
           <div className="min-w-0"><span className="text-gray-400 text-xs block">Member Since</span>{new Date(me.date_joined).toLocaleDateString()}</div>
           {/* the email is long: it gets the whole row and breaks inside the box */}
           <div className="col-span-2 min-w-0"><span className="text-gray-400 text-xs block">Email</span><span className="break-all">{me.email}</span></div>
