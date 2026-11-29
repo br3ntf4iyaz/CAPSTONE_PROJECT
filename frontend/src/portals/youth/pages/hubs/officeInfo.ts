@@ -1,0 +1,15 @@
+/**
+ * The details of the LYDO office shown on the Need Help page.
+ *
+ * Only what is filled in here is shown; an empty field is simply left out, so nothing is ever invented.
+ * Fill in the rest with the office's real details (address, office hours, telephone, Facebook page).
+ */
+export const OFFICE = {
+  name: 'Local Youth Development Office',
+  organization: 'City Government of Lucena',
+  email: 'lydo@lucenacity.gov.ph',
+  address: '',       // e.g. the street and building of the office
+  hours: '',         // e.g. 'Monday to Friday, 8:00 AM to 5:00 PM'
+  phone: '',         // the office telephone number
+  facebookUrl: '',   // the full link of the official LYDO Facebook page
+}

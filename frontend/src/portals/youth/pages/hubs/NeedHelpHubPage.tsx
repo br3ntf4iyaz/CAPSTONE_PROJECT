@@ -1,5 +1,6 @@
 ﻿import { MessageCircle, LifeBuoy, Mail } from 'lucide-react'
 import HubShell, { type HubItem } from './_HubShell'
+import NeedHelpExtras from './NeedHelpExtras'
 
 const ITEMS: HubItem[] = [
   {
@@ -36,6 +37,7 @@ export default function NeedHelpHubPage() {
       title="We've got you covered."
       description="Whatever the question — from how to register to what's a YORP — there's a way to get an answer here."
       items={ITEMS}
+      footer={<NeedHelpExtras />}
     />
   )
 }

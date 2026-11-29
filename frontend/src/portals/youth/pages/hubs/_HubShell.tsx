@@ -29,9 +29,11 @@ interface HubShellProps {
   items: HubItem[]
   /** Optional rendered above the cards grid (e.g. role banner). */
   banner?: React.ReactNode
+  /** Optional rendered below the cards grid (more help, guides, contact...). */
+  footer?: React.ReactNode
 }
 
-export default function HubShell({ eyebrow, title, description, items, banner }: HubShellProps) {
+export default function HubShell({ eyebrow, title, description, items, banner, footer }: HubShellProps) {
   return (
     <div className="space-y-8">
       {/* ── Hero ────────────────────────────────────────────────────── */}
@@ -62,6 +64,8 @@ export default function HubShell({ eyebrow, title, description, items, banner }:
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {items.map(item => <HubCard key={item.title} {...item} />)}
       </div>
+
+      {footer}
     </div>
   )
 }
