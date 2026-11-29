@@ -1,8 +1,8 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   ShieldCheck, Shield, MapPin, CreditCard, Star,
-  Printer, ArrowLeft,
+  Printer, ArrowLeft, RotateCw, Lock,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { LydoLogo } from '@/components/ui/LydoLogo'
@@ -11,6 +11,7 @@ import apiClient from '@/api/client'
 import { cn } from '@/utils'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { QueryError } from '@/components/ui/QueryError'
+import { QrControls, QrFullScreen, useVerificationQr } from '../components/VerificationQr'
 
 const YOUTH_TYPE_LABEL: Record<string, string> = {
   sk:                'SK Member',
@@ -18,24 +19,23 @@ const YOUTH_TYPE_LABEL: Record<string, string> = {
   general_youth:     'General Youth',
 }
 
-// Deterministic pseudo-random grid using user id as seed
-function gridCell(idx: number, seed: number): boolean {
-  return ((idx * 137 + seed * 31 + idx * idx) % 5) < 2
-}
-
 export default function YouthIDCardPage() {
   const { data: user, isLoading, isError, refetch } = useMe()
   const cardRef = useRef<HTMLDivElement>(null)
+  const [flipped, setFlipped] = useState(false)
+  const [bigQr, setBigQr] = useState(false)
 
   const { data: verification } = useQuery<{ is_verified: boolean }>({
     queryKey: ['verification-status'],
     queryFn: () => apiClient.get('/verification/').then(r => r.data).catch(() => ({ is_verified: false })),
   })
 
+  const isVerified = verification?.is_verified ?? false
+  const qr = useVerificationQr(isVerified)
+
   if (isLoading) return <PageSpinner />
   if (isError || !user) return <QueryError onRetry={() => refetch()} />
 
-  const isVerified = verification?.is_verified ?? false
   const initials = `${user.first_name?.[0] ?? ''}${user.last_name?.[0] ?? ''}`.toUpperCase() || 'YU'
   const memberId = user.id.toString().padStart(7, '0')
   const memberSince = new Date((user as any).date_joined).getFullYear()
@@ -63,9 +63,17 @@ export default function YouthIDCardPage() {
       </div>
 
       {/* ── The Card ──────────────────────────────────────────────────────── */}
+      <div className="[perspective:1400px]">
+      <div
+        className="grid transition-transform duration-700 ease-in-out [transform-style:preserve-3d]"
+        style={{ transform: flipped ? 'rotateY(180deg)' : 'rotateY(0deg)' }}
+      >
+      {/* ── Front ── */}
       <div
         ref={cardRef}
-        className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 via-primary-800 to-primary-950 text-white shadow-2xl shadow-primary-900/30"
+        onClick={() => setFlipped(true)}
+        aria-hidden={flipped}
+        className="relative flex cursor-pointer flex-col overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 via-primary-800 to-primary-900 text-white shadow-2xl shadow-primary-900/30 [backface-visibility:hidden] [grid-area:1/1]"
       >
         {/* Dot-grid texture */}
         <div
@@ -94,7 +102,7 @@ export default function YouthIDCardPage() {
         </div>
 
         {/* Body */}
-        <div className="relative px-7 py-6">
+        <div className="relative flex flex-1 flex-col gap-5 px-7 py-6">
           <div className="flex items-start gap-5">
             {/* Avatar */}
             <div className="flex-shrink-0 flex flex-col items-center gap-2">
@@ -153,7 +161,7 @@ export default function YouthIDCardPage() {
           </div>
 
           {/* Member ID + pixel grid row */}
-          <div className="mt-5 pt-4 border-t border-white/10 flex items-end justify-between">
+          <div className="mt-auto pt-4 border-t border-white/10 flex items-end justify-between">
             <div>
               <p className="text-[9px] text-white/35 uppercase tracking-widest mb-1">Member ID</p>
               <p className="font-mono font-bold text-2xl tracking-[0.15em] text-white/90">
@@ -161,18 +169,9 @@ export default function YouthIDCardPage() {
               </p>
             </div>
 
-            {/* Deterministic pixel "code" based on user.id — decorative */}
-            <div className="grid gap-[3px]" style={{ gridTemplateColumns: 'repeat(7, 1fr)' }}>
-              {Array.from({ length: 49 }, (_, i) => (
-                <div
-                  key={i}
-                  className={cn(
-                    'w-2.5 h-2.5 rounded-[1.5px]',
-                    gridCell(i, user.id) ? 'bg-white/80' : 'bg-white/10',
-                  )}
-                />
-              ))}
-            </div>
+            <p className="flex items-center gap-1.5 text-[11px] font-semibold text-accent-300 print:hidden">
+              <RotateCw size={13} /> Tap to see the QR on the back
+            </p>
           </div>
         </div>
 
@@ -182,6 +181,61 @@ export default function YouthIDCardPage() {
           <p className="text-[10px] text-white/35 font-mono">{new Date().getFullYear()}</p>
         </div>
       </div>
+
+      {/* ── Back: the QR that LYDO staff scan ── */}
+      <div
+        onClick={() => setFlipped(false)}
+        aria-hidden={!flipped}
+        className="relative flex cursor-pointer flex-col overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 via-primary-800 to-primary-900 text-white shadow-2xl shadow-primary-900/30 [backface-visibility:hidden] [grid-area:1/1] [transform:rotateY(180deg)]"
+      >
+        <div className="pointer-events-none absolute inset-0 opacity-[0.06]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '20px 20px' }} />
+        <div className="pointer-events-none absolute -bottom-24 -left-24 h-80 w-80 rounded-full bg-accent-400/20 blur-3xl" />
+        <div className="relative flex items-center justify-between border-b border-white/10 px-7 pb-4 pt-6">
+          <div className="flex items-center gap-2.5">
+            <LydoLogo size={32} className="rounded-xl" />
+            <p className="font-display text-sm font-extrabold leading-none tracking-tighter2">LYDOP</p>
+          </div>
+          <p className="text-[10px] uppercase tracking-widest text-white/50">Back of card</p>
+        </div>
+
+        <div className="relative flex flex-1 flex-col items-center justify-center px-7 py-6 text-center">
+          {isVerified ? (
+            <>
+              <div className="rounded-2xl bg-white p-2.5 shadow-xl">
+                {qr.image
+                  ? <img src={qr.image} alt="My verification QR code" className="h-44 w-44" draggable={false} />
+                  : <div className="flex h-44 w-44 items-center justify-center text-sm text-ink-400">{qr.q.isError ? 'QR unavailable' : 'Making your QR…'}</div>}
+              </div>
+              <p className="mt-4 font-display text-lg font-extrabold">Scan to check that I am verified</p>
+              <p className="mt-1 max-w-xs text-xs text-white/60">LYDO staff see only my name and that my account is verified. My ID and photos are never shown.</p>
+            </>
+          ) : (
+            <>
+              <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-white/10 ring-1 ring-white/20"><Lock size={24} className="text-accent-300" /></span>
+              <p className="mt-4 font-display text-lg font-extrabold">Your QR is not ready yet</p>
+              <p className="mt-1 max-w-xs text-xs text-white/60">The QR appears here once LYDO has verified your identity.</p>
+              <Link to="/verify-identity" onClick={e => e.stopPropagation()} className="mt-3 text-sm font-bold text-accent-300 underline underline-offset-2">Verify my identity</Link>
+            </>
+          )}
+        </div>
+
+        <div className="relative flex items-center justify-between bg-black/20 px-7 py-3">
+          <p className="font-mono text-[10px] text-white/50">#{memberId}</p>
+          <p className="text-[10px] text-white/40">Valid only while my account is verified</p>
+        </div>
+      </div>
+      </div>
+      </div>
+
+      <div className="space-y-4 print:hidden">
+        <div className="flex justify-center">
+          <button type="button" onClick={() => setFlipped(f => !f)} className="inline-flex items-center gap-2 rounded-full border border-primary-200 bg-white px-4 py-2 text-sm font-bold text-primary-700 shadow-sm transition-colors hover:bg-primary-50">
+            <RotateCw size={15} /> {flipped ? 'Show the front' : 'Flip to see the QR'}
+          </button>
+        </div>
+        {isVerified && <QrControls qr={qr} onFull={() => qr.image && setBigQr(true)} />}
+      </div>
+      {bigQr && qr.image && <QrFullScreen image={qr.image} onClose={() => setBigQr(false)} />}
 
       {/* Info card */}
       <div className="card p-5 space-y-3">

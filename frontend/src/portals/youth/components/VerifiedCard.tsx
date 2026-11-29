@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import VerificationQr from './VerificationQr'
 import {
-  ArrowRight, BadgeCheck, Briefcase, CalendarDays, CheckCircle2, ClipboardCheck, Eye, EyeOff, GraduationCap, Landmark, Lock, ShieldCheck, Users,
+  ArrowRight, BadgeCheck, Briefcase, CalendarDays, CheckCircle2, ClipboardCheck, Eye, EyeOff, GraduationCap, Landmark, Lock, QrCode, ShieldCheck, Users,
 } from 'lucide-react'
 import apiClient from '@/api/client'
 import { LydoLogo } from '@/components/ui/LydoLogo'
@@ -322,7 +321,15 @@ export default function VerifiedCard({ data }: { data: VerifiedCardData }) {
         </div>
       </div>
 
-      <VerificationQr />
+      {/* The QR lives on the back of the Digital ID */}
+      <Link to="/my-id-card" className="group mt-10 flex items-center gap-4 rounded-3xl border border-primary-100 bg-white p-5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-lg sm:p-6">
+        <span className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary-50 text-primary-700 ring-1 ring-primary-100"><QrCode size={26} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-lg font-extrabold text-ink-900">Your QR is on the back of your Digital ID</span>
+          <span className="mt-0.5 block text-sm text-ink-600">Flip your ID to show the QR. LYDO staff scan it and see that you are verified, with only your name and account type.</span>
+        </span>
+        <span className="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-primary-700">Open my Digital ID <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" /></span>
+      </Link>
 
       {/* What a verified account can do: each tile goes straight there */}
       <section className="mt-10">
