@@ -148,3 +148,23 @@ class AudienceAcceptanceTests(APITestCase):
         self.assertTrue(QuizAttempt.objects.filter(enrollment=eb).exists())
         self.assertFalse(UserBadge.objects.filter(user=a).exists())
         self.assertTrue(UserBadge.objects.filter(user=b).exists())
+
+
+class LabelSkAndOrgCoursesTests(APITestCase):
+    def test_only_courses_still_labelled_general_youth_get_their_own_track(self):
+        from importlib import import_module
+        from django.apps import apps as real_apps
+        from apps.courses import lms_content_org
+        sk = Course.objects.create(title='SK Governance Fundamentals', description='d', category='governance', is_published=True, audience='general_youth')
+        fin = Course.objects.create(title='Financial Literacy for SK', description='d', category='governance', is_published=True, audience='general_youth')
+        org = Course.objects.create(title=lms_content_org.TITLE, description='d', category='leadership', is_published=True, audience='general_youth')
+        chosen = Course.objects.create(title='Leadership Fundamentals', description='d', category='leadership', is_published=True, audience='general_youth')
+        kept = Course.objects.create(title='Chosen By Admin', description='d', category='leadership', is_published=True, audience='youth_org_leaders')
+        # an admin already moved this one: it must stay where the admin put it
+        Course.objects.filter(pk=fin.pk).update(audience='youth_org_leaders')
+        import_module('apps.courses.migrations.0010_label_sk_and_org_courses').label(real_apps, None)
+        for c in (sk, fin, org, chosen, kept):
+            c.refresh_from_db()
+        self.assertEqual((sk.audience, fin.audience, org.audience), ('sk_officials', 'youth_org_leaders', lms_content_org.AUDIENCE))
+        self.assertEqual(chosen.audience, 'general_youth')
+        self.assertEqual(kept.audience, 'youth_org_leaders')
