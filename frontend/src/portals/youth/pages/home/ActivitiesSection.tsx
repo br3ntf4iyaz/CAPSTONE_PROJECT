@@ -14,7 +14,7 @@ export function ActivitiesSection({ slides }: { slides: Slide[] }) {
       <header className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
         <div>
           <p className="eyebrow mb-3">Programs &amp; Activities</p>
-          <h2 className="font-display font-extrabold text-3xl sm:text-4xl lg:text-5xl text-ink-900 tracking-tighter2 max-w-2xl">
+          <h2 className="font-display font-extrabold text-3xl sm:text-4xl text-ink-900 tracking-tighter2 max-w-2xl">
             Programs that made moves this season.
           </h2>
         </div>

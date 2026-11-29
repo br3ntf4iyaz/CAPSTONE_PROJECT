@@ -8,7 +8,7 @@ import { HeroSection } from './home/HeroSection'
 import { ActivitiesSection } from './home/ActivitiesSection'
 import { YouthOrgProgramsSection } from './home/YouthOrgProgramsSection'
 import { FeaturedPostsSection } from './home/FeaturedPostsSection'
-import { FeaturesSection } from './home/FeaturesSection'
+import { HowItWorksSection } from './home/HowItWorksSection'
 import { OpportunitiesSection } from './home/OpportunitiesSection'
 import { EventsSection } from './home/EventsSection'
 import { ResourcesSection } from './home/ResourcesSection'
@@ -83,7 +83,7 @@ export default function YouthHomePage() {
       <ActivitiesSection slides={slides} />
       <YouthOrgProgramsSection />
       <FeaturedPostsSection posts={featuredPostsQ.data ?? []} isLoading={featuredPostsQ.isLoading} />
-      <FeaturesSection gated={gated} />
+      <HowItWorksSection />
       <OpportunitiesSection />
       <EventsSection events={publicEventsQ.data} isLoading={publicEventsQ.isLoading} gated={gated} />
       <ResourcesSection />

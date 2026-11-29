@@ -52,13 +52,14 @@ export function YouthOrgProgramsSection() {
   })
   const items = q.data ?? []
   const categories = useMemo(() => [...new Map(items.map(p => [p.category, p.category_display])).entries()], [items])
-  const shown = category ? items.filter(p => p.category === category) : items
+  const filtered = category ? items.filter(p => p.category === category) : items
+  const shown = filtered.slice(0, 6)
 
   return (
     <section id="org-programs" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
       <header className="mb-8">
         <p className="eyebrow mb-3">Youth Organization Programs</p>
-        <h2 className="max-w-3xl font-display text-3xl font-extrabold tracking-tighter2 text-ink-900 sm:text-4xl lg:text-5xl">
+        <h2 className="max-w-3xl font-display text-3xl font-extrabold tracking-tighter2 text-ink-900 sm:text-4xl">
           Programs open to every young person in Lucena.
         </h2>
         <p className="mt-3 max-w-2xl text-ink-600">Browse what youth organizations are running. No account needed to look.</p>
@@ -113,6 +114,10 @@ export function YouthOrgProgramsSection() {
             </article>
           ))}
         </div>
+      )}
+
+      {filtered.length > shown.length && (
+        <p className="mt-6 text-sm text-ink-500">Showing {shown.length} of {filtered.length} programs. Create an account to see them all.</p>
       )}
 
       {open && (

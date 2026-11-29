@@ -11,12 +11,10 @@ export function FeaturedPostsSection({ posts, isLoading }: { posts: FeaturedPost
       <div className="max-w-7xl mx-auto">
 
         {/* Header */}
-        <header className="text-center mb-12">
-          <p className="text-[11px] font-bold tracking-[0.3em] uppercase text-primary-500 mb-3">
-            Latest from LYDO
-          </p>
-          <h2 className="font-display font-extrabold text-xl sm:text-2xl lg:text-3xl text-ink-900 tracking-[0.12em] uppercase">
-            Stay informed with the latest happenings at LYDO
+        <header className="mb-10">
+          <p className="eyebrow mb-3">Latest from LYDO</p>
+          <h2 className="font-display font-extrabold text-3xl sm:text-4xl text-ink-900 tracking-tighter2 max-w-2xl">
+            Stay informed with the latest happenings.
           </h2>
         </header>
 
