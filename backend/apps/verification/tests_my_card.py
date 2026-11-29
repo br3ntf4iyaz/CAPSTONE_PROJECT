@@ -65,3 +65,12 @@ class MyVerifiedCardTests(TestCase):
         self.v.save()
         self.assertEqual(self.c.get('/api/verification/mine/file/id_image/').status_code, 404)
         self.assertIsNone(self.c.get('/api/verification/').data['verified_at'])
+
+    def test_the_status_says_whether_the_name_and_the_face_matched(self):
+        IDVerification.objects.filter(pk=self.v.pk).update(ai_name_match=True, ai_face_match=True, decision_flags=['face_fair'], auto_approved=True)
+        self.c.force_authenticate(User.objects.get(pk=self.person.pk))  # a fresh copy: the first one cached the old row
+        data = self.c.get('/api/verification/').data
+        self.assertTrue(data['ai_name_match'])
+        self.assertTrue(data['ai_face_match'])
+        self.assertEqual(data['decision_flags'], ['face_fair'])
+        self.assertTrue(data['auto_approved'])

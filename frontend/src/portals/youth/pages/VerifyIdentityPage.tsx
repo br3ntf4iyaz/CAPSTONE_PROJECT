@@ -30,6 +30,7 @@ interface Verification {
   id_type?: string
   id_type_display?: string
   id_number_masked?: string | null
+  ai_name_match?: boolean | null
   verified_at?: string | null
   ai_confidence?: number
   ai_notes?: string
@@ -276,6 +277,13 @@ export default function VerifyIdentityPage() {
           idNumberMasked: verification.id_number_masked,
           referenceNumber: verification.reference_number,
           verifiedAt: verification.verified_at,
+          youthType: account?.youth_type ?? '',
+          history: verification.history ?? [],
+          submittedAt: verification.submitted_at,
+          autoApproved: !!verification.auto_approved,
+          faceMatch: verification.ai_face_match ?? null,
+          nameMatch: verification.ai_name_match ?? null,
+          flags: verification.decision_flags ?? [],
         }}
       />
     )

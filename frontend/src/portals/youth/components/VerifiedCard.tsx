@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { BadgeCheck, Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import {
+  ArrowRight, BadgeCheck, Briefcase, CalendarDays, CheckCircle2, ClipboardCheck, Eye, EyeOff, GraduationCap, Landmark, Lock, ShieldCheck, Users,
+} from 'lucide-react'
 import apiClient from '@/api/client'
 import { LydoLogo } from '@/components/ui/LydoLogo'
 import { cn } from '@/utils'
@@ -12,6 +15,44 @@ export interface VerifiedCardData {
   idNumberMasked?: string | null
   referenceNumber?: string
   verifiedAt?: string | null
+  youthType?: string
+  history?: { id: number; action: string; note: string; created_at: string }[]
+  submittedAt?: string
+  autoApproved?: boolean
+  faceMatch?: boolean | null
+  nameMatch?: boolean | null
+  flags?: string[]
+}
+
+// ── What you can do now ────────────────────────────────────────────────────────
+interface Unlocked { to: string; title: string; text: string; icon: React.ElementType; tone: string }
+const UNLOCKED: Unlocked[] = [
+  { to: '/calendar', title: 'Join events', text: 'Register for events and check in to earn credits.', icon: CalendarDays, tone: 'bg-sky-100 text-sky-700' },
+  { to: '/opportunities', title: 'Apply for jobs and scholarships', text: 'Send your application straight from the platform.', icon: Briefcase, tone: 'bg-amber-100 text-amber-700' },
+  { to: '/organizations', title: 'Join a youth organization', text: 'Apply to a club, or register your own.', icon: Users, tone: 'bg-violet-100 text-violet-700' },
+  { to: '/learn', title: 'Learn and earn badges', text: 'Finish courses and get your certificates.', icon: GraduationCap, tone: 'bg-teal-100 text-teal-700' },
+]
+const SK_TILE: Unlocked = { to: '/sk-compliance', title: 'Submit SK compliance', text: 'Send your barangay documents to LYDO.', icon: Landmark, tone: 'bg-rose-100 text-rose-700' }
+
+// ── The steps of this verification ─────────────────────────────────────────────
+const STEP_LABEL: Record<string, string> = {
+  submitted: 'You submitted your ID', resubmitted: 'You sent a correction', approved: 'Your identity was verified',
+  rejected: 'LYDO could not verify it', revision: 'LYDO asked for a correction', suspended: 'Verification paused', restored: 'Verification restored',
+  revoked: 'Verification taken back',
+}
+const STEP_GOOD = new Set(['approved', 'restored'])
+const fmtDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : '')
+
+/** What the system really found, in plain words. Only what was measured is claimed: nothing is shown for a check that was not done. */
+function whatWeChecked(d: VerifiedCardData): string[] {
+  const out: string[] = []
+  out.push(d.autoApproved ? 'Checked automatically by LYDOP' : 'Reviewed by LYDO staff')
+  if (d.idTypeLabel) out.push(`${d.idTypeLabel} is an accepted ID`)
+  if (d.nameMatch === true) out.push('The name on your ID matches your account')
+  else if ((d.flags ?? []).includes('name_unclear')) out.push('The name on your ID closely matches your account')
+  if (d.faceMatch === true) out.push('Your selfie matches the photo on your ID')
+  if (d.idNumberMasked && !(d.flags ?? []).includes('duplicate_id')) out.push('Your ID is used by this account only')
+  return out
 }
 
 const CONFETTI_COLORS = ['#fcd34d', '#fbbf24', '#ffffff', '#93c5fd', '#34d399', '#2563eb']
@@ -185,6 +226,14 @@ export default function VerifiedCard({ data }: { data: VerifiedCardData }) {
     if (cardRef.current) cardRef.current.style.transform = 'perspective(900px) rotateY(0deg) rotateX(0deg) scale(1)'
   }
 
+  const steps = (data.history ?? []).map(e => ({ key: `h${e.id}`, label: STEP_LABEL[e.action] ?? e.action, date: fmtDate(e.created_at), note: e.note, good: STEP_GOOD.has(e.action) }))
+  // an account verified before the steps were recorded still gets its story: submitted, then verified
+  const timeline = steps.length > 0 ? steps : [
+    ...(data.submittedAt ? [{ key: 's', label: STEP_LABEL.submitted, date: fmtDate(data.submittedAt), note: '', good: false }] : []),
+    { key: 'v', label: STEP_LABEL.approved, date: fmtDate(data.verifiedAt), note: '', good: true },
+  ]
+  const checks = whatWeChecked(data)
+
   const initials = data.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase()).join('') || 'Y'
   const when = data.verifiedAt ? new Date(data.verifiedAt).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' }) : null
 
@@ -271,6 +320,57 @@ export default function VerifiedCard({ data }: { data: VerifiedCardData }) {
       <p className="mt-3 text-xs text-primary-200">This card shows that your account is verified on LYDOP. It is not a government ID.</p>
         </div>
       </div>
+
+      {/* What a verified account can do: each tile goes straight there */}
+      <section className="mt-10">
+        <h2 className="font-display text-xl font-extrabold text-ink-900">What you can do now</h2>
+        <p className="mt-1 text-sm text-ink-600">These are open to you because your account is verified.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {[...UNLOCKED, ...(data.youthType === 'sk' ? [SK_TILE] : [])].map(t => (
+            <Link key={t.to} to={t.to} className="group flex items-start gap-3 rounded-2xl border border-ink-100 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-lg">
+              <span className={cn('inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', t.tone)}><t.icon size={20} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1 font-display text-base font-bold text-ink-900">{t.title} <ArrowRight size={14} className="text-ink-300 transition-all group-hover:translate-x-1 group-hover:text-primary-600" /></span>
+                <span className="mt-0.5 block text-sm text-ink-600">{t.text}</span>
+              </span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* How you were verified, and what was checked */}
+      <section className="mt-10 grid gap-5 text-left md:grid-cols-2">
+        <div className="rounded-2xl border border-ink-100 bg-white p-5 shadow-sm">
+          <h2 className="flex items-center gap-2 font-display text-lg font-extrabold text-ink-900"><ClipboardCheck size={18} className="text-primary-600" /> How you were verified</h2>
+          {data.referenceNumber && <p className="mt-1 text-xs text-ink-500">Reference <span className="font-mono font-semibold text-ink-700">{data.referenceNumber}</span></p>}
+          <ol className="mt-4">
+            {(timeline.length ? timeline : []).map((step, i) => (
+              <li key={step.key} className="relative flex gap-3 pb-5 last:pb-0">
+                {i < timeline.length - 1 && <span aria-hidden className="absolute left-[11px] top-6 h-[calc(100%-1rem)] w-0.5 bg-ink-100" />}
+                <span className={cn('relative z-10 mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full', step.good ? 'bg-emerald-500 text-white' : 'bg-primary-100 text-primary-700')}>
+                  {step.good ? <CheckCircle2 size={14} /> : <span className="h-2 w-2 rounded-full bg-primary-600" />}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-ink-900">{step.label}</span>
+                  <span className="block text-xs text-ink-500">{step.date}</span>
+                  {step.note && <span className="mt-0.5 block text-xs text-ink-600">{step.note}</span>}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div className="rounded-2xl border border-ink-100 bg-white p-5 shadow-sm">
+          <h2 className="flex items-center gap-2 font-display text-lg font-extrabold text-ink-900"><ShieldCheck size={18} className="text-emerald-600" /> What we checked</h2>
+          <ul className="mt-4 space-y-3">
+            {checks.map(c => (
+              <li key={c} className="flex items-start gap-2.5 text-sm text-ink-700">
+                <CheckCircle2 size={17} className="mt-0.5 shrink-0 text-emerald-500" /> {c}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 text-xs text-ink-500">Only what was really checked is listed here.</p>
+        </div>
+      </section>
 
       <section className="mx-auto mt-10 max-w-2xl text-center">
         <h2 className="font-display text-xl font-extrabold text-ink-900">The ID you verified with</h2>

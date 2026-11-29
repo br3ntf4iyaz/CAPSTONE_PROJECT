@@ -35,14 +35,14 @@ class IDVerificationSerializer(serializers.ModelSerializer):
         fields = [
             "id", "id_type", "id_type_display",
             "status", "status_display", "is_verified",
-            "ai_confidence", "ai_notes", "ai_verdict", "ai_face_match",
+            "ai_confidence", "ai_notes", "ai_verdict", "ai_face_match", "ai_name_match",
             "decision_flags", "auto_approved",
             "admin_notes", "reference_number", "address", "has_residency_doc", "history",
             "verified_at", "id_number_masked",
             "submitted_at", "updated_at",
         ]
         read_only_fields = [
-            "status", "ai_confidence", "ai_notes", "ai_verdict",
+            "status", "ai_confidence", "ai_notes", "ai_verdict", "ai_name_match",
             "decision_flags", "auto_approved",
             "admin_notes", "submitted_at", "updated_at",
         ]
