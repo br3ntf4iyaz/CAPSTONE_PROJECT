@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import VerificationQr from './VerificationQr'
 import {
   ArrowRight, BadgeCheck, Briefcase, CalendarDays, CheckCircle2, ClipboardCheck, Eye, EyeOff, GraduationCap, Landmark, Lock, ShieldCheck, Users,
 } from 'lucide-react'
@@ -320,6 +321,8 @@ export default function VerifiedCard({ data }: { data: VerifiedCardData }) {
       <p className="mt-3 text-xs text-primary-200">This card shows that your account is verified on LYDOP. It is not a government ID.</p>
         </div>
       </div>
+
+      <VerificationQr />
 
       {/* What a verified account can do: each tile goes straight there */}
       <section className="mt-10">

@@ -1,7 +1,7 @@
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -10,7 +10,7 @@ from .decision import clean_client_checks, clean_ocr, evaluate
 from . import flow
 from .models import IDTypeSetting, IDVerification
 from .serializers import IDVerificationSerializer, IDVerificationSubmitSerializer
-from .throttles import VerificationSubmitThrottle
+from .throttles import VerificationCheckThrottle, VerificationSubmitThrottle
 
 
 def _record_client_face_check(v, data):
@@ -537,6 +537,69 @@ class MyVerifiedPhotoView(APIView):
         if v is None:
             raise Http404()
         return private_file_response(getattr(v, which))
+
+
+class MyCheckLinkView(APIView):
+    """GET  /api/verification/mine/check-link/ : the person's QR code (made the first time it is asked for).
+    POST /api/verification/mine/check-link/ : make a new one. The old one stops working at once.
+    Only for a verified account."""
+    permission_classes = [IsAuthenticated]
+
+    @staticmethod
+    def _mine(request):
+        from django.http import Http404
+        v = IDVerification.objects.filter(user=request.user, status=IDVerification.Status.APPROVED).first()
+        if v is None:
+            raise Http404()
+        return v
+
+    @staticmethod
+    def _data(v):
+        return {"token": v.check_token, "check_count": v.check_count, "last_checked_at": v.last_checked_at}
+
+    def get(self, request):
+        import secrets
+        v = self._mine(request)
+        if not v.check_token:
+            v.check_token = secrets.token_urlsafe(24)
+            v.save(update_fields=["check_token"])
+        return Response(self._data(v))
+
+    def post(self, request):
+        import secrets
+        v = self._mine(request)
+        v.check_token = secrets.token_urlsafe(24)
+        v.check_count = 0
+        v.last_checked_at = None
+        v.save(update_fields=["check_token", "check_count", "last_checked_at"])
+        return Response(self._data(v))
+
+
+class PublicVerificationCheckView(APIView):
+    """GET /api/verification/check/<token>/ : what LYDO staff see when they scan a person's QR code. No sign-in.
+    Only the name, the kind of account and the date are given, and only while the account is still verified.
+    Anything else (an unknown or old code, a suspended account) is simply "not valid", with nothing about anyone."""
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [VerificationCheckThrottle]
+
+    TYPE_LABEL = {"general_youth": "General Youth", "sk": "SK Official", "youth_org_leader": "Youth Organization Leader"}
+
+    def get(self, request, token):
+        from django.db.models import F
+        headers = {"Cache-Control": "no-store"}
+        v = None
+        if 20 <= len(token) <= 64:
+            v = IDVerification.objects.select_related("user").filter(check_token=token).first()
+        if v is None or v.status != IDVerification.Status.APPROVED or not v.user.is_active:
+            return Response({"valid": False}, headers=headers)
+        IDVerification.objects.filter(pk=v.pk).update(check_count=F("check_count") + 1, last_checked_at=timezone.now())
+        return Response({
+            "valid": True,
+            "name": v.user.full_name,
+            "account_type": self.TYPE_LABEL.get(v.user.youth_type or "general_youth", "Youth"),
+            "verified_at": v.reviewed_at or v.updated_at,
+        }, headers=headers)
 
 
 class VerificationRetakeSelfieView(APIView):

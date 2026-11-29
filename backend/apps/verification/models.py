@@ -75,6 +75,12 @@ class IDVerification(models.Model):
     )
     reviewed_at = models.DateTimeField(null=True, blank=True)
 
+    # The QR code of a verified person: an unguessable code the person shows to LYDO staff, who scan it and see "valid".
+    # Making a new one stops the old one from working. Only the name and "verified" are ever shown for it.
+    check_token      = models.CharField(max_length=64, unique=True, null=True, blank=True)
+    check_count      = models.PositiveIntegerField(default=0)
+    last_checked_at  = models.DateTimeField(null=True, blank=True)
+
     submitted_at = models.DateTimeField(auto_now_add=True)
     updated_at   = models.DateTimeField(auto_now=True)
 

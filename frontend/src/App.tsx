@@ -13,6 +13,7 @@ import YouthHomePage from '@/portals/youth/pages/YouthHomePage'
 import NewsDetailPage from '@/portals/youth/pages/NewsDetailPage'
 import NewsPage from '@/portals/youth/pages/NewsPage'
 import ProgramNewsDetailPage from '@/portals/youth/pages/ProgramNewsDetailPage'
+import VerifiedCheckPage from '@/portals/youth/pages/VerifiedCheckPage'
 import YouthLoginPage from '@/portals/youth/pages/YouthLoginPage'
 import YouthRegisterPage from '@/portals/youth/pages/YouthRegisterPage'
 import VerifyEmailPendingPage from '@/portals/youth/pages/VerifyEmailPendingPage'
@@ -164,6 +165,8 @@ export default function App() {
         {/* /news is the public alias — logged-in users use /news-feed inside the auth layout */}
         <Route path="/news"              element={<NewsPage />} />
         <Route path="/news-feed/:id"     element={<ProgramNewsDetailPage />} />
+        {/* What LYDO staff see when they scan a person's verification QR: no sign-in */}
+        <Route path="/verified/:token"   element={<VerifiedCheckPage />} />
         {/* Survey detail — publicly viewable, submit requires login */}
         <Route path="/surveys/:id"       element={<Wrap><PublicSurveyDetailPage /></Wrap>} />
         {/* Public disclosure: verified documents anyone may read, no sign-in */}
