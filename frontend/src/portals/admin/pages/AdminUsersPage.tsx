@@ -333,8 +333,8 @@ export default function AdminUsersPage() {
                       disabled={toggleActive.isPending || u.id === myId || (u.role === 'super_admin' && !isSuperAdmin)}
                       title={u.id === myId ? 'You cannot deactivate your own account' : (u.role === 'super_admin' && !isSuperAdmin) ? 'Only a Super Admin can manage Super Admins' : undefined}
                       className={cn(
-                        'btn-sm text-xs flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed',
-                        u.is_active ? 'btn-danger' : 'btn-primary'
+                        'text-xs flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed',
+                        u.is_active ? 'rounded-lg border border-red-200 bg-white px-3 py-1.5 font-semibold text-red-600 transition-colors hover:bg-red-50' : 'btn-sm btn-primary'
                       )}
                     >
                       {u.is_active ? <><XCircle size={13} /> Deactivate</> : <><CheckCircle size={13} /> Activate</>}

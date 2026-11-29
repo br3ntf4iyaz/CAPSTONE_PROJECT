@@ -127,13 +127,24 @@
   .stat-icon { @apply w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0; }
 
   /* ── Tables ───────────────────────────────────────────────────────── */
-  .table-wrap { @apply card overflow-hidden; }
+  .table-wrap { @apply card overflow-x-auto; }
   table { @apply w-full text-base; }
   thead th {
     @apply text-left text-sm font-semibold text-ink-500 uppercase tracking-wider px-4 py-3 bg-paper-50 border-b border-ink-100 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-700;
   }
   tbody td { @apply px-4 py-4 border-b border-ink-100/50 text-ink-700 dark:border-gray-800 dark:text-gray-300; }
   tbody tr:last-child td { @apply border-b-0; }
+  /* A word in a table is never cut in the middle: a narrow table scrolls sideways instead. */
+  table th, table td, table th *, table td * { overflow-wrap: break-word; }
+  thead th { white-space: nowrap; }
+  /* In the admin portal the tables are denser, so the action buttons stay in view. */
+  .admin-main table { font-size: 0.875rem; }
+  .admin-main thead th { padding: 0.75rem 0.75rem; font-size: 0.7rem; }
+  .admin-main tbody td { padding: 0.75rem 0.75rem; }
+  /* Every admin page starts the same way: a big title with a short yellow bar and a calm line under it. */
+  .admin-main .page-title { font-family: 'Bricolage Grotesque', 'Manrope', system-ui, sans-serif; font-size: 1.875rem; line-height: 1.1; font-weight: 800; letter-spacing: -0.025em; position: relative; padding-bottom: 0.6rem; }
+  .admin-main .page-title::after { content: ''; position: absolute; left: 0; bottom: 0; width: 2.5rem; height: 4px; border-radius: 9999px; background: #fcd34d; }
+  .admin-main .page-subtitle { margin-top: 0.4rem; font-size: 1rem; }
   tbody tr:hover { @apply bg-paper-50 dark:bg-gray-800/50; }
 
   /* ── Hide scrollbar ──────────────────────────────────────────────── */

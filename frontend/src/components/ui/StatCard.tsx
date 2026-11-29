@@ -24,9 +24,9 @@ export function StatCard({ label, value, icon: Icon, iconBg = 'bg-primary-100', 
       <div className={cn('stat-icon', iconBg)}>
         <Icon size={22} className={iconColor} />
       </div>
-      <div>
-        <p className="text-2xl font-bold text-gray-900">{value}</p>
-        <p className="text-sm text-gray-500">{label}</p>
+      <div className="min-w-0">
+        <p className="font-display text-3xl font-extrabold leading-none tracking-tight text-ink-900">{value}</p>
+        <p className="mt-1.5 text-sm leading-snug text-ink-500 [overflow-wrap:normal]">{label}</p>
         {trend && (
           <p className={cn('text-xs mt-0.5', trendUp ? 'text-green-600' : 'text-red-500')}>
             {trendUp ? '↑' : '↓'} {trend}

@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import toast from 'react-hot-toast'
-import { Outlet, NavLink, useNavigate, Link } from 'react-router-dom'
+import { Outlet, NavLink, useNavigate, useLocation, Link } from 'react-router-dom'
 import { Navigate } from 'react-router-dom'
 import {
   LayoutDashboard, FolderOpen, Users, ClipboardCheck, BarChart3,
@@ -227,36 +227,69 @@ function AdminNotificationBell() {
   )
 }
 
-const NAV_ITEMS = [
-  { label: 'Dashboard',        icon: LayoutDashboard, to: '/admin' },
-  { label: 'Programs',          icon: FolderOpen,     to: '/admin/programs' },
-  { label: 'Project Monitoring', icon: CheckCheck,   to: '/admin/projects' },
-  { label: 'Youth Organizations', icon: Users,        to: '/admin/yorp' },
-  { label: 'Youth Participation', icon: UserCheck,     to: '/admin/participation' },
-  { label: 'SK Officials',     icon: Users,           to: '/admin/sk-officials' },
-  { label: 'SK Compliance Monitoring', icon: Landmark, to: '/admin/sk-compliance' },
-  { label: 'Analytics',        icon: BarChart3,       to: '/admin/analytics' },
-  { label: 'Reports',          icon: FileText,        to: '/admin/reports' },
-  { label: 'Calendar',         icon: CalendarDays,    to: '/admin/calendar' },
-  { label: 'Learning & Recognition', icon: BookOpen,   to: '/admin/lms' },
-  { label: 'Surveys',          icon: ClipboardList,   to: '/admin/surveys' },
-  { label: 'User Management',  icon: UserCog,         to: '/admin/users' },
-  { label: 'Library',          icon: Library,         to: '/admin/library' },
-  { label: 'Jobs, Scholarships & Schools', icon: Briefcase, to: '/admin/jobs-schools' },
-  { label: 'Applications',     icon: ClipboardList,  to: '/admin/applications' },
-  { label: 'Account Verification', icon: Shield,       to: '/admin/verification' },
-  { label: 'Support Inbox',    icon: LifeBuoy,        to: '/admin/support' },
-  { label: 'Notifications',    icon: Bell,            to: '/admin/notifications' },
-  { label: 'Featured Posts',   icon: Newspaper,       to: '/admin/featured' },
-  { label: 'Policies',         icon: Scale,           to: '/admin/policies' },
-  { label: 'Audit Log',        icon: History,         to: '/admin/audit-log' },
+// The menu is grouped by what the person is doing, so 22 pages are not one long list.
+const NAV_GROUPS = [
+  { title: 'Overview', items: [
+    { label: 'Dashboard', icon: LayoutDashboard, to: '/admin' },
+  ] },
+  { title: 'To review', items: [
+    { label: 'Applications', icon: ClipboardList, to: '/admin/applications' },
+    { label: 'Account Verification', icon: Shield, to: '/admin/verification' },
+    { label: 'Support Inbox', icon: LifeBuoy, to: '/admin/support' },
+    { label: 'SK Compliance Monitoring', icon: Landmark, to: '/admin/sk-compliance' },
+  ] },
+  { title: 'Youth and community', items: [
+    { label: 'Youth Organizations', icon: Users, to: '/admin/yorp' },
+    { label: 'Youth Participation', icon: UserCheck, to: '/admin/participation' },
+    { label: 'SK Officials', icon: Users, to: '/admin/sk-officials' },
+    { label: 'User Management', icon: UserCog, to: '/admin/users' },
+  ] },
+  { title: 'Programs and content', items: [
+    { label: 'Programs', icon: FolderOpen, to: '/admin/programs' },
+    { label: 'Project Monitoring', icon: CheckCheck, to: '/admin/projects' },
+    { label: 'Calendar', icon: CalendarDays, to: '/admin/calendar' },
+    { label: 'Featured Posts', icon: Newspaper, to: '/admin/featured' },
+    { label: 'Library', icon: Library, to: '/admin/library' },
+    { label: 'Surveys', icon: ClipboardList, to: '/admin/surveys' },
+    { label: 'Notifications', icon: Bell, to: '/admin/notifications' },
+  ] },
+  { title: 'Learning and opportunities', items: [
+    { label: 'Learning & Recognition', icon: BookOpen, to: '/admin/lms' },
+    { label: 'Jobs, Scholarships & Schools', icon: Briefcase, to: '/admin/jobs-schools' },
+  ] },
+  { title: 'Insights', items: [
+    { label: 'Analytics', icon: BarChart3, to: '/admin/analytics' },
+    { label: 'Reports', icon: FileText, to: '/admin/reports' },
+  ] },
+  { title: 'System', items: [
+    { label: 'Policies', icon: Scale, to: '/admin/policies' },
+    { label: 'Audit Log', icon: History, to: '/admin/audit-log' },
+  ] },
 ]
+
+/** The page the person is on: the longest menu path that matches the address, and the group it belongs to. */
+function currentPage(pathname: string) {
+  let best: { label: string; group: string; len: number } | null = null
+  for (const g of NAV_GROUPS) {
+    for (const it of g.items) {
+      const hit = it.to === '/admin' ? pathname === '/admin' : (pathname === it.to || pathname.startsWith(it.to + '/'))
+      if (hit && (!best || it.to.length > best.len)) best = { label: it.label, group: g.title, len: it.to.length }
+    }
+  }
+  return best
+}
+
+function initials(name: string) {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase()).join('') || 'A'
+}
 
 export default function AdminLayout() {
   const auth = useAuthStore()
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [collapsed, setCollapsed] = useState(false)
+  const { pathname } = useLocation()
+  const page = currentPage(pathname)
   const [mobileOpen, setMobileOpen] = useState(false)
 
   const meQuery = useMe()
@@ -318,7 +351,7 @@ export default function AdminLayout() {
   }
 
   return (
-    <div className="flex h-screen bg-gray-100 overflow-hidden">
+    <div className="flex h-screen bg-paper-50 overflow-hidden">
       {/* Backdrop for the phone drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setMobileOpen(false)} aria-hidden />
@@ -328,64 +361,78 @@ export default function AdminLayout() {
       <aside
         aria-label="Admin navigation"
         className={cn(
-          'flex flex-col bg-slate-900 text-white flex-shrink-0 transition-transform duration-300',
-          'fixed inset-y-0 left-0 z-50 w-64 lg:static lg:z-auto lg:translate-x-0 lg:transition-all',
+          'flex flex-col bg-gradient-to-b from-primary-900 via-primary-900 to-slate-950 text-white flex-shrink-0 transition-transform duration-300',
+          'fixed inset-y-0 left-0 z-50 w-72 lg:static lg:z-auto lg:translate-x-0 lg:transition-all',
           mobileOpen ? 'translate-x-0' : '-translate-x-full',
-          collapsed ? 'lg:w-16' : 'lg:w-64'
+          collapsed ? 'lg:w-[4.5rem]' : 'lg:w-72'
         )}
       >
         {/* Logo */}
-        <div className="flex items-center gap-3 px-4 py-5 border-b border-slate-700 min-h-[72px]">
-          <LydoLogo size={32} className="rounded-full flex-shrink-0" />
-          <div className={cn('min-w-0 flex-1', collapsed && 'lg:hidden')}>
-            <p className="text-sm font-bold text-white leading-tight truncate">LGU Admin Portal</p>
-            <p className="text-xs text-slate-400 truncate">Lucena City</p>
+        <div className="flex items-center gap-3 px-4 py-5 border-b border-white/10 min-h-[76px]">
+          <LydoLogo size={38} className="rounded-xl flex-shrink-0 shadow-lg ring-1 ring-white/20" />
+          <div className={cn('min-w-0 flex-1 leading-tight', collapsed && 'lg:hidden')}>
+            <p className="font-display text-lg font-extrabold text-white tracking-tight truncate">LYDOP</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-accent-300 truncate">LGU Admin Portal</p>
           </div>
           <button
             onClick={() => setMobileOpen(false)}
             aria-label="Close menu"
-            className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+            className="lg:hidden p-1.5 rounded-lg text-primary-200 hover:text-white hover:bg-white/10"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-0.5">
-          {NAV_ITEMS.map(({ label, icon: Icon, to }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === '/admin'}
-              onClick={() => setMobileOpen(false)}
-              className={({ isActive }) =>
-                cn(
-                  'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors group',
-                  isActive
-                    ? 'bg-primary-700 text-white'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800'
-                )
-              }
-            >
-              <Icon size={18} className="flex-shrink-0" />
-              <span className={cn('truncate flex-1', collapsed && 'lg:hidden')}>{label}</span>
-              {(navCounts?.[to] ?? 0) > 0 && (
-                <span
-                  className={cn('inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-bold', collapsed && 'lg:hidden')}
-                  aria-label={`${navCounts?.[to]} pending`}
-                >
-                  {(navCounts?.[to] ?? 0) > 99 ? '99+' : navCounts?.[to]}
-                </span>
-              )}
-            </NavLink>
+        <nav className="flex-1 overflow-y-auto py-3 px-3 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,.2)_transparent]">
+          {NAV_GROUPS.map((group, gi) => (
+            <div key={group.title} className={cn(gi > 0 && 'mt-4')}>
+              <p className={cn('mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-primary-200/60', collapsed && 'lg:hidden')}>{group.title}</p>
+              {collapsed && gi > 0 && <div className="mx-3 mb-2 hidden border-t border-white/10 lg:block" />}
+              <div className="space-y-0.5">
+                {group.items.map(({ label, icon: Icon, to }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    end={to === '/admin'}
+                    title={collapsed ? label : undefined}
+                    onClick={() => setMobileOpen(false)}
+                    className={({ isActive }) =>
+                      cn(
+                        'relative flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors group',
+                        isActive
+                          ? 'bg-white/12 text-white shadow-inner'
+                          : 'text-primary-100/80 hover:text-white hover:bg-white/8'
+                      )
+                    }
+                  >
+                    {({ isActive }) => (
+                      <>
+                        {isActive && <span aria-hidden className="absolute left-0 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-accent-400" />}
+                        <Icon size={18} className={cn('flex-shrink-0 transition-colors', isActive ? 'text-accent-300' : 'text-primary-200/70 group-hover:text-accent-300')} />
+                        <span className={cn('truncate flex-1', collapsed && 'lg:hidden')}>{label}</span>
+                        {(navCounts?.[to] ?? 0) > 0 && (
+                          <span
+                            className={cn('inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-accent-400 text-primary-900 text-[11px] font-extrabold', collapsed && 'lg:hidden')}
+                            aria-label={`${navCounts?.[to]} pending`}
+                          >
+                            {(navCounts?.[to] ?? 0) > 99 ? '99+' : navCounts?.[to]}
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </NavLink>
+                ))}
+              </div>
+            </div>
           ))}
         </nav>
 
         {/* Collapse toggle */}
-        <div className="hidden lg:block border-t border-slate-700 p-2">
+        <div className="hidden lg:block border-t border-white/10 p-2">
           <button
             onClick={() => setCollapsed(!collapsed)}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors text-sm"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-primary-200 hover:text-white hover:bg-white/10 transition-colors text-sm"
           >
             {collapsed ? <ChevronRight size={16} /> : <><ChevronLeft size={16} /><span>Collapse</span></>}
           </button>
@@ -395,8 +442,8 @@ export default function AdminLayout() {
       {/* Main content */}
       <div className="flex flex-col flex-1 min-w-0">
         {/* Topbar */}
-        <header className="relative z-30 flex items-center justify-between px-4 sm:px-6 py-4 bg-white border-b border-gray-200 shadow-sm">
-          <div className="flex items-center gap-3">
+        <header className="relative z-30 flex items-center justify-between gap-3 px-4 sm:px-8 py-3.5 bg-white/90 backdrop-blur border-b border-ink-100">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               onClick={() => setMobileOpen(true)}
               aria-label="Open menu"
@@ -405,13 +452,22 @@ export default function AdminLayout() {
             >
               <Menu size={22} />
             </button>
-            <span className="text-base font-semibold text-gray-800">Admin Portal</span>
+            <div className="min-w-0 leading-tight">
+              <p className="truncate text-[11px] font-bold uppercase tracking-[0.16em] text-primary-600">{page?.group ?? 'Admin Portal'}</p>
+              <p className="truncate font-display text-lg font-extrabold tracking-tight text-ink-900">{page?.label ?? 'Admin Portal'}</p>
+            </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <span className="hidden xl:inline text-sm text-ink-500">
+              {new Date().toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
+            </span>
             <AdminNotificationBell />
-            <div className="text-right hidden sm:block">
-              <p className="text-sm font-medium text-gray-800">{auth.user.full_name}</p>
-              <p className="text-xs text-gray-500 capitalize">{auth.user.role.replace('_', ' ')}</p>
+            <div className="flex items-center gap-2.5 rounded-full border border-ink-100 bg-paper-50 py-1 pl-1 pr-1 sm:pr-4">
+              <span aria-hidden className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-primary-600 to-primary-800 text-sm font-extrabold text-white ring-2 ring-accent-300/70">{initials(auth.user.full_name)}</span>
+              <div className="hidden sm:block text-left leading-tight">
+                <p className="text-sm font-bold text-ink-900">{auth.user.full_name}</p>
+                <p className="text-[11px] font-semibold capitalize text-ink-500">{auth.user.role.replace('_', ' ')}</p>
+              </div>
             </div>
             <button
               onClick={handleLogout}
@@ -424,7 +480,7 @@ export default function AdminLayout() {
         </header>
 
         {/* Page content */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6">
+        <main className="admin-main flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           <Outlet />
         </main>
       </div>

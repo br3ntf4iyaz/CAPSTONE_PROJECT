@@ -15,6 +15,7 @@ import { PageSpinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { formatDateTime, getStatusColor, toArray } from '@/utils'
 import { cn } from '@/utils'
+import { useAuthStore } from '@/store/authStore'
 
 const ROLE_COLORS: Record<string, string> = {
   youth:       '#6366f1',
@@ -119,6 +120,7 @@ function SetupReminders() {
 
 export default function AdminDashPage() {
   const navigate = useNavigate()
+  const me = useAuthStore().user
 
   const usersQ = useQuery({
     queryKey: ['admin-users'],
@@ -212,19 +214,30 @@ export default function AdminDashPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="page-title">Dashboard</h1>
-          <p className="page-subtitle">Overview of youth development activities in Lucena City</p>
+      {/* Greeting: who is signed in, today, and what waits for them */}
+      <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 via-primary-800 to-primary-900 p-7 text-white shadow-xl shadow-primary-900/15 sm:p-9">
+        <div className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '24px 24px' }} />
+        <div aria-hidden className="pointer-events-none absolute -bottom-20 -right-16 h-72 w-72 rounded-full bg-accent-400/25 blur-3xl" />
+        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-2xl">
+            <p className="eyebrow-on-dark mb-3">{new Date().toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+            <h1 className="font-display text-3xl font-extrabold leading-[1.05] tracking-tighter2 sm:text-4xl lg:text-5xl">
+              {new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 18 ? 'Good afternoon' : 'Good evening'}{me?.first_name ? `, ${me.first_name}` : ''}.
+            </h1>
+            <p className="mt-3 text-lg text-primary-100">
+              {totalWorkItems > 0
+                ? `${totalWorkItems} ${totalWorkItems === 1 ? 'thing needs' : 'things need'} your attention today.`
+                : 'Nothing is waiting for you. Here is the overview of youth activities in Lucena City.'}
+            </p>
+          </div>
+          <button
+            onClick={() => navigate('/admin/audit-log')}
+            className="inline-flex items-center gap-2 self-start rounded-full border border-white/25 bg-white/10 px-4 py-2 text-sm font-semibold backdrop-blur-sm transition-colors hover:bg-white/20 lg:self-auto"
+          >
+            <History size={15} /> Audit Log
+          </button>
         </div>
-        <button
-          onClick={() => navigate('/admin/audit-log')}
-          className="btn-secondary btn-sm text-xs flex items-center gap-1.5"
-        >
-          <History size={14} /> Audit Log
-        </button>
-      </div>
+      </header>
 
       <SetupReminders />
 
@@ -310,7 +323,7 @@ export default function AdminDashPage() {
       </section>
 
       {/* ── Stat cards ─────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
         <StatCard
           label="Total Users"
           value={users.length}
