@@ -28,6 +28,44 @@ interface AdminNotification {
   link?: string
 }
 
+// Old addresses that now live inside another page of the menu
+const LINK_ALIASES: Record<string, string> = {
+  '/admin/membership': '/admin/yorp',
+  '/admin/scholarship-applications': '/admin/applications',
+  '/admin/sk-tracker': '/admin/sk-compliance',
+  '/admin/disclosure': '/admin/sk-compliance',
+}
+
+/** Which menu page an address belongs to (the longest match), so a notification can say what it is for. */
+function featureOf(link?: string) {
+  if (!link || !link.startsWith('/admin')) return null
+  let path = link.split(/[?#]/)[0].replace(/\/+$/, '') || '/admin'
+  path = LINK_ALIASES[path] ?? path
+  let best: { label: string; group: string; to: string; icon: React.ElementType } | null = null
+  for (const g of NAV_GROUPS) {
+    for (const it of g.items) {
+      const hit = it.to === '/admin' ? path === '/admin' : (path === it.to || path.startsWith(it.to + '/'))
+      if (hit && (!best || it.to.length > best.to.length)) best = { label: it.label, group: g.title, to: it.to, icon: it.icon }
+    }
+  }
+  return best
+}
+
+/** The admin's notifications: the bell and the menu read the same list, so they always agree. */
+function useAdminNotifs(enabled = true) {
+  return useQuery<AdminNotification[]>({
+    queryKey: ['admin-notifications-bell'],
+    enabled,
+    queryFn: () => apiClient.get('/notifications/?page_size=20&target=admin')
+      .then(r => {
+        const d = r.data
+        return Array.isArray(d) ? d : (d.results ?? [])
+      })
+      .catch(() => []),
+    refetchInterval: 30000,
+  })
+}
+
 function AdminNotificationBell() {
   const qc = useQueryClient()
   const navigate = useNavigate()
@@ -38,16 +76,7 @@ function AdminNotificationBell() {
 
   useEffect(() => { if (!open) { setMenu(null); setConfirmId(null) } }, [open])
 
-  const { data: notifications = [] } = useQuery<AdminNotification[]>({
-    queryKey: ['admin-notifications-bell'],
-    queryFn: () => apiClient.get('/notifications/?page_size=20&target=admin')
-      .then(r => {
-        const d = r.data
-        return Array.isArray(d) ? d : (d.results ?? [])
-      })
-      .catch(() => []),
-    refetchInterval: 30000,
-  })
+  const { data: notifications = [] } = useAdminNotifs()
 
   const unreadCount = notifications.filter(n => !n.is_read).length
 
@@ -166,6 +195,14 @@ function AdminNotificationBell() {
                         {n.title}
                       </p>
                       <p className="text-xs text-gray-500 line-clamp-2 mt-0.5">{n.message}</p>
+                      {(() => {
+                        const f = featureOf(n.link)
+                        return f ? (
+                          <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-primary-50 px-2 py-0.5 text-[10px] font-bold text-primary-700">
+                            <f.icon size={10} /> {f.label}
+                          </span>
+                        ) : null
+                      })()}
                       <p className="text-[10px] text-gray-400 mt-1">{formatDate(n.created_at)}</p>
                     </div>
                     {!n.is_read && <span className="w-2 h-2 rounded-full bg-primary-500 flex-shrink-0 mt-1.5" />}
@@ -267,16 +304,9 @@ const NAV_GROUPS = [
   ] },
 ]
 
-/** The page the person is on: the longest menu path that matches the address, and the group it belongs to. */
+/** The page the person is on, and the group it belongs to. */
 function currentPage(pathname: string) {
-  let best: { label: string; group: string; len: number } | null = null
-  for (const g of NAV_GROUPS) {
-    for (const it of g.items) {
-      const hit = it.to === '/admin' ? pathname === '/admin' : (pathname === it.to || pathname.startsWith(it.to + '/'))
-      if (hit && (!best || it.to.length > best.len)) best = { label: it.label, group: g.title, len: it.to.length }
-    }
-  }
-  return best
+  return featureOf(pathname)
 }
 
 function initials(name: string) {
@@ -323,6 +353,24 @@ export default function AdminLayout() {
       }
     },
   })
+
+  // Unread notifications, counted for the menu page each one belongs to
+  const notifQ = useAdminNotifs(isAdminUser)
+  const unreadByPage: Record<string, number> = {}
+  for (const n of notifQ.data ?? []) {
+    if (n.is_read) continue
+    const f = featureOf(n.link)
+    if (f) unreadByPage[f.to] = (unreadByPage[f.to] ?? 0) + 1
+  }
+  // Opening a page reads the notifications that were about it
+  useEffect(() => {
+    if (!isAdminUser || !page) return
+    const mine = (notifQ.data ?? []).filter(n => !n.is_read && featureOf(n.link)?.to === page.to)
+    if (!mine.length) return
+    Promise.all(mine.map(n => apiClient.post(`/notifications/${n.id}/mark_read/`).catch(() => null)))
+      .then(() => qc.invalidateQueries({ queryKey: ['admin-notifications-bell'] }))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page?.to, notifQ.data])
 
   useEffect(() => {
     if (!mobileOpen) return
@@ -410,7 +458,19 @@ export default function AdminLayout() {
                       <>
                         {isActive && <span aria-hidden className="absolute left-0 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-accent-400" />}
                         <Icon size={18} className={cn('flex-shrink-0 transition-colors', isActive ? 'text-accent-300' : 'text-primary-200/70 group-hover:text-accent-300')} />
+                        {(unreadByPage[to] ?? 0) > 0 && collapsed && (
+                          <span aria-hidden className="absolute right-2 top-1.5 hidden h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-primary-900 lg:block" />
+                        )}
                         <span className={cn('truncate flex-1', collapsed && 'lg:hidden')}>{label}</span>
+                        {(unreadByPage[to] ?? 0) > 0 && (
+                          <span
+                            className={cn('inline-flex items-center gap-1 rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white', collapsed && 'lg:hidden')}
+                            title={`${unreadByPage[to]} new notification${unreadByPage[to] === 1 ? '' : 's'}`}
+                          >
+                            <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+                            {unreadByPage[to]} new
+                          </span>
+                        )}
                         {(navCounts?.[to] ?? 0) > 0 && (
                           <span
                             className={cn('inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-accent-400 text-primary-900 text-[11px] font-extrabold', collapsed && 'lg:hidden')}
