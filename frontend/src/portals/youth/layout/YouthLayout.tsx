@@ -709,7 +709,7 @@ export default function YouthLayout() {
           <div className="flex items-center justify-between h-16 gap-3">
 
             {/* Brand */}
-            <div className="flex items-center gap-2.5 flex-shrink-0 px-1">
+            <div className="flex items-center gap-2.5 flex-shrink-0">
               <ViewableLogo size={36} />
               <Link to="/dashboard" aria-label="LYDO home" className="hidden sm:flex flex-col leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded-lg">
                 <span className="font-display font-extrabold text-lg text-ink-900 tracking-tightish">LYDO</span>
@@ -789,13 +789,13 @@ export default function YouthLayout() {
       )}
 
       {/* ── Page content ──────────────────────────────────────────────── */}
-      <main className="flex-1 max-w-screen-2xl w-full mx-auto px-4 sm:px-6 py-6 pb-20 md:pb-6">
+      <main className="flex-1 max-w-screen-2xl w-full mx-auto px-4 py-6 pb-20 md:pb-6">
         <Outlet />
         <ConfirmDialogHost />
       </main>
 
-      <footer className="border-t border-ink-100 bg-white px-4 py-4 pb-20 text-xs text-ink-500 md:pb-4">
-        <div className="mx-auto flex max-w-screen-2xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:px-2">
+      <footer className="border-t border-ink-100 bg-white py-4 pb-20 text-xs text-ink-500 md:pb-4">
+        <div className="mx-auto flex max-w-screen-2xl flex-col gap-2 px-4 sm:flex-row sm:items-center sm:justify-between">
           <span>&copy; City Government of Lucena · Youth Development Office</span>
           <PolicyLinks disclosure linkClassName="hover:text-primary-700" />
         </div>
