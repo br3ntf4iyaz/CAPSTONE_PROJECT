@@ -327,7 +327,10 @@ export default function VerifiedCard({ data }: { data: VerifiedCardData }) {
           {when && <p>Verified on <span className="font-semibold text-white">{when}</span></p>}
           {data.referenceNumber && <p className="font-mono tracking-wide">{data.referenceNumber}</p>}
         </div>
-        <p className="flex items-center gap-1 text-right font-semibold"><ShieldCheck size={13} className="text-accent-300" /> Verified by LYDO<br />City Government of Lucena</p>
+        <div className="flex items-start gap-1.5 text-right">
+                <ShieldCheck size={14} className="mt-px shrink-0 text-accent-300" />
+                <p className="leading-snug"><span className="block font-semibold text-white">Verified by LYDO</span><span className="block">City Government of Lucena</span></p>
+              </div>
       </div>
     </div>
             </div>
