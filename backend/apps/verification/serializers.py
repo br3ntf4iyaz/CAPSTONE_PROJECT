@@ -15,6 +15,17 @@ class IDVerificationSerializer(serializers.ModelSerializer):
     reference_number = serializers.CharField(read_only=True)
     has_residency_doc = serializers.SerializerMethodField()
     history          = VerificationEventSerializer(source="events", many=True, read_only=True)
+    verified_at      = serializers.SerializerMethodField()
+    id_number_masked = serializers.SerializerMethodField()
+
+    def get_verified_at(self, obj):
+        # when LYDO (or the automatic check) approved it; only shown for a verified account
+        return (obj.reviewed_at or obj.updated_at) if obj.is_verified else None
+
+    def get_id_number_masked(self, obj):
+        # only the last 4 characters of the ID number, when it could be read: the rest is never sent back
+        raw = str((obj.ocr_result or {}).get("id_number_norm") or "")
+        return "••••" + raw[-4:] if len(raw) >= 6 else None
 
     def get_has_residency_doc(self, obj):
         return bool(obj.residency_doc)
@@ -27,6 +38,7 @@ class IDVerificationSerializer(serializers.ModelSerializer):
             "ai_confidence", "ai_notes", "ai_verdict", "ai_face_match",
             "decision_flags", "auto_approved",
             "admin_notes", "reference_number", "address", "has_residency_doc", "history",
+            "verified_at", "id_number_masked",
             "submitted_at", "updated_at",
         ]
         read_only_fields = [

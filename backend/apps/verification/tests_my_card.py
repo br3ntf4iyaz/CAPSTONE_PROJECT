@@ -1,0 +1,67 @@
+import io
+
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from PIL import Image
+from rest_framework.test import APIClient
+
+from .models import IDVerification
+
+User = get_user_model()
+
+
+def jpeg():
+    buf = io.BytesIO()
+    Image.new('RGB', (40, 40), (10, 120, 200)).save(buf, 'JPEG')
+    return buf.getvalue()
+
+
+class MyVerifiedCardTests(TestCase):
+    def setUp(self):
+        import tempfile
+        from django.conf import settings
+        self._tmp = tempfile.mkdtemp()
+        self._ctx = override_settings(PRIVATE_MEDIA_ROOT=self._tmp)
+        self._ctx.enable()
+        self.person = User.objects.create_user(email='p@t.local', password='x', role='youth', is_active=True)
+        self.other = User.objects.create_user(email='o@t.local', password='x', role='youth', is_active=True)
+        self.v = IDVerification.objects.create(
+            user=self.person, id_type='national_id', status='approved',
+            id_image=SimpleUploadedFile('f.jpg', jpeg(), 'image/jpeg'),
+            id_back_image=SimpleUploadedFile('b.jpg', jpeg(), 'image/jpeg'),
+            selfie_image=SimpleUploadedFile('s.jpg', jpeg(), 'image/jpeg'),
+            ocr_result={'id_number_norm': '1234567890123456'},
+        )
+        self.c = APIClient()
+        self.c.force_authenticate(self.person)
+
+    def tearDown(self):
+        self._ctx.disable()
+        import shutil
+        shutil.rmtree(self._tmp, ignore_errors=True)
+
+    def test_the_status_gives_the_card_its_facts_and_only_the_last_4_of_the_number(self):
+        data = self.c.get('/api/verification/').data
+        self.assertEqual(data['id_number_masked'], '••••3456')
+        self.assertTrue(data['verified_at'])
+        self.assertNotIn('1234567890', str(data))
+
+    def test_the_owner_of_a_verified_account_can_open_the_front_of_the_id_and_the_selfie_never_cached(self):
+        for which in ('id_image', 'selfie_image'):
+            r = self.c.get(f'/api/verification/mine/file/{which}/')
+            self.assertEqual(r.status_code, 200, which)
+            self.assertIn('no-store', r['Cache-Control'])
+
+    def test_the_back_of_the_id_and_the_residency_document_are_never_given(self):
+        for which in ('id_back_image', 'residency_doc', '..'):
+            self.assertEqual(self.c.get(f'/api/verification/mine/file/{which}/').status_code, 404, which)
+
+    def test_someone_else_gets_nothing_and_so_does_an_account_that_is_not_verified(self):
+        other = APIClient()
+        other.force_authenticate(self.other)
+        self.assertEqual(other.get('/api/verification/mine/file/id_image/').status_code, 404)
+        self.v.status = 'reviewing'
+        self.v.save()
+        self.assertEqual(self.c.get('/api/verification/mine/file/id_image/').status_code, 404)
+        self.assertIsNone(self.c.get('/api/verification/').data['verified_at'])

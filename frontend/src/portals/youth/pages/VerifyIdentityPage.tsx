@@ -9,6 +9,7 @@ import apiClient from '@/api/client'
 import { cn } from '@/utils'
 import { PageSpinner } from '@/components/ui/Spinner'
 import CameraCapture from '../components/CameraCapture'
+import VerifiedCard from '../components/VerifiedCard'
 import { compareFaces, preloadFaceModels, type FaceMatchResult } from '@/utils/faceMatch'
 import { flipHorizontal, shrinkImage } from '@/utils/shrinkImage'
 import { readIdFront, type OcrSummary } from '@/utils/idOcr'
@@ -28,6 +29,8 @@ interface Verification {
   is_verified: boolean
   id_type?: string
   id_type_display?: string
+  id_number_masked?: string | null
+  verified_at?: string | null
   ai_confidence?: number
   ai_notes?: string
   ai_verdict?: string
@@ -261,19 +264,20 @@ export default function VerifyIdentityPage() {
 
   // ── Already verified ────────────────────────────────────────────────────────
   if (verification?.is_verified) {
+    const account = me as unknown as { full_name?: string; youth_type?: string; avatar_url?: string | null } | null
+    const typeLabel: Record<string, string> = { general_youth: 'General Youth', sk: 'SK Official', youth_org_leader: 'Youth Organization Leader' }
     return (
-      <div className="max-w-lg mx-auto px-4 py-16 text-center space-y-4">
-        <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-emerald-100">
-          <ShieldCheck size={40} className="text-emerald-600" />
-        </div>
-        <h1 className="font-display font-extrabold text-3xl text-ink-900">Identity Verified</h1>
-        <p className="text-ink-600">
-          Your identity has been confirmed. A verified badge is now displayed on your profile.
-        </p>
-        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm font-semibold">
-          <CheckCircle2 size={15} /> Verified member
-        </div>
-      </div>
+      <VerifiedCard
+        data={{
+          name: account?.full_name || 'Verified member',
+          accountType: typeLabel[account?.youth_type ?? ''] ?? 'Youth',
+          avatarUrl: account?.avatar_url ?? null,
+          idTypeLabel: verification.id_type_display,
+          idNumberMasked: verification.id_number_masked,
+          referenceNumber: verification.reference_number,
+          verifiedAt: verification.verified_at,
+        }}
+      />
     )
   }
 

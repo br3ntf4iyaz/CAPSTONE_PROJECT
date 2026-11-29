@@ -1,0 +1,220 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { BadgeCheck, Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react'
+import apiClient from '@/api/client'
+import { LydoLogo } from '@/components/ui/LydoLogo'
+import { cn } from '@/utils'
+
+export interface VerifiedCardData {
+  name: string
+  accountType: string
+  avatarUrl: string | null
+  idTypeLabel?: string
+  idNumberMasked?: string | null
+  referenceNumber?: string
+  verifiedAt?: string | null
+}
+
+const SLIDE_MS = 3500
+const AUTO_HIDE_MS = 25_000
+
+/** The photo slideshow stays blurred until the person asks for it, hides again by itself, and is never kept in the browser. */
+function IdPhotoSlideshow({ watermark }: { watermark: string }) {
+  const [urls, setUrls] = useState<string[]>([])
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [idx, setIdx] = useState(0)
+  const urlsRef = useRef<string[]>([])
+
+  const hide = useCallback(() => {
+    urlsRef.current.forEach(u => URL.revokeObjectURL(u))
+    urlsRef.current = []
+    setUrls([])
+    setOpen(false)
+    setIdx(0)
+  }, [])
+
+  const reveal = async () => {
+    setBusy(true)
+    setFailed(false)
+    try {
+      const got = await Promise.allSettled(
+        ['id_image', 'selfie_image'].map(which =>
+          apiClient.get(`/verification/mine/file/${which}/`, { responseType: 'blob' }).then(r => URL.createObjectURL(r.data as Blob)),
+        ),
+      )
+      const ok = got.filter((g): g is PromiseFulfilledResult<string> => g.status === 'fulfilled').map(g => g.value)
+      if (ok.length === 0) { setFailed(true); return }
+      urlsRef.current = ok
+      setUrls(ok)
+      setOpen(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // moves to the next photo, and hides everything by itself after a while, when the tab is left or the window loses focus
+  useEffect(() => {
+    if (!open) return
+    const slide = urls.length > 1 ? window.setInterval(() => setIdx(i => (i + 1) % urls.length), SLIDE_MS) : undefined
+    const timer = window.setTimeout(hide, AUTO_HIDE_MS)
+    const away = () => { if (document.hidden) hide() }
+    document.addEventListener('visibilitychange', away)
+    window.addEventListener('blur', hide)
+    return () => {
+      if (slide) window.clearInterval(slide)
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', away)
+      window.removeEventListener('blur', hide)
+    }
+  }, [open, urls.length, hide])
+
+  useEffect(() => () => { urlsRef.current.forEach(u => URL.revokeObjectURL(u)) }, [])
+
+  return (
+    <div className="mx-auto w-full max-w-md">
+      <div className="relative aspect-[1.586/1] overflow-hidden rounded-2xl border border-ink-200 bg-ink-900 shadow-lg">
+        {open ? (
+          <>
+            {urls.map((u, i) => (
+              <img
+                key={u}
+                src={u}
+                alt={i === 0 ? 'The front of the ID you verified with' : 'Your verification selfie'}
+                draggable={false}
+                onContextMenu={e => e.preventDefault()}
+                className={cn('absolute inset-0 h-full w-full select-none object-cover transition-opacity duration-700', i === idx ? 'opacity-100' : 'opacity-0')}
+              />
+            ))}
+            {/* a diagonal watermark with the person's own name, so a shared screenshot says whose it is */}
+            <div aria-hidden className="pointer-events-none absolute inset-0 flex -rotate-12 flex-col justify-around overflow-hidden text-[11px] font-bold uppercase tracking-[0.3em] text-white/35">
+              {[0, 1, 2, 3].map(r => <p key={r} className="whitespace-nowrap">{Array(5).fill(watermark).join('   ·   ')}</p>)}
+            </div>
+            <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/70 to-transparent px-4 pb-3 pt-8">
+              <span className="text-xs font-semibold text-white">{idx === 0 ? 'Front of your ID' : 'Your selfie'}</span>
+              <span className="flex gap-1.5" aria-hidden>
+                {urls.map((_, i) => <span key={i} className={cn('h-1.5 rounded-full bg-white transition-all', i === idx ? 'w-5' : 'w-1.5 opacity-50')} />)}
+              </span>
+            </div>
+          </>
+        ) : (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-primary-800 to-primary-950 text-center text-white">
+            <div aria-hidden className="absolute inset-0 opacity-30 blur-md" style={{ backgroundImage: 'repeating-linear-gradient(45deg, rgba(255,255,255,.35) 0 14px, transparent 14px 28px)' }} />
+            <Lock size={26} className="relative text-accent-300" />
+            <p className="relative px-6 text-sm font-semibold">Your ID photos are hidden to keep them private</p>
+          </div>
+        )}
+      </div>
+      <div className="mt-3 flex flex-col items-center gap-2">
+        {open ? (
+          <button type="button" onClick={hide} className="btn-secondary btn-sm inline-flex items-center gap-1.5"><EyeOff size={14} /> Hide my ID photos</button>
+        ) : (
+          <button type="button" onClick={reveal} disabled={busy} className="btn-primary btn-sm inline-flex items-center gap-1.5 disabled:opacity-60">
+            <Eye size={14} /> {busy ? 'Opening…' : 'View my ID photos'}
+          </button>
+        )}
+        {failed && <p className="text-xs text-alert-600">The photos could not be opened right now. Please try again.</p>}
+        <p className="max-w-sm text-center text-xs text-ink-500">
+          Only you can see these. They hide again by themselves after a few seconds or when you leave this page, and they are never saved on this device.
+        </p>
+      </div>
+    </div>
+  )
+}
+
+/** The page of a verified account: a moving "verified member" card, and the private slideshow of the ID photos used. */
+export default function VerifiedCard({ data }: { data: VerifiedCardData }) {
+  const cardRef = useRef<HTMLDivElement>(null)
+  const reduced = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+  const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (reduced || !cardRef.current) return
+    const r = cardRef.current.getBoundingClientRect()
+    const x = (e.clientX - r.left) / r.width - 0.5
+    const y = (e.clientY - r.top) / r.height - 0.5
+    cardRef.current.style.transform = `perspective(900px) rotateY(${x * 14}deg) rotateX(${-y * 14}deg) scale(1.02)`
+    cardRef.current.style.setProperty('--sheen-x', `${(x + 0.5) * 100}%`)
+  }
+  const onLeave = () => {
+    if (cardRef.current) cardRef.current.style.transform = 'perspective(900px) rotateY(0deg) rotateX(0deg) scale(1)'
+  }
+
+  const initials = data.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase()).join('') || 'Y'
+  const when = data.verifiedAt ? new Date(data.verifiedAt).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' }) : null
+
+  return (
+    <div className="mx-auto max-w-2xl px-4 py-12 text-center">
+      <style>{`
+        @keyframes vc-float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+        @keyframes vc-shine { 0% { transform: translateX(-130%) skewX(-18deg) } 55%,100% { transform: translateX(330%) skewX(-18deg) } }
+        .vc-float { animation: vc-float 5s ease-in-out infinite }
+        .vc-shine::after { content:''; position:absolute; top:0; bottom:0; width:32%; background:linear-gradient(90deg,transparent,rgba(255,255,255,.28),transparent); animation: vc-shine 4.6s ease-in-out infinite }
+        @media (prefers-reduced-motion: reduce) { .vc-float, .vc-shine::after { animation: none !important } }
+      `}</style>
+
+      <p className="eyebrow mb-2">Verify ID</p>
+      <h1 className="font-display text-3xl font-extrabold tracking-tighter2 text-ink-900 sm:text-4xl">Identity Verified</h1>
+      <p className="mx-auto mt-2 max-w-md text-ink-600">LYDO confirmed who you are. You can now join events, apply for jobs and scholarships, and take part in everything that needs a verified account.</p>
+
+      <div className="vc-float mt-8">
+        <div
+          ref={cardRef}
+          onPointerMove={onMove}
+          onPointerLeave={onLeave}
+          className="vc-shine relative mx-auto aspect-[1.586/1] w-full max-w-md overflow-hidden rounded-3xl border border-white/20 bg-gradient-to-br from-primary-600 via-primary-800 to-primary-950 p-5 text-left text-white shadow-2xl shadow-primary-900/40 transition-transform duration-150 ease-out sm:p-6"
+          style={{ transformStyle: 'preserve-3d' }}
+        >
+          <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.09]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '18px 18px' }} />
+          <div aria-hidden className="pointer-events-none absolute -bottom-16 -right-10 h-56 w-56 rounded-full bg-accent-400/30 blur-3xl" />
+
+          <div className="relative flex h-full flex-col justify-between">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <LydoLogo size={34} className="rounded-lg ring-1 ring-white/30" />
+                <div className="leading-tight">
+                  <p className="font-display text-sm font-extrabold">LYDOP</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-accent-300">Verified member</p>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/40 bg-emerald-400/20 px-2.5 py-1 text-[11px] font-bold text-emerald-100">
+                <BadgeCheck size={13} /> Verified
+              </span>
+            </div>
+
+            <div className="flex items-center gap-4">
+              {data.avatarUrl ? (
+                <img src={data.avatarUrl} alt="" className="h-20 w-20 shrink-0 rounded-2xl border-2 border-white/60 object-cover shadow-lg sm:h-24 sm:w-24" />
+              ) : (
+                <span className="inline-flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border-2 border-white/40 bg-white/10 font-display text-3xl font-extrabold sm:h-24 sm:w-24">{initials}</span>
+              )}
+              <div className="min-w-0">
+                <p className="truncate font-display text-xl font-extrabold leading-tight sm:text-2xl">{data.name}</p>
+                <p className="mt-0.5 text-sm font-semibold text-accent-300">{data.accountType}</p>
+                {data.idTypeLabel && (
+                  <p className="mt-1.5 text-xs text-primary-100">
+                    {data.idTypeLabel}{data.idNumberMasked ? <span className="ml-1 font-mono tracking-wider">{data.idNumberMasked}</span> : null}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-end justify-between gap-3 text-[11px] text-primary-100">
+              <div>
+                {when && <p>Verified on <span className="font-semibold text-white">{when}</span></p>}
+                {data.referenceNumber && <p className="font-mono tracking-wide">{data.referenceNumber}</p>}
+              </div>
+              <p className="flex items-center gap-1 text-right font-semibold"><ShieldCheck size={13} className="text-accent-300" /> Verified by LYDO<br />City Government of Lucena</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p className="mt-3 text-xs text-ink-500">This card shows that your account is verified on LYDOP. It is not a government ID.</p>
+
+      <section className="mt-12">
+        <h2 className="font-display text-xl font-extrabold text-ink-900">The ID you verified with</h2>
+        <p className="mx-auto mb-5 mt-1 max-w-md text-sm text-ink-600">Your photos stay private. Show them only when you want to look at them.</p>
+        <IdPhotoSlideshow watermark={`${data.name} · LYDOP`} />
+      </section>
+    </div>
+  )
+}

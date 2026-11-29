@@ -523,6 +523,22 @@ class MyIdFrontView(APIView):
         return private_file_response(v.id_image)
 
 
+class MyVerifiedPhotoView(APIView):
+    """GET /api/verification/mine/file/<id_image|selfie_image>/ : the person's OWN front-of-ID or selfie, for their verified card.
+    Only for a verified account, only these two photos (never the back of the ID or the residency document), never cached."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, which):
+        from apps.accounts.uploads import private_file_response
+        from django.http import Http404
+        if which not in ("id_image", "selfie_image"):
+            raise Http404()
+        v = IDVerification.objects.filter(user=request.user, status=IDVerification.Status.APPROVED).first()
+        if v is None:
+            raise Http404()
+        return private_file_response(getattr(v, which))
+
+
 class VerificationRetakeSelfieView(APIView):
     """
     POST /api/verification/retake-selfie/
