@@ -67,7 +67,10 @@ class EventViewSet(viewsets.ModelViewSet):
     ordering = ['start_datetime']
 
     def get_queryset(self):
-        qs = Event.objects.select_related('organizer').annotate(registration_count=Count('registrations', filter=~Q(registrations__status='declined'), distinct=True))
+        qs = Event.objects.select_related('organizer').annotate(
+            registration_count=Count('registrations', filter=~Q(registrations__status='declined'), distinct=True),
+            pending_count=Count('registrations', filter=Q(registrations__status='pending'), distinct=True),
+        )
         if not (self.request.user.is_authenticated and IsAdminRole().has_permission(self.request, self)):
             qs = qs.filter(is_published=True, is_active=True)
         # Optional filters

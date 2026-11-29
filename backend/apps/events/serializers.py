@@ -44,6 +44,7 @@ def _my_registration_status(request, event):
 
 class EventListSerializer(serializers.ModelSerializer):
     registration_count = serializers.IntegerField(read_only=True)
+    pending_count = serializers.IntegerField(read_only=True)
     is_registered = serializers.SerializerMethodField()
     is_attended = serializers.SerializerMethodField()
     registration_status = serializers.SerializerMethodField()
@@ -66,6 +67,7 @@ class EventListSerializer(serializers.ModelSerializer):
             'check_in_active',
             'requires_approval',
             'registration_count',
+            'pending_count',
             'is_registered',
             'is_attended',
             'registration_status',
@@ -90,6 +92,7 @@ class EventListSerializer(serializers.ModelSerializer):
 
 class EventDetailSerializer(serializers.ModelSerializer):
     registration_count = serializers.IntegerField(read_only=True)
+    pending_count = serializers.IntegerField(read_only=True)
     is_registered = serializers.SerializerMethodField()
     is_attended = serializers.SerializerMethodField()
     registration_status = serializers.SerializerMethodField()
@@ -117,6 +120,7 @@ class EventDetailSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
             'registration_count',
+            'pending_count',
             'is_registered',
             'is_attended',
             'registration_status',

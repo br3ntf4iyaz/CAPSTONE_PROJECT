@@ -28,6 +28,7 @@ interface Event {
   check_in_active: boolean
   requires_approval: boolean
   registration_count: number
+  pending_count?: number
 }
 
 interface AttendanceRecord {
@@ -439,6 +440,37 @@ export default function AdminCalendarPage() {
         </button>
       </div>
 
+      {/* Registrations waiting for LYDO: shown here, so they never have to be searched for */}
+      {(() => {
+        const waiting = events.filter(e => (e.pending_count ?? 0) > 0)
+        if (waiting.length === 0) return null
+        const total = waiting.reduce((n, e) => n + (e.pending_count ?? 0), 0)
+        return (
+          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4">
+            <div className="mb-3 flex items-center gap-2">
+              <UserCheck size={17} className="text-amber-700" />
+              <span className="text-sm font-extrabold text-amber-900">{total} registration{total === 1 ? '' : 's'} waiting for your approval</span>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              {waiting.map(e => (
+                <button
+                  key={e.id}
+                  type="button"
+                  onClick={() => setAttendanceEvent(e)}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-white px-3 py-2.5 text-left transition-colors hover:border-amber-400"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold text-ink-800">{e.title}</span>
+                    <span className="block text-xs text-ink-500">{formatDateTime(e.start_datetime)}</span>
+                  </span>
+                  <span className="flex-shrink-0 rounded-full bg-amber-500 px-2.5 py-1 text-xs font-extrabold text-white">{e.pending_count} to review</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )
+      })()}
+
       {/* Featured strip */}
       {featuredCount > 0 && (
         <div className="rounded-xl border border-yellow-200 bg-yellow-50 p-4">
@@ -532,6 +564,12 @@ export default function AdminCalendarPage() {
                       className="inline-flex items-center gap-1 rounded-full bg-primary-50 px-2.5 py-1 text-xs font-semibold text-primary-700 hover:bg-primary-100">
                       <Users size={12} /> {e.registration_count}{e.capacity ? ` / ${e.capacity}` : ''}
                     </button>
+                    {(e.pending_count ?? 0) > 0 && (
+                      <button type="button" onClick={() => setAttendanceEvent(e)} title="Review the registrations waiting for approval"
+                        className="ml-1.5 inline-flex items-center rounded-full bg-amber-500 px-2.5 py-1 text-xs font-extrabold text-white hover:bg-amber-600">
+                        {e.pending_count} to approve
+                      </button>
+                    )}
                   </td>
                   <td>
                     <button

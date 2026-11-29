@@ -101,6 +101,12 @@ class EventApprovalTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertFalse(EventRegistration.objects.filter(event=self.gated, user=self.person).exists())
 
+    def test_the_event_list_says_how_many_registrations_wait(self):
+        self._reg(self.gated)
+        rows = {e['title']: e for e in self.a.get('/api/events/', {'page_size': 50}).data['results']}
+        self.assertEqual(rows['Gated Event']['pending_count'], 1)
+        self.assertEqual(rows['Open Event']['pending_count'], 0)
+
     def test_the_admin_list_shows_the_status_of_each_registration(self):
         self._reg(self.gated)
         rows = self.a.get(f'/api/events/{self.gated.pk}/attendance/').data
