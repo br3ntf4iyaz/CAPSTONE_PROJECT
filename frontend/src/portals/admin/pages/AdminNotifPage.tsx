@@ -78,7 +78,7 @@ export default function AdminNotifPage() {
           return Array.isArray(d) ? d : (d.results ?? [])
         })
         .catch(() => []),
-    refetchInterval: 30000,
+    refetchInterval: 10000,
   })
 
   const submissionNotifs = inbox.filter(n => n.notification_type === 'project')

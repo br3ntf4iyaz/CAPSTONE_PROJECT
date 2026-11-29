@@ -56,13 +56,14 @@ function useAdminNotifs(enabled = true) {
   return useQuery<AdminNotification[]>({
     queryKey: ['admin-notifications-bell'],
     enabled,
+    staleTime: 0,
     queryFn: () => apiClient.get('/notifications/?page_size=20&target=admin')
       .then(r => {
         const d = r.data
         return Array.isArray(d) ? d : (d.results ?? [])
       })
       .catch(() => []),
-    refetchInterval: 30000,
+    refetchInterval: 5000,
   })
 }
 
@@ -362,6 +363,14 @@ export default function AdminLayout() {
     const f = featureOf(n.link)
     if (f) unreadByPage[f.to] = (unreadByPage[f.to] ?? 0) + 1
   }
+  // When a new notification arrives, the counts of work waiting on the menu are refreshed at once instead of on their own slower timer
+  const unreadTotal = (notifQ.data ?? []).filter(n => !n.is_read).length
+  const lastUnread = useRef(unreadTotal)
+  useEffect(() => {
+    if (unreadTotal > lastUnread.current) qc.invalidateQueries({ queryKey: ['admin-nav-counts'] })
+    lastUnread.current = unreadTotal
+  }, [unreadTotal, qc])
+
   // Opening a page reads the notifications that were about it
   useEffect(() => {
     if (!isAdminUser || !page) return
