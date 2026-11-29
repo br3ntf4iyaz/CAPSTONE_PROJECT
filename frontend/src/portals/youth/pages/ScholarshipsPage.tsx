@@ -674,7 +674,7 @@ export default function ScholarshipsPage() {
             Showing {filtered.length} scholarship{filtered.length !== 1 ? 's' : ''}
             {hasFilters ? ' matching your filters' : ''}
             {' '}—{' '}
-            <a href="https://lydo.lucena.gov.ph" target="_blank" rel="noopener noreferrer" className="text-primary-600 hover:underline">
+            <a href="mailto:lydolucenacity@gmail.com" className="text-primary-600 hover:underline">
               Contact LYDO for assistance
             </a>
           </p>
