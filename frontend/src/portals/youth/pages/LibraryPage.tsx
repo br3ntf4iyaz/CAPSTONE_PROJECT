@@ -6,6 +6,7 @@ import {
   ScrollText, FileText, X, Gavel, Building2, ChevronRight,
 } from 'lucide-react'
 import apiClient from '@/api/client'
+import { TAB_TONES, PILL_TONES, CATEGORY_EMOJI } from './libraryCategories'
 import { cn, formatDate } from '@/utils'
 import { ListSkeleton } from '@/components/ui/Skeleton'
 import { QueryError } from '@/components/ui/QueryError'
@@ -40,27 +41,19 @@ interface Resource {
 
 type CategoryKey = 'all' | 'legal' | 'governance' | 'education' | 'health' | 'financial' | 'leadership' | 'other'
 
+const emojiIcon = (key: string) => <span className="text-base leading-none" aria-hidden>{CATEGORY_EMOJI[key]}</span>
+
 const CATEGORIES: { key: CategoryKey; label: string; icon: React.ReactNode; color: string; bg: string }[] = [
-  { key: 'all',        label: 'All Materials',  icon: <BookOpen size={16} />,     color: 'text-ink-700',       bg: 'bg-ink-100' },
-  { key: 'legal',      label: 'Laws & Acts',     icon: <Scale size={16} />,        color: 'text-blue-700',      bg: 'bg-blue-100' },
-  { key: 'governance', label: 'Governance',      icon: <Landmark size={16} />,     color: 'text-violet-700',    bg: 'bg-violet-100' },
-  { key: 'education',  label: 'Education',       icon: <GraduationCap size={16} />, color: 'text-emerald-700',  bg: 'bg-emerald-100' },
-  { key: 'health',     label: 'Health',          icon: <HeartPulse size={16} />,   color: 'text-rose-700',      bg: 'bg-rose-100' },
-  { key: 'financial',  label: 'Financial',       icon: <ScrollText size={16} />,   color: 'text-amber-700',     bg: 'bg-amber-100' },
-  { key: 'leadership', label: 'Leadership',      icon: <Users size={16} />,        color: 'text-teal-700',      bg: 'bg-teal-100' },
-  { key: 'other',      label: 'Other',           icon: <FileText size={16} />,     color: 'text-gray-700',      bg: 'bg-gray-100' },
+  { key: 'all',        label: 'All Materials',  icon: emojiIcon('all'),        color: 'text-ink-700', bg: 'bg-ink-100' },
+  { key: 'legal',      label: 'Laws & Acts',     icon: emojiIcon('legal'),      ...PILL_TONES.legal },
+  { key: 'governance', label: 'Governance',      icon: emojiIcon('governance'), ...PILL_TONES.governance },
+  { key: 'education',  label: 'Education',       icon: emojiIcon('education'),  ...PILL_TONES.education },
+  { key: 'health',     label: 'Health',          icon: emojiIcon('health'),     ...PILL_TONES.health },
+  { key: 'financial',  label: 'Financial',       icon: emojiIcon('financial'),  ...PILL_TONES.financial },
+  { key: 'leadership', label: 'Leadership',      icon: emojiIcon('leadership'), ...PILL_TONES.leadership },
+  { key: 'other',      label: 'Other',           icon: emojiIcon('other'),      ...PILL_TONES.other },
 ]
 
-// Soft tinted filter tabs (the "All Materials" tab is the solid blue one). The color of a tab is the color of the pill on its cards: one color for each category.
-const TAB_TONES: Record<string, string> = {
-  legal:      'bg-blue-100 text-blue-800 border-blue-300 hover:bg-blue-200 hover:border-blue-500 ring-blue-400',
-  governance: 'bg-violet-100 text-violet-800 border-violet-300 hover:bg-violet-200 hover:border-violet-500 ring-violet-400',
-  education:  'bg-emerald-100 text-emerald-800 border-emerald-300 hover:bg-emerald-200 hover:border-emerald-500 ring-emerald-400',
-  health:     'bg-rose-100 text-rose-800 border-rose-300 hover:bg-rose-200 hover:border-rose-500 ring-rose-400',
-  financial:  'bg-amber-100 text-amber-800 border-amber-300 hover:bg-amber-200 hover:border-amber-500 ring-amber-400',
-  leadership: 'bg-teal-100 text-teal-800 border-teal-300 hover:bg-teal-200 hover:border-teal-500 ring-teal-400',
-  other:      'bg-gray-100 text-gray-700 border-gray-300 hover:bg-gray-200 hover:border-gray-400 ring-gray-300',
-}
 
 const CATEGORY_MAP =Object.fromEntries(CATEGORIES.map(c => [c.key, c]))
 
