@@ -6,6 +6,7 @@ import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { openPrivateFile } from '@/components/ui/SecureImage'
 import { cn } from '@/utils'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
 
 /** The state of one SK requirement, as the server decides it. Only "verified" means completed. */
 export type ReqState = 'not_submitted' | 'draft' | 'submitted' | 'returned' | 'verified' | 'overdue'
@@ -172,7 +173,7 @@ export function SubmitDocumentModal({ item, onClose }: { item: MyRequirement; on
                   <button type="button" disabled={send.isPending} onClick={() => send.mutate('draft')} className="inline-flex items-center gap-1.5 rounded-xl border-2 border-primary-200 bg-white px-4 py-2 text-sm font-semibold text-primary-700 hover:border-primary-400 hover:bg-primary-50"><Pencil size={14} /> Save as draft</button>
                 )}
                 {item.status === 'draft' && (
-                  <button type="button" disabled={discard.isPending} onClick={() => { if (window.confirm('Delete this draft and its file?')) discard.mutate() }}
+                  <button type="button" disabled={discard.isPending} onClick={async () => { if (await confirmDialog({ title: 'Delete this draft?', description: 'The draft and its file will be deleted.', confirmLabel: 'Delete draft', tone: 'danger' })) discard.mutate() }}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50"><Trash2 size={14} /> Delete draft</button>
                 )}
               </div>

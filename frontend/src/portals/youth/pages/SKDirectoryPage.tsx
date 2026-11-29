@@ -14,6 +14,7 @@ import { shrinkImage } from '@/utils/shrinkImage'
 import ImageCropper from '@/components/ui/ImageCropper'
 import { useAuthStore } from '@/store/authStore'
 import { formatDate, cn } from '@/utils'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
 
 interface Requirement {
   key: string
@@ -377,7 +378,7 @@ function OfficialCard({
           {o.photo_url && (
             <button
               type="button"
-              onClick={() => { if (window.confirm(`Remove the picture of ${o.name}?`)) onRemove?.() }}
+              onClick={async () => { if (await confirmDialog({ title: `Remove the picture of ${o.name}?`, confirmLabel: 'Remove picture', tone: 'danger' })) onRemove?.() }}
               disabled={busy}
               aria-label={`Remove the picture of ${o.name}`}
               title="Remove the picture"
@@ -602,7 +603,7 @@ function SKProfileModal({ barangay, onClose }: { barangay: SKBarangay; onClose: 
                   </button>
                   {barangay.group_photo_url && (
                     <button type="button" aria-label="Remove the group picture" title="Remove the group picture" disabled={groupPhoto.isPending}
-                      onClick={() => { if (window.confirm('Remove the council group picture?')) groupPhoto.mutate(null) }}
+                      onClick={async () => { if (await confirmDialog({ title: 'Remove the council group picture?', confirmLabel: 'Remove picture', tone: 'danger' })) groupPhoto.mutate(null) }}
                       className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/20 text-white hover:bg-white/30 disabled:opacity-50"><Trash2 size={11} /></button>
                   )}
                   <input ref={groupFile} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"

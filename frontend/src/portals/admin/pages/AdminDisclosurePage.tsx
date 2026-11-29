@@ -10,6 +10,7 @@ import apiClient from '@/api/client'
 import { cn } from '@/utils'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { apiMessage, downloadWithLogin } from '@/portals/youth/lms'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -318,7 +319,7 @@ function ManageModal({ onClose }: { onClose: () => void }) {
               <p className="text-xs text-gray-500">{r.frequency}{r.frequency === 'annual' && r.deadline_month ? ` · due ${r.deadline_month}/${r.deadline_day} each year` : ''}</p></div>
             <div className="flex shrink-0 gap-2">
               <button type="button" className="text-xs font-semibold text-primary-700 hover:underline" onClick={() => setDraft(r)}>Edit</button>
-              <button type="button" className="text-xs font-semibold text-red-600 hover:underline" disabled={off.isPending} onClick={() => { if (window.confirm('Switch this item off? Past uploads are kept.')) off.mutate(r.id) }}>Switch off</button>
+              <button type="button" className="text-xs font-semibold text-red-600 hover:underline" disabled={off.isPending} onClick={async () => { if (await confirmDialog({ title: 'Switch this item off?', description: 'Past uploads are kept.', confirmLabel: 'Switch off', tone: 'danger' })) off.mutate(r.id) }}>Switch off</button>
             </div>
           </li>
         ))}

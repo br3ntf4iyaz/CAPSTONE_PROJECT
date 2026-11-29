@@ -10,6 +10,7 @@ import { StatusChip, StatusLegend, fmtDate, type ComplianceStatus } from '@/comp
 import { CompletionRing, KpiCard, type Tone } from '@/components/ComplianceKit'
 import { apiMessage, downloadWithLogin } from '../lms'
 import { RequirementActions, StateBadge, SubmitDocumentModal, useMyChecklist, type MyRequirement } from '../components/RequirementSubmit'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
 
 interface Rec {
   id: number; status: ComplianceStatus; status_label: string; title: string; description: string; submitted_at: string | null
@@ -327,7 +328,7 @@ function SubmitModal({ cat, slot, year, onClose }: { cat: Overview['categories']
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" className="btn-secondary btn-sm" onClick={onClose}>Cancel</button>
           <button type="button" className="btn-primary btn-sm" disabled={m.isPending}
-            onClick={() => { if (!none || window.confirm('Declare NONE FOR THE PERIOD for ' + slot.label + '? LYDO will verify this declaration.')) m.mutate() }}>
+            onClick={async () => { if (!none || await confirmDialog({ title: 'Declare none for this period?', description: 'You are declaring NONE FOR THE PERIOD for ' + slot.label + '. LYDO will verify this declaration.', confirmLabel: 'Submit declaration', tone: 'primary' })) m.mutate() }}>
             {m.isPending ? 'Submitting…' : none ? 'Submit declaration' : 'Submit document'}
           </button>
         </div>

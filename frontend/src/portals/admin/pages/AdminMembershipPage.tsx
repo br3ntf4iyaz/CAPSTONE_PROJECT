@@ -8,6 +8,7 @@ import { QueryError } from '@/components/ui/QueryError'
 import { cn } from '@/utils'
 import { AccountGroupTabs, inGroup, type AccountGroup } from '../components/AccountGroupTabs'
 import { APP_STATUS, AppHistory, type AppStatus, type OrgApplicationRow } from '@/portals/youth/components/OrgJoin'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
 
 type Tab = 'all' | AppStatus
 const TABS: { key: Tab; label: string }[] = [
@@ -210,7 +211,7 @@ export default function AdminMembershipPage({ embedded = false }: { embedded?: b
                     <button onClick={() => setOpen(a.id)} className="btn-secondary btn-sm">Review</button>
                     {a.status === 'declined' && (
                       <button type="button" title="Delete this rejected application" aria-label={`Delete the rejected application of ${a.applicant_name}`}
-                        onClick={() => { if (window.confirm(`Delete the rejected application of ${a.applicant_name} for good? This cannot be undone.`)) rowDelete.mutate(a) }}
+                        onClick={async () => { if (await confirmDialog({ title: 'Delete this rejected application?', description: `The rejected application of ${a.applicant_name} will be deleted for good. This cannot be undone.`, confirmLabel: 'Delete application', tone: 'danger' })) rowDelete.mutate(a) }}
                         className="ml-1 inline-flex rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50"><Trash2 size={13} /></button>
                     )}
                   </td>

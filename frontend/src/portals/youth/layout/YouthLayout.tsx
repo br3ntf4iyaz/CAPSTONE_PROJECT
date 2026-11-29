@@ -19,6 +19,7 @@ import { cn } from '@/utils'
 import FloatingChatbot from '../components/FloatingChatbot'
 import PolicyLinks from '@/components/PolicyLinks'
 import { PageSpinner } from '@/components/ui/Spinner'
+import { ConfirmDialogHost } from '@/components/ui/ConfirmDialog'
 
 // ── Tab Definitions ────────────────────────────────────────────────────────────
 interface Tab {
@@ -790,6 +791,7 @@ export default function YouthLayout() {
       {/* ── Page content ──────────────────────────────────────────────── */}
       <main className="flex-1 max-w-screen-2xl w-full mx-auto px-4 sm:px-6 py-6 pb-20 md:pb-6">
         <Outlet />
+        <ConfirmDialogHost />
       </main>
 
       <footer className="border-t border-ink-100 bg-white px-4 py-4 pb-20 text-xs text-ink-500 md:pb-4">

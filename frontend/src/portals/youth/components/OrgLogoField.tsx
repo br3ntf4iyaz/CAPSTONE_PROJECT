@@ -5,6 +5,7 @@ import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import ImageCropper from '@/components/ui/ImageCropper'
 import PhotoViewer from '@/components/ui/PhotoViewer'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
 
 /** The logo of an organization: choose a picture, frame it (drag, zoom, nudge), then it is saved. Click the logo to see it large. */
 export default function OrgLogoField({ orgId, name, logoUrl, onChanged }: { orgId: number; name: string; logoUrl: string | null | undefined; onChanged: () => void }) {
@@ -40,7 +41,7 @@ export default function OrgLogoField({ orgId, name, logoUrl, onChanged }: { orgI
             <Camera size={13} /> {save.isPending ? 'Saving…' : logoUrl ? 'Change logo' : 'Add a logo'}
           </button>
           {logoUrl && (
-            <button type="button" disabled={save.isPending} onClick={() => { if (window.confirm('Remove the logo?')) save.mutate(null) }}
+            <button type="button" disabled={save.isPending} onClick={async () => { if (await confirmDialog({ title: 'Remove the logo?', description: 'The logo will be removed from the organization.', confirmLabel: 'Remove logo', tone: 'danger' })) save.mutate(null) }}
               className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"><Trash2 size={12} /> Remove</button>
           )}
         </div>

@@ -10,6 +10,7 @@ import { ListSkeleton } from '@/components/ui/Skeleton'
 import { QueryError } from '@/components/ui/QueryError'
 import { EmptyState } from '@/components/ui/EmptyState'
 import CalendarIcon from '@/components/ui/CalendarIcon'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
 
 interface Event {
   id: number
@@ -70,6 +71,17 @@ function downloadICS(event: Event) {
   a.download = `${event.title.replace(/[^a-z0-9]/gi, '-')}.ics`
   a.click()
   URL.revokeObjectURL(url)
+}
+
+/** A proper question in the site's own dialog (not the browser's), before a person gives up their place. */
+function confirmUnregister(event: { title: string; requires_approval?: boolean }) {
+  return confirmDialog({
+    title: 'Are you sure you want to unregister?',
+    description: `You will give up your place in "${event.title}".${event.requires_approval ? ' If you register again, LYDO will have to approve you again.' : ''}`,
+    confirmLabel: 'Yes, unregister',
+    cancelLabel: 'Keep my place',
+    tone: 'danger',
+  })
 }
 
 export default function YouthCalendarPage() {
@@ -414,10 +426,8 @@ export default function YouthCalendarPage() {
                             <button
                               className="btn-sm text-xs flex items-center gap-1 border border-red-200 text-red-600 bg-red-50 hover:bg-red-100 transition-colors rounded-lg px-3 py-1.5"
                               disabled={unregisterMutation.isPending}
-                              onClick={() => {
-                                if (window.confirm('Unregister from this event?')) {
-                                  unregisterMutation.mutate(event.id)
-                                }
+                              onClick={async () => {
+                                if (await confirmUnregister(event)) unregisterMutation.mutate(event.id)
                               }}
                             >
                               <UserMinus size={13} />
@@ -578,7 +588,7 @@ export default function YouthCalendarPage() {
                       <button
                         className="btn-sm text-xs flex items-center gap-1 border border-red-200 text-red-600 bg-red-50 hover:bg-red-100 transition-colors rounded-lg px-3 py-1.5"
                         disabled={unregisterMutation.isPending}
-                        onClick={() => { if (window.confirm('Unregister from this event?')) unregisterMutation.mutate(ev.id) }}
+                        onClick={async () => { if (await confirmUnregister(ev)) unregisterMutation.mutate(ev.id) }}
                       >
                         <UserMinus size={13} /> Unregister
                       </button>

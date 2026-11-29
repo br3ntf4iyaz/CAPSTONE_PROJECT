@@ -14,6 +14,7 @@ import { formatDate, formatDateTime, cn } from '@/utils'
 import { IntegrityBadge } from '@/components/ui/IntegrityBadge'
 import { useIDDecisionIntegrity } from '@/api/ledger'
 import { AccountGroupTabs, inGroup, type AccountGroup } from '../components/AccountGroupTabs'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -779,7 +780,7 @@ export default function AdminVerificationPage() {
                           type="button"
                           title="Delete this rejected record"
                           aria-label={`Delete the rejected record of ${rec.user_name}`}
-                          onClick={() => { if (window.confirm(`Delete the rejected verification of ${rec.user_name} for good? The photos are removed and this cannot be undone.`)) rowDelete.mutate(rec.id) }}
+                          onClick={async () => { if (await confirmDialog({ title: 'Delete this rejected verification?', description: `The rejected verification of ${rec.user_name} will be deleted for good. The photos are removed and this cannot be undone.`, confirmLabel: 'Delete verification', tone: 'danger' })) rowDelete.mutate(rec.id) }}
                           className="ml-1 inline-flex rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50"
                         >
                           <Trash2 size={13} />

@@ -13,6 +13,7 @@ import { CompletionRing, KpiCard, SEGMENT_TINT, groupTone, type Tone } from '@/c
 import { apiMessage, downloadWithLogin } from '@/portals/youth/lms'
 import AdminSKTrackerPage from './AdminSKTrackerPage'
 import AdminDisclosurePage from './AdminDisclosurePage'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
 
 interface Period { label: string; quarter: number | null; month: number | null; deadline: string | null; status: ComplianceStatus; late: boolean; workflow: string | null; record_id: number | null }
 interface Cell { periods: Period[]; kind: 'single' | 'quarterly' | 'monthly'; completed: number; overdue: number; total: number }
@@ -380,7 +381,7 @@ function SetupPanel({ barangays }: { barangays: { id: number; name: string }[] }
                   <span><strong>{d.label}</strong> {d.year}{d.quarter ? ` Q${d.quarter}` : ''}{d.month ? ` ${MONTHS[d.month - 1]}` : ''}: {fmtDate(d.deadline)} · {d.applies_to_all ? 'all barangays' : `${d.barangays.length} barangay${d.barangays.length === 1 ? '' : 's'}`}{d.is_active ? '' : ' · inactive'}</span>
                   <span className="flex gap-2">
                     <button type="button" className="text-xs font-semibold text-primary-700" onClick={() => patchDl.mutate({ id: d.id, body: { is_active: !d.is_active } })}>{d.is_active ? 'Deactivate' : 'Activate'}</button>
-                    <button type="button" className="text-xs font-semibold text-red-600" onClick={() => { if (window.confirm('Remove this deadline?')) delDl.mutate(d.id) }}>Remove</button>
+                    <button type="button" className="text-xs font-semibold text-red-600" onClick={async () => { if (await confirmDialog({ title: 'Remove this deadline?', confirmLabel: 'Remove', tone: 'danger' })) delDl.mutate(d.id) }}>Remove</button>
                   </span>
                 </li>
               ))}
@@ -547,8 +548,8 @@ function Review({ rec, category, onDone }: { rec: Rec; category: string; onDone:
     },
     onError: e => toast.error(apiMessage(e)),
   })
-  const go = (action: string, confirm?: string, extra: Record<string, unknown> = {}) => {
-    if (confirm && !window.confirm(confirm)) return
+  const go = async (action: string, confirm?: string, extra: Record<string, unknown> = {}) => {
+    if (confirm && !(await confirmDialog({ title: confirm, confirmLabel: 'Yes, continue', tone: 'primary' }))) return
     act.mutate({ action, remarks, description, ...extra })
   }
   const existing = category === 'cbydp' || category === 'abyip' || category === 'annual_budget'

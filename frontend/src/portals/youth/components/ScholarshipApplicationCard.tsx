@@ -7,6 +7,7 @@ import { cn, formatDate } from '@/utils'
 import { fetchPrivateFile } from '@/components/ui/SecureImage'
 import { SCHOLARSHIP_STATUS, apiErrorMessage, type ScholarshipApplication } from '../scholarshipApps'
 import IdDocumentInput, { EMPTY_ID, appendIdFields, type IdDoc } from './IdDocumentInput'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
 
 const REVIEW_BADGE: Record<string, { label: string; cls: string }> = {
   pending: { label: 'Waiting for review', cls: 'bg-ink-100 text-ink-600' },
@@ -143,7 +144,7 @@ export default function ScholarshipApplicationCard({ app }: { app: ScholarshipAp
         </button>
         {['submitted', 'under_review', 'for_compliance'].includes(app.status) && (
           <button type="button" disabled={withdraw.isPending}
-            onClick={() => { if (window.confirm('Withdraw this application? You will not be able to apply to this scholarship again.')) withdraw.mutate() }}
+            onClick={async () => { if (await confirmDialog({ title: 'Withdraw this application?', description: 'You will not be able to apply to this scholarship again.', confirmLabel: 'Withdraw', tone: 'danger' })) withdraw.mutate() }}
             className="text-xs font-semibold text-red-600 hover:text-red-700">
             Withdraw application
           </button>
