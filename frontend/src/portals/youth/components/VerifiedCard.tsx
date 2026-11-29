@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { QrControls, QrFullScreen, useVerificationQr } from './VerificationQr'
+import DigitalIdCard, { type IdCardData } from './DigitalIdCard'
 import {
   ArrowRight, BadgeCheck, Briefcase, CalendarDays, CheckCircle2, ClipboardCheck, Eye, EyeOff, GraduationCap, Landmark, Lock, RotateCw, ShieldCheck, Users,
 } from 'lucide-react'
@@ -8,14 +9,7 @@ import apiClient from '@/api/client'
 import { LydoLogo } from '@/components/ui/LydoLogo'
 import { cn } from '@/utils'
 
-export interface VerifiedCardData {
-  name: string
-  accountType: string
-  avatarUrl: string | null
-  idTypeLabel?: string
-  idNumberMasked?: string | null
-  referenceNumber?: string
-  verifiedAt?: string | null
+export interface VerifiedCardData extends IdCardData {
   youthType?: string
   history?: { id: number; action: string; note: string; created_at: string }[]
   submittedAt?: string
@@ -212,23 +206,9 @@ function IdPhotoSlideshow({ watermark }: { watermark: string }) {
 
 /** The page of a verified account: a moving "verified member" card, and the private slideshow of the ID photos used. */
 export default function VerifiedCard({ data }: { data: VerifiedCardData }) {
-  const cardRef = useRef<HTMLDivElement>(null)
   const [flipped, setFlipped] = useState(false)
   const [bigQr, setBigQr] = useState(false)
   const qr = useVerificationQr(true)
-  const reduced = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-
-  const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (reduced || !cardRef.current) return
-    const r = cardRef.current.getBoundingClientRect()
-    const x = (e.clientX - r.left) / r.width - 0.5
-    const y = (e.clientY - r.top) / r.height - 0.5
-    cardRef.current.style.transform = `perspective(900px) rotateY(${x * 14}deg) rotateX(${-y * 14}deg) scale(1.02)`
-    cardRef.current.style.setProperty('--sheen-x', `${(x + 0.5) * 100}%`)
-  }
-  const onLeave = () => {
-    if (cardRef.current) cardRef.current.style.transform = 'perspective(900px) rotateY(0deg) rotateX(0deg) scale(1)'
-  }
 
   const steps = (data.history ?? []).map(e => ({ key: `h${e.id}`, label: STEP_LABEL[e.action] ?? e.action, date: fmtDate(e.created_at), note: e.note, good: STEP_GOOD.has(e.action) }))
   // an account verified before the steps were recorded still gets its story: submitted, then verified
@@ -237,9 +217,6 @@ export default function VerifiedCard({ data }: { data: VerifiedCardData }) {
     { key: 'v', label: STEP_LABEL.approved, date: fmtDate(data.verifiedAt), note: '', good: true },
   ]
   const checks = whatWeChecked(data)
-
-  const initials = data.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase()).join('') || 'Y'
-  const when = data.verifiedAt ? new Date(data.verifiedAt).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' }) : null
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 sm:py-8">
@@ -254,103 +231,19 @@ export default function VerifiedCard({ data }: { data: VerifiedCardData }) {
         </div>
         <div className="relative mx-auto max-w-2xl">
       <style>{`
-        @keyframes vc-float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
-        @keyframes vc-shine { 0% { transform: translateX(-130%) skewX(-18deg) } 55%,100% { transform: translateX(330%) skewX(-18deg) } }
-        .vc-float { animation: vc-float 5s ease-in-out infinite }
-        .vc-shine::after { content:''; position:absolute; top:0; bottom:0; width:32%; background:linear-gradient(90deg,transparent,rgba(255,255,255,.28),transparent); animation: vc-shine 4.6s ease-in-out infinite }
         @keyframes vc-fall { 0% { transform: translate3d(0,-20px,0) rotate(0); opacity: 1 } 85% { opacity: 1 } 100% { transform: translate3d(var(--drift),105vh,0) rotate(var(--spin)); opacity: 0 } }
         .vc-confetti { animation-name: vc-fall; animation-timing-function: cubic-bezier(.25,.6,.4,1); animation-fill-mode: both }
         @keyframes vc-drift { 0%,100% { transform: translate(0,0) } 50% { transform: translate(24px,-18px) } }
         .vc-drift { animation: vc-drift 14s ease-in-out infinite }
-        @media (prefers-reduced-motion: reduce) { .vc-float, .vc-shine::after, .vc-drift, .vc-confetti { animation: none !important } }
+        @media (prefers-reduced-motion: reduce) { .vc-drift, .vc-confetti { animation: none !important } }
       `}</style>
 
       <p className="eyebrow-on-dark mb-2">Verify ID</p>
       <h1 className="font-display text-3xl font-extrabold tracking-tighter2 text-white sm:text-4xl">Identity Verified</h1>
       <p className="mx-auto mt-2 max-w-md text-primary-100">LYDO confirmed who you are.</p>
 
-      <div className="vc-float mt-8">
-        <div
-          ref={cardRef}
-          onPointerMove={onMove}
-          onPointerLeave={onLeave}
-          className="mx-auto aspect-[1.586/1] w-full max-w-md transition-transform duration-150 ease-out"
-          style={{ transformStyle: 'preserve-3d' }}
-        >
-          <div
-            role="button"
-            tabIndex={0}
-            aria-label={flipped ? 'Flip the card to show the front' : 'Flip the card to show my QR'}
-            onClick={() => setFlipped(f => !f)}
-            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFlipped(f => !f) } }}
-            className="relative h-full w-full cursor-pointer text-left text-white transition-transform duration-700 ease-in-out [transform-style:preserve-3d]"
-            style={{ transform: flipped ? 'rotateY(180deg)' : 'rotateY(0deg)' }}
-          >
-            {/* Front */}
-            <div className="vc-shine absolute inset-0 overflow-hidden rounded-3xl border border-white/20 bg-gradient-to-br from-primary-500 via-primary-700 to-primary-900 p-5 shadow-2xl shadow-black/40 ring-1 ring-accent-300/40 [backface-visibility:hidden] sm:p-6" aria-hidden={flipped}>
-          <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.09]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '18px 18px' }} />
-    <div aria-hidden className="pointer-events-none absolute -bottom-16 -right-10 h-56 w-56 rounded-full bg-accent-400/30 blur-3xl" />
-
-    <div className="relative flex h-full flex-col justify-between">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <LydoLogo size={34} className="rounded-lg ring-1 ring-white/30" />
-          <div className="leading-tight">
-            <p className="font-display text-sm font-extrabold">LYDOP</p>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-accent-300">Verified member</p>
-          </div>
-        </div>
-        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/40 bg-emerald-400/20 px-2.5 py-1 text-[11px] font-bold text-emerald-100">
-          <BadgeCheck size={13} /> Verified
-        </span>
-      </div>
-
-      <div className="flex items-center gap-4">
-        {data.avatarUrl ? (
-          <img src={data.avatarUrl} alt="" className="h-20 w-20 shrink-0 rounded-2xl border-2 border-white/60 object-cover shadow-lg sm:h-24 sm:w-24" />
-        ) : (
-          <span className="inline-flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border-2 border-white/40 bg-white/10 font-display text-3xl font-extrabold sm:h-24 sm:w-24">{initials}</span>
-        )}
-        <div className="min-w-0">
-          <p className="truncate font-display text-xl font-extrabold leading-tight sm:text-2xl">{data.name}</p>
-          <p className="mt-0.5 text-sm font-semibold text-accent-300">{data.accountType}</p>
-          {data.idTypeLabel && (
-            <p className="mt-1.5 text-xs text-primary-100">
-              {data.idTypeLabel}{data.idNumberMasked ? <span className="ml-1 font-mono tracking-wider">{data.idNumberMasked}</span> : null}
-            </p>
-          )}
-        </div>
-      </div>
-
-      <div className="flex items-end justify-between gap-3 text-[11px] text-primary-100">
-        <div>
-          {when && <p>Verified on <span className="font-semibold text-white">{when}</span></p>}
-          {data.referenceNumber && <p className="font-mono tracking-wide">{data.referenceNumber}</p>}
-        </div>
-        <div className="text-right leading-snug">
-                <p className="flex items-center justify-end gap-1 font-semibold text-white"><ShieldCheck size={14} className="shrink-0 text-accent-300" /> Verified by LYDO</p>
-                <p>City Government of Lucena</p>
-              </div>
-      </div>
-    </div>
-            </div>
-
-            {/* Back: the QR that LYDO staff scan */}
-            <div className="absolute inset-0 flex items-center gap-4 overflow-hidden rounded-3xl border border-white/20 bg-gradient-to-br from-primary-500 via-primary-700 to-primary-900 p-5 shadow-2xl shadow-black/40 ring-1 ring-accent-300/40 [backface-visibility:hidden] [transform:rotateY(180deg)] sm:gap-5 sm:p-6" aria-hidden={!flipped}>
-              <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.09]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '18px 18px' }} />
-              <div className="relative shrink-0 rounded-2xl bg-white p-2 shadow-xl">
-                {qr.image
-                  ? <img src={qr.image} alt="My verification QR code" className="h-32 w-32 sm:h-40 sm:w-40" draggable={false} />
-                  : <div className="flex h-32 w-32 items-center justify-center text-xs text-ink-400 sm:h-40 sm:w-40">{qr.q.isError ? 'QR unavailable' : 'Making your QR…'}</div>}
-              </div>
-              <div className="relative min-w-0">
-                <p className="font-display text-base font-extrabold leading-tight sm:text-lg">Scan to check that I am verified</p>
-                <p className="mt-1.5 text-[11px] leading-snug text-primary-100 sm:text-xs">LYDO staff see only my name and that my account is verified. My ID and photos are never shown.</p>
-                <p className="mt-2 flex items-center gap-1 text-[11px] font-semibold text-accent-300"><RotateCw size={12} /> Tap to flip back</p>
-              </div>
-            </div>
-          </div>
-        </div>
+      <div className="mt-8">
+        <DigitalIdCard data={data} verified qr={qr} flipped={flipped} onFlip={() => setFlipped(f => !f)} />
       </div>
       <p className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-accent-300 ring-1 ring-white/15"><RotateCw size={12} /> {flipped ? 'Tap the card to flip it back' : 'Tap the card to flip it and show your QR'}</p>
       <p className="mt-2 text-xs text-primary-200">This card shows that your account is verified on LYDOP. It is not a government ID.</p>

@@ -10,6 +10,7 @@ import { cn } from '@/utils'
 import { PageSpinner } from '@/components/ui/Spinner'
 import CameraCapture from '../components/CameraCapture'
 import VerifiedCard from '../components/VerifiedCard'
+import { locationLabel, mapUrlFor } from '../components/DigitalIdCard'
 import { compareFaces, preloadFaceModels, type FaceMatchResult } from '@/utils/faceMatch'
 import { flipHorizontal, shrinkImage } from '@/utils/shrinkImage'
 import { readIdFront, type OcrSummary } from '@/utils/idOcr'
@@ -265,7 +266,7 @@ export default function VerifyIdentityPage() {
 
   // ── Already verified ────────────────────────────────────────────────────────
   if (verification?.is_verified) {
-    const account = me as unknown as { full_name?: string; youth_type?: string; avatar_url?: string | null } | null
+    const account = me as unknown as { full_name?: string; youth_type?: string; avatar_url?: string | null; profile?: { barangay?: string; municipality?: string; province?: string } | null } | null
     const typeLabel: Record<string, string> = { general_youth: 'General Youth', sk: 'SK Official', youth_org_leader: 'Youth Organization Leader' }
     return (
       <VerifiedCard
@@ -273,6 +274,8 @@ export default function VerifyIdentityPage() {
           name: account?.full_name || 'Verified member',
           accountType: typeLabel[account?.youth_type ?? ''] ?? 'Youth',
           avatarUrl: account?.avatar_url ?? null,
+          location: locationLabel(account?.profile),
+          mapUrl: mapUrlFor(account?.profile),
           idTypeLabel: verification.id_type_display,
           idNumberMasked: verification.id_number_masked,
           referenceNumber: verification.reference_number,
