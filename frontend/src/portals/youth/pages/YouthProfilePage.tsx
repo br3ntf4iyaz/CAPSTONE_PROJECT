@@ -1,3 +1,4 @@
+import CompletenessMeter from '../components/CompletenessMeter'
 import { useState, useRef } from 'react'
 import { authStore } from '@/store/authStore'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -463,15 +464,7 @@ export default function YouthProfilePage() {
           </div>
 
           {/* How complete the profile is */}
-          <div className="mt-7">
-            <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-primary-100">
-              <span>Profile completeness</span>
-              <span className={pct === 100 ? 'text-emerald-300' : 'text-accent-300'}>{pct}%</span>
-            </div>
-            <div className="h-2.5 overflow-hidden rounded-full bg-white/15">
-              <div className={cn('h-full rounded-full transition-all', pct === 100 ? 'bg-emerald-400' : 'bg-accent-400')} style={{ width: `${pct}%` }} />
-            </div>
-          </div>
+          <CompletenessMeter pct={pct} />
         </div>
       </header>
 
