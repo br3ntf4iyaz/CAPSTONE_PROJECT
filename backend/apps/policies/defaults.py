@@ -41,11 +41,11 @@ The platform is provided as a public service. Features may change, and the platf
 How personal information and cookies are handled is explained in the Privacy Policy and the Cookie Policy.
 
 ## 10. Changes and contact
-These terms may be updated. The date and version shown on this page tell you which text applies. Questions: [LYDO contact details to be confirmed], or email lydo@lucena.gov.ph.
+These terms may be updated. The date and version shown on this page tell you which text applies. Questions: [LYDO contact details to be confirmed], or email lydolucenacity@gmail.com.
 """
 
 PRIVACY = """## 1. Who is responsible
-The Local Youth Development Office (LYDO), City Government of Lucena, operates this platform and decides how personal information on it is used. Data protection officer / privacy contact: [to be completed by LYDO]. General contact: lydo@lucena.gov.ph.
+The Local Youth Development Office (LYDO), City Government of Lucena, operates this platform and decides how personal information on it is used. Data protection officer / privacy contact: [to be completed by LYDO]. General contact: lydolucenacity@gmail.com.
 
 ## 2. What we collect
 - Account details: name, email address, barangay, account type (general youth, SK official or youth organization leader), and, where relevant, organization and position.
@@ -106,7 +106,7 @@ Cookies and similar browser storage are small pieces of data a website saves in 
 - You can also clear or block cookies in your browser settings. Blocking strictly necessary storage will stop sign-in from working.
 
 ## 4. Changes and contact
-This policy may be updated. The version and date on this page show which text applies. Questions: lydo@lucena.gov.ph.
+This policy may be updated. The version and date on this page show which text applies. Questions: lydolucenacity@gmail.com.
 """
 
 DEFAULTS = {

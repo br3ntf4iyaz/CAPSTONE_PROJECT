@@ -88,7 +88,7 @@ export default function PolicyPage({ slug }: { slug: PolicySlug }) {
           </div>
 
           {q.isLoading ? <PageSpinner /> : q.isError || !p ? (
-            <p className="text-sm text-ink-600">This page could not be loaded right now. Please try again in a moment, or contact LYDO at lydo@lucena.gov.ph.</p>
+            <p className="text-sm text-ink-600">This page could not be loaded right now. Please try again in a moment, or contact LYDO at lydolucenacity@gmail.com.</p>
           ) : (
             <>
               <p className="mb-5 text-sm text-ink-500">

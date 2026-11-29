@@ -208,7 +208,7 @@ export default function YouthLoginPage() {
             {/* Help link */}
             <p className="mt-10 text-sm text-ink-500 leading-relaxed">
               Having trouble?{' '}
-              <a href="mailto:lydo@lucenacity.gov.ph" className="font-semibold text-primary-700 hover:text-primary-800">
+              <a href="mailto:lydolucenacity@gmail.com" className="font-semibold text-primary-700 hover:text-primary-800">
                 Contact LYDO →
               </a>
             </p>

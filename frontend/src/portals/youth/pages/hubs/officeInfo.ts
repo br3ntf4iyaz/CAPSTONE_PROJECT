@@ -7,7 +7,7 @@
 export const OFFICE = {
   name: 'Local Youth Development Office',
   organization: 'City Government of Lucena',
-  email: 'lydo@lucenacity.gov.ph',
+  email: 'lydolucenacity@gmail.com',
   address: '',       // e.g. the street and building of the office
   hours: '',         // e.g. 'Monday to Friday, 8:00 AM to 5:00 PM'
   phone: '',         // the office telephone number

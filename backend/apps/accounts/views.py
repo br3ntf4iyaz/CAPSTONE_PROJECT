@@ -105,7 +105,7 @@ def _send_verification_email(user, token):
               You are receiving this because you created an account on the
               <strong>Local Youth Development Office Platform (LYDOP)</strong>.<br>
               Questions? Contact us at
-              <a href="mailto:lydo@lucena.gov.ph" style="color:#3b82f6;">lydo@lucena.gov.ph</a>.
+              <a href="mailto:lydolucenacity@gmail.com" style="color:#3b82f6;">lydolucenacity@gmail.com</a>.
             </p>
           </td>
         </tr>
@@ -501,7 +501,7 @@ def _send_password_reset_email(user, token):
               You are receiving this because a password reset was requested for your account on the
               <strong>Local Youth Development Office Platform (LYDOP)</strong>.<br>
               Questions? Contact us at
-              <a href="mailto:lydo@lucena.gov.ph" style="color:#3b82f6;">lydo@lucena.gov.ph</a>.
+              <a href="mailto:lydolucenacity@gmail.com" style="color:#3b82f6;">lydolucenacity@gmail.com</a>.
             </p>
           </td>
         </tr>

@@ -106,8 +106,8 @@ def _build_email_html(title: str, message: str) -> str:
               You received this notification because you are registered on the
               <strong>Local Youth Development Office Platform (LYDOP)</strong>.<br>
               If you believe this was sent in error, please contact
-              <a href="mailto:lydo@lucena.gov.ph"
-                 style="color:#3b82f6;">lydo@lucena.gov.ph</a>.
+              <a href="mailto:lydolucenacity@gmail.com"
+                 style="color:#3b82f6;">lydolucenacity@gmail.com</a>.
             </p>
           </td>
         </tr>
