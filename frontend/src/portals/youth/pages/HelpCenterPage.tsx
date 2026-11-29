@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, LifeBuoy, Send, CheckCircle2, Clock, Search } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -26,6 +26,7 @@ export default function HelpCenterPage() {
   const { user } = useAuthStore()
   const qc = useQueryClient()
   const [params] = useSearchParams()
+  const { hash } = useLocation()
   const [search, setSearch] = useState(params.get('q') ?? '')   // opened from the search box of Need Help
   const [open, setOpen] = useState<number | null>(null)
   const [subject, setSubject] = useState('')
@@ -38,6 +39,11 @@ export default function HelpCenterPage() {
     return term ? all.filter(f => `${f.question} ${f.answer}`.toLowerCase().includes(term)) : all
   }, [faqs.data, search])
   const tickets = useQuery({ queryKey: ['my-tickets'], queryFn: () => apiClient.get('/support/tickets/').then(r => list<Ticket>(r.data)) })
+
+  // Opened from "My support tickets" of Need Help: go straight to the person's own concerns
+  useEffect(() => {
+    if (hash === '#my-concerns' && tickets.isSuccess) document.getElementById('my-concerns')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [hash, tickets.isSuccess])
 
   const send = useMutation({
     mutationFn: () =>
@@ -117,7 +123,7 @@ export default function HelpCenterPage() {
         </form>
       </section>
 
-      <section className="space-y-2">
+      <section id="my-concerns" className="scroll-mt-24 space-y-2">
         <h2 className="font-display font-bold text-lg text-ink-900">My concerns</h2>
         {tickets.data?.length === 0 && <p className="text-sm text-ink-500">You have not sent any concern yet.</p>}
         {tickets.data?.map(t => (

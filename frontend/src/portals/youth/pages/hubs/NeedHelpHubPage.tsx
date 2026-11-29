@@ -45,7 +45,7 @@ export default function NeedHelpHubPage() {
       title: 'My support tickets',
       description: ticketText,
       icon: Ticket,
-      to: '/help-center',
+      to: '/help-center#my-concerns',
       accent: 'neutral',
       tone: 'amber',
       badge: open > 0 ? `${open} open` : undefined,
