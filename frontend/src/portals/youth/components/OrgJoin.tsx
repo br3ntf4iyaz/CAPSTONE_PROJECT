@@ -153,7 +153,13 @@ export function JoinFlow({ org, onClose }: { org: { id: number; name: string }; 
       barangay: editing ? barangay : (me.data?.profile?.barangay ?? ''),
       school,
     }).then(r => r.data),
-    onSuccess: () => { toast.success('Application sent'); setEditing(false); qc.invalidateQueries({ queryKey: ['my-org-applications'] }) },
+    onSuccess: () => {
+      toast.success('Application sent')
+      setEditing(false)
+      qc.invalidateQueries({ queryKey: ['my-org-applications'] })
+      qc.invalidateQueries({ queryKey: ['org-detail'] })          // the profile and the list now say "waiting for approval"
+      qc.invalidateQueries({ queryKey: ['youth-orgs-directory'] })
+    },
     onError: (e: any) => toast.error(String(e?.response?.data?.detail ?? 'Could not send the application.')),
   })
 

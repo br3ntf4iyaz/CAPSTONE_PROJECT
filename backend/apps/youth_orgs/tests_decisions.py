@@ -44,7 +44,7 @@ class YORPDecisionActionTests(TestCase):
 
     def test_submitter_is_notified_in_app_and_by_email(self):
         self.act('approve')
-        n = Notification.objects.get(user=self.leader)
+        n = Notification.objects.get(user=self.leader, title__icontains='organization was approved')   # (the leader also earns a badge)
         self.assertIn('approved', n.title.lower())
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ['council@x.com'])

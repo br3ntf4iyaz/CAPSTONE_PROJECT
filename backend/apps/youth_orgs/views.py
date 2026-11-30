@@ -2,6 +2,7 @@ from django.shortcuts import get_object_or_404
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
@@ -68,6 +69,21 @@ def _notify_decision(org, approved):
             pass
 
 
+def _notify_related_people(org, approved):
+    """Everyone who applied to the organization (or is a member) is told that LYDO did not approve it, or approved it again.
+    The notice opens that organization, where the reason is written."""
+    if approved:
+        title, body = f'"{org.name}" was approved again', f'LYDO approved "{org.name}" again. Open it to see where you stand.'
+    else:
+        title = f'"{org.name}" was not approved by LYDO'
+        body = f'LYDO did not approve "{org.name}".' + (f' Reason: {org.admin_notes}' if org.admin_notes else '') + ' Open it to see where your application stands.'
+    for app in org.membership_applications.select_related('applicant').exclude(applicant_id=org.submitted_by_id).exclude(status__in=('declined', 'revoked')):
+        try:
+            create_notification(app.applicant, title, body, 'system', link=f'/organizations?org={org.pk}')
+        except Exception:  # never let a notification failure undo the decision
+            pass
+
+
 # ---------------------------------------------------------------------------
 # YouthOrgViewSet
 # ---------------------------------------------------------------------------
@@ -107,12 +123,17 @@ class YouthOrgViewSet(viewsets.ModelViewSet):
             qs = qs.filter(barangay__icontains=barangay)
 
         # Everyone who is not an administrator sees only PUBLIC organizations: approved by LYDO and active.
-        # Pending, rejected, inactive (private) organizations are never listed, whatever the account.
+        # Pending, rejected, inactive (private) organizations are not listed for the public. The one exception: a person who applied
+        # to an organization (or is a member of it) keeps seeing it, even after LYDO did not approve it, so they can read what happened.
         if not (
             self.request.user.is_authenticated
             and IsAdminRole().has_permission(self.request, self)
         ):
-            qs = qs.filter(is_active=True, status='approved')
+            public = Q(is_active=True, status='approved')
+            if self.request.user.is_authenticated:
+                qs = qs.filter(public | Q(membership_applications__applicant=self.request.user)).distinct()
+            else:
+                qs = qs.filter(public)
         accepting = self.request.query_params.get('accepting')
         if accepting is not None:
             qs = qs.filter(accepting_members=accepting.lower() in ('1', 'true', 'yes'))
@@ -121,6 +142,14 @@ class YouthOrgViewSet(viewsets.ModelViewSet):
 
     def _is_admin(self):
         return self.request.user.is_authenticated and IsAdminRole().has_permission(self.request, self)
+
+    def get_serializer_context(self):
+        ctx = super().get_serializer_context()
+        user = self.request.user
+        if user.is_authenticated and self.action in ('list', 'retrieve'):
+            # the person's own applications, read once, so each organization can show "member", "waiting for approval" or "not approved"
+            ctx['my_applications'] = {a.organization_id: a for a in OrgMembershipApplication.objects.filter(applicant=user)}
+        return ctx
 
     def get_serializer_class(self):
         if self.action in ('list', 'retrieve') and not self._is_admin():
@@ -328,6 +357,8 @@ class YouthOrgViewSet(viewsets.ModelViewSet):
         user = request.user
         if getattr(user, 'role', '') != 'youth':
             return Response({'detail': 'Only youth accounts can apply for membership.'}, status=status.HTTP_403_FORBIDDEN)
+        if org.status != 'approved' or not org.is_active:
+            return Response({'detail': 'LYDO has not approved this organization, so it cannot take members.', 'code': 'org_not_approved'}, status=status.HTTP_400_BAD_REQUEST)
         if org.submitted_by_id == user.id:
             return Response({'detail': 'You already manage this organization.'}, status=status.HTTP_400_BAD_REQUEST)
         if not org.accepting_members:
@@ -371,7 +402,7 @@ class YouthOrgViewSet(viewsets.ModelViewSet):
         self._audit(request, 'org_membership_applied', org, application=app.pk, reference=app.reference_number)
         try:  # the applicant is told it was received; the decision follows in another notification
             create_notification(user, 'Membership application sent',
-                                f'Your application to join "{org.name}" ({app.reference_number}) was sent. You will be notified when it is reviewed.', 'system', link='/organizations')
+                                f'Your application to join "{org.name}" ({app.reference_number}) was sent. You will be notified when it is reviewed.', 'system', link=f'/organizations?org={org.pk}')
         except Exception:
             pass
         text = f'{user.full_name or user.email} applied to join "{org.name}".'
@@ -469,11 +500,15 @@ class YouthOrgViewSet(viewsets.ModelViewSet):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             org.registration_category = category
+        was = org.status
         org.status = 'approved' if approved else 'rejected'
         org.is_active = approved
         org.admin_notes = notes
         org.save()  # the ledger signal fingerprints the decision
         _notify_decision(org, approved)
+        if (not approved and was != 'rejected') or (approved and was == 'rejected'):   # 'Reject again' does not repeat the notice
+            _notify_related_people(org, approved)   # members and applicants hear about it too; the notice opens the organization
+        self._audit(request, 'org_approved' if approved else 'org_rejected', org, note=notes, was=was)
         return Response(OrgDetailSerializer(org, context={'request': request}).data)
 
     @action(detail=True, methods=['post'], url_path='approve', permission_classes=[IsAuthenticated, IsAdminRole])

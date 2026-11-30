@@ -101,6 +101,6 @@ def notify_applicant(app, new_status, note=''):
         'revoked': ('Membership revoked', f'Your membership in "{org}" was revoked.' + (f' Reason: {note}' if note else '')),
     }[new_status]
     try:
-        create_notification(app.applicant, text[0], text[1], 'system', link='/organizations')
+        create_notification(app.applicant, text[0], text[1], 'system', link=f'/organizations?org={app.organization_id}')
     except Exception:
         pass

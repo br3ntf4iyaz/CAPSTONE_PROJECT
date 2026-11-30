@@ -317,6 +317,28 @@ class OrgSubmissionSerializer(serializers.ModelSerializer):
 class OrgPublicListSerializer(serializers.ModelSerializer):
     logo_url = serializers.SerializerMethodField()
     is_mine = serializers.SerializerMethodField()
+    my_membership = serializers.SerializerMethodField()
+    lydo_note = serializers.SerializerMethodField()
+    not_approved = serializers.SerializerMethodField()
+
+    def get_not_approved(self, obj):
+        # true only for a person tied to an organization that LYDO did not approve (nobody else can reach such an organization)
+        return obj.status != 'approved' or not obj.is_active
+
+    def _my_application(self, obj):
+        return (self.context.get('my_applications') or {}).get(obj.pk)
+
+    def get_my_membership(self, obj):
+        """Where the signed-in person stands with this organization: member, waiting for approval, needs a correction, not approved."""
+        app = self._my_application(obj)
+        if app is None:
+            return None
+        return {'status': app.status, 'status_display': app.get_status_display(), 'reference_number': app.reference_number,
+                'decision_note': app.decision_note, 'decided_at': app.decided_at, 'applied_at': app.created_at}
+
+    def get_lydo_note(self, obj):
+        # the reason LYDO wrote, only for people tied to the organization and only when it was not approved
+        return obj.admin_notes if obj.status == 'rejected' and self._my_application(obj) is not None else ''
 
     def get_is_mine(self, obj):
         request = self.context.get('request')
@@ -328,7 +350,7 @@ class OrgPublicListSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'name', 'classification', 'sub_classification', 'registration_category', 'barangay', 'description',
             'contact_person', 'is_compliant', 'accepting_members', 'logo_url', 'created_at',
-            'application_mode', 'external_apply_url', 'acronym', 'accent', 'is_mine',
+            'application_mode', 'external_apply_url', 'acronym', 'accent', 'is_mine', 'not_approved', 'my_membership', 'lydo_note',
         ]
 
     def get_logo_url(self, obj):

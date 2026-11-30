@@ -38,6 +38,9 @@ interface YouthOrg {
   accent?: string
   is_mine?: boolean
   logo_url: string | null
+  not_approved?: boolean            // LYDO did not approve it (only people tied to it can still see it)
+  my_membership?: MyMembership | null
+  lydo_note?: string
 }
 
 interface OrgDetail extends YouthOrg {
@@ -107,6 +110,77 @@ const REG_COLORS: Record<string, string> = {
 }
 
 const isOpen = (o: { accepting_members?: boolean }) => o.accepting_members !== false
+
+
+/** Where the signed-in person stands with an organization. Only the people tied to it (members, applicants) ever have one. */
+interface MyMembership { status: 'pending' | 'reviewing' | 'revision' | 'accepted' | 'declined' | 'revoked'; status_display: string; reference_number: string; decision_note: string; decided_at: string | null; applied_at: string }
+
+const ON_DATE = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' }) : '')
+
+/** A short chip for the card of the organization in the list. */
+function MembershipChip({ org }: { org: { my_membership?: MyMembership | null; not_approved?: boolean } }) {
+  const m = org.my_membership
+  if (!m) return null
+  const look: Record<MyMembership['status'], [string, string]> = {
+    accepted: ['You are a member', 'border-emerald-300 bg-emerald-50 text-emerald-800'],
+    pending: ['Waiting for approval', 'border-amber-300 bg-amber-50 text-amber-800'],
+    reviewing: ['Under review', 'border-sky-300 bg-sky-50 text-sky-800'],
+    revision: ['Needs a correction', 'border-orange-300 bg-orange-50 text-orange-800'],
+    declined: ['Application not approved', 'border-red-300 bg-red-50 text-red-800'],
+    revoked: ['Membership revoked', 'border-red-300 bg-red-50 text-red-800'],
+  }
+  const [text, cls] = look[m.status]
+  const Icon = m.status === 'accepted' ? CheckCircle2 : m.status === 'declined' || m.status === 'revoked' ? XCircle : Clock
+  return <span className={cn('inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold', cls)}><Icon size={12} /> {text}</span>
+}
+
+/** In the profile of an organization: the state of the person's application or membership, instead of the Apply button. */
+function MembershipPanel({ org, onJoin }: { org: OrgDetail; onJoin: (o: { id: number; name: string }) => void }) {
+  const m = org.my_membership
+  return (
+    <div className="space-y-2">
+      {org.not_approved && (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-900">
+          <p className="flex items-center gap-1.5 font-bold"><XCircle size={15} /> LYDO did not approve this organization</p>
+          {org.lydo_note && <p className="mt-1 leading-5"><strong>Reason from LYDO:</strong> {org.lydo_note}</p>}
+          <p className="mt-1 text-xs text-red-800">It is hidden from the public directory. You can still see it because you applied to it or are a member.</p>
+        </div>
+      )}
+      {m && m.status === 'accepted' && org.not_approved && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900">
+          <p className="flex items-center gap-1.5 font-bold"><Info size={15} /> You were approved as a member, but LYDO does not approve this organization now</p>
+          <p className="mt-1 text-xs">Reference {m.reference_number}.</p>
+        </div>
+      )}
+      {m && m.status === 'accepted' && !org.not_approved && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-900">
+          <p className="flex items-center gap-1.5 font-bold"><CheckCircle2 size={15} /> You are approved: you are a member of this organization</p>
+          <p className="mt-1 text-xs text-emerald-800">{m.decided_at ? `Approved on ${ON_DATE(m.decided_at)}. ` : ''}Reference {m.reference_number}.</p>
+        </div>
+      )}
+      {m && (m.status === 'pending' || m.status === 'reviewing') && (
+        <div className={cn('rounded-xl border p-3.5 text-sm', m.status === 'pending' ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-sky-200 bg-sky-50 text-sky-900')}>
+          <p className="flex items-center gap-1.5 font-bold"><Clock size={15} /> {m.status === 'pending' ? 'Application sent: waiting for approval' : 'Your application is being reviewed'}</p>
+          <p className="mt-1 text-xs">Sent on {ON_DATE(m.applied_at)}. Reference {m.reference_number}. You will be notified when it is decided.</p>
+        </div>
+      )}
+      {m && m.status === 'revision' && (
+        <div className="rounded-xl border border-orange-200 bg-orange-50 p-3.5 text-sm text-orange-900">
+          <p className="flex items-center gap-1.5 font-bold"><Info size={15} /> Your application needs a correction</p>
+          {m.decision_note && <p className="mt-1 leading-5">{m.decision_note}</p>}
+          {!org.not_approved && <button type="button" onClick={() => onJoin({ id: org.id, name: org.name })} className="btn-primary mt-3 w-full">Fix and send it again</button>}
+        </div>
+      )}
+      {m && (m.status === 'declined' || m.status === 'revoked') && (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-900">
+          <p className="flex items-center gap-1.5 font-bold"><XCircle size={15} /> {m.status === 'declined' ? 'Your application was not approved' : 'Your membership was revoked'}</p>
+          {m.decision_note && <p className="mt-1 leading-5"><strong>Reason:</strong> {m.decision_note}</p>}
+          {m.status === 'declined' && !org.not_approved && isOpen(org) && <button type="button" onClick={() => onJoin({ id: org.id, name: org.name })} className="btn-primary mt-3 w-full">Apply again</button>}
+        </div>
+      )}
+    </div>
+  )
+}
 
 /** Open or closed to new members. */
 function MembershipBadge({ org }: { org: { accepting_members?: boolean } }) {
@@ -231,7 +305,7 @@ function OrgDetailModal({ orgId, onClose, onJoin, onManage, viewer }: { orgId: n
               )}
 
               {/* Membership: how this organization takes members (the organization decides) */}
-              <Section title="How to join" aside={<MembershipBadge org={org} />}>
+              <Section title="How to join" aside={org.not_approved ? undefined : <MembershipBadge org={org} />}>
                 <div className="space-y-3">
                   <p className="text-[13px] leading-5 text-ink-600">LYDO registers and verifies youth organizations. Membership is decided by <strong className="text-ink-800">the organization itself</strong>, not by LYDO.</p>
                   {org.membership_requirements && (
@@ -251,12 +325,13 @@ function OrgDetailModal({ orgId, onClose, onJoin, onManage, viewer }: { orgId: n
                       <a href={org.facebook_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-[#1877F2]/30 px-3.5 py-1.5 text-xs font-semibold text-[#1877F2] hover:bg-[#1877F2]/5">Facebook page</a>
                     </div>
                   )}
+                  {!org.can_manage && <MembershipPanel org={org} onJoin={onJoin} />}
                   {org.can_manage ? (
                     <div className="space-y-2">
                       <p className="inline-flex items-center gap-1.5 rounded-full border border-primary-200 bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-800"><ShieldCheck size={12} /> Your Organization</p>
                       <button type="button" onClick={() => onManage(org.id)} className="btn-primary w-full">Manage Organization</button>
                     </div>
-                  ) : !isOpen(org) ? (
+                  ) : (org.not_approved || org.my_membership) ? null : !isOpen(org) ? (
                     <p className="rounded-xl bg-ink-50 p-3 text-center text-sm font-semibold text-ink-600">Membership is closed right now.</p>
                   ) : org.application_mode === 'external' && org.external_apply_url ? (
                     <a href={org.external_apply_url} target="_blank" rel="noopener noreferrer" className="btn-primary flex w-full items-center justify-center gap-1.5">
@@ -882,7 +957,8 @@ export default function OrgDirectoryPage() {
                           <span className={cn('badge text-[10px]', REG_COLORS[org.registration_category] ?? 'badge-gray')}>
                             {REG_LABELS[org.registration_category] ?? org.registration_category}
                           </span>
-                          <MembershipBadge org={org} />
+                          {!org.not_approved && <MembershipBadge org={org} />}
+                          {org.not_approved && <span className="inline-flex items-center gap-1 rounded-full border border-red-300 bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-800"><XCircle size={10} /> Not approved by LYDO</span>}
                           {org.is_mine && <span className="inline-flex items-center gap-1 rounded-full border border-primary-300 bg-primary-50 px-2 py-0.5 text-[10px] font-bold text-primary-800"><ShieldCheck size={10} /> Your Organization</span>}
                           {viewer.isSK && inMyBarangay(org) && <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800"><MapPin size={10} /> In your barangay</span>}
                         </div>
@@ -896,7 +972,9 @@ export default function OrgDirectoryPage() {
                               className="rounded-full border-2 border-primary-300 bg-primary-50 px-3 py-1 text-[11px] font-semibold text-primary-800 hover:border-primary-500">
                               Manage Organization
                             </button>
-                          ) : isOpen(org) && org.application_mode === 'external' && org.external_apply_url ? (
+                          ) : org.my_membership && !org.not_approved ? (
+                            <MembershipChip org={org} />
+                          ) : org.not_approved ? null : isOpen(org) && org.application_mode === 'external' && org.external_apply_url ? (
                             <a href={org.external_apply_url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}
                               className="inline-flex items-center gap-1 rounded-full border-2 border-primary-200 bg-white px-3 py-1 text-[11px] font-semibold text-primary-700 hover:border-primary-400">
                               Apply via link <ExternalLink size={11} />

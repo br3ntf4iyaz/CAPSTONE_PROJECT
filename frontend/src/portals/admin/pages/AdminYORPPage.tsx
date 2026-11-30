@@ -13,6 +13,7 @@ import { OrgApplicationsPanel } from '@/portals/youth/components/OrgJoin'
 import AdminMembershipPage from './AdminMembershipPage'
 import { ACCENT_OPTIONS } from '@/portals/youth/orgAccent'
 import OrgLogoField from '@/portals/youth/components/OrgLogoField'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
 
 interface YouthOrg {
   id: number
@@ -253,9 +254,25 @@ function DecisionBox({ orgId }: { orgId: number }) {
 
   if (!org) return null
   const value = notes ?? org.admin_notes ?? ''
-  const reject = () => {
+  const reject = async () => {
     if (!value.trim()) { toast.error('Please write the reason for not approving.'); return }
-    decide.mutate('reject')
+    const ok = await confirmDialog({
+      title: `Reject ${org.name}?`,
+      description: 'LYDO will mark this organization as not approved and it leaves the public directory. The people who registered it, applied to it or are members are told, and they can still read your reason. You can approve it again later.',
+      confirmLabel: 'Yes, reject it',
+      tone: 'danger',
+    })
+    if (ok) decide.mutate('reject')
+  }
+  const approve = async () => {
+    const label = REG_CATEGORIES.find(c => c.value === category)?.label ?? category
+    const ok = await confirmDialog({
+      title: `${org.status === 'approved' ? 'Re-approve' : 'Approve'} ${org.name}?`,
+      description: `It will be listed in the public directory as "${label}", and the people tied to it are told.`,
+      confirmLabel: org.status === 'approved' ? 'Yes, re-approve' : 'Yes, approve it',
+      tone: 'primary',
+    })
+    if (ok) decide.mutate('approve')
   }
 
   return (
@@ -316,7 +333,7 @@ function DecisionBox({ orgId }: { orgId: number }) {
         <select value={category} onChange={e => setCategory(e.target.value)} className="input w-auto text-xs" aria-label="Registration category on approval">
           {REG_CATEGORIES.filter(c => c.value !== 'not_registered').map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
         </select>
-        <button onClick={() => decide.mutate('approve')} disabled={decide.isPending} className="btn-primary btn-sm text-xs">
+        <button onClick={approve} disabled={decide.isPending} className="btn-primary btn-sm text-xs">
           <CheckCircle2 size={13} /> {org.status === 'approved' ? 'Re-approve' : 'Approve'}
         </button>
         <button onClick={reject} disabled={decide.isPending} className="btn-secondary btn-sm text-xs text-red-600">
