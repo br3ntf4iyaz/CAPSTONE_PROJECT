@@ -130,9 +130,8 @@ export default function WaveTile({ value, label, className }: { value: number; l
         </>
       )}
 
-      {/* the shine of the glass: a soft light at the top and a thin glint on the left edge */}
+      {/* the shine of the glass: a soft light at the top */}
       <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-1/2 rounded-t-2xl bg-gradient-to-b from-white/20 to-transparent" />
-      <span aria-hidden className="pointer-events-none absolute bottom-3 left-1.5 top-3 w-[3px] rounded-full bg-gradient-to-b from-white/60 via-white/10 to-transparent" />
 
       {ripples.map(r => (
         <span key={r.id} aria-hidden className="pointer-events-none absolute h-24 w-24 rounded-full border-2 border-white/70"
