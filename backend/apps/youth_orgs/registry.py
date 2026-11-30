@@ -221,8 +221,14 @@ def renewal_state(org):
     return 'valid'
 
 
+APPLICANT_TYPES = {'general_youth': 'General Youth', 'sk': 'SK Official', 'youth_org_leader': 'Youth Organization Leader'}
+
+
 def row(org):
+    u = org.submitted_by
     return {
+        'applicant': (u.full_name or u.email) if u else '', 'applicant_type': (u.youth_type or '') if u else '',
+        'applicant_type_display': APPLICANT_TYPES.get(u.youth_type, 'Entered by LYDO') if u and u.youth_type else ('Entered by LYDO' if not u else ''),
         'id': org.pk, 'name': org.name, 'reference_number': org.reference_number, 'org_kind': org.org_kind, 'org_kind_display': org.get_org_kind_display(),
         'classification': org.classification, 'classification_display': org.get_classification_display(),
         'advocacy': org.advocacy, 'primary_center': org.primary_center, 'primary_center_label': CENTER_LABEL.get(org.primary_center, ''),
@@ -729,12 +735,14 @@ class RegistryViewSet(viewsets.ViewSet):
         if denied:
             return denied
         q = request.query_params
-        qs = self._scope(request, YouthOrganization.objects.filter(REGISTRY).exclude(app_status='draft'))
+        qs = self._scope(request, YouthOrganization.objects.filter(REGISTRY).exclude(app_status='draft').select_related('submitted_by'))
         if q.get('search'):
             s = q['search'].strip()
             qs = qs.filter(Q(name__icontains=s) | Q(reference_number__icontains=s) | Q(advocacy__icontains=s))
         if q.get('kind') in ('yo', 'yso'):
             qs = qs.filter(org_kind=q['kind'])
+        if q.get('applicant_type') in APPLICANT_TYPES:
+            qs = qs.filter(submitted_by__youth_type=q['applicant_type'])
         if q.get('status'):
             qs = qs.filter(app_status__in=q['status'].split(','))
         if _date(q.get('date_from')):
@@ -758,7 +766,7 @@ class RegistryViewSet(viewsets.ViewSet):
         denied = self._need_admin(request)
         if denied:
             return denied
-        qs = self._scope(request, YouthOrganization.objects.filter(REGISTRY, app_status='approved'))
+        qs = self._scope(request, YouthOrganization.objects.filter(REGISTRY, app_status='approved').select_related('submitted_by'))
         q = request.query_params
         if q.get('search'):
             qs = qs.filter(Q(name__icontains=q['search']) | Q(local_reg_number__icontains=q['search']))

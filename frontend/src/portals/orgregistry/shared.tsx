@@ -30,6 +30,7 @@ export interface RegRow {
   app_status: string; app_status_display: string; submitted_at: string | null; updated_at: string; lifecycle: string; lifecycle_display: string
   local_reg_number: string; local_reg_date: string | null; valid_until: string | null; days_left: number | null; renewal_state: string
   nyc_status: string; nyc_status_display: string; blockers?: string[]
+  applicant?: string; applicant_type?: string; applicant_type_display?: string
 }
 export interface RegDetail extends RegRow {
   date_established: string | null; address: string; contact_phone: string; contact_email: string; contact_person: string; purpose: string; activities: string

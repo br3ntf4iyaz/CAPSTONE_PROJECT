@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Award, Download, Eye, Loader2, Plus, Printer, Trash2, X } from 'lucide-react'
+import { Award, Building2, CalendarClock, CheckCircle2, Download, Eye, FileWarning, Loader2, PauseCircle, Plus, Printer, Send, Trash2, X } from 'lucide-react'
+import { ChartCard, Donut, KpiCard, RankedBars } from '@/components/charts'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { cn } from '@/utils'
@@ -267,19 +268,48 @@ export function Analytics({ scope }: { scope: Scope }) {
   const q = useQuery({ queryKey: ['registry-stats', scope], queryFn: async () => (await apiClient.get(`${REGISTRY}/stats/`, { params: { scope } })).data })
   if (q.isLoading) return <PageSpinner />
   const a = q.data?.analytics ?? {}
-  const tiles: [string, number][] = [['Locally registered', a.registered], ['Youth Organizations (YO)', a.yo], ['Youth-Serving (YSO)', a.yso], ['Active', (a.registered ?? 0) - (a.inactive ?? 0)], ['Inactive / suspended', a.inactive], ['Pending renewal', a.pending_renewal], [`Incomplete ${a.report_year} annual reports`, a.incomplete_reports], ['Endorsed to NYC', q.data?.cards.endorsed], ['NYC / YORP confirmed', q.data?.cards.nyc_registered]]
+  const c = q.data?.cards ?? {}
+  const active = Math.max(0, (a.registered ?? 0) - (a.inactive ?? 0))
   const exportCsv = async () => {
     try {
       const r = await apiClient.get(`${REGISTRY}/export/`, { params: { scope }, responseType: 'blob' })
       const url = URL.createObjectURL(r.data); const el = document.createElement('a'); el.href = url; el.download = 'lydo-organizations.csv'; el.click(); URL.revokeObjectURL(url)
     } catch (e) { toast.error(errorText(e)) }
   }
+  const bars = (rows: { label: string; count: number }[] = []) => rows.map(r => ({ name: r.label, value: r.count }))
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-display text-lg font-bold">Organization Database and Statistics</h3><button onClick={exportCsv} className="btn-secondary btn-sm"><Download size={14} /> Export CSV</button></div>
-      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">{tiles.map(([l, n]) => <div key={l} className="rounded-xl border border-ink-100 bg-white p-3"><p className="font-display text-2xl font-extrabold text-primary-800">{n ?? 0}</p><p className="text-[11px] font-semibold text-ink-600">{l}</p></div>)}</div>
-      <div className="grid gap-3 lg:grid-cols-3"><Bars title="By barangay" rows={a.by_barangay ?? []} /><Bars title="By advocacy" rows={a.by_advocacy ?? []} /><Bars title="By Center of Participation" rows={a.by_center ?? []} /></div>
-      <p className="text-xs text-ink-500">Counted from the registered records ({scope === 'all' ? 'demonstration records included' : scope === 'actual' ? 'actual applications only' : 'demonstration records only'}). Search and filter the full list under Registered Organizations.</p>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="font-display text-lg font-bold">Organization Database and Statistics</h3>
+          <p className="text-xs text-ink-500">Counted from the registered records ({scope === 'all' ? 'demonstration records included' : scope === 'actual' ? 'real applications only' : 'demonstration records only'}).</p>
+        </div>
+        <button onClick={exportCsv} className="btn-secondary btn-sm"><Download size={14} /> Export CSV</button>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <KpiCard label="Locally Registered Organizations" value={a.registered ?? 0} icon={Building2} tone="blue" />
+        <KpiCard label="Active Organizations" value={active} icon={CheckCircle2} tone="green" hint="Registered and in good standing" />
+        <KpiCard label="Inactive or Suspended" value={a.inactive ?? 0} icon={PauseCircle} tone="slate" />
+        <KpiCard label="Pending Renewal" value={a.pending_renewal ?? 0} icon={CalendarClock} tone="gold" hint="Ending soon or already ended" />
+        <KpiCard label={`Incomplete ${a.report_year ?? ''} Annual Reports`.replace('  ', ' ')} value={a.incomplete_reports ?? 0} icon={FileWarning} tone="red" />
+        <KpiCard label="Endorsed to NYC" value={c.endorsed ?? 0} icon={Send} tone="violet" hint={`${c.nyc_registered ?? 0} confirmed by NYC / YORP`} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <ChartCard title="Youth Organizations and Youth-Serving Organizations" note="By classification" total={`${a.registered ?? 0} registered`}>
+          <Donut data={[{ name: 'Youth Organizations (YO)', value: a.yo ?? 0, color: '#0038a8' }, { name: 'Youth-Serving Organizations (YSO)', value: a.yso ?? 0, color: '#fcd116' }]} centerLabel="Registered" />
+        </ChartCard>
+        <ChartCard title="Active and Inactive" note="Standing of every registered organization" total={`${a.registered ?? 0} registered`}>
+          <Donut data={[{ name: 'Active', value: active, color: '#10b981' }, { name: 'Inactive or Suspended', value: a.inactive ?? 0, color: '#94a3b8' }]} centerLabel="Registered" />
+        </ChartCard>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <ChartCard title="By Barangay" note="Where the organizations are"><RankedBars data={bars(a.by_barangay)} /></ChartCard>
+        <ChartCard title="By Advocacy" note="What the organizations work on"><RankedBars data={bars(a.by_advocacy)} color="#10b981" /></ChartCard>
+        <ChartCard title="By Center of Participation" note="The ten centers of the youth development plan"><RankedBars data={bars(a.by_center)} color="#7c3aed" /></ChartCard>
+      </div>
     </div>
   )
 }

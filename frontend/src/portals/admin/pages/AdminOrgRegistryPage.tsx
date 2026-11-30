@@ -13,7 +13,7 @@ import {
   DOC_STATUS, DemoBadge, DocPreview, LIFE, NYC_STATUS, REGISTRY, StatusBadge, errorText, fmtDate, openCertificate,
   type RegDetail, type RegDoc, type RegRow,
 } from '@/portals/orgregistry/shared'
-import AdminYORPPage from './AdminYORPPage'
+import AdminMembershipPage from './AdminMembershipPage'
 import {
   ActivityPanel, Analytics, CapacitySection, CertPanel, LifecycleRecords, LydcSection, MonitoringSection, NycPanel, RenewalsSection, SettingsPanel, StatusPanel,
 } from './orgregistry/AdminRegistrySections'
@@ -28,9 +28,10 @@ const MAIN = [
   { key: 'applications', label: 'Applications' },
   { key: 'registered', label: 'Registered Organizations' },
   { key: 'monitoring', label: 'Monitoring' },
+  { key: 'members', label: 'Member Applications' },
   { key: 'settings', label: 'Settings & Reports' },
 ] as const
-type MainKey = typeof MAIN[number]['key'] | 'directory'
+type MainKey = typeof MAIN[number]['key']
 
 function Pills<T extends string>({ items, value, onChange, small }: { items: readonly { key: T; label: string; badge?: number }[]; value: T; onChange: (k: T) => void; small?: boolean }) {
   return (
@@ -51,7 +52,7 @@ function Pills<T extends string>({ items, value, onChange, small }: { items: rea
 
 export default function AdminOrgRegistryPage() {
   const [params, setParams] = useSearchParams()
-  const section = ((params.get('tab') ? 'directory' : params.get('s')) as MainKey) || 'home'
+  const section = ((params.get('tab') ? 'members' : params.get('s')) as MainKey) || 'home'
   const [scope, setScope] = useState<Scope>('all')
   const [openId, setOpenId] = useState<number | null>(null)
   const go = (s: MainKey) => { setOpenId(null); setParams({ s }) }
@@ -69,7 +70,7 @@ export default function AdminOrgRegistryPage() {
           <h1 className="page-title">Youth Organizations</h1>
           <p className="page-subtitle">Check the applications of youth organizations, register them with LYDO, and keep track of them afterwards.</p>
         </div>
-        {section !== 'directory' && (
+        {section !== 'members' && (
           <label className="flex items-center gap-2 whitespace-nowrap text-sm font-semibold text-ink-600">Show
             <select value={scope} onChange={e => setScope(e.target.value as Scope)} className="input min-w-[15rem] py-2 text-sm font-semibold">
               <option value="all">All Records</option><option value="actual">Real Applications Only</option><option value="demo">Demonstration Records Only</option>
@@ -78,20 +79,17 @@ export default function AdminOrgRegistryPage() {
         )}
       </header>
 
-      <Pills items={MAIN.map(m => ({ ...m, badge: badges[m.key] }))} value={(section === 'directory' ? '' : section) as any} onChange={go} />
+      <Pills items={MAIN.map(m => ({ ...m, badge: badges[m.key] }))} value={section} onChange={go} />
 
-      {scope === 'demo' && section !== 'directory' && <p className="rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs font-semibold text-red-800">Demonstration records only. They are fictional and are not real organizations.</p>}
+      {scope === 'demo' && section !== 'members' && <p className="rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs font-semibold text-red-800">Demonstration records only. They are fictional and are not real organizations.</p>}
 
       {openId ? <OrgPage id={openId} onBack={() => setOpenId(null)} />
         : section === 'home' ? <Home scope={scope} stats={stats.data} loading={stats.isLoading} onGo={go} />
         : section === 'applications' ? <Applications scope={scope} onOpen={setOpenId} />
         : section === 'registered' ? <Registered scope={scope} onOpen={setOpenId} />
         : section === 'monitoring' ? <Monitoring scope={scope} />
-        : section === 'settings' ? <SettingsArea scope={scope} onDirectory={() => go('directory')} />
-        : <>
-            <button onClick={() => go('settings')} className="inline-flex items-center gap-1 text-sm font-semibold text-primary-700 hover:underline"><ArrowLeft size={15} /> Back</button>
-            <AdminYORPPage />
-          </>}
+        : section === 'members' ? <MembersArea />
+        : <SettingsArea scope={scope} />}
     </div>
   )
 }
@@ -180,12 +178,13 @@ function Registered({ scope, onOpen }: { scope: Scope; onOpen: (id: number) => v
       <p className="text-xs text-ink-600">Open an organization to see its certificate, NYC endorsement, status and reports in one place.</p>
       {q.isLoading ? <PageSpinner /> : (
         <div className="overflow-x-auto rounded-2xl border border-ink-100 bg-white">
-          <table className="w-full min-w-[820px] text-sm">
-            <thead className="border-b border-ink-100 bg-ink-50"><tr>{['Organization', 'Type', 'Registration no.', 'Valid until', 'Status', 'NYC / YORP', ''].map(h => <th key={h} className="whitespace-nowrap p-2.5 text-left text-[11px] font-bold uppercase text-ink-500">{h}</th>)}</tr></thead>
+          <table className="w-full min-w-[940px] text-sm">
+            <thead className="border-b border-ink-100 bg-ink-50"><tr>{['Organization', 'Applicant', 'Type', 'Registration no.', 'Valid until', 'Status', 'NYC / YORP', ''].map(h => <th key={h} className="whitespace-nowrap p-2.5 text-left text-[11px] font-bold uppercase text-ink-500">{h}</th>)}</tr></thead>
             <tbody>
               {(q.data ?? []).map(r => (
                 <tr key={r.id} onClick={() => onOpen(r.id)} className="cursor-pointer border-b border-ink-50 hover:bg-primary-50/40">
                   <td className="p-2.5"><p className="font-semibold text-ink-900">{r.name}</p>{r.is_demo && <DemoBadge className="mt-1" />}</td>
+                  <td className="p-2.5"><Applicant r={r} /></td>
                   <td className="p-2.5"><span className={r.org_kind === 'yo' ? 'badge-blue' : 'badge-purple'}>{r.org_kind.toUpperCase()}</span></td>
                   <td className="p-2.5 font-mono text-xs">{r.local_reg_number}</td>
                   <td className="p-2.5 text-xs">{fmtDate(r.valid_until)}{r.days_left != null && <span className={cn('block', r.days_left < 0 ? 'font-bold text-red-700' : r.days_left <= 60 ? 'font-bold text-amber-700' : 'text-ink-500')}>{r.days_left >= 0 ? `${r.days_left} days left` : 'expired'}</span>}</td>
@@ -220,7 +219,7 @@ function OrgPage({ id, onBack }: { id: number; onBack: () => void }) {
       <div className="card flex flex-wrap items-center justify-between gap-3 p-4">
         <div>
           <h2 className="font-display text-xl font-bold">{d.name}</h2>
-          <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-600"><StatusBadge status={d.app_status} />{registered && <span className={LIFE[d.lifecycle]}>{d.lifecycle_display}</span>}{d.is_demo && <DemoBadge />}<span>{d.org_kind_display}</span></p>
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-600"><StatusBadge status={d.app_status} />{registered && <span className={LIFE[d.lifecycle]}>{d.lifecycle_display}</span>}{d.is_demo && <DemoBadge />}<span>{d.org_kind_display}</span>{d.applicant && <span>· Applicant: <strong>{d.applicant}</strong> ({d.applicant_type_display})</span>}</p>
         </div>
         {registered && <button onClick={() => openCertificate(id).catch(e => toast.error(errorText(e)))} className="btn-primary btn-sm"><Award size={14} /> Certificate (PDF)</button>}
       </div>
@@ -248,21 +247,41 @@ function Monitoring({ scope }: { scope: Scope }) {
   )
 }
 
-function SettingsArea({ scope, onDirectory }: { scope: Scope; onDirectory: () => void }) {
+function MembersArea() {
+  return (
+    <div className="space-y-3">
+      <p className="rounded-xl border border-primary-100 bg-primary-50/60 p-3 text-sm text-primary-950">People who ask to join an organization. Each applicant is marked as <strong>General Youth</strong>, <strong>SK Official</strong> or <strong>Youth Organization Leader</strong>. The leader of an organization decides on its members; LYDO decides only for organizations without a leader account.</p>
+      <AdminMembershipPage embedded />
+    </div>
+  )
+}
+
+function SettingsArea({ scope }: { scope: Scope }) {
   const [tab, setTab] = useState<'stats' | 'capacity' | 'records' | 'policy'>('stats')
   return (
     <div className="space-y-4">
       <Pills small value={tab} onChange={setTab} items={[{ key: 'stats', label: 'Statistics & Export' }, { key: 'capacity', label: 'Trainings & Opportunities' }, { key: 'records', label: 'Suspension & Revocation Records' }, { key: 'policy', label: 'Registration Policy' }]} />
       {tab === 'stats' ? <Analytics scope={scope} /> : tab === 'capacity' ? <CapacitySection /> : tab === 'records' ? <LifecycleRecords scope={scope} /> : <SettingsPanel />}
-      <p className="border-t border-ink-100 pt-3 text-xs text-ink-500">Looking for older directory entries or the membership applications of an organization? <button onClick={onDirectory} className="font-bold text-primary-700 underline">Open directory entries &amp; members</button></p>
     </div>
   )
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 
+const TYPE_BADGE: Record<string, string> = { general_youth: 'badge-blue', sk: 'badge-yellow', youth_org_leader: 'badge-purple' }
+
+/** Who registered (or is registering) the organization: the person and what kind of account they have. */
+function Applicant({ r }: { r: RegRow }) {
+  return (
+    <div className="min-w-0">
+      <p className="truncate text-xs font-semibold text-ink-800">{r.applicant || '-'}</p>
+      {r.applicant_type_display && <span className={cn('mt-0.5 inline-block', TYPE_BADGE[r.applicant_type ?? ''] ?? 'badge-gray')}>{r.applicant_type_display}</span>}
+    </div>
+  )
+}
+
 function Applications({ scope, onOpen }: { scope: Scope; onOpen: (id: number) => void }) {
-  const [f, setF] = useState({ search: '', kind: '', status: '', date_from: '', date_to: '', ordering: '-submitted_at', page: 1 })
+  const [f, setF] = useState({ search: '', kind: '', applicant_type: '', status: '', date_from: '', date_to: '', ordering: '-submitted_at', page: 1 })
   const q = useQuery({
     queryKey: ['registry-apps', scope, f], placeholderData: p => p,
     queryFn: async () => (await apiClient.get(`${REGISTRY}/applications/`, { params: { ...f, scope, page_size: 10 } })).data as { count: number; page: number; results: RegRow[] },
@@ -275,9 +294,10 @@ function Applications({ scope, onOpen }: { scope: Scope; onOpen: (id: number) =>
   )
   return (
     <div className="space-y-3">
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-7">
         <div className="relative lg:col-span-2"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" /><input className="input w-full pl-8" placeholder="Search name, reference or advocacy" value={f.search} onChange={e => set({ search: e.target.value })} /></div>
         <select className="input" value={f.kind} onChange={e => set({ kind: e.target.value })}><option value="">All classifications</option><option value="yo">Youth Organization (YO)</option><option value="yso">Youth-Serving (YSO)</option></select>
+        <select className="input" value={f.applicant_type} onChange={e => set({ applicant_type: e.target.value })}><option value="">All Applicants</option><option value="general_youth">General Youth</option><option value="sk">SK Officials</option><option value="youth_org_leader">Youth Organization Leaders</option></select>
         <select className="input" value={f.status} onChange={e => set({ status: e.target.value })}>
           <option value="">All statuses</option>
           {[['submitted,pending_review,resubmitted', 'Pending'], ['under_evaluation', 'Under evaluation'], ['returned', 'Returned'], ['approved', 'Approved'], ['rejected', 'Rejected']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -287,12 +307,13 @@ function Applications({ scope, onOpen }: { scope: Scope; onOpen: (id: number) =>
       </div>
       <div className="overflow-x-auto rounded-2xl border border-ink-100 bg-white">
         <table className="w-full min-w-[920px] text-sm">
-          <thead className="border-b border-ink-100 bg-ink-50"><tr><Th k="reference_number">Reference</Th><Th k="name">Organization</Th><Th k="org_kind">Type</Th><Th>Affiliation</Th><Th k="advocacy">Advocacy</Th><Th>Members</Th><Th k="submitted_at">Applied</Th><Th k="app_status">Status</Th><Th>Action</Th></tr></thead>
+          <thead className="border-b border-ink-100 bg-ink-50"><tr><Th k="reference_number">Reference</Th><Th k="name">Organization</Th><Th>Applicant</Th><Th k="org_kind">Type</Th><Th>Affiliation</Th><Th k="advocacy">Advocacy</Th><Th>Members</Th><Th k="submitted_at">Applied</Th><Th k="app_status">Status</Th><Th>Action</Th></tr></thead>
           <tbody>
             {(q.data?.results ?? []).map(r => (
               <tr key={r.id} className="border-b border-ink-50 hover:bg-ink-50/60">
                 <td className="p-2.5 font-mono text-xs">{r.reference_number || '-'}</td>
                 <td className="p-2.5"><p className="font-semibold text-ink-900">{r.name}</p>{r.is_demo && <DemoBadge className="mt-1" />}</td>
+                <td className="p-2.5"><Applicant r={r} /></td>
                 <td className="p-2.5"><span className={r.org_kind === 'yo' ? 'badge-blue' : 'badge-purple'}>{r.org_kind.toUpperCase()}</span></td>
                 <td className="p-2.5 text-xs">{r.classification_display}</td>
                 <td className="p-2.5 text-xs">{r.advocacy}</td>
@@ -302,8 +323,8 @@ function Applications({ scope, onOpen }: { scope: Scope; onOpen: (id: number) =>
                 <td className="p-2.5"><button onClick={() => onOpen(r.id)} className="btn-secondary btn-sm">Review</button></td>
               </tr>
             ))}
-            {q.isLoading && <tr><td colSpan={9} className="p-8 text-center"><Loader2 className="mx-auto animate-spin text-ink-400" /></td></tr>}
-            {!q.isLoading && !(q.data?.results.length) && <tr><td colSpan={9} className="p-8 text-center text-sm text-ink-500">No application matches. Submitted applications appear here.</td></tr>}
+            {q.isLoading && <tr><td colSpan={10} className="p-8 text-center"><Loader2 className="mx-auto animate-spin text-ink-400" /></td></tr>}
+            {!q.isLoading && !(q.data?.results.length) && <tr><td colSpan={10} className="p-8 text-center text-sm text-ink-500">No application matches. Submitted applications appear here.</td></tr>}
           </tbody>
         </table>
       </div>
