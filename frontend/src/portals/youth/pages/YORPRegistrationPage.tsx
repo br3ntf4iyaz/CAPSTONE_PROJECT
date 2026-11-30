@@ -5,6 +5,7 @@ import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { cn } from '@/utils'
 import { PageSpinner } from '@/components/ui/Spinner'
+import { LUCENA_BARANGAYS } from './YouthRegisterPage'
 import {
   DOC_STATUS, DemoBadge, DocPreview, NYC_STATUS, REGISTRY, StatusBadge, errorText, fmtDate, openCertificate, useRegistryConfig,
   type RegDetail, type RegDoc, type RegRow,
@@ -448,12 +449,42 @@ function Wizard({ orgId, onClose }: { orgId: number | null; onClose: () => void 
 
 // ---- step 3 ---------------------------------------------------------------------------------------------------------------------
 
+const GENDERS = ['Female', 'Male', 'Prefer not to say']
+
+/** Ages to choose from: 15 to 30 for a Youth Organization, wider for a Youth-Serving one (and for advisers). The saved value is always kept in the list. */
+function ageOptions(max: number, min: number, current: string) {
+  const list = Array.from({ length: max - min + 1 }, (_, i) => String(min + i))
+  return current && !list.includes(current) ? [current, ...list] : list
+}
+
+function Pick({ value, onChange, options, placeholder, disabled, label }: { value: string; onChange: (v: string) => void; options: string[]; placeholder: string; disabled?: boolean; label: string }) {
+  const list = value && !options.includes(value) ? [value, ...options] : options
+  return (
+    <label className="block min-w-0">
+      <span className="mb-1 block text-xs font-semibold text-ink-600">{label}</span>
+      <select disabled={disabled} className="input w-full" value={value} onChange={e => onChange(e.target.value)}>
+        <option value="">{placeholder}</option>
+        {list.map(o => <option key={o} value={o}>{o}</option>)}
+      </select>
+    </label>
+  )
+}
+
 function MembershipStep(p: {
   editable: boolean; members: MemberRow[]; setMembers: (m: MemberRow[]) => void; officers: OfficerRow[]; setOfficers: (o: OfficerRow[]) => void; min: number; kind: string; kindInfo?: string
 }) {
   const [paste, setPaste] = useState('')
+  const schools = useQuery({
+    queryKey: ['lucena-school-names'], staleTime: 3_600_000,
+    queryFn: async () => {
+      const r = await apiClient.get('/schools/', { params: { page_size: 200 } })
+      const rows: { name: string }[] = Array.isArray(r.data) ? r.data : (r.data.results ?? [])
+      return [...new Set(rows.map(s => s.name))].sort((a, b) => a.localeCompare(b))
+    },
+  })
   const count = p.members.filter(m => m.name.trim()).length
   const ok = count >= p.min
+  const maxMember = p.kind === 'yo' ? 30 : 70
   const patchM = (i: number, v: Partial<MemberRow>) => p.setMembers(p.members.map((m, j) => j === i ? { ...m, ...v } : m))
   const patchO = (i: number, v: Partial<OfficerRow>) => p.setOfficers(p.officers.map((m, j) => j === i ? { ...m, ...v } : m))
   const importList = () => {
@@ -464,6 +495,7 @@ function MembershipStep(p: {
     setPaste('')
     toast.success(`${rows.length} member(s) added`)
   }
+  const barangays = LUCENA_BARANGAYS
   return (
     <>
       <h2 className="font-display text-lg font-bold">Step 3: Qualifications and membership</h2>
@@ -473,58 +505,71 @@ function MembershipStep(p: {
       </div>
       <p className="text-xs text-ink-600">Members must live in Lucena City or study in Lucena City. {p.kind === 'yo' ? 'A Youth Organization has members and officers aged 15 to 30 only.' : 'A Youth-Serving Organization may have older members, officers or advisers.'} Members aged 15 to 17 need the consent of a parent or guardian.</p>
 
+      <datalist id="lucena-schools">{(schools.data ?? []).map(s => <option key={s} value={s} />)}</datalist>
+
       <h3 className="text-sm font-bold">Masterlist of members</h3>
-      <div className="overflow-x-auto rounded-xl border border-ink-200">
-        <table className="w-full min-w-[760px] text-xs">
-          <thead className="bg-ink-50 text-left text-ink-600"><tr><th className="p-2">Full name</th><th className="p-2 w-16">Age</th><th className="p-2 w-24">Gender</th><th className="p-2">Barangay</th><th className="p-2 w-28">Lives / studies</th><th className="p-2">School (if studying)</th><th className="p-2 w-20">Guardian OK (15–17)</th><th /></tr></thead>
-          <tbody>
-            {p.members.map((m, i) => (
-              <tr key={i} className="border-t border-ink-100">
-                <td className="p-1"><input disabled={!p.editable} className="input w-full" value={m.name} onChange={e => patchM(i, { name: e.target.value })} /></td>
-                <td className="p-1"><input disabled={!p.editable} className="input w-full" inputMode="numeric" value={m.age} onChange={e => patchM(i, { age: e.target.value })} /></td>
-                <td className="p-1"><input disabled={!p.editable} className="input w-full" value={m.gender} onChange={e => patchM(i, { gender: e.target.value })} /></td>
-                <td className="p-1"><input disabled={!p.editable} className="input w-full" value={m.barangay} onChange={e => patchM(i, { barangay: e.target.value })} /></td>
-                <td className="p-1"><select disabled={!p.editable} className="input w-full" value={m.residency} onChange={e => patchM(i, { residency: e.target.value as any })}><option value="resident">Resident</option><option value="student">Student</option></select></td>
-                <td className="p-1"><input disabled={!p.editable || m.residency !== 'student'} className="input w-full" value={m.school} onChange={e => patchM(i, { school: e.target.value })} /></td>
-                <td className="p-1 text-center">{Number(m.age) >= 15 && Number(m.age) < 18 ? <input disabled={!p.editable} type="checkbox" checked={m.guardian_consent} onChange={e => patchM(i, { guardian_consent: e.target.checked })} /> : <span className="text-ink-300">-</span>}</td>
-                <td className="p-1">{p.editable && <button onClick={() => p.setMembers(p.members.filter((_, j) => j !== i))} className="rounded p-1 text-red-600 hover:bg-red-50" aria-label="Remove member"><Trash2 size={14} /></button>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ul className="space-y-3">
+        {p.members.map((m, i) => (
+          <li key={i} className="rounded-xl border border-ink-200 bg-white p-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-ink-500">Member {i + 1}</span>
+              {p.editable && <button onClick={() => p.setMembers(p.members.filter((_, j) => j !== i))} className="inline-flex items-center gap-1 rounded p-1 text-xs font-semibold text-red-600 hover:bg-red-50" aria-label={`Remove member ${i + 1}`}><Trash2 size={13} /> Remove</button>}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-6">
+              <label className="block sm:col-span-6">
+                <span className="mb-1 block text-xs font-semibold text-ink-600">Full name</span>
+                <input disabled={!p.editable} className="input w-full" placeholder="First name, middle initial, last name" value={m.name} onChange={e => patchM(i, { name: e.target.value })} />
+              </label>
+              <div className="sm:col-span-2"><Pick label="Age" placeholder="Select age" disabled={!p.editable} value={m.age} onChange={v => patchM(i, { age: v })} options={ageOptions(maxMember, 15, m.age)} /></div>
+              <div className="sm:col-span-2"><Pick label="Gender" placeholder="Select gender" disabled={!p.editable} value={m.gender} onChange={v => patchM(i, { gender: v })} options={GENDERS} /></div>
+              <div className="sm:col-span-2"><Pick label="Barangay" placeholder="Select barangay" disabled={!p.editable} value={m.barangay} onChange={v => patchM(i, { barangay: v })} options={barangays} /></div>
+              <label className="block sm:col-span-2">
+                <span className="mb-1 block text-xs font-semibold text-ink-600">Lives or studies in Lucena</span>
+                <select disabled={!p.editable} className="input w-full" value={m.residency} onChange={e => patchM(i, { residency: e.target.value as any })}><option value="resident">Lives in Lucena City</option><option value="student">Studies in Lucena City</option></select>
+              </label>
+              <label className="block sm:col-span-4">
+                <span className="mb-1 block text-xs font-semibold text-ink-600">School {m.residency === 'student' ? '(required)' : '(only if studying)'}</span>
+                <input disabled={!p.editable || m.residency !== 'student'} list="lucena-schools" className="input w-full" placeholder="Choose from the list of Lucena schools" value={m.school} onChange={e => patchM(i, { school: e.target.value })} />
+              </label>
+              {Number(m.age) >= 15 && Number(m.age) < 18 && (
+                <label className="flex items-center gap-2 text-sm font-semibold text-amber-800 sm:col-span-6"><input disabled={!p.editable} type="checkbox" checked={m.guardian_consent} onChange={e => patchM(i, { guardian_consent: e.target.checked })} /> A parent or guardian agreed to this member's information being shared with LYDO</label>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
       {p.editable && (
         <div className="space-y-2">
           <button onClick={() => p.setMembers([...p.members, { name: '', age: '', gender: '', barangay: '', residency: 'resident', school: '', guardian_consent: false }])} className="btn-secondary btn-sm"><Plus size={14} /> Add a member</button>
           <details className="rounded-xl border border-ink-200 p-3 text-xs">
             <summary className="cursor-pointer font-semibold">Paste many members at once</summary>
             <p className="mt-2 text-ink-600">One person per line: name, age, gender, barangay, resident or student, school</p>
-            <textarea rows={4} className="input mt-2 w-full" value={paste} onChange={e => setPaste(e.target.value)} placeholder="Juan Dela Cruz, 22, Male, Barangay 5, resident" />
+            <textarea rows={4} className="input mt-2 w-full" value={paste} onChange={e => setPaste(e.target.value)} placeholder="Juan Dela Cruz, 22, Male, Cotta, resident" />
             <button onClick={importList} disabled={!paste.trim()} className="btn-secondary btn-sm mt-2">Add these members</button>
           </details>
         </div>
       )}
 
       <h3 className="pt-2 text-sm font-bold">Directory of officers and advisers</h3>
-      <div className="overflow-x-auto rounded-xl border border-ink-200">
-        <table className="w-full min-w-[720px] text-xs">
-          <thead className="bg-ink-50 text-left text-ink-600"><tr><th className="p-2">Full name</th><th className="p-2">Position</th><th className="p-2 w-20">Adviser?</th><th className="p-2 w-16">Age</th><th className="p-2">Barangay</th><th className="p-2">Contact</th><th className="p-2 w-20">Guardian OK (&lt;18)</th><th /></tr></thead>
-          <tbody>
-            {p.officers.map((o, i) => (
-              <tr key={i} className="border-t border-ink-100">
-                <td className="p-1"><input disabled={!p.editable} className="input w-full" value={o.name} onChange={e => patchO(i, { name: e.target.value })} /></td>
-                <td className="p-1"><input disabled={!p.editable} className="input w-full" value={o.position} onChange={e => patchO(i, { position: e.target.value })} /></td>
-                <td className="p-1 text-center"><input disabled={!p.editable} type="checkbox" checked={o.is_adviser} onChange={e => patchO(i, { is_adviser: e.target.checked })} /></td>
-                <td className="p-1"><input disabled={!p.editable} className="input w-full" inputMode="numeric" value={o.age} onChange={e => patchO(i, { age: e.target.value })} /></td>
-                <td className="p-1"><input disabled={!p.editable} className="input w-full" value={o.barangay} onChange={e => patchO(i, { barangay: e.target.value })} /></td>
-                <td className="p-1"><input disabled={!p.editable} className="input w-full" value={o.contact} onChange={e => patchO(i, { contact: e.target.value })} /></td>
-                <td className="p-1 text-center">{o.age !== '' && Number(o.age) < 18 && !o.is_adviser ? <input disabled={!p.editable} type="checkbox" checked={o.guardian_consent} onChange={e => patchO(i, { guardian_consent: e.target.checked })} /> : <span className="text-ink-300">-</span>}</td>
-                <td className="p-1">{p.editable && <button onClick={() => p.setOfficers(p.officers.filter((_, j) => j !== i))} className="rounded p-1 text-red-600 hover:bg-red-50" aria-label="Remove officer"><Trash2 size={14} /></button>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ul className="space-y-3">
+        {p.officers.map((o, i) => (
+          <li key={i} className="rounded-xl border border-ink-200 bg-white p-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-ink-500">{o.is_adviser ? 'Adviser' : 'Officer'} {i + 1}</span>
+              {p.editable && <button onClick={() => p.setOfficers(p.officers.filter((_, j) => j !== i))} className="inline-flex items-center gap-1 rounded p-1 text-xs font-semibold text-red-600 hover:bg-red-50" aria-label={`Remove officer ${i + 1}`}><Trash2 size={13} /> Remove</button>}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-6">
+              <label className="block sm:col-span-4"><span className="mb-1 block text-xs font-semibold text-ink-600">Full name</span><input disabled={!p.editable} className="input w-full" value={o.name} onChange={e => patchO(i, { name: e.target.value })} /></label>
+              <label className="block sm:col-span-2"><span className="mb-1 block text-xs font-semibold text-ink-600">Position</span><input disabled={!p.editable} className="input w-full" placeholder="e.g. President" value={o.position} onChange={e => patchO(i, { position: e.target.value })} /></label>
+              <div className="sm:col-span-2"><Pick label="Age" placeholder="Select age" disabled={!p.editable} value={o.age} onChange={v => patchO(i, { age: v })} options={ageOptions(o.is_adviser || p.kind !== 'yo' ? 80 : 30, o.is_adviser ? 18 : 15, o.age)} /></div>
+              <div className="sm:col-span-2"><Pick label="Barangay" placeholder="Select barangay" disabled={!p.editable} value={o.barangay} onChange={v => patchO(i, { barangay: v })} options={barangays} /></div>
+              <label className="block sm:col-span-2"><span className="mb-1 block text-xs font-semibold text-ink-600">Contact number</span><input disabled={!p.editable} inputMode="tel" className="input w-full" value={o.contact} onChange={e => patchO(i, { contact: e.target.value })} /></label>
+              <label className="flex items-center gap-2 text-sm sm:col-span-3"><input disabled={!p.editable} type="checkbox" checked={o.is_adviser} onChange={e => patchO(i, { is_adviser: e.target.checked })} /> This person is an adviser</label>
+              {o.age !== '' && Number(o.age) < 18 && !o.is_adviser && <label className="flex items-center gap-2 text-sm font-semibold text-amber-800 sm:col-span-3"><input disabled={!p.editable} type="checkbox" checked={o.guardian_consent} onChange={e => patchO(i, { guardian_consent: e.target.checked })} /> Parent or guardian agreed</label>}
+            </div>
+          </li>
+        ))}
+      </ul>
       {p.editable && <button onClick={() => p.setOfficers([...p.officers, { name: '', position: '', is_adviser: false, age: '', barangay: '', contact: '', guardian_consent: false }])} className="btn-secondary btn-sm"><Plus size={14} /> Add an officer or adviser</button>}
     </>
   )
