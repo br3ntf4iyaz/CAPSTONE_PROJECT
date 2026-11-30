@@ -24,7 +24,7 @@ export type Scope = 'all' | 'actual' | 'demo'
 
 const MAIN = [
   { key: 'home', label: 'Home' },
-  { key: 'applications', label: 'Applications' },
+  { key: 'applications', label: 'Organization Applications' },
   { key: 'registered', label: 'Registered Organizations' },
   { key: 'monitoring', label: 'Monitoring' },
   { key: 'settings', label: 'Settings & Reports' },
@@ -288,7 +288,7 @@ function Applications({ scope, onOpen }: { scope: Scope; onOpen: (id: number) =>
         <select className="input" value={f.applicant_type} onChange={e => set({ applicant_type: e.target.value })}><option value="">All Applicants</option><option value="general_youth">General Youth</option><option value="sk">SK Officials</option><option value="youth_org_leader">Youth Organization Leaders</option></select>
         <select className="input" value={f.status} onChange={e => set({ status: e.target.value })}>
           <option value="">All statuses</option>
-          {[['submitted,pending_review,resubmitted', 'Pending'], ['under_evaluation', 'Under evaluation'], ['returned', 'Returned'], ['approved', 'Approved'], ['rejected', 'Rejected']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          {[['submitted,pending_review,resubmitted', 'Pending'], ['under_evaluation', 'Under evaluation'], ['returned', 'Returned'], ['rejected', 'Rejected']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
         <input type="date" className="input" aria-label="From date" value={f.date_from} onChange={e => set({ date_from: e.target.value })} />
         <input type="date" className="input" aria-label="To date" value={f.date_to} onChange={e => set({ date_to: e.target.value })} />
@@ -312,7 +312,7 @@ function Applications({ scope, onOpen }: { scope: Scope; onOpen: (id: number) =>
               </tr>
             ))}
             {q.isLoading && <tr><td colSpan={10} className="p-8 text-center"><Loader2 className="mx-auto animate-spin text-ink-400" /></td></tr>}
-            {!q.isLoading && !(q.data?.results.length) && <tr><td colSpan={10} className="p-8 text-center text-sm text-ink-500">No application matches. Submitted applications appear here.</td></tr>}
+            {!q.isLoading && !(q.data?.results.length) && <tr><td colSpan={10} className="p-8 text-center text-sm text-ink-500">No organization application matches. New applications appear here; approved ones move to Registered Organizations.</td></tr>}
           </tbody>
         </table>
       </div>

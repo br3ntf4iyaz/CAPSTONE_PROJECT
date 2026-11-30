@@ -735,7 +735,8 @@ class RegistryViewSet(viewsets.ViewSet):
         if denied:
             return denied
         q = request.query_params
-        qs = self._scope(request, YouthOrganization.objects.filter(REGISTRY).exclude(app_status='draft').select_related('submitted_by'))
+        # an approved organization is a Registered Organization now, so it leaves this list; only what still needs a decision (or was rejected) stays
+        qs = self._scope(request, YouthOrganization.objects.filter(REGISTRY).exclude(app_status__in=('draft', 'approved')).select_related('submitted_by'))
         if q.get('search'):
             s = q['search'].strip()
             qs = qs.filter(Q(name__icontains=s) | Q(reference_number__icontains=s) | Q(advocacy__icontains=s))
