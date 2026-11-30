@@ -298,7 +298,15 @@ function OrgDetailModal({ orgId, onClose, onJoin, onManage, viewer }: { orgId: n
                   {org.registration_number && <p className="mt-0.5 text-xs font-normal text-ink-600">Registration no. <span className="font-mono font-semibold">{org.registration_number}</span></p>}
                   {org.registration_valid_until && <p className="text-xs font-normal text-ink-600">Valid until {new Date(org.registration_valid_until).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' })}</p>}
                 </Fact>
-                {org.barangay && <Fact icon={MapPin} label="Barangay">{org.barangay}</Fact>}
+                {org.barangay && (
+                  <Fact icon={MapPin} label="Barangay">
+                    <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${org.barangay.replace(/\s*\(Poblacion\)/, '')}, Lucena City, Quezon, Philippines`)}`} target="_blank" rel="noopener noreferrer"
+                      className="font-semibold text-primary-700 underline decoration-primary-300 underline-offset-2 hover:text-primary-900" title="Open in Google Maps">
+                      {org.barangay}
+                    </a>
+                    <span className="mt-0.5 block text-xs font-normal text-ink-500">Tap to see it on the map</span>
+                  </Fact>
+                )}
                 {org.contact_person && <Fact icon={Users} label="Key officer / contact person">{org.contact_person}</Fact>}
                 {org.contact_email && <Fact icon={Mail} label="Email"><a href={'mailto:' + org.contact_email} className="break-all text-primary-700 hover:underline">{org.contact_email}</a></Fact>}
                 {org.contact_phone && <Fact icon={Phone} label="Phone"><a href={'tel:' + org.contact_phone} className="text-primary-700 hover:underline">{org.contact_phone}</a></Fact>}
