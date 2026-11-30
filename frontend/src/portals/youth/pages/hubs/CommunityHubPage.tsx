@@ -58,6 +58,14 @@ function serverMsg(e: any, fallback: string): string {
 // No everyday limit for a person; the server only keeps a safety net of the same size.
 const MAX_PHOTOS = 50
 
+/** The words of the post box, for who is writing: an SK Official speaks for the council, a youth organization leader for the organization. */
+function composerWords(user: { role?: string; youth_type?: string } | null | undefined) {
+  if (user?.role === 'lgu_admin' || user?.role === 'super_admin') return { prompt: 'Share an announcement or update from LYDO...', placeholder: 'What would you like to share with the youth of Lucena?' }
+  if (user?.youth_type === 'sk') return { prompt: "Share what your SK council is doing...", placeholder: 'What has your SK accomplished or planned for the youth of your barangay?' }
+  if (user?.youth_type === 'youth_org_leader') return { prompt: "Share your organization's accomplishments...", placeholder: 'What has your organization accomplished?' }
+  return { prompt: "What's new? Share something with the community...", placeholder: 'What would you like to share with the youth of Lucena?' }
+}
+
 /** Sends a report to LYDO. Resolves when it was received (or was already sent before), so the dialog can close. */
 async function sendReport(postId: number, commentId: number | null, reason: string, details: string): Promise<boolean> {
   try {
@@ -87,6 +95,7 @@ export default function CommunityHubPage() {
   const [editPhotos, setEditPhotos] = useState<PhotoItem[]>([])
   const [reactorsPostId, setReactorsPostId] = useState<number | null>(null)
   const [reportPostId, setReportPostId] = useState<number | null>(null)
+  const composerText = composerWords(auth.user as any)
   const [photosOk, setPhotosOk] = useState(false)   // the person confirmed they may share the photos
 
   // A notification opens the feed at  /community?post=ID&comment=ID : show and highlight that post
@@ -463,7 +472,7 @@ export default function CommunityHubPage() {
                     : auth.user?.first_name?.[0] ?? '?'}
                 </Link>
                 <div className="flex-1 rounded-full bg-ink-100 px-4 py-2.5 text-sm text-ink-400">
-                  Share your organization's accomplishments...
+                  {composerText.prompt}
                 </div>
               </div>
               {showPostForm && (
@@ -471,7 +480,7 @@ export default function CommunityHubPage() {
                   <textarea
                     className="w-full rounded-lg border border-ink-300 px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary-400"
                     rows={3}
-                    placeholder="What has your organization accomplished?"
+                    placeholder={composerText.placeholder}
                     value={postContent}
                     onChange={e => setPostContent(e.target.value.slice(0, 2000))}
                     autoFocus
@@ -727,7 +736,7 @@ export default function CommunityHubPage() {
             <p className="text-sm text-ink-400 text-center py-8">
               {selectedBarangay
                 ? `No posts from ${selectedBarangay} yet.`
-                : 'No posts yet. Be the first to share an accomplishment.'}
+                : 'No posts yet. Be the first to share something with the community.'}
             </p>
           )}
 
