@@ -77,7 +77,6 @@ export default function CommunityHubPage() {
 
   const [postContent, setPostContent] = useState('')
   const [postImages, setPostImages] = useState<File[]>([])
-  const [thumbnailUrls, setThumbnailUrls] = useState<string[]>([])
   const [showPostForm, setShowPostForm] = useState(false)
   const [selectedBarangay, setSelectedBarangay] = useState<string | null>(null)
   const [barangayOptions, setBarangayOptions] = useState<string[]>([])
@@ -105,12 +104,18 @@ export default function CommunityHubPage() {
   const sentinelRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  // Build object URLs for composer thumbnails; revoke on change
+  // One preview URL and one stable key per chosen photo, so a photo keeps its tile when the order changes
+  const previews = useRef(new Map<File, { key: string; url: string }>())
+  const previewOf = (f: File) => {
+    let p = previews.current.get(f)
+    if (!p) { p = { key: `c${previews.current.size}-${f.name}-${f.lastModified}-${Math.random().toString(36).slice(2, 7)}`, url: URL.createObjectURL(f) }; previews.current.set(f, p) }
+    return p
+  }
   useEffect(() => {
-    const urls = postImages.map(f => URL.createObjectURL(f))
-    setThumbnailUrls(urls)
-    return () => urls.forEach(URL.revokeObjectURL)
+    // previews of photos that were removed are released
+    previews.current.forEach((p, f) => { if (!postImages.includes(f)) { URL.revokeObjectURL(p.url); previews.current.delete(f) } })
   }, [postImages])
+  useEffect(() => () => { previews.current.forEach(p => URL.revokeObjectURL(p.url)) }, [])
 
   const { data: orgs = [] } = useQuery<YouthOrg[]>({
     queryKey: ['community-hub-orgs'],
@@ -261,18 +266,17 @@ export default function CommunityHubPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['community-posts'] }),
   })
 
-  const handleAddImages = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? [])
+  const addImages = (files: File[]) => {
     setPostImages(prev => {
       const all = [...prev, ...files]
       if (all.length > MAX_PHOTOS) toast.error(`A post can have up to ${MAX_PHOTOS} photos. Share the rest in another post.`)
       return all.slice(0, MAX_PHOTOS)
     })
-    e.target.value = ''
   }
 
-  const handleRemoveImage = (idx: number) => {
-    setPostImages(prev => prev.filter((_, i) => i !== idx))
+  const handleAddImages = (e: React.ChangeEvent<HTMLInputElement>) => {
+    addImages(Array.from(e.target.files ?? []))
+    e.target.value = ''
   }
 
   const handleSubmit = () => {
@@ -479,21 +483,14 @@ export default function CommunityHubPage() {
                     {postContent.length} / 2000
                   </p>
 
-                  {/* Photo thumbnails */}
-                  {thumbnailUrls.length > 0 && (
-                    <div className="flex gap-2 mt-2 flex-wrap">
-                      {thumbnailUrls.map((url, idx) => (
-                        <div key={idx} className="relative">
-                          <img src={url} alt="" className="w-20 h-20 rounded-lg object-cover" />
-                          <button
-                            onClick={() => handleRemoveImage(idx)}
-                            className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-ink-800 text-white flex items-center justify-center hover:bg-ink-700"
-                          >
-                            <X size={10} />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
+                  {/* The chosen photos: remove, add, and change the order (drag, or the arrows) */}
+                  {postImages.length > 0 && (
+                    <PhotoOrganizer
+                      items={postImages.map(f => ({ ...previewOf(f), file: f }))}
+                      max={MAX_PHOTOS}
+                      onChange={next => setPostImages(next.map(it => it.file as File))}
+                      onAdd={addImages}
+                    />
                   )}
 
                   {postImages.length > 0 && (
