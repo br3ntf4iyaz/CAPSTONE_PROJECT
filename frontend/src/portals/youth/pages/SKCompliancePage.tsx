@@ -7,7 +7,8 @@ import apiClient from '@/api/client'
 import { cn } from '@/utils'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { StatusChip, StatusLegend, fmtDate, type ComplianceStatus } from '@/components/ComplianceStatus'
-import { CompletionRing, KpiCard, type Tone } from '@/components/ComplianceKit'
+import { KpiCard, type Tone } from '@/components/ComplianceKit'
+import ComplianceDial from '@/components/ComplianceDial'
 import { apiMessage, downloadWithLogin } from '../lms'
 import { RequirementActions, StateBadge, SubmitDocumentModal, useMyChecklist, type MyRequirement } from '../components/RequirementSubmit'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
@@ -72,7 +73,7 @@ export default function SKCompliancePage() {
       <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 to-primary-900 p-7 text-white shadow-lg sm:p-9">
         <div className="ph-stripe absolute inset-x-0 top-0 h-1.5" aria-hidden />
         <div aria-hidden className="pointer-events-none absolute -bottom-20 -right-16 h-64 w-64 rounded-full bg-accent-400/20 blur-2xl" />
-        <div className="absolute right-6 top-6 hidden sm:block"><CompletionRing percent={o.percent} size={84} /></div>
+        <div className="absolute right-6 top-6 hidden sm:block"><ComplianceDial percent={o.percent} size={108} /></div>
         <p className="eyebrow-on-dark mb-2 relative">SK Compliance Monitoring System</p>
         <h1 className="font-display text-3xl font-extrabold leading-tight">{o.me.barangay?.name ?? 'Your barangay'}</h1>
         <p className="mt-2 max-w-2xl text-sm text-primary-100">

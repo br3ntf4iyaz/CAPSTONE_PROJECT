@@ -9,7 +9,8 @@ import { PageSpinner } from '@/components/ui/Spinner'
 import { openPrivateFile } from '@/components/ui/SecureImage'
 import { complianceTile, compliancePercent } from '@/components/ui/ComplianceBadge'
 import { MONTHS, STATUS_META, StatusChip, StatusLegend, fmtDate, type ComplianceStatus } from '@/components/ComplianceStatus'
-import { CompletionRing, KpiCard, SEGMENT_TINT, groupTone, type Tone } from '@/components/ComplianceKit'
+import { KpiCard, SEGMENT_TINT, groupTone, type Tone } from '@/components/ComplianceKit'
+import ComplianceDial from '@/components/ComplianceDial'
 import { apiMessage, downloadWithLogin } from '@/portals/youth/lms'
 import AdminSKTrackerPage from './AdminSKTrackerPage'
 import AdminDisclosurePage from './AdminDisclosurePage'
@@ -103,7 +104,7 @@ export default function AdminSKCompliancePage() {
             </Link>
           </div>
           <div className="flex items-center gap-4 rounded-2xl bg-white/10 p-4 backdrop-blur-sm">
-            <CompletionRing percent={o.percent} />
+            <ComplianceDial percent={o.percent} size={112} />
             <div>
               <p className="font-display text-base font-bold">Compliance</p>
               <p className="text-xs text-primary-100">{s.completed} of {s.total} documents</p>

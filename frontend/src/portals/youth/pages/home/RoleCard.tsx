@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, ArrowRight, Building2, CheckCircle2, Clock, FilePlus2, Landmark, MapPin, MessageCircle, RotateCcw, Users } from 'lucide-react'
 import apiClient from '@/api/client'
-import ComplianceDial from './ComplianceDial'
+import ComplianceDial from '@/components/ComplianceDial'
 import { cn } from '@/utils'
 
 interface Overview {
