@@ -135,7 +135,7 @@ function MoreMenu({ items }: { items: Tab[] }) {
           setAt({ top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) })
         }}
         className={cn(
-          'flex flex-shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold whitespace-nowrap transition-colors',
+          'flex flex-shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold whitespace-nowrap transition-colors 2xl:px-3.5',
           current ? 'bg-primary-600 text-white' : at ? 'bg-primary-50 text-primary-700' : 'text-ink-600 hover:bg-primary-50 hover:text-primary-700',
         )}
       >
@@ -210,7 +210,7 @@ function DesktopTabBar({ tabs, more }: { tabs: Tab[]; more: Tab[] }) {
   const arrowCls = 'flex-shrink-0 z-10 flex items-center justify-center w-7 h-7 rounded-full bg-white border border-ink-200 shadow-sm text-ink-500 hover:text-primary-700 hover:border-primary-300 transition-colors'
 
   return (
-    <div className="hidden md:flex items-center gap-1 min-w-0">
+    <div className="hidden md:flex items-center justify-center gap-1 min-w-0 2xl:gap-2">
       {canScrollLeft && (
         <button onClick={() => scroll('left')} className={arrowCls} aria-label="Scroll nav left">
           <ChevronLeft size={14} />
@@ -225,7 +225,7 @@ function DesktopTabBar({ tabs, more }: { tabs: Tab[]; more: Tab[] }) {
             end={to === '/dashboard'}
             className={({ isActive }) =>
               cn(
-                'flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors',
+                'flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors 2xl:px-3.5',
                 isActive
                   ? 'bg-primary-600 text-white'
                   : 'text-ink-600 hover:text-primary-700 hover:bg-primary-50',
