@@ -64,6 +64,23 @@ const TABS: Tab[] = [
   { label: 'Feedback Inbox',    icon: MessageCircle,    to: '/sk-inbox',          roles: ['sk'] },
 ]
 
+// The few places a young person uses every day stay in the bar; the rest are one click away under "More".
+// Each role also keeps its own main page in sight. Nothing was removed: every page of the old bar is still reachable.
+const MAIN_PATHS = ['/dashboard', '/learn', '/calendar', '/opportunities', '/community', '/profile']
+const ROLE_MAIN: Record<string, string> = { sk: '/sk-compliance', youth_org_leader: '/yorp-registration' }
+// On a phone the bottom bar has room for five
+const BOTTOM_PATHS = ['/dashboard', '/learn', '/calendar', '/opportunities', '/community']
+// The ID has its own small badge next to the avatar, so it is not repeated in the bar
+const NOT_IN_BAR = ['/verify-identity']
+
+function splitTabs(tabs: Tab[], youthType?: string) {
+  const mainPaths = [...MAIN_PATHS, ...(ROLE_MAIN[youthType ?? ''] ? [ROLE_MAIN[youthType ?? '']] : [])]
+  return {
+    main: mainPaths.map(to => tabs.find(t => t.to === to)).filter(Boolean) as Tab[],
+    more: tabs.filter(t => !mainPaths.includes(t.to) && !NOT_IN_BAR.includes(t.to)),
+  }
+}
+
 function useTabs(youthType?: string) {
   return TABS.filter((tab) => {
     if (tab.roles && !tab.roles.includes(youthType ?? '')) return false
@@ -74,7 +91,7 @@ function useTabs(youthType?: string) {
 
 // ── Mobile bottom tab bar (top 5 only) ────────────────────────────────────────
 function MobileTabBar({ tabs }: { tabs: Tab[] }) {
-  const primary = tabs.slice(0, 5)
+  const primary = BOTTOM_PATHS.map(to => tabs.find(t => t.to === to)).filter(Boolean) as Tab[]
   return (
     <nav className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-ink-100 flex md:hidden shadow-[0_-1px_2px_rgba(0,0,0,0.04)]">
       {primary.map(({ label, icon: Icon, to }) => (
@@ -100,7 +117,74 @@ function MobileTabBar({ tabs }: { tabs: Tab[] }) {
 }
 
 // ── Desktop horizontal tab bar ─────────────────────────────────────────────────
-function DesktopTabBar({ tabs }: { tabs: Tab[] }) {
+/** The pages that are not in the bar, in one menu. The button shows as active when the person is on one of them. */
+function MoreMenu({ items }: { items: Tab[] }) {
+  const [at, setAt] = useState<{ top: number; right: number } | null>(null)
+  const { pathname } = useLocation()
+  if (items.length === 0) return null
+  const current = items.find(t => pathname === t.to || pathname.startsWith(t.to + '/'))
+  return (
+    <>
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={!!at}
+        onClick={e => {
+          if (at) { setAt(null); return }
+          const r = e.currentTarget.getBoundingClientRect()
+          setAt({ top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) })
+        }}
+        className={cn(
+          'flex flex-shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold whitespace-nowrap transition-colors',
+          current ? 'bg-primary-600 text-white' : at ? 'bg-primary-50 text-primary-700' : 'text-ink-600 hover:bg-primary-50 hover:text-primary-700',
+        )}
+      >
+        {current ? current.label : 'More'} <ChevronDown size={14} className={cn('transition-transform', at && 'rotate-180')} />
+      </button>
+      {at && createPortal(
+        <div>
+          <div className="fixed inset-0 z-[60]" onMouseDown={() => setAt(null)} />
+          <div role="menu" className="fixed z-[61] w-56 rounded-2xl border border-ink-100 bg-white py-1.5 shadow-xl" style={{ top: at.top, right: at.right }}>
+            {items.map(({ label, icon: Icon, to }) => (
+              <NavLink
+                key={to + label}
+                to={to}
+                role="menuitem"
+                onClick={() => setAt(null)}
+                className={({ isActive }) => cn('flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold transition-colors', isActive ? 'bg-primary-50 text-primary-700' : 'text-ink-700 hover:bg-primary-50 hover:text-primary-700')}
+              >
+                <Icon size={16} /> {label}
+              </NavLink>
+            ))}
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
+  )
+}
+
+/** The state of the ID, always in sight: a call to action while it is not verified, a quiet check once it is. */
+function VerifyBadge() {
+  const { data } = useQuery<{ is_verified: boolean }>({
+    queryKey: ['verification-status'],
+    queryFn: () => apiClient.get('/verification/').then(r => r.data).catch(() => ({ is_verified: false })),
+  })
+  if (!data) return null
+  return data.is_verified ? (
+    <Link to="/my-id-card" title="Your ID is verified. Open My Digital ID" aria-label="Your ID is verified. Open My Digital ID"
+      className="flex h-9 w-9 items-center justify-center rounded-full text-emerald-600 transition-colors hover:bg-emerald-50">
+      <ShieldCheck size={19} />
+    </Link>
+  ) : (
+    <Link to="/verify-identity" title="Verify your ID to apply and join events" aria-label="Verify your ID"
+      className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-800 transition-colors hover:bg-amber-100">
+      <ShieldAlert size={15} /> <span className="hidden 2xl:inline">Verify ID</span>
+    </Link>
+  )
+}
+
+function DesktopTabBar({ tabs, more }: { tabs: Tab[]; more: Tab[] }) {
   const navRef = useRef<HTMLElement>(null)
   const [canScrollLeft, setCanScrollLeft]   = useState(false)
   const [canScrollRight, setCanScrollRight] = useState(false)
@@ -140,7 +224,7 @@ function DesktopTabBar({ tabs }: { tabs: Tab[] }) {
             end={to === '/dashboard'}
             className={({ isActive }) =>
               cn(
-                'flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors',
+                'flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors',
                 isActive
                   ? 'bg-primary-600 text-white'
                   : 'text-ink-600 hover:text-primary-700 hover:bg-primary-50',
@@ -157,6 +241,7 @@ function DesktopTabBar({ tabs }: { tabs: Tab[] }) {
           <ChevronRight size={14} />
         </button>
       )}
+      <MoreMenu items={more} />
     </div>
   )
 }
@@ -697,6 +782,7 @@ export default function YouthLayout() {
   }
 
   const tabs = useTabs((auth.user as any).youth_type)
+  const { main: mainTabs, more: moreTabs } = splitTabs(tabs, (auth.user as any).youth_type)
 
   return (
     <div className="min-h-screen bg-paper-50 flex flex-col">
@@ -719,11 +805,12 @@ export default function YouthLayout() {
 
             {/* Desktop tab bar */}
             <div className="flex-1 overflow-hidden">
-              <DesktopTabBar tabs={tabs} />
+              <DesktopTabBar tabs={mainTabs} more={moreTabs} />
             </div>
 
             {/* Right controls */}
             <div className="flex items-center gap-1.5 flex-shrink-0">
+              <VerifyBadge />
               <NotificationPanel />
 
               {auth.user && <UserMenu user={auth.user} />}
