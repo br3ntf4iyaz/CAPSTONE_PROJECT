@@ -227,15 +227,17 @@
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   animation: neon-spin 4.5s linear infinite;
+  filter: url(#neon-fine);
 }
-.neon-frame::after { filter: blur(10px) saturate(1.4); padding: 6px; inset: -2px; animation: neon-spin 4.5s linear infinite, neon-flicker 3.2s steps(1, end) infinite; }
+/* the glow is wide and is pushed about by moving noise, so it drifts like smoke */
+.neon-frame::after { filter: url(#neon-smoke) blur(2.5px) saturate(2.2) brightness(0.95); padding: 7px; inset: -4px; opacity: 1; animation: neon-spin 4.5s linear infinite, neon-flicker 3.2s steps(1, end) infinite; }
 /* the same light on the smaller cards of the list: a thinner edge, the glow is calm and grows when the card is pointed at (many cards, so it stays light) */
 .neon-frame--card { border-radius: 1.6rem; padding: 3px; transition: transform .25s ease; }
 .neon-frame--card:hover { transform: translateY(-4px); }
-.neon-frame--card::before { padding: 3px; animation-duration: 6s; filter: saturate(1.6) brightness(1.12); }
+.neon-frame--card::before { padding: 3px; animation-duration: 6s; filter: url(#neon-fine) saturate(1.6) brightness(1.12); }
 .neon-frame--card::after {
-  padding: 4px; inset: -1px; filter: blur(7px) saturate(1.3); opacity: 0.35; transition: opacity .3s ease;
+  padding: 6px; inset: -3px; filter: url(#neon-smoke-still) blur(4px) saturate(1.3); opacity: 0.4; transition: opacity .3s ease;
   background: linear-gradient(135deg, #fcd116, #22d3ee); animation: none;
 }
-.neon-frame--card:hover::after { opacity: 0.95; }
+.neon-frame--card:hover::after { opacity: 1; filter: url(#neon-smoke) blur(4px) saturate(1.5); }
 @media (prefers-reduced-motion: reduce) { .neon-frame::before, .neon-frame::after { animation: none; } .neon-frame--card, .neon-frame--card:hover { transform: none; } }
