@@ -15,6 +15,7 @@ import ImageCropper from '@/components/ui/ImageCropper'
 import { useAuthStore } from '@/store/authStore'
 import { formatDate, cn } from '@/utils'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
+import { DeadlinesPanel, DirectoryHero, FilterBar, Podium, StatusChip, WaveRing, YourCouncilCard, pctOf, statusOf, STATUS_LOOK, type Chip, type SortKey } from '../components/SKDirectoryParts'
 
 interface Requirement {
   key: string
@@ -846,6 +847,7 @@ function BarangayCard({
   const total = b.submitted_count + b.pending_count + b.overdue_count
   const pct = compliancePercent(b.submitted_count, total)
   const tile = complianceTile(pct)
+  const status = statusOf(b)
   const notYet = b.pending_count + b.overdue_count
 
   const uploadLogoMutation = useMutation({
@@ -878,7 +880,7 @@ function BarangayCard({
       !isOwn && rank && rank <= 3 && pct > 0 && 'border-amber-300 shadow-[0_0_22px_rgba(251,191,36,0.55)]',
     )}>
       <div role="button" tabIndex={0}
-        className={cn('group/row relative w-full cursor-pointer flex items-stretch text-left text-white bg-gradient-to-br from-primary-600 via-primary-700 to-primary-900 hover:from-primary-500 hover:via-primary-600 hover:to-primary-800 transition-colors', compact && 'xl:flex-col')}
+        className={cn('group/row relative w-full cursor-pointer flex items-stretch text-left text-white bg-gradient-to-br transition-all hover:brightness-110', STATUS_LOOK[status].card, compact && 'xl:flex-col')}
         onClick={() => setExpanded(e => !e)}
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(x => !x) } }}
       >
@@ -974,17 +976,15 @@ function BarangayCard({
         </div>
 
         <div className={cn('relative flex items-center justify-end gap-3 sm:flex-1 min-w-0 px-3 sm:px-5', compact && 'xl:flex-none xl:justify-between xl:px-4 xl:pb-4')}>
-          {/* The compliance, in a white pill so it reads on any color */}
-          <div className={cn('hidden sm:flex items-center gap-3 rounded-2xl bg-white/95 px-3.5 py-2 shadow-md text-ink-900', compact && 'xl:flex-1')}>
-            <div className={cn('flex items-center gap-2', compact && 'xl:flex-1')}>
-              <div className={cn('w-24 h-2.5 bg-ink-200 rounded-full overflow-hidden', compact && 'xl:w-auto xl:flex-1')}>
-                <div className={cn('h-full rounded-full transition-all', tile.bar)} style={{ width: `${pct}%` }} />
+          {/* The compliance as a ring that fills like water, with its status */}
+          <div className={cn('hidden sm:flex items-center gap-3', compact && 'xl:flex-1')}>
+            <WaveRing pct={pct} size={compact ? 64 : 72} status={status} />
+            <div className="flex flex-col items-start gap-1.5">
+              <StatusChip status={status} />
+              <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold text-white/90">
+                <span className="rounded-full bg-white/15 px-2 py-0.5">{b.submitted_count} done</span>
+                <span className="rounded-full bg-white/15 px-2 py-0.5">{notYet} left</span>
               </div>
-              <span className={cn('text-sm font-extrabold min-w-[2.75rem] whitespace-nowrap', tile.text)}>{pct}%</span>
-            </div>
-            <div className="hidden lg:flex gap-1.5">
-              <span className="badge badge-green text-xs">{b.submitted_count} done</span>
-              <span className="badge badge-gray text-xs">{notYet} left</span>
             </div>
           </div>
           {expanded ? <ChevronUp size={20} className="text-white" /> : <ChevronDown size={20} className="text-white" />}
@@ -1051,11 +1051,13 @@ function BarangayCard({
   )
 }
 
-const TOP_N = 10
+const SHOW_FIRST = 12
 
 export default function SKDirectoryPage() {
   const [search, setSearch] = useState('')
   const [showAll, setShowAll] = useState(false)
+  const [chip, setChip] = useState<Chip>('all')
+  const [sort, setSort] = useState<SortKey>('compliance')
   const [openCards, setOpenCards] = useState<Set<number>>(new Set()) // the cards that are open take the whole width
   const [profileBarangay, setProfileBarangay] = useState<SKBarangay | null>(null)
   const [feedbackBarangay, setFeedbackBarangay] = useState<SKBarangay | null>(null)
@@ -1075,38 +1077,31 @@ export default function SKDirectoryPage() {
       }),
   })
 
-  // Sort by compliance % descending, own barangay always first
-  const sorted = [...barangays].sort((a, b) => {
-    const aIsOwn = a.barangay_name.trim().toLowerCase() === userBarangay
-    const bIsOwn = b.barangay_name.trim().toLowerCase() === userBarangay
-    if (aIsOwn !== bIsOwn) return aIsOwn ? -1 : 1
-    const totalA = a.submitted_count + a.pending_count + a.overdue_count
-    const totalB = b.submitted_count + b.pending_count + b.overdue_count
-    const pctA = totalA > 0 ? a.submitted_count / totalA : 0
-    const pctB = totalB > 0 ? b.submitted_count / totalB : 0
-    return pctB - pctA
-  })
+  const isOwnBarangay = (b: SKBarangay) => !!userBarangay && b.barangay_name.trim().toLowerCase() === userBarangay
+  const own = barangays.find(isOwnBarangay)
 
   // the number of a barangay in compliance (only the ones that already submitted something are ranked)
   const rankOf = new Map<number, number>()
-  ;[...barangays]
+  const rankedList = [...barangays]
     .filter(x => x.submitted_count > 0)
-    .sort((a, b) => {
-      const ta = a.submitted_count + a.pending_count + a.overdue_count, tb = b.submitted_count + b.pending_count + b.overdue_count
-      return (tb > 0 ? b.submitted_count / tb : 0) - (ta > 0 ? a.submitted_count / ta : 0)
-    })
-    .forEach((x, i) => rankOf.set(x.id, i + 1))
+    .sort((a, b) => pctOf(b) - pctOf(a) || a.barangay_name.localeCompare(b.barangay_name, undefined, { numeric: true }))
+  rankedList.forEach((x, i) => rankOf.set(x.id, i + 1))
+  const top3 = rankedList.slice(0, 3)
 
-const isSearching = search.trim().length > 0
+  const counts: Record<Chip, number> = { all: barangays.length, full: 0, progress: 0, overdue: 0, notstarted: 0 }
+  barangays.forEach(b => { counts[statusOf(b)] += 1 })
 
-  const filtered = isSearching
-    ? sorted.filter(b =>
-        b.barangay_name.toLowerCase().includes(search.toLowerCase()) ||
-        (b.sk_chairperson ?? '').toLowerCase().includes(search.toLowerCase())
-      )
-    : showAll ? sorted : sorted.slice(0, TOP_N)
-
-  const hiddenCount = sorted.length - TOP_N
+  const q = search.trim().toLowerCase()
+  const isFiltering = q.length > 0 || chip !== 'all'
+  const ORDER: Record<string, number> = { overdue: 0, notstarted: 1, progress: 2, full: 3 }
+  const byName = (a: SKBarangay, b: SKBarangay) => a.barangay_name.localeCompare(b.barangay_name, undefined, { numeric: true })
+  const pool = barangays
+    .filter(b => !(own && b.id === own.id) || isFiltering)          // your own council has its own big card on top
+    .filter(b => chip === 'all' || statusOf(b) === chip)
+    .filter(b => !q || b.barangay_name.toLowerCase().includes(q) || (b.sk_chairperson ?? '').toLowerCase().includes(q))
+    .sort((a, b) => sort === 'name' ? byName(a, b) : sort === 'help' ? ORDER[statusOf(a)] - ORDER[statusOf(b)] || byName(a, b) : pctOf(b) - pctOf(a) || byName(a, b))
+  const filtered = isFiltering || showAll ? pool : pool.slice(0, SHOW_FIRST)
+  const hiddenCount = pool.length - SHOW_FIRST
 
   return (
     <div className="space-y-6">
@@ -1117,78 +1112,40 @@ const isSearching = search.trim().length > 0
         <FeedbackModal barangayName={feedbackBarangay.barangay_name} onClose={() => setFeedbackBarangay(null)} />
       )}
 
-      <div>
-        <h1 className="page-title">SK Barangay Directory</h1>
-        <p className="page-subtitle">Sangguniang Kabataan councils and their compliance status</p>
-        <p className="mt-2 flex items-start gap-2 text-sm text-primary-800">
-          <Info size={16} className="mt-0.5 flex-shrink-0 text-primary-500" aria-hidden />
-          <span><strong className="text-primary-900">Not listed yet?</strong> Coordinate with LYDO for SK verification and registration.</span>
-        </p>
-      </div>
+      <DirectoryHero barangays={barangays} loading={isLoading} />
 
-      {/* The numbers of the whole city, computed from the list */}
-      {!isLoading && barangays.length > 0 && (() => {
-        const pcts = barangays.map(x => compliancePercent(x.submitted_count, x.submitted_count + x.pending_count + x.overdue_count))
-        const full = pcts.filter(v => v >= 100).length
-        const avg = Math.round(pcts.reduce((a, v) => a + v, 0) / pcts.length)
-        return (
-          <div className="grid grid-cols-3 gap-3" aria-label="SK compliance of the city">
-            {[
-              { label: 'Barangays', value: String(barangays.length), Icon: Users, tint: 'bg-primary-50 text-primary-700 border-primary-100' },
-              { label: 'Fully compliant', value: String(full), Icon: Trophy, tint: 'bg-amber-50 text-amber-700 border-amber-200' },
-              { label: 'Average compliance', value: `${avg}%`, Icon: Award, tint: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-            ].map(({ label, value, Icon, tint }) => (
-              <div key={label} className="flex items-center gap-3 rounded-2xl border bg-white px-3.5 py-3 shadow-sm">
-                <span className={cn('inline-flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl border', tint)}><Icon size={18} /></span>
-                <div className="min-w-0">
-                  <p className="font-display text-xl font-extrabold leading-none text-primary-900">{value}</p>
-                  <p className="mt-1 truncate text-[11px] font-medium text-ink-500 sm:text-xs">{label}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        )
-      })()}
+      {/* Your own council comes first: how complete it is, what is next */}
+      {!isLoading && own && !q && chip === 'all' && (
+        <YourCouncilCard b={own} rank={rankOf.get(own.id)} ranked={rankedList.length} total={barangays.length} isSK={isSKUser}
+          onViewProfile={() => setProfileBarangay(own)} onFeedback={canSendFeedback ? () => setFeedbackBarangay(own) : undefined} />
+      )}
 
       <div className="flex flex-col lg:flex-row gap-6">
         {/* Left: Barangay list */}
-        <div className="flex-1 min-w-0 space-y-4">
-          <div className="relative">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-500" />
-            <input
-              type="text"
-              placeholder="Search by barangay or chairperson..."
-              value={search}
-              onChange={e => { setSearch(e.target.value); setShowAll(false) }}
-              className="input pl-9"
-            />
-          </div>
+        <div className="flex-1 min-w-0 space-y-5">
+          {!isLoading && barangays.length > 0 && !isFiltering && <Podium top={top3} onOpen={setProfileBarangay} />}
 
-          <p className="flex items-center gap-1.5 text-sm font-semibold text-primary-900">
-            {!isLoading && !isSearching && !showAll && <Trophy size={15} className="text-amber-500" aria-hidden />}
-            {isLoading
-              ? 'Loading...'
-              : isSearching
-              ? `${filtered.length} result${filtered.length !== 1 ? 's' : ''} for "${search}"`
-              : showAll
-              ? `All ${sorted.length} barangays — sorted by compliance`
-              : `Top ${Math.min(TOP_N, sorted.length)} most compliant barangays`}
+          <FilterBar search={search} onSearch={v => { setSearch(v); setShowAll(false) }} chip={chip} onChip={c => { setChip(c); setShowAll(false) }} counts={counts} sort={sort} onSort={setSort} />
+
+          <p className="text-sm font-semibold text-primary-900">
+            {isLoading ? 'Loading…' : `${pool.length} barangay${pool.length !== 1 ? 's' : ''}${q ? ` matching "${search}"` : ''}`}
           </p>
 
           {isLoading ? (
-            <div className="space-y-3">
-              {[1,2,3,4].map(i => <div key={i} className="skeleton h-16 w-full rounded-xl" />)}
+            <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+              {[1, 2, 3, 4].map(i => <div key={i} className="skeleton h-36 w-full rounded-3xl" />)}
             </div>
           ) : filtered.length === 0 ? (
             <div className="card p-12 text-center text-ink-500">
               <Users size={36} className="mx-auto mb-3 opacity-30" />
-              <p>No barangays found.</p>
+              <p className="font-semibold text-ink-700">No barangay matches.</p>
+              <p className="text-sm">Try another word, or choose All.</p>
             </div>
           ) : (
             <>
               <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
                 {filtered.map(b => {
-                  const isOwnCard = !!userBarangay && b.barangay_name.trim().toLowerCase() === userBarangay
+                  const isOwnCard = isOwnBarangay(b)
                   return (
                     <div key={b.id} className={cn('min-w-0', (isOwnCard || openCards.has(b.id)) && 'xl:col-span-2')}>
                     <BarangayCard
@@ -1205,23 +1162,21 @@ const isSearching = search.trim().length > 0
                 })}
               </div>
 
-              {/* Show all / collapse toggle — only visible when not searching */}
-              {!isSearching && sorted.length > TOP_N && (
+              {!isFiltering && pool.length > SHOW_FIRST && (
                 <button
                   onClick={() => setShowAll(v => !v)}
                   className="w-full py-2.5 text-sm font-semibold text-primary-700 hover:text-primary-800 bg-primary-50 hover:bg-primary-100 rounded-xl transition-colors border border-primary-100"
                 >
-                  {showAll
-                    ? 'Show top 10 only'
-                    : `Show all ${sorted.length} barangays (+${hiddenCount} more)`}
+                  {showAll ? `Show the first ${SHOW_FIRST} only` : `Show all ${pool.length} barangays (+${hiddenCount} more)`}
                 </button>
               )}
             </>
           )}
         </div>
 
-        {/* Right: Calendar */}
-        <div className="w-full lg:w-72 flex-shrink-0">
+        {/* Right: the deadlines of an SK official, and the calendar */}
+        <div className="w-full lg:w-72 flex-shrink-0 space-y-4">
+          <DeadlinesPanel enabled={isSKUser} />
           <OrgCalendarWidget title="SK Events & Deadlines" />
         </div>
       </div>
