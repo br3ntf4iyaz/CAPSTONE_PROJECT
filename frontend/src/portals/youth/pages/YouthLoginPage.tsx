@@ -9,7 +9,6 @@ import { useLogin, loginErrorMessage } from '@/hooks/useAuth'
 import { cn } from '@/utils'
 import { Spinner } from '@/components/ui/Spinner'
 import { GoogleSignInButton } from '@/components/ui/GoogleSignInButton'
-import { openCookieSettings } from '@/lib/consent'
 import { peekRememberedNext } from '../components/OrgJoin'
 
 const GOOGLE_ENABLED = !!import.meta.env.VITE_GOOGLE_CLIENT_ID
@@ -215,8 +214,7 @@ export default function YouthLoginPage() {
             <p className="mt-4 text-xs leading-relaxed text-ink-500">
               By signing in you agree to our <Link to="/terms" className="font-semibold text-primary-700 hover:text-primary-900">Terms of Use</Link>,{' '}
               <Link to="/privacy" className="font-semibold text-primary-700 hover:text-primary-900">Privacy Policy</Link> and{' '}
-              <Link to="/cookies" className="font-semibold text-primary-700 hover:text-primary-900">Cookie Policy</Link>.{' '}
-              <button type="button" onClick={openCookieSettings} className="font-semibold text-primary-700 hover:text-primary-900">Change cookie settings</button>
+              <Link to="/cookies" className="font-semibold text-primary-700 hover:text-primary-900">Cookie Policy</Link>.
             </p>
           </div>
         </main>
