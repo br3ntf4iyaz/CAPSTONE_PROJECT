@@ -86,6 +86,15 @@ def _monitored_state(cell):
     return 'not_submitted', detail, False
 
 
+def _progress(code, state, cell):
+    """How far one requirement is, from 0 to 1. A requirement with several periods (the four quarters of the RCB, the twelve months of the MIL)
+    is part done when some of its periods are verified: 1 of 4 quarters is 0.25. It is still not "completed" until every period is."""
+    if code in MONITORED and cell and cell.get('periods'):
+        periods = cell['periods']
+        return sum(1 for p in periods if p['status'] in ('verified', 'published')) / len(periods)
+    return 1.0 if state == DONE else 0.0
+
+
 def directory_states(barangays, today=None):
     """{barangay_id: [row, ...]}: one row per requirement that APPLIES to that barangay, in order. Few queries, whatever the number of barangays."""
     from apps.compliance import sk_compliance as skc
@@ -125,6 +134,7 @@ def directory_states(barangays, today=None):
                 'due_date': deadline,  # only an OFFICIAL deadline set by LYDO; None means none is configured
                 'period_year': req.period_year if req else None, 'period_label': req.period_label if req else '',
                 'published': is_published,
+                'progress': _progress(code, state, monitored.get(b.id, {}).get(code) if code in MONITORED else None),
                 'published_record_id': published.get(req.id) if req else None,
             })
         out[b.id] = rows
@@ -140,7 +150,7 @@ def counts_of(rows):
 
 def unit_summary(states, only_status=None, only_category=None):
     """The LYDO dashboard numbers, counted per requirement per barangay (10 x 33 = 330 when all ten apply to every barangay)."""
-    s = {'total': 0, 'completed': 0, 'pending': 0, 'overdue': 0, 'for_verification': 0, 'returned': 0, 'verified': 0, 'published': 0, 'not_submitted': 0}
+    s = {'total': 0, 'completed': 0, 'pending': 0, 'overdue': 0, 'for_verification': 0, 'returned': 0, 'verified': 0, 'published': 0, 'not_submitted': 0, 'progress': 0.0}
     for rows in states.values():
         for r in rows:
             if only_category and r['key'] != only_category:
@@ -148,6 +158,7 @@ def unit_summary(states, only_status=None, only_category=None):
             if only_status and r['status'] != only_status and not (only_status == 'published' and r['published']):
                 continue
             s['total'] += 1
+            s['progress'] += r.get('progress', 0.0)
             st = r['status']
             if st == DONE:
                 s['completed'] += 1

@@ -113,7 +113,11 @@ class OverviewView(APIView):
         states = directory_states(brs, today)
         unit_status = {'under_verification': 'submitted'}.get(status, status)
         data['summary'] = unit_summary(states, only_status=unit_status, only_category=want_cat)
-        data['percent'] = round(100 * data['summary']['completed'] / data['summary']['total']) if data['summary']['total'] else 0
+        # The percent counts partly done requirements too: 1 of the 4 quarters of the RCB verified is a quarter of that requirement, not zero.
+        # ("Completed" in the cards still means every period of a requirement is verified.) Any real progress shows at least 1%.
+        total = data['summary']['total']
+        share = (100 * data['summary']['progress'] / total) if total else 0
+        data['percent'] = max(1, int(share + 0.5)) if share > 0 else 0   # half rounds up (Python's round() would turn 2.5 into 2)
         other = [(code, label) for code, label in REQUIREMENT_CHOICES if code not in MONITORED and (not want_cat or want_cat == code)]
         info = {c: (d, i) for c, d, i in DEFAULT_CONFIGS}
         if want_cat and want_cat not in CATEGORY_KEYS:

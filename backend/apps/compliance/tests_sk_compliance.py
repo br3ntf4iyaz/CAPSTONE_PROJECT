@@ -151,6 +151,16 @@ class WorkflowTests(SKComplianceBase):
         self.assertEqual(s['pending'], 0)  # nothing is a draft
         self.assertEqual(o['percent'], 0)
 
+    def test_the_percent_counts_a_requirement_that_is_part_done(self):
+        """1 of the 4 quarters of the RCB verified is a quarter of that requirement: the percent moves, the cards still say 0 completed."""
+        rec = self.submit(self.sk_a).data
+        self.assertEqual(self.review(rec['id'], 'verify').status_code, 200)
+        self.client.force_authenticate(self.admin)
+        o = self.client.get('/api/compliance/sk/overview/', {'year': 2026, 'barangay': self.a.id}).data
+        self.assertEqual(o['summary']['completed'], 0)        # the requirement is not complete: three quarters are missing
+        self.assertAlmostEqual(o['summary']['progress'], 0.25, places=2)
+        self.assertEqual(o['percent'], 3)                      # 0.25 of 10 requirements = 2.5%, shown as 3%
+
     def test_filters(self):
         self.client.force_authenticate(self.admin)
         base = {'year': 2026}
