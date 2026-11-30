@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Building2, Search, CheckCircle2, XCircle, Mail, Phone,
   MapPin, Users, X, Award, Calendar, ChevronRight, Plus,
-  ShieldCheck, Clock, CheckCheck, Ban, Send, Info, ExternalLink,
+  ShieldCheck, Clock, CheckCheck, Ban, Send, Info, ExternalLink, Target, MoreVertical, Sparkles, HelpCircle,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
@@ -582,45 +582,59 @@ function MySubmissions({ onManage }: { onManage: (id: number) => void }) {
   if (subs.length === 0) return null
 
   return (
-    <div className="space-y-3">
-      <h3 className="font-semibold text-sm text-ink-700">My Organizations</h3>
+    <section aria-label="Your organization" className="space-y-3">
+      <h2 className="flex items-center gap-2 font-display text-lg font-bold text-ink-900"><ShieldCheck size={18} className="text-primary-600" /> {subs.length === 1 ? 'Your Organization' : 'Your Organizations'}</h2>
       {subs.map(s => {
         const cfg = STATUS_CONFIG[s.status] ?? STATUS_CONFIG.pending
         const Icon = cfg.icon
+        const waiting = s.pending_applications ?? 0
         return (
-          <div key={s.id} className="card p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="font-semibold text-sm text-ink-900">{s.name}</p>
-                <p className="text-xs text-ink-500 mt-0.5">{s.barangay} · {CLASS_LABELS[s.classification]}</p>
+          <div key={s.id} className="relative overflow-hidden rounded-3xl border border-primary-200 bg-gradient-to-br from-primary-50 via-white to-white p-5 shadow-md shadow-primary-900/5">
+            <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b from-primary-600 to-accent-400" />
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-display text-lg font-bold leading-snug text-ink-900">{s.name}</p>
+                <p className="mt-0.5 text-xs font-medium text-ink-500">{s.barangay} · {CLASS_LABELS[s.classification]}</p>
               </div>
-              <span className={cn('inline-flex items-center gap-1.5 text-xs font-semibold border px-2.5 py-1 rounded-full flex-shrink-0', cfg.cls)}>
-                <Icon size={11} /> {cfg.label}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className={cn('inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold', cfg.cls)}>
+                  <Icon size={12} /> {cfg.label}
+                </span>
+                {/* Delete is kept out of the way: it is in this menu, not a button next to the others */}
+                <details className="relative [&_summary::-webkit-details-marker]:hidden">
+                  <summary className="grid h-8 w-8 cursor-pointer list-none place-items-center rounded-full text-ink-500 hover:bg-ink-100" aria-label="More options"><MoreVertical size={16} /></summary>
+                  <div className="absolute right-0 z-10 mt-1 w-52 rounded-xl border border-ink-100 bg-white p-1 shadow-xl">
+                    <button type="button" disabled={del.pending} onClick={e => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; del.ask({ id: s.id, name: s.name }, s.status) }}
+                      className="w-full rounded-lg px-3 py-2 text-left text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">Delete this organization</button>
+                  </div>
+                </details>
+              </div>
             </div>
             {s.admin_notes && (
-              <p className="text-xs text-ink-600 bg-ink-50 rounded-lg px-3 py-2 mt-2">{s.admin_notes}</p>
+              <p className="mt-3 rounded-xl bg-white/80 px-3 py-2 text-xs text-ink-700 ring-1 ring-ink-100">{s.admin_notes}</p>
             )}
             {s.status === 'pending' && <p className="mt-2 text-xs text-ink-500">Visible only to you and LYDO until it is verified.</p>}
             {s.status === 'rejected' && <SubmittedDetails id={s.id} />}
-            {s.status === 'approved' && (s.pending_applications ?? 0) > 0 && (
-              <Link to="/member-applications" className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100">
-                <span>{s.pending_applications} {s.pending_applications === 1 ? 'person is' : 'people are'} waiting for your decision</span>
+            {s.status === 'approved' && waiting > 0 && (
+              <Link to="/member-applications" className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-900 hover:bg-amber-100">
+                <span>{waiting} {waiting === 1 ? 'person is' : 'people are'} waiting for your decision</span>
                 <span className="text-xs underline">Decide</span>
               </Link>
             )}
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              {s.org_kind && <Link to="/yorp-registration" className="btn-secondary btn-sm">Registration status</Link>}
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              {s.org_kind && <Link to="/yorp-registration" className="btn-primary btn-sm">Registration status</Link>}
               {s.status !== 'rejected' && <button type="button" onClick={() => onManage(s.id)} className="btn-secondary btn-sm">Manage Organization</button>}
-              {s.status === 'approved' && <Link to="/member-applications" className="btn-secondary btn-sm">Member applications</Link>}
-              <button type="button" disabled={del.pending} onClick={() => del.ask({ id: s.id, name: s.name }, s.status)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">Delete this organization</button>
+              {s.status === 'approved' && (
+                <Link to="/member-applications" className="btn-secondary btn-sm">
+                  Member applications{waiting > 0 && <span className="ml-1.5 rounded-full bg-amber-500 px-1.5 text-[11px] font-extrabold text-white">{waiting}</span>}
+                </Link>
+              )}
             </div>
             {s.status !== 'rejected' && s.requirements.length > 0 && <RequirementChecklist org={s} />}
           </div>
         )
       })}
-    </div>
+    </section>
   )
 }
 
@@ -690,6 +704,8 @@ export default function OrgDirectoryPage() {
     [cityBarangays, orgs],
   )
 
+  const directoryOrgs = orgs.filter(o => o.sub_classification !== 'sk_council' && !o.not_approved)
+
   const filtered = orgs.filter(o => {
     if (o.sub_classification === 'sk_council') return false
     if (classFilter && o.classification !== classFilter) return false
@@ -707,35 +723,54 @@ export default function OrgDirectoryPage() {
       {manageId && <ManageOrganization orgId={manageId} onClose={() => setManageId(null)} />}
       {joinOrg && <JoinFlow org={joinOrg} onClose={() => setJoinOrg(null)} />}
 
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="page-title">Youth Organization Directory</h1>
-          <p className="page-subtitle">Youth organizations registered with the Lucena City LYDO</p>
-        </div>
-        {auth.isAuthenticated && (
-          isVerified ? (
-            <Link to="/yorp-registration" className="btn-primary btn-sm flex-shrink-0">
-              <Plus size={15} /> {viewer.isLeader ? 'Register an organization' : 'Register Your Org'}
-            </Link>
-          ) : (
-            <div className="flex items-center gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-              <ShieldCheck size={14} />
-              <span>Verify your ID to register an organization</span>
+      {/* Hero: what this page is, three numbers, and the one thing most people come to do */}
+      <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 via-primary-800 to-primary-900 p-7 text-white shadow-xl shadow-primary-900/15 sm:p-9">
+        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '24px 24px' }} />
+        <div aria-hidden className="pointer-events-none absolute -bottom-20 -right-10 h-72 w-72 rounded-full bg-accent-400/20 blur-3xl" />
+        <div className="relative flex flex-wrap items-end justify-between gap-6">
+          <div className="max-w-2xl">
+            <p className="eyebrow-on-dark mb-2 flex items-center gap-1.5"><Building2 size={13} /> Youth organizations</p>
+            <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">Youth Organizations of Lucena</h1>
+            <p className="mt-2 text-base text-primary-100">Find a group, join it, or register your own.</p>
+            <div className="mt-5 flex flex-wrap gap-3">
+              {[
+                [directoryOrgs.length, 'Registered organizations'],
+                [directoryOrgs.filter(isOpen).length, 'Open for members'],
+                [new Set(directoryOrgs.map(o => o.barangay).filter(Boolean)).size, 'Barangays reached'],
+              ].map(([n, l]) => (
+                <div key={String(l)} className="rounded-2xl border border-white/15 bg-white/10 px-4 py-2.5 backdrop-blur">
+                  <p className="font-display text-2xl font-extrabold leading-none text-accent-300">{n}</p>
+                  <p className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-primary-100">{l}</p>
+                </div>
+              ))}
             </div>
-          )
-        )}
-      </div>
+          </div>
+          {auth.isAuthenticated && (
+            isVerified ? (
+              <Link to="/yorp-registration" className="inline-flex items-center gap-2 rounded-full bg-accent-400 px-5 py-3 text-sm font-extrabold text-primary-900 shadow-lg shadow-black/20 transition hover:bg-accent-300 hover:-translate-y-0.5">
+                <Plus size={16} /> Register an organization
+              </Link>
+            ) : (
+              <div className="flex items-center gap-2 rounded-2xl border border-amber-300/40 bg-amber-400/15 px-3 py-2 text-xs font-semibold text-amber-100">
+                <ShieldCheck size={14} />
+                <span>Verify your ID to register an organization</span>
+              </div>
+            )
+          )}
+        </div>
+        <details className="relative mt-5 text-sm text-primary-100 [&_summary::-webkit-details-marker]:hidden">
+          <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-xs font-semibold text-primary-100 underline decoration-white/30 underline-offset-4 hover:text-white">
+            <HelpCircle size={14} /> What does "LYDO Registered" mean?
+          </summary>
+          <div className="mt-3 max-w-2xl rounded-2xl border border-white/15 bg-white/10 p-4 text-xs leading-5 backdrop-blur">
+            <p><strong className="text-white">LYDO Registered (local)</strong> means the Lucena City LYDO checked the organization's documents and registered it locally. It is not the same as registration with the National Youth Commission (NYC / YORP), which is shown separately and only when NYC confirmed it.</p>
+            <p className="mt-2"><strong className="text-white">To join,</strong> follow how each organization takes members: on its own link, by contacting it, or right here in LYDOP.</p>
+          </div>
+        </details>
+      </header>
 
-      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 flex gap-3 items-start">
-        <svg className="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
-          <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
-        </svg>
-        <p className="text-sm text-blue-700">
-          This directory features youth and youth-serving organizations registered with the Lucena City LYDO. Local registration is not the same as registration with the National Youth Commission (NYC / YORP), which is shown separately.
-          To apply for membership, please follow how each organization takes members: on its own link, by contacting it directly, or here in LYDOP where it allows.
-          Want to register your organization? <strong>Use Register an organization</strong>: LYDO checks your documents and approves the local registration.
-        </p>
-      </div>
+      {/* Your organization comes first, so the leader sees what is waiting */}
+      {auth.isAuthenticated && <MySubmissions onManage={setManageId} />}
 
       <div className="flex flex-col lg:flex-row gap-6">
         <div className="flex-1 min-w-0 space-y-4">
@@ -816,36 +851,36 @@ export default function OrgDirectoryPage() {
                   tabIndex={0}
                   onClick={() => setSelectedId(org.id)}
                   onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedId(org.id) } }}
-                  className={cn('w-full rounded-2xl border border-l-4 shadow-sm p-4 hover:shadow-lg hover:-translate-y-0.5 transition-all text-left group cursor-pointer', accentOf(org).card)}
+                  className={cn('w-full rounded-3xl border border-l-[6px] shadow-sm p-5 hover:shadow-xl hover:-translate-y-1 transition-all duration-200 text-left group cursor-pointer', accentOf(org).card)}
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-3 min-w-0">
+                    <div className="flex items-start gap-4 min-w-0">
                       {org.logo_url ? (
-                        <img
-                          src={org.logo_url}
-                          alt={org.name}
-                          className="w-11 h-11 rounded-xl object-cover flex-shrink-0 border-2 border-primary-100 bg-white shadow-sm"
-                        />
+                        <img src={org.logo_url} alt={org.name} className="h-16 w-16 flex-shrink-0 rounded-2xl border-2 border-white bg-white object-cover shadow-md ring-1 ring-ink-100" />
                       ) : (
-                        <div className={cn('w-11 h-11 rounded-xl bg-gradient-to-br shadow-md flex items-center justify-center flex-shrink-0', accentOf(org).tile)}>
-                          <Users size={20} className="text-white" />
+                        <div className={cn('flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br shadow-lg', accentOf(org).tile)}>
+                          <Users size={28} className="text-white" />
                         </div>
                       )}
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className={cn('font-bold text-sm truncate transition-colors', accentOf(org).name)}>{org.name}{org.acronym ? <span className="font-semibold text-ink-500"> ({org.acronym})</span> : null}</h3>
-                          {org.is_compliant
-                            ? <CheckCircle2 size={14} className="text-green-500 flex-shrink-0" />
-                            : <XCircle size={14} className="text-ink-300 flex-shrink-0" />}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className={cn('font-display text-lg font-bold leading-snug transition-colors', accentOf(org).name)}>{org.name}{org.acronym ? <span className="font-semibold text-ink-500"> ({org.acronym})</span> : null}</h3>
+                          {org.local_registered && <span title="Registered locally with LYDO"><CheckCircle2 size={16} className="text-emerald-500" /></span>}
                         </div>
-                        <p className="text-xs font-medium text-primary-700 mt-0.5">{org.barangay}</p>
-                        <div className="flex flex-wrap gap-1.5 mt-2">
-                          <span className={cn('badge text-[10px]', CLASS_COLORS[org.classification] ?? 'badge-gray')}>
-                            {CLASS_LABELS[org.classification] ?? org.classification}
-                          </span>
-                          <span className={cn('badge text-[10px]', REG_COLORS[org.registration_category] ?? 'badge-gray')}>
-                            {REG_LABELS[org.registration_category] ?? org.registration_category}
-                          </span>
+                        {/* What it is and what it works on */}
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${org.barangay.replace(/\s*\(Poblacion\)/, '')}, Lucena City, Quezon, Philippines`)}`} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-bold text-primary-800 ring-1 ring-primary-200 hover:bg-primary-50" title="Open in Google Maps">
+                            <MapPin size={12} /> {org.barangay || 'Lucena City'}
+                          </a>
+                          <span className={cn('badge text-[11px]', CLASS_COLORS[org.classification] ?? 'badge-gray')}>{CLASS_LABELS[org.classification] ?? org.classification}</span>
+                          {org.org_kind_display && <span className="badge badge-gray text-[11px]">{org.org_kind_display}</span>}
+                          {org.advocacy && <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2.5 py-1 text-[11px] font-bold text-violet-800 ring-1 ring-violet-200"><Target size={11} /> {org.advocacy}</span>}
+                          {org.primary_center_label && org.primary_center_label.trim().toLowerCase() !== (org.advocacy ?? '').trim().toLowerCase() && <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-800 ring-1 ring-sky-200"><Sparkles size={11} /> {org.primary_center_label}</span>}
+                        </div>
+                        {/* Where it stands */}
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          <span className={cn('badge text-[10px]', REG_COLORS[org.registration_category] ?? 'badge-gray')}>{REG_LABELS[org.registration_category] ?? org.registration_category}</span>
                           {!org.not_approved && <MembershipBadge org={org} />}
                           {org.is_demo && <span className="inline-flex rounded-full border border-red-300 bg-red-50 px-2 py-0.5 text-[10px] font-extrabold uppercase text-red-700">Demo only – not an officially registered organization</span>}
                           {org.not_approved && <span className="inline-flex items-center gap-1 rounded-full border border-red-300 bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-800"><XCircle size={10} /> Not approved by LYDO</span>}
@@ -853,30 +888,30 @@ export default function OrgDirectoryPage() {
                           {viewer.isSK && inMyBarangay(org) && <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800"><MapPin size={10} /> In your barangay</span>}
                         </div>
                         {org.description && (
-                          <p className="text-xs text-ink-700 mt-2 line-clamp-1">{org.description}</p>
+                          <p className="mt-3 line-clamp-2 text-sm leading-6 text-ink-700">{org.description}</p>
                         )}
-                        <div className="mt-3 flex flex-wrap items-center gap-2">
-                          <span className={cn('rounded-full px-3.5 py-1 text-[11px] font-semibold text-white shadow-md', accentOf(org).button)}>View Profile</span>
+                        <div className="mt-4 flex flex-wrap items-center gap-2">
+                          <span className={cn('rounded-full px-5 py-2 text-xs font-bold text-white shadow-md', accentOf(org).button)}>View Profile</span>
                           {org.is_mine ? (
                             <button type="button" onClick={e => { e.stopPropagation(); setManageId(org.id) }}
-                              className="rounded-full border-2 border-primary-300 bg-primary-50 px-3 py-1 text-[11px] font-semibold text-primary-800 hover:border-primary-500">
+                              className="rounded-full border-2 border-primary-300 bg-primary-50 px-4 py-1.5 text-xs font-bold text-primary-800 hover:border-primary-500">
                               Manage Organization
                             </button>
                           ) : org.my_membership && !org.not_approved ? (
                             <MembershipChip org={org} />
                           ) : org.not_approved ? null : isOpen(org) && org.application_mode === 'external' && org.external_apply_url ? (
                             <a href={org.external_apply_url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}
-                              className="inline-flex items-center gap-1 rounded-full border-2 border-primary-200 bg-white px-3 py-1 text-[11px] font-semibold text-primary-700 hover:border-primary-400">
-                              Apply via link <ExternalLink size={11} />
+                              className="inline-flex items-center gap-1 rounded-full border-2 border-primary-200 bg-white px-4 py-1.5 text-xs font-bold text-primary-700 hover:border-primary-400">
+                              Apply via link <ExternalLink size={12} />
                             </a>
                           ) : isOpen(org) && (org.application_mode ?? 'in_app') === 'in_app' ? (
                             <button type="button" onClick={e => { e.stopPropagation(); setJoinOrg({ id: org.id, name: org.name }) }}
-                              className="rounded-full border-2 border-primary-200 bg-white px-3 py-1 text-[11px] font-semibold text-primary-700 hover:border-primary-400">
+                              className="rounded-full border-2 border-primary-200 bg-white px-4 py-1.5 text-xs font-bold text-primary-700 hover:border-primary-400">
                               Apply in LYDOP
                             </button>
                           ) : (
                             <button type="button" onClick={e => { e.stopPropagation(); setSelectedId(org.id) }}
-                              className="rounded-full border-2 border-primary-200 bg-white px-3 py-1 text-[11px] font-semibold text-primary-700 hover:border-primary-400">
+                              className="rounded-full border-2 border-primary-200 bg-white px-4 py-1.5 text-xs font-bold text-primary-700 hover:border-primary-400">
                               Contact Org
                             </button>
                           )}
@@ -890,11 +925,6 @@ export default function OrgDirectoryPage() {
             </div>
           )}
 
-          {auth.isAuthenticated && (
-            <div className="pt-2">
-              <MySubmissions onManage={setManageId} />
-            </div>
-          )}
         </div>
 
         <div className="w-full lg:w-72 flex-shrink-0">
