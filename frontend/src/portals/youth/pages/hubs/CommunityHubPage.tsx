@@ -839,6 +839,7 @@ function PostContent({ content }: { content: string }) {
 
 function PhotoGrid({ images }: { images: CommunityPostImage[] }) {
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null)
+  const [portrait, setPortrait] = useState(false)
   if (!images.length) return null
 
   const count = images.length
@@ -867,13 +868,17 @@ function PhotoGrid({ images }: { images: CommunityPostImage[] }) {
     <>
       <div className="mt-3 rounded-xl overflow-hidden">
         {count === 1 && (
-          <div className="relative cursor-pointer overflow-hidden bg-ink-900 group" onClick={() => setLightboxIdx(0)} title="Open the photo">
-            {/* the whole photo is shown (never cropped); a blurred copy fills the sides of a tall or narrow photo */}
-            <img src={images[0].url} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-2xl" />
+          <div
+            className={cn('relative cursor-pointer overflow-hidden bg-ink-900 group', portrait && 'max-w-md rounded-xl')}
+            onClick={() => setLightboxIdx(0)} title="Open the photo"
+          >
+            {/* a wide photo is shown whole with a soft blurred copy at its sides; a tall (portrait) photo gets a narrower, taller frame instead of wide empty bands */}
+            {!portrait && <img src={images[0].url} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-2xl" />}
             <img
               src={images[0].url}
               alt="Photo in the post. Click to open it larger."
-              className="relative mx-auto block max-h-[380px] w-auto max-w-full object-contain transition-transform duration-200 group-hover:scale-[1.02]"
+              onLoad={e => setPortrait(e.currentTarget.naturalHeight > e.currentTarget.naturalWidth * 1.1)}
+              className={cn('relative mx-auto block w-auto max-w-full object-contain transition-transform duration-200 group-hover:scale-[1.02]', portrait ? 'max-h-[520px]' : 'max-h-[380px]')}
             />
           </div>
         )}
