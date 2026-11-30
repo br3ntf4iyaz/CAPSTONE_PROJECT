@@ -450,22 +450,8 @@ class Command(BaseCommand):
         from apps.youth_orgs.models import YouthOrganization, OrgAccomplishment
         self.stdout.write("  Seeding youth organizations...")
 
-        orgs = [
-            dict(name="Barangay 1 SK Council", classification="school_based",
-                 sub_classification="sk_council", registration_category="lydo",
-                 barangay="Barangay 1", description="SK Council of Barangay 1 Lucena City.",
-                 contact_person="Juan Dela Cruz", is_compliant=True),
-            dict(name="Barangay 3 SK Council", classification="community_based",
-                 sub_classification="sk_council", registration_category="lydo",
-                 barangay="Barangay 3", description="SK Council of Barangay 3 Lucena City.",
-                 contact_person="Maria Garcia", is_compliant=True),
-            dict(name="Barangay 9 SK Council", classification="community_based",
-                 sub_classification="sk_council", registration_category="lydo",
-                 barangay="Barangay 9", description="SK Council of Barangay 9 serving youth in the Dalahican corridor.",
-                 contact_person="Ramon Aquino", is_compliant=False),
-            # The sample youth organizations (Lucena Youth Advocates, Green Youth, St. Ferdinand and others) were made up for the demo.
-            # Real organizations are registered by their leaders and verified by LYDO, so none is seeded here.
-        ]
+        # No organization is seeded: they are registered by their leaders and verified by LYDO. Demonstration organizations: manage.py seed_demo_orgs
+        orgs = []
         self._orgs = {}
         for d in orgs:
             org, _ = YouthOrganization.objects.get_or_create(name=d["name"], defaults={**d, "status": "approved"})

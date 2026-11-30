@@ -1,501 +1,620 @@
-﻿import { useState } from 'react'
-import { useMutation } from '@tanstack/react-query'
-import {
-  Building2, FileText, ShieldCheck, Sparkles, ArrowRight,
-  ArrowLeft, CheckCircle2, ChevronRight, X,
-} from 'lucide-react'
+﻿import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { AlertTriangle, ArrowLeft, ArrowRight, Building2, CheckCircle2, Clock, Eye, FileText, Loader2, Plus, Save, ShieldCheck, Trash2, Upload, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { cn } from '@/utils'
+import { PageSpinner } from '@/components/ui/Spinner'
+import {
+  DOC_STATUS, DemoBadge, DocPreview, NYC_STATUS, REGISTRY, StatusBadge, errorText, fmtDate, openCertificate, useRegistryConfig,
+  type RegDetail, type RegDoc, type RegRow,
+} from '@/portals/orgregistry/shared'
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+/** The leader's registration page: a guided 7-step application, the status tracker, and (once registered) reports, renewal and opportunities. */
 
-interface FormData {
-  // Step 1
-  name: string
-  classification: string
-  sub_classification: string
-  registration_category: string
-  barangay: string
-  description: string
-  // Step 2
-  contact_person: string
-  contact_email: string
-  contact_phone: string
+const STEPS = ['Classification', 'Organization Profile', 'Membership', 'Advocacy & Centers', 'Documents', 'Review', 'Submitted']
+
+const EMPTY = {
+  id: 0, name: '', org_kind: '', classification: '', date_established: '', address: '', barangay: '', contact_phone: '', contact_email: '',
+  contact_person: '', advocacy: '', purpose: '', activities: '', primary_center: '', centers: [] as string[],
 }
+type Form = typeof EMPTY
+interface MemberRow { name: string; age: string; gender: string; barangay: string; residency: 'resident' | 'student'; school: string; guardian_consent: boolean }
+interface OfficerRow { name: string; position: string; is_adviser: boolean; age: string; barangay: string; contact: string; guardian_consent: boolean }
 
-const EMPTY: FormData = {
-  name: '',
-  classification: '',
-  sub_classification: '',
-  registration_category: '',
-  barangay: '',
-  description: '',
-  contact_person: '',
-  contact_email: '',
-  contact_phone: '',
-}
-
-const CLASSIFICATIONS = [
-  { value: 'school_based', label: 'School-Based' },
-  { value: 'community_based', label: 'Community-Based' },
-  { value: 'faith_based', label: 'Faith-Based' },
-]
-
-const SUB_CLASSIFICATIONS = [
-  { value: 'sk_council', label: 'SK Council' },
-  { value: 'youth_org', label: 'Youth Organization (15–30)' },
-  { value: 'youth_serving', label: 'Youth Serving Organization (Mixed Ages)' },
-]
-
-const REGISTRATION_CATEGORIES = [
-  { value: 'lydo', label: 'LYDO Registered' },
-  { value: 'nyc', label: 'NYC Registered' },
-  { value: 'not_registered', label: 'Not yet registered with any agency' },
-]
-
-const STEPS = [
-  { n: 1, label: 'Organization Info' },
-  { n: 2, label: 'Contact Details' },
-  { n: 3, label: 'Review & Submit' },
-]
-
-// ─── Step indicators ──────────────────────────────────────────────────────────
-
-function StepBar({ current }: { current: number }) {
-  return (
-    <div className="flex items-center gap-2 mb-6">
-      {STEPS.map((s, i) => (
-        <div key={s.n} className="flex items-center gap-2 flex-1 last:flex-none">
-          <div className={cn(
-            'w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-colors flex-shrink-0',
-            current > s.n ? 'bg-green-500 text-white' :
-            current === s.n ? 'bg-primary text-white' :
-            'bg-gray-100 text-gray-400'
-          )}>
-            {current > s.n ? <CheckCircle2 size={14} /> : s.n}
-          </div>
-          <span className={cn(
-            'text-xs font-medium hidden sm:block',
-            current === s.n ? 'text-primary' : current > s.n ? 'text-green-600' : 'text-gray-400'
-          )}>{s.label}</span>
-          {i < STEPS.length - 1 && (
-            <div className={cn('flex-1 h-px mx-1', current > s.n ? 'bg-green-300' : 'bg-gray-200')} />
-          )}
-        </div>
-      ))}
-    </div>
-  )
-}
-
-// ─── Form steps ───────────────────────────────────────────────────────────────
-
-function Step1({ data, setData }: { data: FormData; setData: (d: FormData) => void }) {
-  return (
-    <div className="space-y-4">
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">
-          Organization Name <span className="text-red-500">*</span>
-        </label>
-        <input
-          type="text"
-          value={data.name}
-          onChange={e => setData({ ...data, name: e.target.value })}
-          placeholder="e.g., Lucena Youth Leaders Coalition"
-          className="input w-full"
-          maxLength={200}
-        />
-      </div>
-
-      <div className="grid sm:grid-cols-2 gap-4">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Classification <span className="text-red-500">*</span>
-          </label>
-          <select
-            value={data.classification}
-            onChange={e => setData({ ...data, classification: e.target.value })}
-            className="input w-full"
-          >
-            <option value="">Select classification</option>
-            {CLASSIFICATIONS.map(c => (
-              <option key={c.value} value={c.value}>{c.label}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Sub-classification <span className="text-red-500">*</span>
-          </label>
-          <select
-            value={data.sub_classification}
-            onChange={e => setData({ ...data, sub_classification: e.target.value })}
-            className="input w-full"
-          >
-            <option value="">Select sub-classification</option>
-            {SUB_CLASSIFICATIONS.map(c => (
-              <option key={c.value} value={c.value}>{c.label}</option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">
-          Current Registration Status <span className="text-red-500">*</span>
-        </label>
-        <select
-          value={data.registration_category}
-          onChange={e => setData({ ...data, registration_category: e.target.value })}
-          className="input w-full"
-        >
-          <option value="">Is your org already registered with any agency?</option>
-          {REGISTRATION_CATEGORIES.map(c => (
-            <option key={c.value} value={c.value}>{c.label}</option>
-          ))}
-        </select>
-        <p className="text-xs text-gray-400 mt-1">This helps LYDO track org recognition data across the city.</p>
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">
-          Barangay <span className="text-red-500">*</span>
-        </label>
-        <input
-          type="text"
-          value={data.barangay}
-          onChange={e => setData({ ...data, barangay: e.target.value })}
-          placeholder="Barangay your org operates in"
-          className="input w-full"
-          maxLength={100}
-        />
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">
-          Description <span className="text-red-500">*</span>
-        </label>
-        <textarea
-          rows={4}
-          value={data.description}
-          onChange={e => setData({ ...data, description: e.target.value })}
-          placeholder="Briefly describe your organization's mission, activities, and goals…"
-          className="input w-full resize-none"
-          maxLength={1000}
-        />
-        <p className="text-xs text-gray-400 mt-1 text-right">{data.description.length}/1000</p>
-      </div>
-    </div>
-  )
-}
-
-function Step2({ data, setData }: { data: FormData; setData: (d: FormData) => void }) {
-  return (
-    <div className="space-y-4">
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">
-          Contact Person <span className="text-red-500">*</span>
-        </label>
-        <input
-          type="text"
-          value={data.contact_person}
-          onChange={e => setData({ ...data, contact_person: e.target.value })}
-          placeholder="Full name of the authorized representative"
-          className="input w-full"
-          maxLength={200}
-        />
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">
-          Email Address <span className="text-red-500">*</span>
-        </label>
-        <input
-          type="email"
-          value={data.contact_email}
-          onChange={e => setData({ ...data, contact_email: e.target.value })}
-          placeholder="official@email.com"
-          className="input w-full"
-        />
-        <p className="text-xs text-gray-400 mt-1">LYDO will use this email for official correspondence.</p>
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
-        <input
-          type="tel"
-          value={data.contact_phone}
-          onChange={e => setData({ ...data, contact_phone: e.target.value })}
-          placeholder="+63 912 345 6789"
-          className="input w-full"
-          maxLength={20}
-        />
-      </div>
-
-      <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-800">
-        <p className="font-semibold mb-1">Required documents</p>
-        <ul className="space-y-1 text-amber-700">
-          {['Constitution & By-Laws', 'List of Officers', 'Member Roster (at least 10 members)', 'Recent Activity Report'].map(doc => (
-            <li key={doc} className="flex items-start gap-2">
-              <ChevronRight size={13} className="mt-0.5 flex-shrink-0" />
-              {doc}
-            </li>
-          ))}
-        </ul>
-        <p className="mt-2 text-xs">After you submit, upload each document as a PDF under Organizations → My Submissions, where you can also track your registration status.</p>
-      </div>
-    </div>
-  )
-}
-
-function Step3({ data }: { data: FormData }) {
-  const classLabel = CLASSIFICATIONS.find(c => c.value === data.classification)?.label ?? data.classification
-  const subLabel = SUB_CLASSIFICATIONS.find(c => c.value === data.sub_classification)?.label ?? data.sub_classification
-  const regLabel = REGISTRATION_CATEGORIES.find(c => c.value === data.registration_category)?.label ?? data.registration_category
-
-  return (
-    <div className="space-y-4">
-      <p className="text-sm text-gray-500">Please review your application before submitting.</p>
-
-      <div className="rounded-xl border border-gray-200 overflow-hidden divide-y divide-gray-100">
-        <ReviewRow label="Organization Name" value={data.name} />
-        <ReviewRow label="Classification" value={classLabel} />
-        <ReviewRow label="Sub-classification" value={subLabel} />
-        <ReviewRow label="Registration Status" value={regLabel} />
-        <ReviewRow label="Barangay" value={data.barangay} />
-        <ReviewRow label="Description" value={data.description} />
-        <ReviewRow label="Contact Person" value={data.contact_person} />
-        <ReviewRow label="Email" value={data.contact_email} />
-        {data.contact_phone && <ReviewRow label="Phone" value={data.contact_phone} />}
-      </div>
-
-      <div className="bg-primary/5 border border-primary/20 rounded-xl p-4 text-sm text-primary-900">
-        <p className="font-semibold mb-1">What happens next?</p>
-        <ol className="space-y-1 text-primary/80 list-decimal list-inside">
-          <li>LYDO staff will review your application.</li>
-          <li>You'll receive an email at <strong>{data.contact_email}</strong> with the outcome.</li>
-          <li>Upload your required documents as PDFs and track their status in Organizations → My Submissions.</li>
-          <li>Your organization will be listed in the LYDO directory.</li>
-        </ol>
-      </div>
-    </div>
-  )
-}
-
-function ReviewRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex gap-3 px-4 py-3">
-      <span className="text-xs font-medium text-gray-400 w-36 flex-shrink-0 pt-0.5">{label}</span>
-      <span className="text-sm text-gray-800 flex-1">{value || '\u2014'}</span>
-    </div>
-  )
-}
-
-// ─── Success screen ───────────────────────────────────────────────────────────
-
-function SuccessScreen({ onReset }: { onReset: () => void }) {
-  return (
-    <div className="text-center space-y-5 py-6">
-      <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mx-auto">
-        <CheckCircle2 size={40} className="text-green-600" />
-      </div>
-      <div>
-        <h2 className="font-display font-extrabold text-2xl text-ink-900 tracking-tightish mb-2">Application submitted!</h2>
-        <p className="text-gray-500 text-sm max-w-sm mx-auto">
-          LYDO staff will review your application and contact you via email. Most applications are reviewed within 5–7 business days.
-        </p>
-      </div>
-      <button onClick={onReset} className="btn-secondary">
-        Submit another application
-      </button>
-    </div>
-  )
-}
-
-// ─── Main page ────────────────────────────────────────────────────────────────
+const Req = () => <span className="text-red-500"> *</span>
+const field = 'input w-full'
 
 export default function YORPRegistrationPage() {
-  const [showForm, setShowForm] = useState(false)
-  const [step, setStep] = useState(1)
-  const [data, setData] = useState<FormData>(EMPTY)
-  const [submitted, setSubmitted] = useState(false)
+  const [openId, setOpenId] = useState<number | null | undefined>(undefined)   // undefined: the list; null: a new application; number: that organization
+  const mine = useQuery({ queryKey: ['registry-mine'], queryFn: async () => (await apiClient.get(`${REGISTRY}/mine/`)).data as RegRow[] })
 
-  const submit = useMutation({
-    mutationFn: () => apiClient.post('/youth-orgs/', data),
-    onSuccess: () => setSubmitted(true),
-    onError: (err: any) => {
-      const msgs = err?.response?.data
-      if (msgs && typeof msgs === 'object') {
-        const first = Object.values(msgs).flat()[0]
-        if (typeof first === 'string') { toast.error(first); return }
-      }
-      toast.error('Submission failed. Please try again.')
+  if (openId !== undefined) return <Wizard orgId={openId} onClose={() => { setOpenId(undefined); mine.refetch() }} />
+  if (mine.isLoading) return <PageSpinner />
+  const rows = mine.data ?? []
+  return (
+    <div className="mx-auto max-w-4xl space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="page-title">Organization Registration</h1>
+          <p className="page-subtitle">Register your youth organization with the Lucena City Local Youth Development Office (LYDO). LYDO checks every document by hand.</p>
+        </div>
+        <button onClick={() => setOpenId(null)} className="btn-primary btn-sm"><Plus size={15} /> Register a new organization</button>
+      </header>
+      <div className="rounded-xl border border-primary-100 bg-primary-50/60 p-4 text-sm leading-6 text-primary-900">
+        <p className="font-bold">How it works</p>
+        <p>Your application is checked by LYDO. If it is approved, your organization is registered <strong>locally</strong> with LYDO. Registration with the National Youth Commission (NYC / YORP) is a separate step that LYDO tracks later; it is never automatic.</p>
+      </div>
+      {rows.length === 0 && (
+        <div className="card p-8 text-center">
+          <Building2 className="mx-auto text-primary-600" size={34} />
+          <p className="mt-3 font-display text-lg font-bold text-ink-900">You have no organization application yet</p>
+          <p className="mx-auto mt-1 max-w-md text-sm text-ink-600">You will need at least 10 members who live or study in Lucena City, your constitution and by-laws, and a few other documents. You can save your work as a draft at any time.</p>
+          <button onClick={() => setOpenId(null)} className="btn-primary mt-4">Start the application</button>
+        </div>
+      )}
+      {rows.map(r => <OrgCard key={r.id} row={r} onOpen={() => setOpenId(r.id)} />)}
+    </div>
+  )
+}
+
+function OrgCard({ row, onOpen }: { row: RegRow; onOpen: () => void }) {
+  const detail = useQuery({ queryKey: ['registry-detail', row.id], queryFn: async () => (await apiClient.get(`${REGISTRY}/${row.id}/detail/`)).data as RegDetail })
+  const d = detail.data
+  const registered = row.app_status === 'approved'
+  return (
+    <section className="card space-y-3 p-5">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="font-display text-lg font-bold text-ink-900">{row.name}</p>
+          <p className="text-xs text-ink-600">{row.org_kind_display} · {row.classification_display}{row.reference_number ? ` · Ref. ${row.reference_number}` : ''}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">{row.is_demo && <DemoBadge />}<StatusBadge status={row.app_status} /></div>
+      </div>
+      <p className="text-xs text-ink-500">Last update: {fmtDate(row.updated_at)}</p>
+      {row.app_status === 'returned' && d && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <p className="flex items-center gap-1.5 font-bold"><AlertTriangle size={15} /> LYDO returned your application</p>
+          {d.admin_notes && <p className="mt-1">{d.admin_notes}</p>}
+          <ul className="mt-2 list-disc pl-5">
+            {d.documents.filter(x => x.review_status === 'revision' || x.review_status === 'rejected').map(x => <li key={x.code}><strong>{x.name}:</strong> {x.review_note || x.review_status_display}</li>)}
+          </ul>
+          <p className="mt-2 font-semibold">Next: upload the corrected documents, then resubmit.</p>
+        </div>
+      )}
+      {row.app_status === 'rejected' && d?.admin_notes && <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900"><strong>Reason:</strong> {d.admin_notes}</p>}
+      {(row.app_status === 'draft') && <p className="text-sm text-ink-700">Still missing: {(row.blockers ?? []).length ? `${row.blockers!.length} item(s)` : 'nothing; you can submit it'}.</p>}
+      {['pending_review', 'submitted', 'under_evaluation', 'resubmitted'].includes(row.app_status) && <p className="flex items-center gap-1.5 text-sm text-ink-700"><Clock size={14} /> Waiting for LYDO. You will be notified of every update.</p>}
+      {registered && <RegisteredPanel row={row} detail={d} />}
+      <div className="flex flex-wrap gap-2 pt-1">
+        <button onClick={onOpen} className="btn-secondary btn-sm">
+          {row.app_status === 'draft' ? 'Continue the application' : row.app_status === 'returned' ? 'Fix and resubmit' : 'View the application'}
+        </button>
+      </div>
+    </section>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Registered: status, certificate, reports, renewal, opportunities. Local registration and NYC are shown apart on purpose.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+function RegisteredPanel({ row, detail }: { row: RegRow; detail?: RegDetail }) {
+  const [tab, setTab] = useState<'status' | 'reports' | 'renewal' | 'opportunities'>('status')
+  const qc = useQueryClient()
+  const reports = useQuery({ queryKey: ['registry-reports', row.id], enabled: tab === 'reports', queryFn: async () => (await apiClient.get(`${REGISTRY}/${row.id}/reports/`)).data as any[] })
+  const opps = useQuery({ queryKey: ['registry-opps'], enabled: tab === 'opportunities', queryFn: async () => (await apiClient.get(`${REGISTRY}/opportunities/`)).data as any[] })
+  const [form, setForm] = useState({ kind: 'annual', year: String(new Date().getFullYear() - 1), title: '', activities: '', description: '', beneficiaries: '', accomplishments: '', challenges: '', amount_note: '' })
+  const [file, setFile] = useState<File | null>(null)
+  const send = useMutation({
+    mutationFn: async () => {
+      const fd = new FormData()
+      Object.entries(form).forEach(([k, v]) => fd.append(k, v))
+      if (file) fd.append('file', file)
+      return apiClient.post(`${REGISTRY}/${row.id}/reports/`, fd, { headers: { 'Content-Type': 'multipart/form-data' } })
     },
+    onSuccess: () => { toast.success('Report sent to LYDO'); setFile(null); setForm(f => ({ ...f, title: '', activities: '', description: '', accomplishments: '', challenges: '', amount_note: '', beneficiaries: '' })); qc.invalidateQueries({ queryKey: ['registry-reports', row.id] }) },
+    onError: e => toast.error(errorText(e)),
+  })
+  const renew = useMutation({
+    mutationFn: () => apiClient.post(`${REGISTRY}/${row.id}/renew/`, { note: (document.getElementById('renew-note') as HTMLTextAreaElement)?.value ?? '' }),
+    onSuccess: () => { toast.success('Renewal sent to LYDO'); qc.invalidateQueries({ queryKey: ['registry-mine'] }) },
+    onError: e => toast.error(errorText(e)),
+  })
+  const interest = useMutation({
+    mutationFn: (id: number) => apiClient.post(`${REGISTRY}/opportunities/${id}/interest/`, { organization: row.id }),
+    onSuccess: () => toast.success('LYDO was told you are interested. This is not an approval or a funding promise.'),
+    onError: e => toast.error(errorText(e)),
+  })
+  const tabs = [['status', 'Registration'], ['reports', 'Reports'], ['renewal', 'Renewal'], ['opportunities', 'Opportunities']] as const
+  return (
+    <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
+      <div className="mb-3 flex flex-wrap gap-1">
+        {tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={cn('rounded-full px-3 py-1 text-xs font-bold', tab === k ? 'bg-primary-700 text-white' : 'bg-white text-ink-700')}>{l}</button>)}
+      </div>
+      {tab === 'status' && (
+        <div className="grid gap-3 text-sm sm:grid-cols-2">
+          <div className="rounded-lg bg-white p-3">
+            <p className="text-[11px] font-bold uppercase text-ink-500">LYDO local registration</p>
+            <p className="font-bold text-emerald-800">{row.lifecycle_display}: No. {row.local_reg_number}</p>
+            <p className="text-xs text-ink-600">Registered {fmtDate(row.local_reg_date)} · valid until {fmtDate(row.valid_until)}{row.days_left != null ? ` (${row.days_left >= 0 ? `${row.days_left} days left` : 'expired'})` : ''}</p>
+            <div className="mt-2 flex gap-2">
+              <button onClick={() => openCertificate(row.id).catch(e => toast.error(errorText(e)))} className="btn-secondary btn-sm">View certificate</button>
+              <button onClick={() => openCertificate(row.id, true).catch(e => toast.error(errorText(e)))} className="btn-ghost btn-sm">Print</button>
+            </div>
+          </div>
+          <div className="rounded-lg bg-white p-3">
+            <p className="text-[11px] font-bold uppercase text-ink-500">NYC / YORP (separate from local registration)</p>
+            <p><span className={NYC_STATUS[row.nyc_status] ?? 'badge-gray'}>{row.nyc_status_display}</span></p>
+            <p className="mt-1 text-xs text-ink-600">LYDO updates this only from the actual endorsement and NYC's own confirmation. {detail?.nyc.reference ? `NYC reference: ${detail.nyc.reference}` : ''}</p>
+          </div>
+        </div>
+      )}
+      {tab === 'reports' && (
+        <div className="space-y-3 text-sm">
+          <div className="grid gap-2 rounded-lg bg-white p-3 sm:grid-cols-2">
+            <select className={field} value={form.kind} onChange={e => setForm({ ...form, kind: e.target.value })}>
+              <option value="annual">Annual accomplishment report</option><option value="activity">Activity report / project update</option><option value="financial">Financial report</option>
+            </select>
+            <input className={field} placeholder="Reporting year" value={form.year} onChange={e => setForm({ ...form, year: e.target.value })} />
+            <input className={cn(field, 'sm:col-span-2')} placeholder="Title *" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
+            <textarea className={cn(field, 'sm:col-span-2')} rows={2} placeholder="Activities conducted" value={form.activities} onChange={e => setForm({ ...form, activities: e.target.value })} />
+            <textarea className={cn(field, 'sm:col-span-2')} rows={2} placeholder="Project descriptions" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
+            <input className={field} placeholder="Number of youth beneficiaries" inputMode="numeric" value={form.beneficiaries} onChange={e => setForm({ ...form, beneficiaries: e.target.value })} />
+            {form.kind === 'financial' && <input className={field} placeholder="Short summary only (no bank or account numbers)" value={form.amount_note} onChange={e => setForm({ ...form, amount_note: e.target.value })} />}
+            <textarea className={cn(field, 'sm:col-span-2')} rows={2} placeholder="Accomplishments" value={form.accomplishments} onChange={e => setForm({ ...form, accomplishments: e.target.value })} />
+            <textarea className={cn(field, 'sm:col-span-2')} rows={2} placeholder="Challenges encountered" value={form.challenges} onChange={e => setForm({ ...form, challenges: e.target.value })} />
+            <input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e => setFile(e.target.files?.[0] ?? null)} className="text-xs sm:col-span-2" />
+            <button onClick={() => send.mutate()} disabled={send.isPending || !form.title.trim()} className="btn-primary btn-sm sm:col-span-2">Send report to LYDO</button>
+          </div>
+          {(reports.data ?? []).map(r => (
+            <div key={r.id} className="rounded-lg bg-white p-3">
+              <p className="font-bold">{r.title} <span className="text-xs font-normal text-ink-500">({r.kind_display}, {r.year})</span></p>
+              <p className="text-xs"><span className={r.status === 'accepted' ? 'badge-green' : r.status === 'revision' ? 'badge-yellow' : 'badge-gray'}>{r.status_display}</span> {r.review_note}</p>
+            </div>
+          ))}
+        </div>
+      )}
+      {tab === 'renewal' && (
+        <div className="space-y-2 rounded-lg bg-white p-3 text-sm">
+          <p>Registration valid until <strong>{fmtDate(row.valid_until)}</strong>{row.days_left != null && ` (${row.days_left >= 0 ? `${row.days_left} days remaining` : 'expired'})`}.</p>
+          {row.renewal_state === 'due' || row.renewal_state === 'expired' ? (
+            <>
+              <textarea id="renew-note" className={field} rows={3} placeholder="What changed since your registration (new officers, address, activities)?" />
+              <button onClick={() => renew.mutate()} disabled={renew.isPending} className="btn-primary btn-sm">Submit renewal</button>
+            </>
+          ) : <p className="text-ink-600">Renewal opens when the registration is close to its end. You will be notified.</p>}
+        </div>
+      )}
+      {tab === 'opportunities' && (
+        <div className="space-y-2 text-sm">
+          {(opps.data ?? []).length === 0 && <p className="rounded-lg bg-white p-3 text-ink-600">No opportunity for your organization right now.</p>}
+          {(opps.data ?? []).map(o => (
+            <div key={o.id} className="rounded-lg bg-white p-3">
+              <p className="font-bold">{o.title} <span className="badge-blue ml-1">{o.kind_display}</span></p>
+              <p className="text-ink-700">{o.description}</p>
+              {o.eligibility && <p className="text-xs text-ink-600">Who can join: {o.eligibility}</p>}
+              <p className="text-[11px] text-ink-500">{o.note}</p>
+              <button onClick={() => interest.mutate(o.id)} className="btn-secondary btn-sm mt-2">We are interested</button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// The wizard
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+function Wizard({ orgId, onClose }: { orgId: number | null; onClose: () => void }) {
+  const qc = useQueryClient()
+  const cfg = useRegistryConfig()
+  const [step, setStep] = useState(1)
+  const [form, setForm] = useState<Form>(EMPTY)
+  const [members, setMembers] = useState<MemberRow[]>([])
+  const [officers, setOfficers] = useState<OfficerRow[]>([])
+  const [id, setId] = useState<number | null>(orgId)
+  const [consent, setConsent] = useState(false)
+  const [accurate, setAccurate] = useState(false)
+  const [done, setDone] = useState<RegDetail | null>(null)
+  const loaded = useRef(false)
+
+  const detail = useQuery({ queryKey: ['registry-detail', id], enabled: !!id, queryFn: async () => (await apiClient.get(`${REGISTRY}/${id}/detail/`)).data as RegDetail })
+  const d = detail.data
+  const editable = !id || !!d?.can_edit
+
+  useEffect(() => {
+    if (!d || loaded.current) return
+    loaded.current = true
+    setForm({
+      id: d.id, name: d.name, org_kind: d.org_kind, classification: d.classification, date_established: d.date_established ?? '', address: d.address,
+      barangay: d.barangay, contact_phone: d.contact_phone, contact_email: d.contact_email, contact_person: d.contact_person, advocacy: d.advocacy,
+      purpose: d.purpose, activities: d.activities, primary_center: d.primary_center, centers: d.centers,
+    })
+    setMembers(d.members_list.map(m => ({ name: m.name, age: String(m.age), gender: m.gender, barangay: m.barangay, residency: m.residency as any, school: m.school, guardian_consent: m.guardian_consent })))
+    setOfficers(d.officers_list.map(o => ({ name: o.name, position: o.position, is_adviser: o.is_adviser, age: o.age == null ? '' : String(o.age), barangay: o.barangay, contact: o.contact, guardian_consent: o.guardian_consent })))
+    if (!['draft', 'returned'].includes(d.app_status)) setStep(6)
+    else if (d.app_status === 'returned') setStep(5)
+    else if (d.name) setStep(2)
+  }, [d])
+
+  const set = (k: keyof Form, v: any) => setForm(f => ({ ...f, [k]: v }))
+  const refresh = () => { qc.invalidateQueries({ queryKey: ['registry-detail', id] }); qc.invalidateQueries({ queryKey: ['registry-mine'] }) }
+
+  const saveProfile = useMutation({
+    mutationFn: async () => (await apiClient.post(`${REGISTRY}/save/`, { ...form, id: id ?? undefined })).data as RegDetail,
+    onSuccess: r => { loaded.current = true; setId(r.id); qc.setQueryData(['registry-detail', r.id], r); refresh() },   // the form on screen is the newest copy
+  })
+  const saveLists = useMutation({
+    mutationFn: async () => {
+      if (!id) return
+      await apiClient.put(`${REGISTRY}/${id}/members/`, { members: members.filter(m => m.name.trim()).map(m => ({ ...m, age: Number(m.age) })) })
+      await apiClient.put(`${REGISTRY}/${id}/officers/`, { officers: officers.filter(o => o.name.trim()).map(o => ({ ...o, age: o.age === '' ? null : Number(o.age) })) })
+    },
+    onSuccess: refresh,
+  })
+  const submit = useMutation({
+    mutationFn: async () => (await apiClient.post(`${REGISTRY}/${id}/submit/`, { privacy_consent: consent, accuracy_confirmed: accurate })).data as RegDetail,
+    onSuccess: r => { setDone(r); setStep(7); refresh() },
+    onError: e => toast.error(errorText(e)),
   })
 
-  const step1Valid = !!(data.name && data.classification && data.sub_classification && data.registration_category && data.barangay && data.description)
-  const step2Valid = !!(data.contact_person && data.contact_email)
-
-  const canNext = step === 1 ? step1Valid : step === 2 ? step2Valid : true
-
-  const handleReset = () => {
-    setShowForm(false)
-    setStep(1)
-    setData(EMPTY)
-    setSubmitted(false)
+  const guard = async (fn: () => Promise<unknown>, next?: number, okText?: string) => {
+    try { await fn(); if (okText) toast.success(okText); if (next) setStep(next) } catch (e) { toast.error(errorText(e)) }
   }
 
+  const stepNext = () => {
+    if (step === 1) {
+      if (!form.org_kind) return toast.error('Choose Youth Organization (YO) or Youth-Serving Organization (YSO).')
+      if (!form.classification) return toast.error('Choose the affiliation of your organization.')
+      return setStep(2)
+    }
+    if (step === 2) {
+      if (!form.name.trim()) return toast.error('Write the official name of the organization.')
+      return editable ? guard(() => saveProfile.mutateAsync(), 3, 'Saved as a draft') : setStep(3)
+    }
+    if (step === 3) return editable ? guard(() => saveLists.mutateAsync(), 4, 'Saved') : setStep(4)
+    if (step === 4) {
+      if (!form.centers.length || !form.primary_center) return toast.error('Select at least one Center of Participation and mark your primary one.')
+      return editable ? guard(() => saveProfile.mutateAsync(), 5, 'Saved') : setStep(5)
+    }
+    if (step === 5) return setStep(6)
+  }
+  const saveDraft = () => guard(async () => {
+    if (step <= 2 || !id) await saveProfile.mutateAsync()
+    else { if (step === 3) await saveLists.mutateAsync(); if (step === 4) await saveProfile.mutateAsync() }
+  }, undefined, 'Draft saved')
+
+  if (detail.isLoading && id) return <PageSpinner />
+  const kindInfo = cfg.data?.kinds.find(k => k.key === form.org_kind)
+  const endorser = cfg.data?.affiliations.find(a => a.key === form.classification)?.endorser
+
   return (
-    <div className="space-y-8">
-      {/* ── Hero ─────────────────────────────────────────────────────── */}
-      <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 to-primary-900 text-white p-8 sm:p-10">
-        <div
-          className="absolute inset-0 opacity-[0.07] pointer-events-none"
-          style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '24px 24px' }}
-        />
-        <div aria-hidden className="absolute -bottom-16 -right-16 w-64 h-64 rounded-full bg-accent-400/20 blur-2xl pointer-events-none" />
-        <div className="relative max-w-3xl">
-          <p className="eyebrow-on-dark mb-3">YORP · Youth Organization Registration Program</p>
-          <h1 className="font-display font-extrabold text-4xl sm:text-5xl tracking-tighter2 leading-[1.05] mb-4">
-            Get your org officially recognized.
-          </h1>
-          <p className="text-primary-100 text-lg leading-relaxed">
-            YORP is LYDO's recognition program for youth organizations operating in
-            Lucena City. Recognized orgs unlock funding, training, and direct
-            participation in the city youth development plan.
-          </p>
-        </div>
+    <div className="mx-auto max-w-4xl space-y-5">
+      <button onClick={onClose} className="inline-flex items-center gap-1 text-sm font-semibold text-primary-700 hover:underline"><ArrowLeft size={15} /> Back to my applications</button>
+      <header>
+        <h1 className="page-title">{form.name || 'Register a youth organization'}</h1>
+        {d && <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink-600"><StatusBadge status={d.app_status} />{d.is_demo && <DemoBadge />}{d.reference_number && <span>Reference {d.reference_number}</span>}</p>}
       </header>
 
-      {/* ── What you get ─────────────────────────────────────────────── */}
-      {!showForm && (
-        <>
-          <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Perk icon={Sparkles}    title="Get featured"           text="Recognized orgs appear in the LYDO directory and are visible to all Lucena youth." />
-            <Perk icon={ShieldCheck} title="Apply for grants"        text="Only YORP-recognized orgs can apply for the City's youth project grants." />
-            <Perk icon={FileText}    title="Submit accomplishments"  text="Officially log your projects and activities into the LYDO record system." />
-          </section>
-
-          <section className="bg-white rounded-3xl border border-ink-100 p-7">
-            <p className="eyebrow mb-3">How it works</p>
-            <h2 className="font-display font-bold text-2xl text-ink-900 tracking-tightish mb-6">
-              Four steps from application to recognition.
-            </h2>
-            <ol className="space-y-4">
-              <Step n="01" title="Submit basic info" text="Org name, contact details, mission, year founded, and barangay coverage." />
-              <Step n="02" title="Upload requirements" text="Constitution & by-laws, list of officers, member roster, and recent activity report." />
-              <Step n="03" title="LYDO review" text="LYDO staff review your application and may request clarifications via email." />
-              <Step n="04" title="Recognition decision" text="Approved orgs are added to the directory and notified by email." />
-            </ol>
-          </section>
-
-          <section className="rounded-3xl bg-accent-50 border border-accent-200 p-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div className="flex items-start gap-4">
-              <span className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-accent-400 text-primary-900 flex-shrink-0">
-                <Building2 size={22} strokeWidth={2.2} />
-              </span>
-              <div>
-                <h3 className="font-display font-bold text-xl text-ink-900 leading-tight">
-                  Ready to register your organization?
-                </h3>
-                <p className="text-sm text-ink-600 mt-1">
-                  Fill out the short application form. LYDO will review and contact you within 5–7 business days.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowForm(true)}
-              className="btn-primary whitespace-nowrap"
-            >
-              Start application <ArrowRight size={16} />
-            </button>
-          </section>
-        </>
-      )}
-
-      {/* ── Application form ─────────────────────────────────────────── */}
-      {showForm && (
-        <div className="bg-white rounded-3xl border border-ink-100 p-6 sm:p-8 max-w-xl">
-          {submitted ? (
-            <SuccessScreen onReset={handleReset} />
-          ) : (
-            <>
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="font-display font-bold text-xl text-ink-900">YORP Application</h2>
-                <button onClick={handleReset} className="text-gray-400 hover:text-gray-600 transition-colors" title="Close form">
-                  <X size={18} />
+      <nav aria-label="Progress" className="overflow-x-auto">
+        <ol className="flex min-w-max items-center gap-1.5">
+          {STEPS.map((s, i) => {
+            const n = i + 1
+            const state = step > n ? 'done' : step === n ? 'now' : 'todo'
+            return (
+              <li key={s} className="flex items-center gap-1.5">
+                <button disabled={n > 6 || (n > 2 && !id) || (n === 7 && !done)} onClick={() => n <= 6 && setStep(n)}
+                  className={cn('flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-bold', state === 'now' ? 'bg-primary-700 text-white' : state === 'done' ? 'bg-emerald-100 text-emerald-800' : 'bg-ink-100 text-ink-500')}>
+                  <span className="grid h-5 w-5 place-items-center rounded-full bg-white/30 text-[11px]">{state === 'done' ? <CheckCircle2 size={13} /> : n}</span>{s}
                 </button>
-              </div>
+                {i < STEPS.length - 1 && <span className="h-px w-3 bg-ink-200" />}
+              </li>
+            )
+          })}
+        </ol>
+      </nav>
 
-              <StepBar current={step} />
-
-              {step === 1 && <Step1 data={data} setData={setData} />}
-              {step === 2 && <Step2 data={data} setData={setData} />}
-              {step === 3 && <Step3 data={data} />}
-
-              <div className="flex items-center justify-between mt-6 pt-5 border-t border-gray-100">
-                <button
-                  type="button"
-                  onClick={() => step > 1 ? setStep(s => s - 1) : handleReset()}
-                  className="btn-secondary"
-                >
-                  <ArrowLeft size={14} /> {step === 1 ? 'Cancel' : 'Back'}
-                </button>
-
-                {step < 3 ? (
-                  <button
-                    type="button"
-                    onClick={() => setStep(s => s + 1)}
-                    disabled={!canNext}
-                    className="btn-primary"
-                  >
-                    Next <ArrowRight size={14} />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => submit.mutate()}
-                    disabled={submit.isPending}
-                    className="btn-primary"
-                  >
-                    {submit.isPending ? 'Submitting…' : 'Submit Application'}
-                    {!submit.isPending && <CheckCircle2 size={14} />}
-                  </button>
-                )}
-              </div>
-            </>
-          )}
+      {!editable && d && <div className="rounded-xl border border-ink-200 bg-ink-50 p-3 text-sm text-ink-700">This application is with LYDO, so it is read-only. If LYDO returns it, you can correct it here.</div>}
+      {d?.app_status === 'returned' && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <p className="font-bold">LYDO returned this application</p>
+          {d.admin_notes && <p className="mt-1">{d.admin_notes}</p>}
+          <p className="mt-1">Replace the flagged documents in step 5, then resubmit in step 6.</p>
         </div>
       )}
+
+      <section className="card space-y-5 p-5">
+        {step === 1 && (
+          <>
+            <h2 className="font-display text-lg font-bold">Step 1: Organization classification</h2>
+            <p className="text-sm text-ink-600">Which one describes your organization?</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {cfg.data?.kinds.map(k => (
+                <button key={k.key} type="button" disabled={!editable} onClick={() => set('org_kind', k.key)}
+                  className={cn('rounded-xl border-2 p-4 text-left transition', form.org_kind === k.key ? 'border-primary-600 bg-primary-50' : 'border-ink-200 hover:border-primary-300')}>
+                  <p className="font-bold text-ink-900">{k.label}</p>
+                  <p className="mt-1 text-sm text-ink-600">{k.description}</p>
+                </button>
+              ))}
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-semibold">Affiliation <Req /></label>
+              <select disabled={!editable} className={field} value={form.classification} onChange={e => set('classification', e.target.value)}>
+                <option value="">Choose…</option>
+                {cfg.data?.affiliations.map(a => <option key={a.key} value={a.key}>{a.label}</option>)}
+              </select>
+              {endorser && <p className="mt-1.5 text-xs text-ink-600">Your endorsement or certification letter must come from {endorser}.</p>}
+            </div>
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            <h2 className="font-display text-lg font-bold">Step 2: Organization profile</h2>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2"><label className="mb-1 block text-sm font-semibold">Official organization name <Req /></label><input disabled={!editable} className={field} maxLength={200} value={form.name} onChange={e => set('name', e.target.value)} /></div>
+              <div><label className="mb-1 block text-sm font-semibold">Date established <Req /></label><input disabled={!editable} type="date" className={field} value={form.date_established} onChange={e => set('date_established', e.target.value)} /></div>
+              <div><label className="mb-1 block text-sm font-semibold">Barangay <Req /></label><input disabled={!editable} className={field} value={form.barangay} onChange={e => set('barangay', e.target.value)} /></div>
+              <div className="sm:col-span-2"><label className="mb-1 block text-sm font-semibold">Organization address <Req /></label><input disabled={!editable} className={field} value={form.address} onChange={e => set('address', e.target.value)} /><p className="mt-1 text-xs text-ink-500">Private: only LYDO sees it. It is never shown in the public directory.</p></div>
+              <div><label className="mb-1 block text-sm font-semibold">Contact number <Req /></label><input disabled={!editable} className={field} inputMode="tel" value={form.contact_phone} onChange={e => set('contact_phone', e.target.value)} /></div>
+              <div><label className="mb-1 block text-sm font-semibold">Official email address <Req /></label><input disabled={!editable} type="email" className={field} value={form.contact_email} onChange={e => set('contact_email', e.target.value)} /></div>
+              <div className="sm:col-span-2"><label className="mb-1 block text-sm font-semibold">Organization president or head <Req /></label><input disabled={!editable} className={field} value={form.contact_person} onChange={e => set('contact_person', e.target.value)} /></div>
+              <div className="sm:col-span-2"><label className="mb-1 block text-sm font-semibold">Primary advocacy <Req /></label><input disabled={!editable} className={field} maxLength={200} placeholder="e.g. Environmental protection" value={form.advocacy} onChange={e => set('advocacy', e.target.value)} /></div>
+              <div className="sm:col-span-2"><label className="mb-1 block text-sm font-semibold">Organization purpose <Req /></label><textarea disabled={!editable} rows={3} className={field} value={form.purpose} onChange={e => set('purpose', e.target.value)} /></div>
+              <div className="sm:col-span-2"><label className="mb-1 block text-sm font-semibold">Description of activities <Req /></label><textarea disabled={!editable} rows={3} className={field} value={form.activities} onChange={e => set('activities', e.target.value)} /></div>
+            </div>
+          </>
+        )}
+
+        {step === 3 && <MembershipStep editable={editable} members={members} setMembers={setMembers} officers={officers} setOfficers={setOfficers} min={cfg.data?.min_members ?? 10} kind={form.org_kind} kindInfo={kindInfo?.label} />}
+
+        {step === 4 && (
+          <>
+            <h2 className="font-display text-lg font-bold">Step 4: Advocacy and Centers of Participation</h2>
+            <p className="text-sm text-ink-600">Your organization must work in at least one of the 10 Centers of Participation of the Philippine Youth Development Plan. Tick all that apply, then mark the primary one.</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {cfg.data?.centers.map(c => {
+                const on = form.centers.includes(c.key)
+                return (
+                  <div key={c.key} className={cn('rounded-xl border-2 p-3', on ? 'border-primary-500 bg-primary-50' : 'border-ink-200')}>
+                    <label className="flex cursor-pointer items-start gap-2">
+                      <input type="checkbox" disabled={!editable} className="mt-1" checked={on} onChange={() => setForm(f => {
+                        const centers = on ? f.centers.filter(x => x !== c.key) : [...f.centers, c.key]
+                        return { ...f, centers, primary_center: centers.includes(f.primary_center) ? f.primary_center : (centers[0] ?? '') }
+                      })} />
+                      <span><span className="block text-sm font-bold">{c.label}</span><span className="block text-xs text-ink-600">{c.description}</span></span>
+                    </label>
+                    {on && <label className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-primary-800"><input type="radio" disabled={!editable} name="primary" checked={form.primary_center === c.key} onChange={() => set('primary_center', c.key)} /> This is our primary area</label>}
+                  </div>
+                )
+              })}
+            </div>
+          </>
+        )}
+
+        {step === 5 && id && cfg.data && <DocumentsStep orgId={id} docs={d?.documents ?? []} editable={editable} endorser={endorser ?? d?.endorser} maxMb={cfg.data.max_upload_mb} onChange={refresh} />}
+
+        {step === 6 && (
+          <>
+            <h2 className="font-display text-lg font-bold">Step 6: Review your application</h2>
+            <Summary form={form} d={d} members={members} officers={officers} cfgMin={cfg.data?.min_members ?? 10} centers={cfg.data?.centers ?? []} />
+            {editable && (
+              <>
+                {d && d.blockers.length > 0 && (
+                  <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+                    <p className="flex items-center gap-1.5 font-bold"><AlertTriangle size={15} /> Missing requirements (you cannot submit yet)</p>
+                    <ul className="mt-1 list-disc pl-5">{d.blockers.map(b => <li key={b}>{b}</li>)}</ul>
+                  </div>
+                )}
+                <div className="rounded-xl border border-primary-100 bg-primary-50/60 p-3 text-xs leading-5 text-primary-950">
+                  <p className="flex items-center gap-1.5 text-sm font-bold"><ShieldCheck size={15} /> Data privacy notice</p>
+                  <p>LYDO collects the names, ages, barangays and contact details of your officers and members only to verify your organization, under the Data Privacy Act of 2012 (RA 10173). Only authorized LYDO personnel and you can see them; they are never shown in the public directory. Members aged 15 to 17 need the consent of a parent or guardian, which you confirmed in step 3.</p>
+                </div>
+                <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={consent} onChange={e => setConsent(e.target.checked)} /> I have read the data privacy notice and the people listed agreed to share their information with LYDO.</label>
+                <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={accurate} onChange={e => setAccurate(e.target.checked)} /> I confirm that the information and documents I submitted are accurate.</label>
+              </>
+            )}
+          </>
+        )}
+
+        {step === 7 && (
+          <div className="py-6 text-center">
+            <CheckCircle2 className="mx-auto text-emerald-600" size={44} />
+            <h2 className="mt-3 font-display text-xl font-bold">Application submitted</h2>
+            <p className="mt-1 text-sm text-ink-600">Your reference number</p>
+            <p className="mt-1 font-mono text-2xl font-extrabold text-primary-800">{done?.reference_number}</p>
+            <p className="mx-auto mt-3 max-w-md text-sm text-ink-700">It is now awaiting LYDO evaluation. You will be notified when it is under review, returned for corrections, approved or rejected. You can follow the status on your registration page.</p>
+            <button onClick={onClose} className="btn-primary mt-5">Back to my applications</button>
+          </div>
+        )}
+
+        {step < 7 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-100 pt-4">
+            <button onClick={() => setStep(s => Math.max(1, s - 1))} disabled={step === 1} className="btn-ghost btn-sm"><ArrowLeft size={14} /> Back</button>
+            <div className="flex flex-wrap gap-2">
+              {editable && step < 6 && <button onClick={saveDraft} disabled={saveProfile.isPending || saveLists.isPending} className="btn-secondary btn-sm"><Save size={14} /> Save as draft</button>}
+              {step < 6 && <button onClick={stepNext} disabled={saveProfile.isPending || saveLists.isPending} className="btn-primary btn-sm">{(saveProfile.isPending || saveLists.isPending) ? <Loader2 size={14} className="animate-spin" /> : null} Next <ArrowRight size={14} /></button>}
+              {step === 6 && editable && <button onClick={() => submit.mutate()} disabled={submit.isPending || !consent || !accurate || (d?.blockers.length ?? 1) > 0} className="btn-primary btn-sm">{submit.isPending ? <Loader2 size={14} className="animate-spin" /> : null} {d?.app_status === 'returned' ? 'Resubmit to LYDO' : 'Submit to LYDO'}</button>}
+            </div>
+          </div>
+        )}
+      </section>
     </div>
   )
 }
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
+// ---- step 3 ---------------------------------------------------------------------------------------------------------------------
 
-function Perk({ icon: Icon, title, text }: { icon: any; title: string; text: string }) {
+function MembershipStep(p: {
+  editable: boolean; members: MemberRow[]; setMembers: (m: MemberRow[]) => void; officers: OfficerRow[]; setOfficers: (o: OfficerRow[]) => void; min: number; kind: string; kindInfo?: string
+}) {
+  const [paste, setPaste] = useState('')
+  const count = p.members.filter(m => m.name.trim()).length
+  const ok = count >= p.min
+  const patchM = (i: number, v: Partial<MemberRow>) => p.setMembers(p.members.map((m, j) => j === i ? { ...m, ...v } : m))
+  const patchO = (i: number, v: Partial<OfficerRow>) => p.setOfficers(p.officers.map((m, j) => j === i ? { ...m, ...v } : m))
+  const importList = () => {
+    const rows: MemberRow[] = paste.split('\n').map(l => l.split(',').map(x => x.trim())).filter(c => c[0]).map(c => ({
+      name: c[0], age: c[1] ?? '', gender: c[2] ?? '', barangay: c[3] ?? '', residency: /stud/i.test(c[4] ?? '') ? 'student' : 'resident', school: c[5] ?? '', guardian_consent: false,
+    }))
+    p.setMembers([...p.members.filter(m => m.name.trim()), ...rows])
+    setPaste('')
+    toast.success(`${rows.length} member(s) added`)
+  }
   return (
-    <div className="bg-white rounded-2xl border border-ink-100 p-5">
-      <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-primary-50 text-primary-700 mb-3">
-        <Icon size={18} />
-      </span>
-      <h3 className="font-display font-bold text-base text-ink-900 mb-1.5">{title}</h3>
-      <p className="text-sm text-ink-600 leading-relaxed">{text}</p>
-    </div>
-  )
-}
-
-function Step({ n, title, text }: { n: string; title: string; text: string }) {
-  return (
-    <li className="flex items-start gap-4">
-      <span className="flex-shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-xl bg-primary-50 text-primary-700 font-display font-extrabold text-sm tabular-nums">
-        {n}
-      </span>
-      <div className="flex-1 min-w-0 pt-1">
-        <p className="font-semibold text-ink-900 leading-tight">{title}</p>
-        <p className="text-sm text-ink-600 mt-1 leading-relaxed">{text}</p>
+    <>
+      <h2 className="font-display text-lg font-bold">Step 3: Qualifications and membership</h2>
+      <div className={cn('flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm', ok ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-amber-300 bg-amber-50 text-amber-900')}>
+        <p className="font-bold">{count} of at least {p.min} active members</p>
+        <p>{ok ? 'Minimum membership met' : `${p.min - count} more needed`}</p>
       </div>
-    </li>
+      <p className="text-xs text-ink-600">Members must live in Lucena City or study in Lucena City. {p.kind === 'yo' ? 'A Youth Organization has members and officers aged 15 to 30 only.' : 'A Youth-Serving Organization may have older members, officers or advisers.'} Members aged 15 to 17 need the consent of a parent or guardian.</p>
+
+      <h3 className="text-sm font-bold">Masterlist of members</h3>
+      <div className="overflow-x-auto rounded-xl border border-ink-200">
+        <table className="w-full min-w-[760px] text-xs">
+          <thead className="bg-ink-50 text-left text-ink-600"><tr><th className="p-2">Full name</th><th className="p-2 w-16">Age</th><th className="p-2 w-24">Gender</th><th className="p-2">Barangay</th><th className="p-2 w-28">Lives / studies</th><th className="p-2">School (if studying)</th><th className="p-2 w-20">Guardian OK (15–17)</th><th /></tr></thead>
+          <tbody>
+            {p.members.map((m, i) => (
+              <tr key={i} className="border-t border-ink-100">
+                <td className="p-1"><input disabled={!p.editable} className="input w-full" value={m.name} onChange={e => patchM(i, { name: e.target.value })} /></td>
+                <td className="p-1"><input disabled={!p.editable} className="input w-full" inputMode="numeric" value={m.age} onChange={e => patchM(i, { age: e.target.value })} /></td>
+                <td className="p-1"><input disabled={!p.editable} className="input w-full" value={m.gender} onChange={e => patchM(i, { gender: e.target.value })} /></td>
+                <td className="p-1"><input disabled={!p.editable} className="input w-full" value={m.barangay} onChange={e => patchM(i, { barangay: e.target.value })} /></td>
+                <td className="p-1"><select disabled={!p.editable} className="input w-full" value={m.residency} onChange={e => patchM(i, { residency: e.target.value as any })}><option value="resident">Resident</option><option value="student">Student</option></select></td>
+                <td className="p-1"><input disabled={!p.editable || m.residency !== 'student'} className="input w-full" value={m.school} onChange={e => patchM(i, { school: e.target.value })} /></td>
+                <td className="p-1 text-center">{Number(m.age) >= 15 && Number(m.age) < 18 ? <input disabled={!p.editable} type="checkbox" checked={m.guardian_consent} onChange={e => patchM(i, { guardian_consent: e.target.checked })} /> : <span className="text-ink-300">-</span>}</td>
+                <td className="p-1">{p.editable && <button onClick={() => p.setMembers(p.members.filter((_, j) => j !== i))} className="rounded p-1 text-red-600 hover:bg-red-50" aria-label="Remove member"><Trash2 size={14} /></button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {p.editable && (
+        <div className="space-y-2">
+          <button onClick={() => p.setMembers([...p.members, { name: '', age: '', gender: '', barangay: '', residency: 'resident', school: '', guardian_consent: false }])} className="btn-secondary btn-sm"><Plus size={14} /> Add a member</button>
+          <details className="rounded-xl border border-ink-200 p-3 text-xs">
+            <summary className="cursor-pointer font-semibold">Paste many members at once</summary>
+            <p className="mt-2 text-ink-600">One person per line: name, age, gender, barangay, resident or student, school</p>
+            <textarea rows={4} className="input mt-2 w-full" value={paste} onChange={e => setPaste(e.target.value)} placeholder="Juan Dela Cruz, 22, Male, Barangay 5, resident" />
+            <button onClick={importList} disabled={!paste.trim()} className="btn-secondary btn-sm mt-2">Add these members</button>
+          </details>
+        </div>
+      )}
+
+      <h3 className="pt-2 text-sm font-bold">Directory of officers and advisers</h3>
+      <div className="overflow-x-auto rounded-xl border border-ink-200">
+        <table className="w-full min-w-[720px] text-xs">
+          <thead className="bg-ink-50 text-left text-ink-600"><tr><th className="p-2">Full name</th><th className="p-2">Position</th><th className="p-2 w-20">Adviser?</th><th className="p-2 w-16">Age</th><th className="p-2">Barangay</th><th className="p-2">Contact</th><th className="p-2 w-20">Guardian OK (&lt;18)</th><th /></tr></thead>
+          <tbody>
+            {p.officers.map((o, i) => (
+              <tr key={i} className="border-t border-ink-100">
+                <td className="p-1"><input disabled={!p.editable} className="input w-full" value={o.name} onChange={e => patchO(i, { name: e.target.value })} /></td>
+                <td className="p-1"><input disabled={!p.editable} className="input w-full" value={o.position} onChange={e => patchO(i, { position: e.target.value })} /></td>
+                <td className="p-1 text-center"><input disabled={!p.editable} type="checkbox" checked={o.is_adviser} onChange={e => patchO(i, { is_adviser: e.target.checked })} /></td>
+                <td className="p-1"><input disabled={!p.editable} className="input w-full" inputMode="numeric" value={o.age} onChange={e => patchO(i, { age: e.target.value })} /></td>
+                <td className="p-1"><input disabled={!p.editable} className="input w-full" value={o.barangay} onChange={e => patchO(i, { barangay: e.target.value })} /></td>
+                <td className="p-1"><input disabled={!p.editable} className="input w-full" value={o.contact} onChange={e => patchO(i, { contact: e.target.value })} /></td>
+                <td className="p-1 text-center">{o.age !== '' && Number(o.age) < 18 && !o.is_adviser ? <input disabled={!p.editable} type="checkbox" checked={o.guardian_consent} onChange={e => patchO(i, { guardian_consent: e.target.checked })} /> : <span className="text-ink-300">-</span>}</td>
+                <td className="p-1">{p.editable && <button onClick={() => p.setOfficers(p.officers.filter((_, j) => j !== i))} className="rounded p-1 text-red-600 hover:bg-red-50" aria-label="Remove officer"><Trash2 size={14} /></button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {p.editable && <button onClick={() => p.setOfficers([...p.officers, { name: '', position: '', is_adviser: false, age: '', barangay: '', contact: '', guardian_consent: false }])} className="btn-secondary btn-sm"><Plus size={14} /> Add an officer or adviser</button>}
+    </>
+  )
+}
+
+// ---- step 5 ---------------------------------------------------------------------------------------------------------------------
+
+function DocumentsStep({ orgId, docs, editable, endorser, maxMb, onChange }: { orgId: number; docs: RegDoc[]; editable: boolean; endorser?: string; maxMb: number; onChange: () => void }) {
+  const [preview, setPreview] = useState<RegDoc | null>(null)
+  const [progress, setProgress] = useState<Record<string, number>>({})
+  const required = docs.filter(x => !x.is_optional)
+  const have = required.filter(x => x.has_file).length
+  const upload = async (doc: RegDoc, file: File) => {
+    if (!/\.(pdf|jpe?g|png)$/i.test(file.name)) return toast.error('Only PDF, JPG, JPEG or PNG files are accepted.')
+    if (file.size > maxMb * 1024 * 1024) return toast.error(`The file is bigger than ${maxMb} MB.`)
+    const fd = new FormData()
+    fd.append('file', file)
+    try {
+      await apiClient.post(`${REGISTRY}/${orgId}/document/${doc.code}/`, fd, { headers: { 'Content-Type': 'multipart/form-data' }, onUploadProgress: e => setProgress(p => ({ ...p, [doc.code]: Math.round((e.loaded / (e.total || file.size)) * 100) })) })
+      toast.success('Uploaded')
+      onChange()
+    } catch (e) { toast.error(errorText(e)) } finally { setProgress(p => { const n = { ...p }; delete n[doc.code]; return n }) }
+  }
+  const remove = async (doc: RegDoc) => { try { await apiClient.delete(`${REGISTRY}/${orgId}/document/${doc.code}/`); onChange() } catch (e) { toast.error(errorText(e)) } }
+  return (
+    <>
+      <h2 className="font-display text-lg font-bold">Step 5: Documentary requirements</h2>
+      <p className="text-sm text-ink-600">PDF, JPG, JPEG or PNG, up to {maxMb} MB each. LYDO checks each document by hand.</p>
+      <div className={cn('rounded-xl border p-3 text-sm font-bold', have === required.length ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-amber-300 bg-amber-50 text-amber-900')}>
+        {have} of {required.length} required documents uploaded{have < required.length ? ': the missing ones are marked below.' : '.'}
+      </div>
+      <ul className="space-y-2">
+        {docs.map(doc => {
+          const flagged = doc.review_status === 'revision' || doc.review_status === 'rejected'
+          const canReplace = editable && doc.review_status !== 'verified'
+          return (
+            <li key={doc.code} className={cn('rounded-xl border p-3', flagged ? 'border-amber-400 bg-amber-50' : !doc.has_file && !doc.is_optional ? 'border-red-200 bg-red-50/40' : 'border-ink-200')}>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-ink-900">{doc.name} {doc.is_optional ? <span className="badge-gray ml-1">Optional</span> : <span className="badge-blue ml-1">Required</span>}</p>
+                  <p className="text-xs text-ink-600">{doc.code === 'endorsement' && endorser ? `Issued by ${endorser}.` : doc.hint}</p>
+                </div>
+                {doc.has_file ? <span className={DOC_STATUS[doc.review_status]}>{doc.review_status_display}</span> : !doc.is_optional && <span className="badge-red">Missing</span>}
+              </div>
+              {flagged && <p className="mt-2 rounded-lg bg-white p-2 text-xs text-amber-900"><strong>LYDO says:</strong> {doc.review_note}</p>}
+              {doc.has_file && <p className="mt-2 flex items-center gap-1.5 text-xs text-ink-700"><FileText size={13} /> {doc.original_name}</p>}
+              {progress[doc.code] != null && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-ink-100"><div className="h-full bg-primary-600 transition-all" style={{ width: `${progress[doc.code]}%` }} /></div>}
+              <div className="mt-2 flex flex-wrap gap-2">
+                {doc.has_file && <button onClick={() => setPreview(doc)} className="btn-ghost btn-sm"><Eye size={13} /> Preview</button>}
+                {canReplace && (
+                  <label className="btn-secondary btn-sm cursor-pointer"><Upload size={13} /> {doc.has_file ? 'Replace' : 'Upload'}
+                    <input type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) upload(doc, f) }} />
+                  </label>
+                )}
+                {canReplace && doc.has_file && <button onClick={() => remove(doc)} className="btn-ghost btn-sm text-red-700"><X size={13} /> Remove</button>}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+      {preview?.file_url && <DocPreview url={preview.file_url} name={preview.original_name || preview.name} onClose={() => setPreview(null)} />}
+    </>
+  )
+}
+
+// ---- step 6 ---------------------------------------------------------------------------------------------------------------------
+
+function Summary({ form, d, members, officers, cfgMin, centers }: { form: Form; d?: RegDetail; members: MemberRow[]; officers: OfficerRow[]; cfgMin: number; centers: { key: string; label: string }[] }) {
+  const count = d?.members_list.length ?? members.filter(m => m.name.trim()).length
+  const rows: [string, string][] = useMemo(() => [
+    ['Classification', form.org_kind === 'yo' ? 'Youth Organization (YO)' : form.org_kind === 'yso' ? 'Youth-Serving Organization (YSO)' : '-'],
+    ['Affiliation', d?.classification_display ?? form.classification],
+    ['Date established', fmtDate(form.date_established)], ['Barangay', form.barangay || '-'], ['Address', form.address || '-'],
+    ['Contact', `${form.contact_phone || '-'} · ${form.contact_email || '-'}`], ['President / head', form.contact_person || '-'],
+    ['Primary advocacy', form.advocacy || '-'], ['Purpose', form.purpose || '-'], ['Activities', form.activities || '-'],
+    ['Active members', `${count} (minimum ${cfgMin}) - ${count >= cfgMin ? 'qualified' : 'not yet qualified'}`],
+    ['Officers and advisers', String(d?.officers_list.length ?? officers.filter(o => o.name.trim()).length)],
+    ['Centers of Participation', form.centers.map(c => centers.find(x => x.key === c)?.label + (c === form.primary_center ? ' (primary)' : '')).join(', ') || '-'],
+  ], [form, d, count, officers, cfgMin, centers])
+  return (
+    <div className="space-y-3">
+      <dl className="divide-y divide-ink-100 rounded-xl border border-ink-200 text-sm">
+        {rows.map(([k, v]) => <div key={k} className="grid gap-1 p-2.5 sm:grid-cols-[190px_1fr]"><dt className="font-semibold text-ink-600">{k}</dt><dd className="break-words text-ink-900">{v}</dd></div>)}
+      </dl>
+      <div className="rounded-xl border border-ink-200 p-3 text-sm">
+        <p className="mb-1 font-bold">Documents</p>
+        <ul className="space-y-1">
+          {(d?.documents ?? []).map(x => <li key={x.code} className="flex items-center justify-between gap-2"><span>{x.name}</span>{x.has_file ? <span className="badge-green">Uploaded</span> : x.is_optional ? <span className="badge-gray">Optional, not uploaded</span> : <span className="badge-red">Missing</span>}</li>)}
+        </ul>
+      </div>
+    </div>
   )
 }

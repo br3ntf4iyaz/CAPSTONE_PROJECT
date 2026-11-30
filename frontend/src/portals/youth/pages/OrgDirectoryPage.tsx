@@ -39,6 +39,12 @@ interface YouthOrg {
   accent?: string
   is_mine?: boolean
   logo_url: string | null
+  is_demo?: boolean                 // fictional thesis-demonstration record
+  org_kind_display?: string
+  advocacy?: string
+  primary_center_label?: string
+  local_registered?: boolean
+  nyc_registered?: boolean
   not_approved?: boolean            // LYDO did not approve it (only people tied to it can still see it)
   my_membership?: MyMembership | null
   lydo_note?: string
@@ -74,6 +80,9 @@ interface MySubmission {
   admin_notes: string
   created_at: string
   requirements: OrgRequirementItem[]
+  org_kind?: string
+  app_status?: string
+  is_demo?: boolean
 }
 
 interface OrgRequirementItem {
@@ -101,8 +110,8 @@ const SUBCLASS_LABELS: Record<string, string> = {
 }
 // LYDO and the NYC register organizations under YORP (the Youth Organization Registration Program)
 const REG_LABELS: Record<string, string> = {
-  lydo:           'YORP Registered',
-  nyc:            'LYDO & NYC Verified',
+  lydo:           'LYDO Registered (local)',
+  nyc:            'NYC / YORP Registered',
   not_registered: 'Not Yet Registered',
 }
 const REG_COLORS: Record<string, string> = {
@@ -273,6 +282,7 @@ function OrgDetailModal({ orgId, onClose, onJoin, onManage, viewer }: { orgId: n
                     {org.is_compliant && (
                       <span className="flex items-center gap-1 rounded-full bg-emerald-400/30 px-2.5 py-1 text-[11px] font-semibold"><CheckCheck size={11} /> Compliant</span>
                     )}
+                    {org.is_demo && <span className="rounded-full bg-red-600 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide">DEMO ONLY – not an officially registered organization</span>}
                   </div>
                 </div>
               </div>
@@ -283,6 +293,8 @@ function OrgDetailModal({ orgId, onClose, onJoin, onManage, viewer }: { orgId: n
               <div className="grid gap-x-6 gap-y-4 rounded-2xl border border-ink-100 bg-ink-50/50 p-4 sm:grid-cols-2">
                 <Fact icon={Award} label="Verification">
                   <p>{REG_LABELS[org.registration_category] ?? org.registration_category}</p>
+                  {org.org_kind_display && <p className="mt-0.5 text-xs font-normal text-ink-600">NYC / YORP: {org.nyc_registered ? 'registered (confirmed by NYC)' : 'not registered yet (separate from LYDO local registration)'}</p>}
+                  {org.advocacy && <p className="mt-0.5 text-xs font-normal text-ink-600">Advocacy: {org.advocacy}{org.primary_center_label ? ` · ${org.primary_center_label}` : ''}</p>}
                   {org.registration_number && <p className="mt-0.5 text-xs font-normal text-ink-600">Registration no. <span className="font-mono font-semibold">{org.registration_number}</span></p>}
                   {org.registration_valid_until && <p className="text-xs font-normal text-ink-600">Valid until {new Date(org.registration_valid_until).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' })}</p>}
                 </Fact>
@@ -433,164 +445,9 @@ const REG_CATS = [
   { value: 'not_registered', label: 'Not Yet Registered' },
 ]
 
-function SubmitOrgModal({ onClose }: { onClose: () => void }) {
-  const qc = useQueryClient()
-  const [form, setForm] = useState({
-    name: '', classification: 'community_based', sub_classification: 'youth_org',
-    registration_category: 'not_registered', barangay: '',
-    description: '', contact_person: '', contact_email: '', contact_phone: '',
-    my_position: 'president', my_position_custom: '',
-  })
-  const [officers, setOfficers] = useState<OfficerRow[]>([])
-  const [done, setDone] = useState(false)
-
-  const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }))
-
-  const submitMutation = useMutation({
-    mutationFn: () => apiClient.post('/youth-orgs/', { ...form, officers_input: officers.filter(o => o.name.trim()) }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['my-org-submissions'] })
-      setDone(true)
-    },
-    onError: (err: any) => {
-      // say which box is wrong, in plain words
-      const d = err?.response?.data
-      const LABEL: Record<string, string> = {
-        name: 'Organization name', contact_email: 'Email', contact_phone: 'Phone', contact_person: 'Contact person', description: 'Description',
-        barangay: 'Barangay', officers: 'Officers', my_position: 'Your position', classification: 'Classification', sub_classification: 'Type',
-      }
-      let msg: string | undefined
-      if (d && typeof d === 'object') {
-        if (d.detail) msg = String(d.detail)
-        else {
-          const [k, v] = Object.entries(d)[0] ?? []
-          const first = Array.isArray(v) ? v[0] : v
-          if (k && typeof first === 'string') msg = k === 'name' && /already exists/i.test(first) ? 'An organization with this name already exists. Use a different name.' : `${LABEL[k] ?? k}: ${first}`
-        }
-      }
-      toast.error(msg ?? 'Submission failed. Please try again.')
-    },
-  })
-
-  if (done) return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm" onClick={onClose}>
-      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-8 text-center" onClick={e => e.stopPropagation()}>
-        <div className="w-16 h-16 rounded-full bg-emerald-100 flex items-center justify-center mx-auto mb-4">
-          <CheckCircle2 size={32} className="text-emerald-600" />
-        </div>
-        <h2 className="font-display font-extrabold text-xl text-ink-900 mb-2">Submitted!</h2>
-        <p className="text-sm text-ink-600 mb-6">
-          Your organization is now <strong>Pending Verification</strong>. Only you and LYDO can see it until LYDO approves it. You can follow it, and manage it, under <strong>My Organizations</strong> below.
-        </p>
-        <button onClick={onClose} className="btn-primary w-full">Done</button>
-      </div>
-    </div>
-  )
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm" onClick={onClose}>
-      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-        <div className="sticky top-0 bg-white border-b border-ink-100 px-6 py-4 flex items-center justify-between rounded-t-3xl">
-          <h2 className="font-display font-bold text-lg text-ink-900">Register Your Organization</h2>
-          <button onClick={onClose} className="w-8 h-8 rounded-full bg-ink-100 hover:bg-ink-200 flex items-center justify-center transition-colors">
-            <X size={16} />
-          </button>
-        </div>
-        <div className="p-6 space-y-4">
-          <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800">
-            Your submission will be reviewed by LYDO admins before appearing in the directory.
-          </div>
-
-          <div>
-            <label className="label">Organization Name <span className="text-alert-500">*</span></label>
-            <input className="input" value={form.name} onChange={e => set('name', e.target.value)} placeholder="e.g. Lucena Youth Advocates" />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label">Classification</label>
-              <select className="input" value={form.classification} onChange={e => set('classification', e.target.value)}>
-                {CLASSIFICATIONS.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="label">Type</label>
-              <select className="input" value={form.sub_classification} onChange={e => set('sub_classification', e.target.value)}>
-                {SUBCLASSIFICATIONS.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label">Barangay</label>
-              <input className="input" value={form.barangay} onChange={e => set('barangay', e.target.value)} placeholder="e.g. Barangay 5" />
-            </div>
-            <div>
-              <label className="label">Your position in this organization</label>
-              <select className="input" value={form.my_position} onChange={e => set('my_position', e.target.value)}>
-                {POSITIONS.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
-              </select>
-            </div>
-          </div>
-          {form.my_position === 'other' && (
-            <input className="input" maxLength={60} value={form.my_position_custom} onChange={e => set('my_position_custom', e.target.value)} placeholder="Your title" aria-label="Your title" />
-          )}
-
-          <div>
-            <label className="label">Description</label>
-            <textarea className="input resize-none" rows={3} value={form.description} onChange={e => set('description', e.target.value)} placeholder="What does your organization do?" />
-          </div>
-
-          <div>
-            <label className="label">Contact Person</label>
-            <input className="input" value={form.contact_person} onChange={e => set('contact_person', e.target.value)} placeholder="Full name" />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label">Email</label>
-              <input className="input" type="email" value={form.contact_email} onChange={e => set('contact_email', e.target.value)} placeholder="org@email.com" />
-            </div>
-            <div>
-              <label className="label">Phone</label>
-              <input className="input" type="tel" value={form.contact_phone} onChange={e => set('contact_phone', e.target.value)} placeholder="09XX-XXX-XXXX" />
-            </div>
-          </div>
-
-          <div>
-            <p className="label">Other officers (optional)</p>
-            <OfficersEditor value={officers} onChange={setOfficers} />
-          </div>
-
-          <div className="flex items-start gap-2 p-3 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-600">
-            <Info size={14} className="text-gray-400 flex-shrink-0 mt-0.5" />
-            <span>LYDO verifies the organization. Afterwards, <strong>your officers</strong>, not LYDO, review and approve the members who apply through LYDOP. You can also choose to take members on your own link.</span>
-          </div>
-
-          <button
-            type="button"
-            disabled={!form.name.trim() || submitMutation.isPending}
-            onClick={() => {
-              const email = form.contact_email.trim()
-              if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { toast.error('Email: enter a complete email address, like org@email.com.'); return }
-              submitMutation.mutate()
-            }}
-            className="btn-primary w-full"
-          >
-            <Send size={15} />
-            {submitMutation.isPending ? 'Submitting…' : 'Submit for Review'}
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// ── My Submissions Panel ───────────────────────────────────────────────────────
 const STATUS_CONFIG = {
   pending:  { label: 'Pending Verification', icon: Clock,        cls: 'text-amber-700 bg-amber-50 border-amber-200' },
-  approved: { label: 'Verified / YORP Registered', icon: CheckCircle2, cls: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
+  approved: { label: 'Approved for local registration', icon: CheckCircle2, cls: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
   rejected: { label: 'Rejected',     icon: Ban,          cls: 'text-red-700 bg-red-50 border-red-200' },
 }
 
@@ -745,12 +602,13 @@ function MySubmissions({ onManage }: { onManage: (id: number) => void }) {
               </Link>
             )}
             <div className="mt-2 flex flex-wrap items-center gap-2">
+              {s.org_kind && <Link to="/yorp-registration" className="btn-secondary btn-sm">Registration status</Link>}
               {s.status !== 'rejected' && <button type="button" onClick={() => onManage(s.id)} className="btn-secondary btn-sm">Manage Organization</button>}
               {s.status === 'approved' && <Link to="/member-applications" className="btn-secondary btn-sm">Member applications</Link>}
               <button type="button" disabled={del.pending} onClick={() => del.ask({ id: s.id, name: s.name }, s.status)}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">Delete this organization</button>
             </div>
-            {s.status !== 'rejected' && <RequirementChecklist org={s} />}
+            {s.status !== 'rejected' && s.requirements.length > 0 && <RequirementChecklist org={s} />}
           </div>
         )
       })}
@@ -770,7 +628,6 @@ export default function OrgDirectoryPage() {
   const [search, setSearch] = useState('')
   const [classFilter, setClassFilter] = useState('')
   const [selectedId, setSelectedId] = useState<number | null>(null)
-  const [showSubmitForm, setShowSubmitForm] = useState(false)
   const [joinOrg, setJoinOrg] = useState<{ id: number; name: string } | null>(null)
   const [barangay, setBarangay] = useState('')
   const [openOnly, setOpenOnly] = useState(false)
@@ -841,18 +698,17 @@ export default function OrgDirectoryPage() {
       {selectedId && <OrgDetailModal orgId={selectedId} onClose={() => setSelectedId(null)} onJoin={o => setJoinOrg(o)} onManage={id => { setSelectedId(null); setManageId(id) }} viewer={viewer} />}
       {manageId && <ManageOrganization orgId={manageId} onClose={() => setManageId(null)} />}
       {joinOrg && <JoinFlow org={joinOrg} onClose={() => setJoinOrg(null)} />}
-      {showSubmitForm && <SubmitOrgModal onClose={() => setShowSubmitForm(false)} />}
 
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <h1 className="page-title">Youth Organization Directory</h1>
-          <p className="page-subtitle">Youth organizations registered under YORP in Lucena City</p>
+          <p className="page-subtitle">Youth organizations registered with the Lucena City LYDO</p>
         </div>
         {auth.isAuthenticated && (
           isVerified ? (
-            <button onClick={() => setShowSubmitForm(true)} className="btn-primary btn-sm flex-shrink-0">
-              <Plus size={15} /> {viewer.isLeader ? 'Register / Create New Organization' : 'Register Your Org'}
-            </button>
+            <Link to="/yorp-registration" className="btn-primary btn-sm flex-shrink-0">
+              <Plus size={15} /> {viewer.isLeader ? 'Register an organization' : 'Register Your Org'}
+            </Link>
           ) : (
             <div className="flex items-center gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
               <ShieldCheck size={14} />
@@ -867,9 +723,9 @@ export default function OrgDirectoryPage() {
           <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
         </svg>
         <p className="text-sm text-blue-700">
-          This directory features verified youth and youth-serving organizations registered under the Youth Organization Registration Program (YORP) in Lucena City.
+          This directory features youth and youth-serving organizations registered with the Lucena City LYDO. Local registration is not the same as registration with the National Youth Commission (NYC / YORP), which is shown separately.
           To apply for membership, please follow how each organization takes members: on its own link, by contacting it directly, or here in LYDOP where it allows.
-          Want to register your organization? <strong>Coordinate with LYDO.</strong>
+          Want to register your organization? <strong>Use Register an organization</strong>: LYDO checks your documents and approves the local registration.
         </p>
       </div>
 
@@ -983,6 +839,7 @@ export default function OrgDirectoryPage() {
                             {REG_LABELS[org.registration_category] ?? org.registration_category}
                           </span>
                           {!org.not_approved && <MembershipBadge org={org} />}
+                          {org.is_demo && <span className="inline-flex rounded-full border border-red-300 bg-red-50 px-2 py-0.5 text-[10px] font-extrabold uppercase text-red-700">Demo only – not an officially registered organization</span>}
                           {org.not_approved && <span className="inline-flex items-center gap-1 rounded-full border border-red-300 bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-800"><XCircle size={10} /> Not approved by LYDO</span>}
                           {org.is_mine && <span className="inline-flex items-center gap-1 rounded-full border border-primary-300 bg-primary-50 px-2 py-0.5 text-[10px] font-bold text-primary-800"><ShieldCheck size={10} /> Your Organization</span>}
                           {viewer.isSK && inMyBarangay(org) && <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800"><MapPin size={10} /> In your barangay</span>}

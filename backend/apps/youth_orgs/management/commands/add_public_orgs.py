@@ -72,49 +72,8 @@ UNVERIFIED_MARKS = ('Added from public sources for the system demo.', 'Added for
 
 
 class Command(BaseCommand):
-    help = 'Add the demo Lucena youth and student organizations found on public pages (not yet confirmed by LYDO).'
+    help = 'Retired: these listings were not confirmed by LYDO. Use seed_demo_orgs instead.'
 
-    def handle(self, *args, **options):
-        removed = 0
-        for name in UNVERIFIED:
-            for org in YouthOrganization.objects.filter(name=name):
-                if org.admin_notes.startswith(UNVERIFIED_MARKS) and not org.membership_applications.exists():
-                    org.delete()
-                    removed += 1
-                    self.stdout.write(self.style.WARNING(f'  removed (could not be confirmed): {name}'))
-                else:
-                    self.stdout.write(f'  kept (it was edited or has applications): {name}')
-
-        added = 0
-        for d in ORGS:
-            org, created = YouthOrganization.objects.get_or_create(
-                name=d['name'],
-                defaults=dict(
-                    classification=d['classification'], sub_classification=d['sub_classification'],
-                    registration_category='not_registered', barangay='',
-                    description=d['description'], how_to_join=d['how_to_join'],
-                    application_mode=d.get('application_mode', 'contact'), accepting_members=d['accepting_members'],
-                    is_active=True, status='approved', admin_notes=DEMO_NOTE, source_url=d['source'], accent=d['accent'],
-                ),
-            )
-            if created:
-                ensure_default_requirements(org)
-                added += 1
-                self.stdout.write(self.style.SUCCESS(f'  added: {org.name}'))
-            else:
-                changed = []
-                if not org.accent:  # an entry added before colours existed gets one; a colour somebody chose is never changed
-                    org.accent = d['accent']
-                    changed.append('accent')
-                if org.description == FIRST_DESCRIPTIONS.get(d['name']):  # untouched: bring it to the new wording
-                    org.description = d['description']
-                    changed.append('description')
-                if d.get('application_mode') == 'in_app' and org.application_mode == 'contact' and org.how_to_join == KNY_CONTACT_HOW:
-                    org.application_mode, org.how_to_join = 'in_app', d['how_to_join']  # untouched: now takes applications in LYDOP
-                    changed += ['application_mode', 'how_to_join']
-                if changed:
-                    org.save(update_fields=changed)
-                    self.stdout.write(self.style.SUCCESS(f'  updated {org.name}: {", ".join(changed)}'))
-                else:
-                    self.stdout.write(f'  already there: {org.name}')
-        self.stdout.write(self.style.SUCCESS(f'Done. {added} added, {removed} removed.'))
+    def handle(self, *args, **opts):
+        self.stdout.write('This command no longer adds organizations. Organizations are registered by their leaders and verified by LYDO. '
+                          'For the thesis demonstration use: python manage.py seed_demo_orgs --yes')

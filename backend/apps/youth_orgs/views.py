@@ -165,6 +165,9 @@ class YouthOrgViewSet(viewsets.ModelViewSet):
 
     def create(self, request, *args, **kwargs):
         if not IsAdminRole().has_permission(request, self):
+            return Response({'detail': 'Organizations are registered through the registration process (classification, qualifications, documents). Use Register an organization.', 'code': 'use_registration'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        if False:
             try:
                 verified = request.user.id_verification.status == 'approved'
             except Exception:
@@ -305,7 +308,7 @@ class YouthOrgViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'], url_path='my-submissions', permission_classes=[IsAuthenticated])
     def my_submissions(self, request):
         qs = YouthOrganization.objects.filter(submitted_by=request.user).order_by('-created_at')
-        for org in qs:  # also covers organizations submitted before checklists existed
+        for org in qs.filter(org_kind=''):  # also covers organizations submitted before checklists existed
             ensure_default_requirements(org)
         qs = qs.prefetch_related('requirements')
         serializer = OrgSubmissionSerializer(qs, many=True, context={'request': request})
@@ -507,6 +510,18 @@ class YouthOrgViewSet(viewsets.ModelViewSet):
                 {'admin_notes': ['Please explain why the application is not approved.']},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        if org.org_kind:
+            # an organization that went through the registration workflow: the same checks as the registry (documents verified, members, validity)
+            from . import registry
+            was = org.status
+            if approved:
+                registry.do_approve(org, request.user, None, notes)
+            else:
+                registry.do_reject(org, request.user, notes)
+            if (not approved and was != 'rejected') or (approved and was == 'rejected'):
+                _notify_related_people(org, approved)
+            self._audit(request, 'org_approved' if approved else 'org_rejected', org, note=notes, was=was)
+            return Response(OrgDetailSerializer(org, context={'request': request}).data)
         if approved:
             category = request.data.get('registration_category') or 'lydo'
             if category not in dict(YouthOrganization.REG_CHOICES):

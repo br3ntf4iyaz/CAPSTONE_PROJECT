@@ -263,9 +263,9 @@ class OrgSubmissionSerializer(serializers.ModelSerializer):
             'registration_category', 'barangay', 'description',
             'contact_person', 'contact_email', 'contact_phone',
             'status', 'admin_notes', 'created_at', 'requirements', 'officers', 'pending_applications',
-            'my_position', 'my_position_custom', 'officers_input', 'accepting_members', 'application_mode', 'external_apply_url', 'acronym',
+            'org_kind', 'app_status', 'is_demo', 'my_position', 'my_position_custom', 'officers_input', 'accepting_members', 'application_mode', 'external_apply_url', 'acronym',
         ]
-        read_only_fields = ['status', 'admin_notes', 'created_at', 'accepting_members', 'application_mode', 'external_apply_url', 'acronym']
+        read_only_fields = ['status', 'admin_notes', 'created_at', 'accepting_members', 'application_mode', 'external_apply_url', 'acronym', 'org_kind', 'app_status', 'is_demo']
 
     def get_officers(self, obj):
         return off.officers_for(obj, self.context.get('request'), True)
@@ -296,6 +296,8 @@ class OrgSubmissionSerializer(serializers.ModelSerializer):
         return org
 
     def get_requirements(self, obj):
+        if obj.org_kind:        # registered through the registration process: its documents are on the registration page
+            return []
         # The owner's checklist: which documents are in and which are still missing.
         return [
             {
@@ -356,11 +358,28 @@ class OrgPublicListSerializer(serializers.ModelSerializer):
             'id', 'name', 'classification', 'sub_classification', 'registration_category', 'barangay', 'description',
             'contact_person', 'is_compliant', 'accepting_members', 'logo_url', 'created_at',
             'application_mode', 'external_apply_url', 'acronym', 'accent', 'is_mine', 'not_approved', 'my_membership', 'lydo_note',
+            'is_demo', 'org_kind', 'org_kind_display', 'advocacy', 'primary_center_label', 'local_registered', 'nyc_registered',
         ]
 
     def get_logo_url(self, obj):
         request = self.context.get('request')
         return request.build_absolute_uri(obj.logo.url) if obj.logo and request else None
+
+    # Only public-facing facts. The registration address, contact details and member records never leave the registry.
+    org_kind_display = serializers.CharField(source='get_org_kind_display', read_only=True)
+    primary_center_label = serializers.SerializerMethodField()
+    local_registered = serializers.SerializerMethodField()
+    nyc_registered = serializers.SerializerMethodField()
+
+    def get_primary_center_label(self, obj):
+        from .registry import CENTER_LABEL
+        return CENTER_LABEL.get(obj.primary_center, '')
+
+    def get_local_registered(self, obj):
+        return bool(obj.org_kind and obj.app_status == 'approved' and obj.lifecycle == 'active')
+
+    def get_nyc_registered(self, obj):
+        return obj.nyc_status == 'registered'      # only after an administrator recorded NYC's own confirmation
 
 
 class OrgPublicDetailSerializer(OrgPublicListSerializer):
@@ -375,6 +394,13 @@ class OrgPublicDetailSerializer(OrgPublicListSerializer):
             'registration_number', 'registration_valid_until', 'source_url', 'has_officer_reviewer', 'officers',
             'accomplishments', 'can_manage',
         ]
+
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        if obj.org_kind:        # registered through the workflow: its registration contact details are private
+            data['contact_email'] = ''
+            data['contact_phone'] = ''
+        return data
 
     def get_officers(self, obj):
         # everyone sees the president, vice presidents, secretary and PRO; only the leader and LYDO see the rest

@@ -59,7 +59,7 @@ const TABS: Tab[] = [
 
   // Role overlays &mdash; appended after base nav
   { label: 'Member Applications', icon: UserCheck,      to: '/member-applications', roles: ['youth_org_leader'] },
-  { label: 'YORP Registration', icon: Building2,        to: '/yorp-registration', roles: ['youth_org_leader'] },
+  { label: 'Organization Registration', icon: Building2,        to: '/yorp-registration', roles: ['youth_org_leader'] },
   { label: 'Submissions',       icon: FileText,         to: '/submissions',       roles: ['sk', 'youth_org_leader'] },
   { label: 'SK Compliance',     icon: Landmark,         to: '/sk-compliance',     roles: ['sk'] },  // includes the SK Requirements uploads
   { label: 'Feedback Inbox',    icon: MessageCircle,    to: '/sk-inbox',          roles: ['sk'] },

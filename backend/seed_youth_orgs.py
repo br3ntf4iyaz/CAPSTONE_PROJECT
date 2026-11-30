@@ -174,6 +174,8 @@ ORGS = [
     },
 ]
 
+print('These sample organizations were made up and are no longer installed. Use: python manage.py seed_demo_orgs --yes')
+ORGS = []
 created = 0
 for o in ORGS:
     _, was_created = YouthOrganization.objects.get_or_create(
