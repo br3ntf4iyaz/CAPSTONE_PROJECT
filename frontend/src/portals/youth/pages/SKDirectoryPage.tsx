@@ -882,12 +882,16 @@ function BarangayCard({
       <span aria-hidden className={cn('absolute inset-x-0 top-0 z-20 h-1.5', STATUS_LOOK[status].bar)} />
 
       {/* The picture of the council, with the name over it */}
-      <div role="button" tabIndex={0} className="relative h-40 cursor-pointer overflow-hidden bg-gradient-to-br from-primary-700 to-primary-900"
+      <div role="button" tabIndex={0} className="relative h-52 cursor-pointer overflow-hidden bg-gradient-to-br from-primary-700 to-primary-900"
         onClick={() => setExpanded(e => !e)}
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(x => !x) } }}
         aria-expanded={expanded} aria-label={`${b.barangay_name}: show the requirements`}>
         {b.group_photo_url ? (
-          <img src={b.group_photo_url} alt={`${b.barangay_name} SK council`} loading="lazy" className="h-full w-full object-cover transition-transform duration-700 group-hover/card:scale-105" />
+          <>
+            {/* the whole group picture is shown (never cropped); the same picture, blurred, fills the sides */}
+            <img src={b.group_photo_url} alt="" aria-hidden loading="lazy" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-80 blur-xl" />
+            <img src={b.group_photo_url} alt={`${b.barangay_name} SK council`} loading="lazy" className="relative h-full w-full object-contain transition-transform duration-500 group-hover/card:scale-[1.03]" />
+          </>
         ) : b.logo_url ? (
           <div className="grid h-full w-full place-items-center"><img src={b.logo_url} alt={b.barangay_name} className="h-24 w-24 rounded-3xl bg-white/90 object-cover p-1 shadow-lg" /></div>
         ) : (
@@ -895,7 +899,7 @@ function BarangayCard({
             <Users size={48} className="text-white/45" />
           </div>
         )}
-        <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-primary-950/90 via-primary-900/35 to-transparent" />
+        <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-primary-950/85 via-primary-900/10 to-transparent" />
 
         <div className="absolute left-3 top-4 flex items-center gap-1.5">
           <StatusChip status={status} className="shadow-md" />
@@ -927,7 +931,7 @@ function BarangayCard({
       )}
 
       {/* The compliance ring sits on the edge of the picture */}
-      <div className="absolute right-4 top-[7.4rem] z-10 rounded-full bg-white p-1.5 shadow-xl ring-1 ring-ink-100">
+      <div className="absolute right-4 top-[10.4rem] z-10 rounded-full bg-white p-1.5 shadow-xl ring-1 ring-ink-100">
         <WaveRing pct={pct} size={72} status={status} tone="light" />
       </div>
 
