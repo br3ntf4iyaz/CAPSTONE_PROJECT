@@ -84,7 +84,8 @@ export function DirectoryHero({ barangays, loading }: { barangays: DirBarangay[]
   const avg = pcts.length ? Math.round(pcts.reduce((a, v) => a + v, 0) / pcts.length) : 0
   const submitted = barangays.filter(b => b.submitted_count > 0).length
   return (
-    <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 via-primary-800 to-primary-900 p-7 text-white shadow-xl shadow-primary-900/15 sm:p-9">
+    <div className="neon-frame">
+    <header className="relative overflow-hidden rounded-[1.6rem] bg-gradient-to-br from-primary-700 via-primary-800 to-primary-900 p-7 text-white sm:p-9">
       <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '24px 24px' }} />
       <div aria-hidden className="pointer-events-none absolute -bottom-20 -right-10 h-72 w-72 rounded-full bg-accent-400/20 blur-3xl" />
       <div className="relative flex flex-wrap items-center justify-between gap-6">
@@ -115,6 +116,7 @@ export function DirectoryHero({ barangays, loading }: { barangays: DirBarangay[]
         )}
       </div>
     </header>
+    </div>
   )
 }
 
