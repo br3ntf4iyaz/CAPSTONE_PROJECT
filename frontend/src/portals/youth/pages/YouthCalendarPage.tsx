@@ -75,6 +75,16 @@ function downloadICS(event: Event) {
 }
 
 /** A proper question in the site's own dialog (not the browser's), before a person gives up their place. */
+function confirmCancelRequest(event: { title: string }) {
+  return confirmDialog({
+    title: 'Are you sure you want to cancel your request?',
+    description: `Your registration request for "${event.title}" will be withdrawn and your slot given up. You can register again later if there are still slots.`,
+    confirmLabel: 'Yes, cancel request',
+    cancelLabel: 'Keep my request',
+    tone: 'danger',
+  })
+}
+
 function confirmUnregister(event: { title: string; requires_approval?: boolean }) {
   return confirmDialog({
     title: 'Are you sure you want to unregister?',
@@ -420,7 +430,7 @@ export default function YouthCalendarPage() {
                             <button
                               className="btn-sm text-xs flex items-center gap-1 border border-red-200 text-red-600 bg-red-50 hover:bg-red-100 transition-colors rounded-lg px-3 py-1.5"
                               disabled={unregisterMutation.isPending}
-                              onClick={() => unregisterMutation.mutate(event.id)}
+                              onClick={async () => { if (await confirmCancelRequest(event)) unregisterMutation.mutate(event.id) }}
                             >
                               <UserMinus size={13} />
                               {unregisterMutation.isPending && unregisterMutation.variables === event.id ? 'Cancelling…' : 'Cancel request'}
@@ -598,7 +608,7 @@ export default function YouthCalendarPage() {
                         <button
                           className="btn-sm text-xs flex items-center gap-1 border border-red-200 text-red-600 bg-red-50 hover:bg-red-100 transition-colors rounded-lg px-3 py-1.5"
                           disabled={unregisterMutation.isPending}
-                          onClick={() => unregisterMutation.mutate(ev.id)}
+                          onClick={async () => { if (await confirmCancelRequest(ev)) unregisterMutation.mutate(ev.id) }}
                         >
                           <UserMinus size={13} /> Cancel request
                         </button>
