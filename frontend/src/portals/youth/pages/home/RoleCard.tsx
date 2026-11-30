@@ -104,7 +104,7 @@ export function SKCouncilCard() {
 }
 
 /** Youth organization leader: where the recognition of the organization stands, and the next things to do. */
-export function OrganizationCard({ org }: { org: { name: string; status: string } | null | undefined }) {
+export function OrganizationCard({ org, waiting = 0 }: { org: { name: string; status: string } | null | undefined; waiting?: number }) {
   const status = org?.status
   const copy = !org
     ? { label: 'Not registered yet', text: 'Register your organization to be recognized by LYDO: appear in the directory, apply for grants and submit your accomplishments.', cta: 'Register my organization', tone: 'bg-white/10' }
@@ -129,6 +129,11 @@ export function OrganizationCard({ org }: { org: { name: string; status: string 
         <Link to="/yorp-registration" className="inline-flex items-center gap-1.5 rounded-full bg-accent-400 px-4 py-2 text-sm font-bold text-primary-900 shadow transition-colors hover:bg-accent-300">
           <Building2 size={15} /> {copy.cta} <ArrowRight size={14} />
         </Link>
+        {org?.status === 'approved' && (
+          <Link to="/member-applications" className={cn(actionCls, waiting > 0 && 'border-accent-300/70 bg-accent-400/20')}>
+            <Users size={15} /> Member applications{waiting > 0 && <span className="rounded-full bg-red-500 px-1.5 text-[11px] font-bold text-white">{waiting}</span>}
+          </Link>
+        )}
         <Link to="/submissions/new" className={actionCls}><FilePlus2 size={15} /> New accomplishment report</Link>
         <Link to="/organizations" className={actionCls}><Users size={15} /> Organization directory</Link>
       </div>

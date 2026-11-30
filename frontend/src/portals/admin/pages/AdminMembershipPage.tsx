@@ -55,7 +55,9 @@ function Detail({ app, onClose, onDone }: { app: OrgApplicationRow; onClose: () 
     onError: (e: any) => toast.error(String(e?.response?.data?.detail ?? 'Could not delete.')),
   })
   const st = APP_STATUS[app.status]
-  const options = ACTIONS.filter(a => ALLOWED[app.status].includes(a.status))
+  // The leader of the organization decides on its members. LYDO decides only for an organization that has no leader account.
+  const leaderDecides = !!app.org_has_leader
+  const options = leaderDecides ? [] : ACTIONS.filter(a => ALLOWED[app.status].includes(a.status))
   const snap = app.snapshot ?? {}
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 px-4 py-6" onClick={onClose}>
@@ -101,6 +103,9 @@ function Detail({ app, onClose, onDone }: { app: OrgApplicationRow; onClose: () 
           </div>
         )}
 
+        {leaderDecides && (
+          <p className="rounded-xl border border-primary-100 bg-primary-50/60 p-3 text-sm text-primary-900">The leader of <strong>{app.organization_name}</strong> decides on this application, not LYDO. You can read it here.</p>
+        )}
         {options.length > 0 && (
           <div className="space-y-2 border-t border-ink-100 pt-3">
             {pick ? (

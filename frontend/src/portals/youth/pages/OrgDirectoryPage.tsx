@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Building2, Search, CheckCircle2, XCircle, Mail, Phone,
@@ -11,6 +11,7 @@ import apiClient from '@/api/client'
 import OrgCalendarWidget from '@/components/ui/OrgCalendarWidget'
 import { QueryError } from '@/components/ui/QueryError'
 import { cn } from '@/utils'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
 import { useAuthStore } from '@/store/authStore'
 import { JoinFlow, OrgApplicationsPanel, clearRememberedNext } from '../components/OrgJoin'
 import ManageOrganization from '../components/ManageOrganization'
@@ -65,6 +66,7 @@ interface OrgDetail extends YouthOrg {
 
 interface MySubmission {
   id: number
+  pending_applications?: number
   name: string
   classification: string
   barangay: string
@@ -182,6 +184,34 @@ function MembershipPanel({ org, onJoin }: { org: OrgDetail; onJoin: (o: { id: nu
   )
 }
 
+/** The leader deletes an organization they registered, also after LYDO approved it. Asks first and says what happens. */
+function useDeleteMyOrg(onDeleted?: () => void) {
+  const qc = useQueryClient()
+  const remove = useMutation({
+    mutationFn: (id: number) => apiClient.post(`/youth-orgs/${id}/delete-mine/`),
+    onSuccess: () => {
+      toast.success('Organization deleted')
+      qc.invalidateQueries({ queryKey: ['my-org-submissions'] })
+      qc.invalidateQueries({ queryKey: ['youth-orgs-directory'] })
+      qc.invalidateQueries({ queryKey: ['my-members'] })
+      onDeleted?.()
+    },
+    onError: (e: any) => toast.error(e?.response?.data?.detail ?? 'Could not delete the organization.'),
+  })
+  const ask = async (org: { id: number; name: string }, status?: string) => {
+    const ok = await confirmDialog({
+      title: `Delete ${org.name}?`,
+      description: status === 'approved'
+        ? 'LYDO already approved this organization and it is listed in the directory. If you delete it, it leaves the directory for good, its member applications are deleted and its members and applicants are told. This cannot be undone.'
+        : 'It is deleted for good. You can register it again later if you wish.',
+      confirmLabel: 'Yes, delete it',
+      tone: 'danger',
+    })
+    if (ok) remove.mutate(org.id)
+  }
+  return { ask, pending: remove.isPending }
+}
+
 /** Open or closed to new members. */
 function MembershipBadge({ org }: { org: { accepting_members?: boolean } }) {
   return isOpen(org)
@@ -191,6 +221,7 @@ function MembershipBadge({ org }: { org: { accepting_members?: boolean } }) {
 
 // ── Org Detail Modal ───────────────────────────────────────────────────────────
 function OrgDetailModal({ orgId, onClose, onJoin, onManage, viewer }: { orgId: number; onClose: () => void; onJoin: (o: { id: number; name: string }) => void; onManage: (id: number) => void; viewer: Viewer }) {
+  const del = useDeleteMyOrg(onClose)
   const { data: org, isLoading } = useQuery<OrgDetail>({
     queryKey: ['org-detail', orgId],
     queryFn: () => apiClient.get(`/youth-orgs/${orgId}/`).then(r => r.data),
@@ -330,6 +361,9 @@ function OrgDetailModal({ orgId, onClose, onJoin, onManage, viewer }: { orgId: n
                     <div className="space-y-2">
                       <p className="inline-flex items-center gap-1.5 rounded-full border border-primary-200 bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-800"><ShieldCheck size={12} /> Your Organization</p>
                       <button type="button" onClick={() => onManage(org.id)} className="btn-primary w-full">Manage Organization</button>
+                      <Link to="/member-applications" onClick={onClose} className="btn-secondary flex w-full items-center justify-center gap-1.5"><Users size={15} /> Member applications: you decide who joins</Link>
+                      <button type="button" disabled={del.pending} onClick={() => del.ask({ id: org.id, name: org.name }, org.status)}
+                        className="w-full rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">Delete this organization…</button>
                     </div>
                   ) : (org.not_approved || org.my_membership) ? null : !isOpen(org) ? (
                     <p className="rounded-xl bg-ink-50 p-3 text-center text-sm font-semibold text-ink-600">Membership is closed right now.</p>
@@ -673,13 +707,7 @@ function SubmittedDetails({ id }: { id: number }) {
 }
 
 function MySubmissions({ onManage }: { onManage: (id: number) => void }) {
-  const qc = useQueryClient()
-  const [confirmId, setConfirmId] = useState<number | null>(null)
-  const remove = useMutation({
-    mutationFn: (id: number) => apiClient.post(`/youth-orgs/${id}/delete-mine/`),
-    onSuccess: () => { toast.success('Organization deleted'); setConfirmId(null); qc.invalidateQueries({ queryKey: ['my-org-submissions'] }) },
-    onError: (e: any) => toast.error(e?.response?.data?.detail ?? 'Could not delete the organization.'),
-  })
+  const del = useDeleteMyOrg()
   const { data: subs = [] } = useQuery<MySubmission[]>({
     queryKey: ['my-org-submissions'],
     queryFn: () => apiClient.get('/youth-orgs/my-submissions/').then(r => {
@@ -710,21 +738,18 @@ function MySubmissions({ onManage }: { onManage: (id: number) => void }) {
             )}
             {s.status === 'pending' && <p className="mt-2 text-xs text-ink-500">Visible only to you and LYDO until it is verified.</p>}
             {s.status === 'rejected' && <SubmittedDetails id={s.id} />}
-            {s.status === 'rejected' ? (
-              confirmId === s.id ? (
-                <div className="mt-2 space-y-2 rounded-xl border border-red-100 bg-red-50/60 p-3">
-                  <p className="text-xs text-red-800">Delete <strong>{s.name}</strong> for good? This cannot be undone. You can register it again later if you wish.</p>
-                  <div className="flex gap-2">
-                    <button type="button" disabled={remove.isPending} onClick={() => remove.mutate(s.id)} className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{remove.isPending ? 'Deleting…' : 'Yes, delete'}</button>
-                    <button type="button" onClick={() => setConfirmId(null)} className="text-xs font-semibold text-ink-500">Keep it</button>
-                  </div>
-                </div>
-              ) : (
-                <button type="button" onClick={() => setConfirmId(s.id)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50">Delete this organization</button>
-              )
-            ) : (
-              <button type="button" onClick={() => onManage(s.id)} className="btn-secondary btn-sm mt-2">Manage Organization</button>
+            {s.status === 'approved' && (s.pending_applications ?? 0) > 0 && (
+              <Link to="/member-applications" className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100">
+                <span>{s.pending_applications} {s.pending_applications === 1 ? 'person is' : 'people are'} waiting for your decision</span>
+                <span className="text-xs underline">Decide</span>
+              </Link>
             )}
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {s.status !== 'rejected' && <button type="button" onClick={() => onManage(s.id)} className="btn-secondary btn-sm">Manage Organization</button>}
+              {s.status === 'approved' && <Link to="/member-applications" className="btn-secondary btn-sm">Member applications</Link>}
+              <button type="button" disabled={del.pending} onClick={() => del.ask({ id: s.id, name: s.name }, s.status)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">Delete this organization</button>
+            </div>
             {s.status !== 'rejected' && <RequirementChecklist org={s} />}
           </div>
         )

@@ -219,7 +219,7 @@ class YouthOrgViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ('list', 'retrieve'):
             return [AllowAny()]
-        if self.action in ('create', 'my_submissions', 'upload_requirement', 'apply', 'my_applications', 'applications', 'decide_application', 'manage', 'set_officers', 'delete_mine', 'logo'):
+        if self.action in ('create', 'my_submissions', 'my_members', 'upload_requirement', 'apply', 'my_applications', 'applications', 'decide_application', 'manage', 'set_officers', 'delete_mine', 'logo'):
             return [IsAuthenticated()]
         return [IsAuthenticated(), IsAdminRole()]
 
@@ -283,11 +283,17 @@ class YouthOrgViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'], url_path='delete-mine', permission_classes=[IsAuthenticated])
     def delete_mine(self, request, pk=None):
-        """The leader removes an organization of theirs that LYDO rejected, so their list stays tidy. Nothing else can be deleted this way."""
+        """The leader who registered an organization may delete it, whatever its status (also after LYDO approved it).
+        Its members and applicants are told, and the audit log keeps who did it."""
         org = get_object_or_404(YouthOrganization, pk=pk, submitted_by=request.user)
-        if org.status != 'rejected':
-            return Response({'detail': 'Only an organization that LYDO rejected can be deleted here.'}, status=status.HTTP_400_BAD_REQUEST)
-        self._audit(request, 'org_deleted_by_owner', org, status=org.status, note=org.admin_notes)
+        self._audit(request, 'org_deleted_by_owner', org, status=org.status, note=org.admin_notes, applications=org.membership_applications.count())
+        for app in org.membership_applications.select_related('applicant').exclude(status__in=('declined', 'revoked')):
+            try:
+                create_notification(app.applicant, f'"{org.name}" was removed',
+                                    f'The leader of "{org.name}" removed the organization, so your {"membership" if app.status == "accepted" else "application"} no longer applies.',
+                                    'system', link='/organizations')
+            except Exception:
+                pass
         if org.logo:
             try:
                 org.logo.delete(save=False)
@@ -408,7 +414,7 @@ class YouthOrgViewSet(viewsets.ModelViewSet):
         text = f'{user.full_name or user.email} applied to join "{org.name}".'
         try:
             if org.submitted_by_id:  # the leader who registered the organization decides
-                create_notification(org.submitted_by, 'New membership application', text, 'system', link=f'/organizations?org={org.pk}')
+                create_notification(org.submitted_by, 'New membership application', text, 'system', link='/member-applications')
             else:
                 # an organization entered by LYDO has no officer account yet, so LYDO looks after its applications
                 from django.contrib.auth import get_user_model
@@ -442,8 +448,10 @@ class YouthOrgViewSet(viewsets.ModelViewSet):
         if new not in membership.ALLOWED_FROM:
             return Response({'detail': 'Choose a valid decision.'}, status=status.HTTP_400_BAD_REQUEST)
         is_lydo = IsAdminRole().has_permission(request, self)
-        if new == 'revoked' and not is_lydo:
-            return Response({'detail': 'Only LYDO can revoke a membership.'}, status=status.HTTP_403_FORBIDDEN)
+        is_leader = org.submitted_by_id is not None and org.submitted_by_id == request.user.id
+        if org.submitted_by_id is not None and not is_leader:
+            # The organization has its own leader: the leader decides on the members. LYDO verifies organizations, it does not approve members.
+            return Response({'detail': 'The leader of this organization decides on its members, not LYDO.', 'code': 'leader_decides'}, status=status.HTTP_403_FORBIDDEN)
         ok, problem = membership.can_decide(app, new)
         if not ok:
             return Response({'detail': problem}, status=status.HTTP_400_BAD_REQUEST)
@@ -458,6 +466,13 @@ class YouthOrgViewSet(viewsets.ModelViewSet):
             membership.decide(app, new, request.user, note)
         self._audit(request, 'org_membership_decided', org, application=app.pk, decision=new, reference=app.reference_number)
         return Response(OrgMembershipApplicationSerializer(app, context={'is_admin': is_lydo}).data)
+
+    @action(detail=False, methods=['get'], url_path='my-members', permission_classes=[IsAuthenticated])
+    def my_members(self, request):
+        """Every membership application to the organizations THIS leader registered (all of them in one list), newest first."""
+        qs = OrgMembershipApplication.objects.filter(organization__submitted_by=request.user) \
+            .select_related('organization', 'applicant').prefetch_related('events')
+        return Response(OrgMembershipApplicationSerializer(qs, many=True, context={'is_admin': False}).data)
 
     @action(detail=True, methods=['post'], url_path='delete-application', permission_classes=[IsAuthenticated, IsAdminRole])
     def delete_application(self, request, pk=None):

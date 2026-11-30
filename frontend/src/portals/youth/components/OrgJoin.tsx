@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Clock, X, XCircle, UserPlus, ShieldCheck, ShieldAlert, RotateCcw, Ban } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
 import { useAuthStore } from '@/store/authStore'
 import { cn } from '@/utils'
 
@@ -26,6 +27,7 @@ export interface OrgApplicationRow {
   history: { id: number; action: string; note: string; created_at: string }[]
   created_at: string
   updated_at: string
+  org_has_leader?: boolean   // true: the leader of the organization decides on it, not LYDO
 }
 
 export const APP_STATUS: Record<AppStatus, { label: string; cls: string; Icon: typeof Clock }> = {
@@ -337,7 +339,7 @@ export function OrgApplicationsPanel({ orgId }: { orgId: number }) {
                 </div>
               ) : (
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <button type="button" disabled={decide.isPending} onClick={() => decide.mutate({ application: a.id, status: 'accepted' })} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40">Approve</button>
+                  <button type="button" disabled={decide.isPending} onClick={async () => { if (await confirmDialog({ title: `Approve ${a.applicant_name}?`, description: 'The person becomes a member and is told right away.', confirmLabel: 'Yes, approve', tone: 'primary' })) decide.mutate({ application: a.id, status: 'accepted' }) }} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40">Approve</button>
                   <button type="button" onClick={() => { setActing({ id: a.id, status: 'revision' }); setNote('') }} className="rounded-lg border border-orange-300 px-3 py-1.5 text-xs font-semibold text-orange-700">Ask for a fix</button>
                   <button type="button" onClick={() => { setActing({ id: a.id, status: 'declined' }); setNote('') }} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-700">Reject</button>
                 </div>

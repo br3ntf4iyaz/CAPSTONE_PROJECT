@@ -7,7 +7,7 @@ import {
   Home, BookOpen, Users, Briefcase, CalendarDays,
   Library, MessageSquareWarning, User, LogOut, Bell, Menu, X,
   MessageCircle, FileText, Building2, ChevronDown, HandHeart, Newspaper,
-  CheckCheck, ShieldCheck, ShieldAlert, ChevronRight, ChevronLeft, CreditCard,
+  CheckCheck, ShieldCheck, ShieldAlert, ChevronRight, ChevronLeft, CreditCard, UserCheck,
   Mail, Paperclip, ClipboardCheck, Landmark, MoreVertical, Trash2,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -58,6 +58,7 @@ const TABS: Tab[] = [
   { label: 'Need Help?',    icon: MessageSquareWarning,  to: '/help' },
 
   // Role overlays &mdash; appended after base nav
+  { label: 'Member Applications', icon: UserCheck,      to: '/member-applications', roles: ['youth_org_leader'] },
   { label: 'YORP Registration', icon: Building2,        to: '/yorp-registration', roles: ['youth_org_leader'] },
   { label: 'Submissions',       icon: FileText,         to: '/submissions',       roles: ['sk', 'youth_org_leader'] },
   { label: 'SK Compliance',     icon: Landmark,         to: '/sk-compliance',     roles: ['sk'] },  // includes the SK Requirements uploads
@@ -69,7 +70,7 @@ const TABS: Tab[] = [
 const MAIN_PATHS = ['/dashboard', '/news-feed', '/learn', '/calendar', '/opportunities', '/community']
 // My Space comes last, right before "More"; a role's own page sits just before it
 const LAST_PATH = '/profile'
-const ROLE_MAIN: Record<string, string> = { sk: '/sk-compliance', youth_org_leader: '/yorp-registration' }
+const ROLE_MAIN: Record<string, string> = { sk: '/sk-compliance', youth_org_leader: '/member-applications' }
 // On a phone the bottom bar has room for five
 const BOTTOM_PATHS = ['/dashboard', '/learn', '/calendar', '/opportunities', '/community']
 // The ID has its own small badge next to the avatar, so it is not repeated in the bar
@@ -186,7 +187,7 @@ function VerifyBadge() {
   )
 }
 
-function DesktopTabBar({ tabs, more }: { tabs: Tab[]; more: Tab[] }) {
+function DesktopTabBar({ tabs, more, badges = {} }: { tabs: Tab[]; more: Tab[]; badges?: Record<string, number> }) {
   const navRef = useRef<HTMLElement>(null)
   const [canScrollLeft, setCanScrollLeft]   = useState(false)
   const [canScrollRight, setCanScrollRight] = useState(false)
@@ -212,14 +213,14 @@ function DesktopTabBar({ tabs, more }: { tabs: Tab[]; more: Tab[] }) {
   const arrowCls = 'flex-shrink-0 z-10 flex items-center justify-center w-7 h-7 rounded-full bg-white border border-ink-200 shadow-sm text-ink-500 hover:text-primary-700 hover:border-primary-300 transition-colors'
 
   return (
-    <div className="hidden md:flex items-center justify-center gap-1 min-w-0 2xl:gap-2">
+    <div className="hidden md:flex w-full max-w-[1320px] mx-auto items-center gap-1 min-w-0">
       {canScrollLeft && (
         <button onClick={() => scroll('left')} className={arrowCls} aria-label="Scroll nav left">
           <ChevronLeft size={14} />
         </button>
       )}
       {/* the bar is as wide as its tabs, so "More" sits right after the last one; it scrolls only when the window is too narrow */}
-      <nav ref={navRef} className="flex items-center gap-0.5 overflow-x-auto no-scrollbar min-w-0">
+      <nav ref={navRef} className="flex flex-1 items-center justify-evenly gap-0.5 overflow-x-auto no-scrollbar min-w-0">
         {tabs.map(({ label, icon: Icon, to }) => (
           <NavLink
             key={to + label}
@@ -236,6 +237,7 @@ function DesktopTabBar({ tabs, more }: { tabs: Tab[]; more: Tab[] }) {
           >
             <Icon size={16} className="hidden 2xl:block" aria-hidden />   {/* the small icons only where there is room, so 8 tabs fit on a laptop */}
             {label}
+            {badges[to] > 0 && <span className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold text-white">{badges[to]}</span>}
           </NavLink>
         ))}
       </nav>
@@ -766,6 +768,15 @@ export default function YouthLayout() {
   // but _user is in-memory only, so it's null until this fetch completes).
   const meQuery = useMe()
 
+  // a leader sees how many people wait for their decision, on the tab itself (a hook: it stays above every early return)
+  const isLeader = (auth.user as any)?.youth_type === 'youth_org_leader'
+  const waiting = useQuery<{ pending_applications?: number }[]>({
+    queryKey: ['my-org-submissions'],
+    enabled: isLeader && auth.isAuthenticated,
+    refetchInterval: 30_000,
+    queryFn: () => apiClient.get('/youth-orgs/my-submissions/').then(r => (Array.isArray(r.data) ? r.data : r.data.results ?? [])).catch(() => []),
+  })
+
   // No token at all → redirect to login, UNLESS this is a discovery page.
   // Discovery pages are publicly browsable; the public layout's <Outlet /> will
   // render the same child route component so no duplicate route definition needed.
@@ -786,6 +797,7 @@ export default function YouthLayout() {
 
   const tabs = useTabs((auth.user as any).youth_type)
   const { main: mainTabs, more: moreTabs } = splitTabs(tabs, (auth.user as any).youth_type)
+  const badges: Record<string, number> = isLeader ? { '/member-applications': (waiting.data ?? []).reduce((n, o) => n + (o.pending_applications ?? 0), 0) } : {}
 
   return (
     <div className="min-h-screen bg-paper-50 flex flex-col">
@@ -808,7 +820,7 @@ export default function YouthLayout() {
 
             {/* Desktop tab bar */}
             <div className="flex-1 overflow-hidden">
-              <DesktopTabBar tabs={mainTabs} more={moreTabs} />
+              <DesktopTabBar tabs={mainTabs} more={moreTabs} badges={badges} />
             </div>
 
             {/* Right controls */}

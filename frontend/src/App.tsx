@@ -99,6 +99,7 @@ const AdminParticipationPage  = lazy(() => import('@/portals/admin/pages/AdminPa
 const AdminProgramsPage       = lazy(() => import('@/portals/admin/pages/AdminProgramsPage'))
 const TransparencyPage        = lazy(() => import('@/portals/youth/pages/TransparencyPage'))
 const SKCompliancePage        = lazy(() => import('@/portals/youth/pages/SKCompliancePage'))
+const MemberApplicationsPage  = lazy(() => import('@/portals/youth/pages/MemberApplicationsPage'))
 const AdminSKCompliancePage   = lazy(() => import('@/portals/admin/pages/AdminSKCompliancePage'))
 const AdminDisclosurePage     = lazy(() => import('@/portals/admin/pages/AdminDisclosurePage'))
 const AdminPoliciesPage       = lazy(() => import('@/portals/admin/pages/AdminPoliciesPage'))
@@ -147,6 +148,12 @@ function SubmissionsGuard({ children }: { children: React.ReactNode }) {
 }
 
 /** Only Youth Org leaders can access YORP Registration */
+/** Only a youth organization leader decides on members. */
+function LeaderGuard() {
+  const youthType = (authStore.user as any)?.youth_type
+  return youthType === 'youth_org_leader' ? <Wrap><MemberApplicationsPage /></Wrap> : <Navigate to="/dashboard" replace />
+}
+
 function YORPGuard() {
   const youthType = (authStore.user as any)?.youth_type
   if (youthType === 'youth_org_leader') {
@@ -238,6 +245,7 @@ export default function App() {
         <Route path="/sk-requirements"    element={<SKGuard><SKRequirementsPage /></SKGuard>} />
         <Route path="/sk-compliance"      element={<SKGuard><SKCompliancePage /></SKGuard>} />
         <Route path="/yorp-registration"  element={<YORPGuard />} />
+        <Route path="/member-applications" element={<LeaderGuard />} />
       </Route>
 
       {/* ── Admin Portal &mdash; completely separate ────────────────────────── */}

@@ -251,6 +251,7 @@ class OrgSubmissionSerializer(serializers.ModelSerializer):
 
     requirements = serializers.SerializerMethodField()
     officers = serializers.SerializerMethodField()
+    pending_applications = serializers.SerializerMethodField()
     my_position = serializers.CharField(write_only=True, required=False, allow_blank=True)
     my_position_custom = serializers.CharField(write_only=True, required=False, allow_blank=True)
     officers_input = serializers.JSONField(write_only=True, required=False)
@@ -261,13 +262,17 @@ class OrgSubmissionSerializer(serializers.ModelSerializer):
             'id', 'name', 'classification', 'sub_classification',
             'registration_category', 'barangay', 'description',
             'contact_person', 'contact_email', 'contact_phone',
-            'status', 'admin_notes', 'created_at', 'requirements', 'officers',
+            'status', 'admin_notes', 'created_at', 'requirements', 'officers', 'pending_applications',
             'my_position', 'my_position_custom', 'officers_input', 'accepting_members', 'application_mode', 'external_apply_url', 'acronym',
         ]
         read_only_fields = ['status', 'admin_notes', 'created_at', 'accepting_members', 'application_mode', 'external_apply_url', 'acronym']
 
     def get_officers(self, obj):
         return off.officers_for(obj, self.context.get('request'), True)
+
+    def get_pending_applications(self, obj):
+        # people waiting for the leader's decision
+        return obj.membership_applications.filter(status__in=('pending', 'reviewing')).count()
 
     def validate(self, attrs):
         # the officers of the new organization, with the leader's own position among them
@@ -403,11 +408,16 @@ class OrgMembershipApplicationSerializer(serializers.ModelSerializer):
     reference_number = serializers.CharField(read_only=True)
     history = OrgMembershipEventSerializer(source='events', many=True, read_only=True)
     snapshot = serializers.SerializerMethodField()
+    org_has_leader = serializers.SerializerMethodField()
+
+    def get_org_has_leader(self, obj):
+        # true: the leader of the organization decides on this application, not LYDO
+        return obj.organization.submitted_by_id is not None
 
     class Meta:
         model = OrgMembershipApplication
         fields = ['id', 'reference_number', 'organization', 'organization_name', 'applicant_name', 'applicant_email', 'message', 'status', 'status_display',
-                  'decision_note', 'applicant_type', 'snapshot', 'privacy_consent_at', 'history', 'created_at', 'updated_at', 'decided_at']
+                  'decision_note', 'applicant_type', 'snapshot', 'privacy_consent_at', 'history', 'created_at', 'updated_at', 'decided_at', 'org_has_leader']
         read_only_fields = fields
 
     def get_snapshot(self, obj):
