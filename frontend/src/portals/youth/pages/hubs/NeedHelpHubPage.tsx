@@ -1,5 +1,5 @@
 ﻿import { useQuery } from '@tanstack/react-query'
-import { MessageCircle, LifeBuoy, Ticket } from 'lucide-react'
+import { MessageCircle, LifeBuoy } from 'lucide-react'
 import apiClient from '@/api/client'
 import { toArray } from '@/utils'
 import HubShell, { type HubItem } from './_HubShell'
@@ -7,7 +7,7 @@ import NeedHelpExtras from './NeedHelpExtras'
 
 interface TicketRow { id: number; status: string; admin_response: string }
 
-/** Three ways to get help. The third one shows where the person's own tickets stand, so it is never a repeat of the Contact card below. */
+/** Two ways to get help: the AI assistant (the one at the bottom right) and the Help Center, which also holds the person's tickets. */
 export default function NeedHelpHubPage() {
   const tickets = useQuery({
     queryKey: ['my-tickets'],
@@ -27,27 +27,19 @@ export default function NeedHelpHubPage() {
   const items: HubItem[] = [
     {
       title: 'AI Assistant',
-      description: 'Ask anything — youth rights, programs, scholarships, FAQs, local services. Answers powered by AI.',
+      description: 'Ask anything — youth rights, programs, scholarships, FAQs, local services. It opens the assistant at the bottom right.',
       icon: MessageCircle,
-      to: '/chatbot',
+      onClick: () => window.dispatchEvent(new Event('lydop:open-chatbot')),   // the one assistant at the bottom right
       accent: 'primary',
       tone: 'violet',
     },
     {
-      title: 'Help Center and Support',
-      description: 'Read the frequently asked questions, or open a support ticket and a LYDO staffer will get back to you.',
+      title: 'Help Center and tickets',
+      description: `Read the frequently asked questions, open a support ticket and follow the reply of LYDO.${rows.length > 0 ? ` ${ticketText}` : ''}`,
       icon: LifeBuoy,
       to: '/help-center',
       accent: 'neutral',
       tone: 'teal',
-    },
-    {
-      title: 'My support tickets',
-      description: ticketText,
-      icon: Ticket,
-      to: '/help-center#my-concerns',
-      accent: 'neutral',
-      tone: 'amber',
       badge: open > 0 ? `${open} open` : undefined,
     },
   ]

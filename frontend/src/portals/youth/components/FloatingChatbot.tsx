@@ -62,6 +62,13 @@ function FloatingChatbotInner() {
     if (open) setTimeout(() => inputRef.current?.focus(), 150)
   }, [open])
 
+  // a card on a page (Need Help?) opens this same assistant, so there is only one
+  useEffect(() => {
+    const openIt = () => setOpen(true)
+    window.addEventListener('lydop:open-chatbot', openIt)
+    return () => window.removeEventListener('lydop:open-chatbot', openIt)
+  }, [])
+
   const handleSend = async (override?: string) => {
     const text = (override ?? input).trim()
     if (!text || loading) return

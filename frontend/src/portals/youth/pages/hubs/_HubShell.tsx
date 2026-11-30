@@ -15,6 +15,7 @@ export interface HubItem {
   icon: React.ElementType
   image?: string              // a picture used in place of the line icon
   to?: string                 // omit for "coming soon" cards
+  onClick?: () => void        // a card that does something on this page instead of going to another one
   badge?: string              // optional eyebrow tag (e.g. "New", "Coming soon")
   external?: boolean
   accent?: 'primary' | 'accent' | 'neutral'
@@ -78,14 +79,14 @@ const TONES: Record<NonNullable<HubItem['tone']>, string> = {
   sky:    'bg-gradient-to-br from-sky-300 to-blue-600 text-white shadow-sky-900/40',
 }
 
-function HubCard({ title, description, icon: Icon, image, to, badge, accent = 'primary', tone, samples }: HubItem) {
+function HubCard({ title, description, icon: Icon, image, to, onClick, badge, accent = 'primary', tone, samples }: HubItem) {
   const accentClasses = {
     primary: 'bg-white text-primary-700 group-hover:bg-primary-50',
     accent:  'bg-accent-400 text-primary-900 group-hover:bg-accent-300',
     neutral: 'bg-white/15 text-white border border-white/30 group-hover:bg-white/25',
   }[accent]
 
-  const isStub = !to
+  const isStub = !to && !onClick
 
   const inner = (
     <>
@@ -136,5 +137,6 @@ function HubCard({ title, description, icon: Icon, image, to, badge, accent = 'p
   if (isStub) {
     return <div className={cn(baseCls, interactiveCls)} aria-disabled>{inner}</div>
   }
+  if (onClick) return <button type="button" onClick={onClick} className={cn(baseCls, interactiveCls, 'text-left')}>{inner}</button>
   return <Link to={to!} className={cn(baseCls, interactiveCls)}>{inner}</Link>
 }
