@@ -201,9 +201,7 @@ class RegistryWorkflowTests(TestCase):
         pub = self.c().get('/api/youth-orgs/').json()
         pub = pub['results'] if isinstance(pub, dict) else pub
         names = [o['name'] for o in pub]
-        self.assertEqual(len(names), 1)                      # only the approved demo is public
-        self.assertTrue(pub[0]['is_demo'])
-        self.assertNotIn('address', pub[0])
+        self.assertEqual(names, [])                          # demonstration records never appear in the public directory
         cert = a.get(f'{R}/{YouthOrganization.objects.get(is_demo=True, app_status="approved").pk}/certificate/')
         self.assertEqual(cert.status_code, 200)
         apps = a.get(f'{R}/applications/?scope=demo&status=returned').json()

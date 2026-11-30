@@ -129,7 +129,7 @@ class YouthOrgViewSet(viewsets.ModelViewSet):
             self.request.user.is_authenticated
             and IsAdminRole().has_permission(self.request, self)
         ):
-            public = Q(is_active=True, status='approved')
+            public = Q(is_active=True, status='approved', is_demo=False)   # demonstration records are for the admin portal only
             if self.request.user.is_authenticated:
                 qs = qs.filter(public | Q(membership_applications__applicant=self.request.user)).distinct()
             else:
