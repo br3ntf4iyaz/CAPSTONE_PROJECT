@@ -73,6 +73,26 @@ function fit(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
   return t + '…'
 }
 
+// The same icons as the screen (Lucide), drawn from their outlines so the file looks like the card
+const ICON_MAP_PIN = ['M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z', 'M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z']
+const ICON_SHIELD_CHECK = [
+  'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z',
+  'm9 12 2 2 4-4',
+]
+
+/** A 24x24 outline icon, drawn at (x, y) with the given size. */
+function icon(ctx: CanvasRenderingContext2D, paths: string[], x: number, y: number, size: number, color: string) {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(size / 24, size / 24)
+  ctx.strokeStyle = color
+  ctx.lineWidth = 2
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  paths.forEach(d => ctx.stroke(new Path2D(d)))
+  ctx.restore()
+}
+
 function cardBackground(ctx: CanvasRenderingContext2D) {
   const g = ctx.createLinearGradient(0, 0, DESIGN_W, DESIGN_H)
   g.addColorStop(0, C.p500)
@@ -184,8 +204,7 @@ function drawFront(ctx: CanvasRenderingContext2D, f: ReturnType<typeof families>
   ctx.font = `600 14px ${f.sans}`
   ctx.fillText(fit(ctx, d.accountType, maxW), tx, ay + 57)
   if (d.location) {
-    ctx.fillStyle = C.accent300
-    ctx.beginPath(); ctx.arc(tx + 5, ay + 71, 3.2, 0, Math.PI * 2); ctx.fill()   // a small map pin
+    icon(ctx, ICON_MAP_PIN, tx, ay + 64, 12, C.accent300)   // the map pin
     ctx.fillStyle = C.p50
     ctx.font = `600 12px ${f.sans}`
     ctx.fillText(fit(ctx, d.location, maxW - 16), tx + 14, ay + 77)
@@ -217,14 +236,8 @@ function drawFront(ctx: CanvasRenderingContext2D, f: ReturnType<typeof families>
   ctx.fillText('City Government of Lucena', DESIGN_W - PAD, DESIGN_H - PAD - 1)
   const vw = (ctx.font = `700 11px ${f.sans}`, ctx.measureText('Verified by LYDO').width)
   ctx.textAlign = 'left'
-  // the small shield before "Verified by LYDO"
-  const sx = DESIGN_W - PAD - vw - 16
-  const sy = DESIGN_H - PAD - 27
-  ctx.fillStyle = C.accent300
-  ctx.beginPath()
-  ctx.moveTo(sx + 6, sy); ctx.lineTo(sx + 12, sy + 2.5); ctx.lineTo(sx + 12, sy + 7); ctx.quadraticCurveTo(sx + 12, sy + 12, sx + 6, sy + 14); ctx.quadraticCurveTo(sx, sy + 12, sx, sy + 7); ctx.lineTo(sx, sy + 2.5)
-  ctx.closePath()
-  ctx.fill()
+  // the small shield with a check before "Verified by LYDO"
+  icon(ctx, ICON_SHIELD_CHECK, DESIGN_W - PAD - vw - 19, DESIGN_H - PAD - 29, 14, C.accent300)
 }
 
 function drawBack(ctx: CanvasRenderingContext2D, f: ReturnType<typeof families>, d: IdFileInput, qr: HTMLImageElement) {
