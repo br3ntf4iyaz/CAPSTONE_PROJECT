@@ -692,8 +692,20 @@ class RegistryViewSet(viewsets.ViewSet):
         for cs in reg.values_list('centers', flat=True):
             for c in cs or []:
                 centers[CENTER_LABEL.get(c, c)] = centers.get(CENTER_LABEL.get(c, c), 0) + 1
+        reg_ids = set(reg.values_list('pk', flat=True))
+        todo = {
+            'applications_waiting': sub.filter(app_status__in=PENDING_STATES).count(),
+            'under_review': sub.filter(app_status='under_evaluation').count(),
+            'renewals_to_decide': OrgRenewal.objects.filter(status='submitted', organization_id__in=reg_ids).count(),
+            'reports_to_review': OrgReport.objects.filter(status='submitted', organization_id__in=reg_ids).count(),
+            'lydc_to_verify': OrgLydcNomination.objects.filter(verified=False, organization_id__in=reg_ids).count(),
+            'renewals_due': reg.filter(registration_valid_until__lte=window).count(),
+            'incomplete_reports': owed.exclude(pk__in=done).count(),
+            'waiting_for_applicants': sub.filter(app_status='returned').count(),
+        }
         return Response({
             'scope': request.query_params.get('scope', 'all'),
+            'todo': todo,
             'cards': {
                 'total': sub.count(), 'pending': sub.filter(app_status__in=PENDING_STATES).count(), 'under_review': sub.filter(app_status='under_evaluation').count(),
                 'returned': sub.filter(app_status='returned').count(), 'approved': sub.filter(app_status='approved').count(),

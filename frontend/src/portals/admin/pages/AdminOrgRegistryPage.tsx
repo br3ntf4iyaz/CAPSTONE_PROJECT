@@ -2,8 +2,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  ArrowLeft, Award, BarChart3, Building2, CalendarClock, ChevronLeft, ChevronRight, ClipboardCheck, Download, Eye, FileText, Gavel, GraduationCap, Handshake,
-  LayoutDashboard, Loader2, Search, ShieldAlert, Users, Landmark, X,
+  ArrowLeft, Award, ChevronLeft, ChevronRight, ChevronRight as Go, Download, Eye, Loader2, Search, ShieldAlert, X, CheckCircle2,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
@@ -11,113 +10,251 @@ import { cn } from '@/utils'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
 import {
-  DOC_STATUS, DemoBadge, DocPreview, REGISTRY, StatusBadge, errorText, fmtDate, openCertificate,
+  DOC_STATUS, DemoBadge, DocPreview, LIFE, NYC_STATUS, REGISTRY, StatusBadge, errorText, fmtDate, openCertificate,
   type RegDetail, type RegDoc, type RegRow,
 } from '@/portals/orgregistry/shared'
 import AdminYORPPage from './AdminYORPPage'
-import { Analytics, CapacitySection, LifecycleRecords, LydcSection, MonitoringSection, NycSection, RegisteredSection, RenewalsSection, SettingsPanel } from './orgregistry/AdminRegistrySections'
+import {
+  ActivityPanel, Analytics, CapacitySection, CertPanel, LifecycleRecords, LydcSection, MonitoringSection, NycPanel, RenewalsSection, SettingsPanel, StatusPanel,
+} from './orgregistry/AdminRegistrySections'
 
-/** LYDO's central place for youth organizations: applications, verification, local registration, NYC tracking, monitoring. */
+/** LYDO's central place for youth organizations. Five places, by the work LYDO does:
+ *  Home (what needs me now) · Applications (review) · Registered organizations (one page for each) · Monitoring · Settings and reports. */
 
 export type Scope = 'all' | 'actual' | 'demo'
 
-const SECTIONS = [
-  { key: 'dashboard', label: 'Registration Dashboard', icon: LayoutDashboard },
-  { key: 'applications', label: 'Applications & Verification', icon: ClipboardCheck },
-  { key: 'registered', label: 'Registered Organizations', icon: Building2 },
-  { key: 'certificates', label: 'Local Certificates', icon: Award },
-  { key: 'nyc', label: 'NYC Endorsement & YORP', icon: Landmark },
-  { key: 'lydc', label: 'LYDC Participation', icon: Users },
-  { key: 'monitoring', label: 'Monitoring & Compliance', icon: FileText },
-  { key: 'renewals', label: 'Renewal Management', icon: CalendarClock },
-  { key: 'records', label: 'Suspension & Revocation', icon: Gavel },
-  { key: 'capacity', label: 'Capacity Building', icon: GraduationCap },
-  { key: 'database', label: 'Database & Reports', icon: BarChart3 },
-  { key: 'directory', label: 'Directory entries & members', icon: Handshake },
+const MAIN = [
+  { key: 'home', label: 'Home' },
+  { key: 'applications', label: 'Applications' },
+  { key: 'registered', label: 'Registered organizations' },
+  { key: 'monitoring', label: 'Monitoring' },
+  { key: 'settings', label: 'Settings & reports' },
 ] as const
-type SectionKey = typeof SECTIONS[number]['key']
+type MainKey = typeof MAIN[number]['key'] | 'directory'
+
+function Pills<T extends string>({ items, value, onChange, small }: { items: readonly { key: T; label: string; badge?: number }[]; value: T; onChange: (k: T) => void; small?: boolean }) {
+  return (
+    <div className="-mx-1 overflow-x-auto pb-1">
+      <ul className="flex min-w-max gap-1.5 px-1">
+        {items.map(s => (
+          <li key={s.key}>
+            <button onClick={() => onChange(s.key)} className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border font-bold transition', small ? 'px-3 py-1 text-xs' : 'px-4 py-2 text-sm',
+              value === s.key ? 'border-primary-700 bg-primary-700 text-white' : 'border-ink-200 bg-white text-ink-700 hover:border-primary-300')}>
+              {s.label}{s.badge ? <span className={cn('rounded-full px-1.5 text-[11px]', value === s.key ? 'bg-white/25' : 'bg-amber-100 text-amber-800')}>{s.badge}</span> : null}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
 
 export default function AdminOrgRegistryPage() {
   const [params, setParams] = useSearchParams()
-  const legacyTab = params.get('tab')
-  const section = (legacyTab ? 'directory' : (params.get('s') as SectionKey)) || 'dashboard'
+  const section = ((params.get('tab') ? 'directory' : params.get('s')) as MainKey) || 'home'
   const [scope, setScope] = useState<Scope>('all')
   const [openId, setOpenId] = useState<number | null>(null)
-  const go = (s: SectionKey) => { setOpenId(null); setParams({ s }) }
+  const go = (s: MainKey) => { setOpenId(null); setParams({ s }) }
+  const stats = useQuery({ queryKey: ['registry-stats', scope], queryFn: async () => (await apiClient.get(`${REGISTRY}/stats/`, { params: { scope } })).data })
+  const todo = stats.data?.todo ?? {}
+  const badges: Record<string, number> = {
+    applications: (todo.applications_waiting ?? 0) + (todo.under_review ?? 0),
+    monitoring: (todo.renewals_to_decide ?? 0) + (todo.reports_to_review ?? 0) + (todo.lydc_to_verify ?? 0),
+  }
 
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="page-title">Youth Organization Registration and Verification</h1>
-          <p className="page-subtitle">Verify applications, register organizations locally, track the NYC / YORP endorsement and monitor registered organizations.</p>
+          <h1 className="page-title">Youth Organizations</h1>
+          <p className="page-subtitle">Check the applications of youth organizations, register them with LYDO, and keep track of them afterwards.</p>
         </div>
         {section !== 'directory' && (
-          <div role="group" aria-label="Which records" className="inline-flex rounded-xl border border-ink-200 bg-white p-1 text-xs font-bold">
-            {([['all', 'All records'], ['actual', 'Actual applications'], ['demo', 'Demonstration records']] as const).map(([k, l]) => (
-              <button key={k} onClick={() => setScope(k)} className={cn('rounded-lg px-3 py-1.5', scope === k ? 'bg-primary-700 text-white' : 'text-ink-700 hover:bg-ink-50')}>{l}</button>
-            ))}
-          </div>
+          <label className="flex items-center gap-2 whitespace-nowrap text-xs font-semibold text-ink-600">Showing
+            <select value={scope} onChange={e => setScope(e.target.value as Scope)} className="input h-9 text-xs font-bold">
+              <option value="all">All records</option><option value="actual">Real applications only</option><option value="demo">Demonstration records only</option>
+            </select>
+          </label>
         )}
       </header>
 
-      <nav aria-label="Sections" className="-mx-1 overflow-x-auto pb-1">
-        <ul className="flex min-w-max gap-1.5 px-1">
-          {SECTIONS.map(s => (
-            <li key={s.key}>
-              <button onClick={() => go(s.key)} className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-bold transition',
-                section === s.key ? 'border-primary-700 bg-primary-700 text-white' : 'border-ink-200 bg-white text-ink-700 hover:border-primary-300')}>
-                <s.icon size={13} /> {s.label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <Pills items={MAIN.map(m => ({ ...m, badge: badges[m.key] }))} value={(section === 'directory' ? '' : section) as any} onChange={go} />
 
-      {scope === 'demo' && section !== 'directory' && <p className="rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs font-semibold text-red-800">You are looking at demonstration records only. They are fictional and are not real organizations.</p>}
+      {scope === 'demo' && section !== 'directory' && <p className="rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs font-semibold text-red-800">Demonstration records only. They are fictional and are not real organizations.</p>}
 
-      {openId ? <ApplicationReview id={openId} onBack={() => setOpenId(null)} />
-        : section === 'dashboard' ? <Dashboard scope={scope} onGo={go} />
+      {openId ? <OrgPage id={openId} onBack={() => setOpenId(null)} />
+        : section === 'home' ? <Home scope={scope} stats={stats.data} loading={stats.isLoading} onGo={go} />
         : section === 'applications' ? <Applications scope={scope} onOpen={setOpenId} />
-        : section === 'registered' ? <RegisteredSection scope={scope} onOpen={setOpenId} />
-        : section === 'certificates' ? <RegisteredSection scope={scope} onOpen={setOpenId} certificates />
-        : section === 'nyc' ? <NycSection scope={scope} />
-        : section === 'lydc' ? <LydcSection scope={scope} />
-        : section === 'monitoring' ? <MonitoringSection scope={scope} />
-        : section === 'renewals' ? <RenewalsSection scope={scope} />
-        : section === 'records' ? <LifecycleRecords scope={scope} />
-        : section === 'capacity' ? <CapacitySection />
-        : section === 'database' ? <><Analytics scope={scope} /><SettingsPanel /></>
-        : <AdminYORPPage />}
+        : section === 'registered' ? <Registered scope={scope} onOpen={setOpenId} />
+        : section === 'monitoring' ? <Monitoring scope={scope} />
+        : section === 'settings' ? <SettingsArea scope={scope} onDirectory={() => go('directory')} />
+        : <>
+            <button onClick={() => go('settings')} className="inline-flex items-center gap-1 text-sm font-semibold text-primary-700 hover:underline"><ArrowLeft size={15} /> Back</button>
+            <AdminYORPPage />
+          </>}
     </div>
   )
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
+// Home: what needs LYDO now, then the journey of an application in four steps
+// ---------------------------------------------------------------------------------------------------------------------------------
 
-function Dashboard({ scope, onGo }: { scope: Scope; onGo: (s: SectionKey) => void }) {
-  const q = useQuery({ queryKey: ['registry-stats', scope], queryFn: async () => (await apiClient.get(`${REGISTRY}/stats/`, { params: { scope } })).data })
-  if (q.isLoading) return <PageSpinner />
-  const c = q.data?.cards ?? {}
-  const cards: [string, number, string, string][] = [
-    ['Total applications', c.total, 'text-primary-800 bg-primary-50', 'applications'], ['Pending applications', c.pending, 'text-amber-800 bg-amber-50', 'applications'],
-    ['Under review', c.under_review, 'text-sky-800 bg-sky-50', 'applications'], ['Returned for compliance', c.returned, 'text-orange-800 bg-orange-50', 'applications'],
-    ['Approved / locally registered', c.approved, 'text-emerald-800 bg-emerald-50', 'registered'], ['Rejected', c.rejected, 'text-red-800 bg-red-50', 'applications'],
-    ['Endorsed to NYC', c.endorsed, 'text-violet-800 bg-violet-50', 'nyc'], ['NYC / YORP registered (confirmed)', c.nyc_registered, 'text-emerald-800 bg-emerald-50', 'nyc'],
-    ['Active registered', c.active, 'text-emerald-800 bg-emerald-50', 'registered'], ['Suspended', c.suspended, 'text-amber-800 bg-amber-50', 'records'],
-    ['Expired registrations', c.expired, 'text-red-800 bg-red-50', 'renewals'], ['Drafts (not submitted)', c.drafts, 'text-ink-700 bg-ink-50', 'applications'],
+function Home({ scope, stats, loading, onGo }: { scope: Scope; stats: any; loading: boolean; onGo: (s: MainKey) => void }) {
+  if (loading || !stats) return <PageSpinner />
+  const t = stats.todo ?? {}
+  const c = stats.cards ?? {}
+  const items = ([
+    { n: t.applications_waiting, text: 'application(s) waiting for you to start the review', to: 'applications' },
+    { n: t.under_review, text: 'application(s) you are still reviewing', to: 'applications' },
+    { n: t.renewals_to_decide, text: 'renewal(s) waiting for your decision', to: 'monitoring' },
+    { n: t.reports_to_review, text: 'report(s) to evaluate', to: 'monitoring' },
+    { n: t.lydc_to_verify, text: 'LYDC representative(s) to verify', to: 'monitoring' },
+    { n: t.renewals_due, text: 'registration(s) ending soon or already ended', to: 'monitoring' },
+    { n: t.incomplete_reports, text: 'organization(s) without their annual report', to: 'monitoring' },
+  ] as { n: number; text: string; to: MainKey }[]).filter(i => i.n > 0)
+  const steps: [string, number, string][] = [
+    ['1', (c.pending ?? 0), 'Waiting for review'], ['2', c.under_review ?? 0, 'Under review'],
+    ['3', c.returned ?? 0, 'Returned to the applicant'], ['4', c.approved ?? 0, 'Registered with LYDO'],
   ]
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {cards.map(([label, n, cls, to]) => (
-          <button key={label} onClick={() => onGo(to as SectionKey)} className={cn('rounded-2xl border border-ink-100 p-4 text-left shadow-sm transition hover:shadow-md', cls)}>
-            <p className="font-display text-3xl font-extrabold">{n ?? 0}</p>
-            <p className="mt-0.5 text-xs font-bold">{label}</p>
-          </button>
-        ))}
+    <div className="space-y-5">
+      <section className="card p-5">
+        <h2 className="font-display text-lg font-bold text-ink-900">What needs you now</h2>
+        {items.length === 0 ? (
+          <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-emerald-800"><CheckCircle2 size={18} /> Nothing is waiting for you. Well done!</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-ink-100">
+            {items.map(i => (
+              <li key={i.text}>
+                <button onClick={() => onGo(i.to)} className="flex w-full items-center justify-between gap-3 py-3 text-left hover:text-primary-700">
+                  <span className="flex items-center gap-3"><span className="grid h-8 min-w-8 place-items-center rounded-full bg-amber-100 px-2 text-sm font-extrabold text-amber-800">{i.n}</span><span className="text-sm font-semibold">{i.text}</span></span>
+                  <Go size={16} className="text-ink-400" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {(t.waiting_for_applicants ?? 0) > 0 && <p className="mt-2 text-xs text-ink-500">{t.waiting_for_applicants} returned application(s) are waiting for the applicant to correct them (nothing to do yet).</p>}
+      </section>
+
+      <section>
+        <h2 className="mb-2 font-display text-lg font-bold text-ink-900">How applications are going</h2>
+        <ol className="grid gap-3 sm:grid-cols-4">
+          {steps.map(([n, v, l]) => (
+            <li key={n} className="rounded-2xl border border-ink-100 bg-white p-4 shadow-sm">
+              <p className="text-[11px] font-bold uppercase text-ink-400">Step {n}</p>
+              <p className="font-display text-3xl font-extrabold text-primary-800">{v}</p>
+              <p className="text-xs font-semibold text-ink-700">{l}</p>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-600">
+          <span>Rejected: <strong>{c.rejected ?? 0}</strong></span><span>Drafts not yet submitted: <strong>{c.drafts ?? 0}</strong></span>
+          {(c.suspended ?? 0) > 0 && <span className="font-bold text-amber-800">Suspended: {c.suspended}</span>}
+          {(c.expired ?? 0) > 0 && <span className="font-bold text-red-700">Expired registrations: {c.expired}</span>}
+        </p>
+        <p className="mt-2 rounded-xl border border-ink-200 bg-white p-3 text-xs text-ink-600">
+          <strong>Registered with LYDO</strong> is the local registration done by this office. <strong>NYC / YORP</strong> is separate: {c.endorsed ?? 0} endorsed to NYC, {c.nyc_registered ?? 0} confirmed by NYC.
+          {scope === 'all' && ' Demonstration records are counted here; use "Showing" above to separate them.'}
+        </p>
+      </section>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Registered organizations: one table; each organization has its own page
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+function Registered({ scope, onOpen }: { scope: Scope; onOpen: (id: number) => void }) {
+  const [search, setSearch] = useState('')
+  const [life, setLife] = useState('')
+  const q = useQuery({ queryKey: ['registry-registered', scope, { search, lifecycle: life }], queryFn: async () => (await apiClient.get(`${REGISTRY}/registered/`, { params: { scope, search, lifecycle: life } })).data as RegRow[] })
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        <div className="relative min-w-[220px] flex-1"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" /><input className="input w-full pl-8" placeholder="Search name or registration number" value={search} onChange={e => setSearch(e.target.value)} /></div>
+        <select className="input" value={life} onChange={e => setLife(e.target.value)}><option value="">All statuses</option>{['active', 'suspended', 'deactivated', 'revoked', 'inactive'].map(x => <option key={x} value={x}>{x[0].toUpperCase() + x.slice(1)}</option>)}</select>
       </div>
-      <p className="text-xs text-ink-500">Every number is counted from the records in the database{scope === 'all' ? ', demonstration records included (use the switch above to separate them)' : scope === 'actual' ? ' (actual applications only)' : ' (demonstration records only)'}.</p>
+      <p className="text-xs text-ink-600">Open an organization to see its certificate, NYC endorsement, status and reports in one place.</p>
+      {q.isLoading ? <PageSpinner /> : (
+        <div className="overflow-x-auto rounded-2xl border border-ink-100 bg-white">
+          <table className="w-full min-w-[820px] text-sm">
+            <thead className="border-b border-ink-100 bg-ink-50"><tr>{['Organization', 'Type', 'Registration no.', 'Valid until', 'Status', 'NYC / YORP', ''].map(h => <th key={h} className="whitespace-nowrap p-2.5 text-left text-[11px] font-bold uppercase text-ink-500">{h}</th>)}</tr></thead>
+            <tbody>
+              {(q.data ?? []).map(r => (
+                <tr key={r.id} onClick={() => onOpen(r.id)} className="cursor-pointer border-b border-ink-50 hover:bg-primary-50/40">
+                  <td className="p-2.5"><p className="font-semibold text-ink-900">{r.name}</p>{r.is_demo && <DemoBadge className="mt-1" />}</td>
+                  <td className="p-2.5"><span className={r.org_kind === 'yo' ? 'badge-blue' : 'badge-purple'}>{r.org_kind.toUpperCase()}</span></td>
+                  <td className="p-2.5 font-mono text-xs">{r.local_reg_number}</td>
+                  <td className="p-2.5 text-xs">{fmtDate(r.valid_until)}{r.days_left != null && <span className={cn('block', r.days_left < 0 ? 'font-bold text-red-700' : r.days_left <= 60 ? 'font-bold text-amber-700' : 'text-ink-500')}>{r.days_left >= 0 ? `${r.days_left} days left` : 'expired'}</span>}</td>
+                  <td className="p-2.5"><span className={LIFE[r.lifecycle]}>{r.lifecycle_display}</span></td>
+                  <td className="p-2.5"><span className={NYC_STATUS[r.nyc_status]}>{r.nyc_status_display}</span></td>
+                  <td className="p-2.5"><span className="inline-flex items-center gap-1 text-xs font-bold text-primary-700">Open <Go size={13} /></span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!q.data?.length && <p className="p-8 text-center text-sm text-ink-500">No registered organization yet. Approve an application first.</p>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+const ORG_TABS = [
+  { key: 'application', label: 'Application' }, { key: 'certificate', label: 'Certificate' }, { key: 'nyc', label: 'NYC endorsement' },
+  { key: 'status', label: 'Status & history' }, { key: 'activity', label: 'Reports & renewal' },
+] as const
+
+function OrgPage({ id, onBack }: { id: number; onBack: () => void }) {
+  const q = useQuery({ queryKey: ['registry-detail', id], queryFn: async () => (await apiClient.get(`${REGISTRY}/${id}/detail/`)).data as RegDetail })
+  const [tab, setTab] = useState<typeof ORG_TABS[number]['key']>('application')
+  const d = q.data
+  if (!d) return <PageSpinner />
+  const registered = d.app_status === 'approved'
+  return (
+    <div className="space-y-4">
+      <button onClick={onBack} className="inline-flex items-center gap-1 text-sm font-semibold text-primary-700 hover:underline"><ArrowLeft size={15} /> Back to the list</button>
+      <div className="card flex flex-wrap items-center justify-between gap-3 p-4">
+        <div>
+          <h2 className="font-display text-xl font-bold">{d.name}</h2>
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-600"><StatusBadge status={d.app_status} />{registered && <span className={LIFE[d.lifecycle]}>{d.lifecycle_display}</span>}{d.is_demo && <DemoBadge />}<span>{d.org_kind_display}</span></p>
+        </div>
+        {registered && <button onClick={() => openCertificate(id).catch(e => toast.error(errorText(e)))} className="btn-primary btn-sm"><Award size={14} /> Certificate (PDF)</button>}
+      </div>
+      {registered && <Pills items={ORG_TABS} value={tab} onChange={setTab} small />}
+      {(!registered || tab === 'application') && <ApplicationReview id={id} onBack={onBack} embedded />}
+      {registered && tab === 'certificate' && <CertPanel id={id} />}
+      {registered && tab === 'nyc' && <NycPanel id={id} />}
+      {registered && tab === 'status' && <StatusPanel id={id} />}
+      {registered && tab === 'activity' && <ActivityPanel id={id} />}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Monitoring and Settings: a few related lists under one heading each
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+function Monitoring({ scope }: { scope: Scope }) {
+  const [tab, setTab] = useState<'reports' | 'renewals' | 'lydc'>('reports')
+  return (
+    <div className="space-y-4">
+      <Pills small value={tab} onChange={setTab} items={[{ key: 'reports', label: 'Annual reports & updates' }, { key: 'renewals', label: 'Renewals (every 3 years)' }, { key: 'lydc', label: 'LYDC representatives' }]} />
+      {tab === 'reports' ? <MonitoringSection scope={scope} /> : tab === 'renewals' ? <RenewalsSection scope={scope} /> : <LydcSection scope={scope} />}
+    </div>
+  )
+}
+
+function SettingsArea({ scope, onDirectory }: { scope: Scope; onDirectory: () => void }) {
+  const [tab, setTab] = useState<'stats' | 'capacity' | 'records' | 'policy'>('stats')
+  return (
+    <div className="space-y-4">
+      <Pills small value={tab} onChange={setTab} items={[{ key: 'stats', label: 'Statistics & export' }, { key: 'capacity', label: 'Trainings & opportunities' }, { key: 'records', label: 'Suspension & revocation records' }, { key: 'policy', label: 'Registration policy' }]} />
+      {tab === 'stats' ? <Analytics scope={scope} /> : tab === 'capacity' ? <CapacitySection /> : tab === 'records' ? <LifecycleRecords scope={scope} /> : <SettingsPanel />}
+      <p className="border-t border-ink-100 pt-3 text-xs text-ink-500">Looking for older directory entries or the membership applications of an organization? <button onClick={onDirectory} className="font-bold text-primary-700 underline">Open directory entries &amp; members</button></p>
     </div>
   )
 }
@@ -193,7 +330,7 @@ function Block({ title, children, right }: { title: string; children: React.Reac
   )
 }
 
-function ApplicationReview({ id, onBack }: { id: number; onBack: () => void }) {
+function ApplicationReview({ id, onBack, embedded }: { id: number; onBack: () => void; embedded?: boolean }) {
   const qc = useQueryClient()
   const q = useQuery({ queryKey: ['registry-detail', id], queryFn: async () => (await apiClient.get(`${REGISTRY}/${id}/detail/`)).data as RegDetail })
   const [preview, setPreview] = useState<RegDoc | null>(null)
@@ -222,7 +359,7 @@ function ApplicationReview({ id, onBack }: { id: number; onBack: () => void }) {
   }
   return (
     <div className="space-y-4">
-      <button onClick={onBack} className="inline-flex items-center gap-1 text-sm font-semibold text-primary-700 hover:underline"><ArrowLeft size={15} /> Back to the list</button>
+      {!embedded && <button onClick={onBack} className="inline-flex items-center gap-1 text-sm font-semibold text-primary-700 hover:underline"><ArrowLeft size={15} /> Back to the list</button>}
       <div className="card flex flex-wrap items-start justify-between gap-3 p-4">
         <div>
           <h2 className="font-display text-xl font-bold">{d.name}</h2>
@@ -320,4 +457,3 @@ function ApplicationReview({ id, onBack }: { id: number; onBack: () => void }) {
   )
 }
 
-export { Download, X }
