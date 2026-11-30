@@ -128,7 +128,7 @@ export default function AdminSKCompliancePage() {
 
       {tab === 'monitor' ? (
         <>
-          <section aria-label="Filters" className="grid grid-cols-2 gap-3 rounded-2xl border border-primary-100 bg-primary-50/50 p-4 md:grid-cols-4 xl:grid-cols-7">
+          <section aria-label="Filters" className="grid grid-cols-2 gap-3 rounded-2xl border border-primary-100 bg-primary-50/50 p-4 md:grid-cols-4 min-[1700px]:grid-cols-7">
             <Sel label="Year" value={f.year || String(o.year)} onChange={v => set('year', v)}>{o.years.map(y => <option key={y} value={y}>{y}</option>)}</Sel>
             <Sel label="Barangay" value={f.barangay} onChange={v => set('barangay', v)}><option value="">All barangays</option>{o.barangays.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</Sel>
             <Sel label="Document" value={f.category} onChange={v => set('category', v)}><option value="">All documents</option>{o.categories.map(c => <option key={c.key} value={c.key}>{c.short}</option>)}</Sel>
@@ -185,11 +185,10 @@ export default function AdminSKCompliancePage() {
                 <tr className="text-left text-xs font-extrabold uppercase tracking-wide">
                   <th className="sticky left-0 z-10 rounded-xl bg-primary-50 px-4 py-3 text-primary-900">Barangay</th>
                   {o.categories.map(c => (
-                    <th key={c.key} className="min-w-[160px] whitespace-normal rounded-xl bg-primary-50 px-3 py-3 align-top text-primary-900" title={`${c.label}: ${c.description}`}>
+                    <th key={c.key} className="min-w-[200px] whitespace-normal rounded-xl bg-primary-50 px-3 py-3 align-top text-primary-900" title={`${c.label}: ${c.description}`}>
                       <span className="block">{c.short}</span>
-                      {/* the full name wraps inside the column (two lines at most; the whole text is in the tooltip), so it never runs into the next column */}
-                      <span className="mt-1 block whitespace-normal break-words text-[10px] font-semibold normal-case leading-snug tracking-normal text-primary-700"
-                        style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{c.label.replace(/ \([A-Z]+\)$/, '')}</span>
+                      {/* the full name, wrapped inside the column (never cut, never running into the next column) */}
+                      <span className="mt-1 block whitespace-normal break-words text-[10px] font-semibold normal-case leading-snug tracking-normal text-primary-700">{c.label.replace(/ \([A-Z]+\)$/, '')}</span>
                     </th>
                   ))}
                   <th className="rounded-xl bg-primary-50 px-4 py-3 text-right text-primary-900">Compliance</th>
@@ -221,10 +220,10 @@ export default function AdminSKCompliancePage() {
                       </td>
                       {o.categories.map(c => {
                         const cell = r.cells[c.key]
-                        if (!cell || cell.total === 0) return <td key={c.key} className="min-w-[150px] p-0"><span className="block rounded-xl bg-ink-100 px-3 py-3 text-xs font-semibold text-ink-400">&mdash;</span></td>
+                        if (!cell || cell.total === 0) return <td key={c.key} className="min-w-[200px] p-0"><span className="block rounded-xl bg-ink-100 px-3 py-3 text-xs font-semibold text-ink-400">&mdash;</span></td>
                         const tone: ComplianceStatus = cell.kind === 'single' ? cell.periods[0].status : groupTone(cell.completed, cell.overdue, cell.total)
                         return (
-                          <td key={c.key} className="min-w-[150px] p-0 align-middle">
+                          <td key={c.key} className="min-w-[200px] p-0 align-middle">
                             <button type="button" title={`Open ${r.barangay} · ${c.short}`} aria-label={`${r.barangay} ${c.short}`}
                               onClick={() => c.other ? setOtherOpen({ barangay: r.barangay, label: c.label, id: cell.periods[0]?.record_id ?? null, status: cell.periods[0]?.status ?? 'not_submitted' }) : setOpen({ barangay_id: r.barangay_id, barangay: r.barangay, category: c.key, year: o.year })}
                               className={cn('group flex h-full w-full items-center justify-between gap-2 rounded-xl border border-l-4 px-3 py-2.5 text-left text-ink-900 transition hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500', SEGMENT_TINT[tone])}>
@@ -275,7 +274,7 @@ export default function AdminSKCompliancePage() {
 }
 
 function Sel({ label, value, onChange, children }: { label: string; value: string; onChange: (v: string) => void; children: React.ReactNode }) {
-  return <label className="text-xs font-bold uppercase tracking-wide text-primary-800">{label}<select className="input mt-1 bg-white py-2 text-sm font-normal normal-case tracking-normal text-ink-900" value={value} onChange={e => onChange(e.target.value)}>{children}</select></label>
+  return <label className="min-w-0 text-xs font-bold uppercase tracking-wide text-primary-800">{label}<select className="input mt-1 w-full bg-white py-2 text-sm font-normal normal-case tracking-normal text-ink-900" value={value} onChange={e => onChange(e.target.value)}>{children}</select></label>
 }
 
 /** One of the five documents reviewed on the requirement itself: open the file, then verify or return it. */
