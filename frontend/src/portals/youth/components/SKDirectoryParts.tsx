@@ -141,7 +141,8 @@ export function YourCouncilCard({ b, rank, ranked, total, isSK, onViewProfile, o
   const next = [...open].filter(r => r.due_date).sort((a, c) => (a.due_date! < c.due_date! ? -1 : 1))[0]
   const left = isSK ? open.length : b.pending_count + b.overdue_count
   return (
-    <section aria-label="Your SK council" className="relative overflow-hidden rounded-3xl border-2 border-accent-400 bg-gradient-to-br from-primary-700 via-primary-800 to-primary-900 p-6 text-white shadow-2xl shadow-primary-900/25 ring-4 ring-accent-400/20">
+    <div className="neon-frame">
+    <section aria-label="Your SK council" className="relative overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-primary-700 via-primary-800 to-primary-900 p-6 text-white">
       <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
       <div aria-hidden className="pointer-events-none absolute -left-10 -top-16 h-56 w-56 rounded-full bg-accent-400/15 blur-3xl" />
       <div className="relative flex flex-wrap items-center gap-6">
@@ -184,6 +185,7 @@ export function YourCouncilCard({ b, rank, ranked, total, isSK, onViewProfile, o
         </div>
       </div>
     </section>
+    </div>
   )
 }
 

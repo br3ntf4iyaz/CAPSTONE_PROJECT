@@ -208,3 +208,25 @@
 .donut-spin { animation: donut-spin 1.3s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes bar-rise { from { transform: scaleY(0); opacity: 0.4; } to { transform: scaleY(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .donut-spin { animation: none; } }
+
+/* A neon frame: a gold light and a cyan light run round the edge of a card, with a soft glow and a little flicker.
+   The card inside keeps its own background; only the thin edge shines. */
+@property --neon-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes neon-spin { to { --neon-a: 360deg; } }
+@keyframes neon-flicker { 0%, 100% { opacity: 0.95; } 45% { opacity: 0.8; } 50% { opacity: 1; } 55% { opacity: 0.75; } 62% { opacity: 1; } }
+.neon-frame { position: relative; border-radius: 1.7rem; padding: 4px; isolation: isolate; }
+.neon-frame::before,
+.neon-frame::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 4px; z-index: -1; pointer-events: none;
+  background:
+    conic-gradient(from var(--neon-a),
+      rgba(252, 209, 22, 0) 3%, rgba(252, 209, 22, 0.55) 22%, #fcd116 38%, #fff6b0 45%, rgba(252, 209, 22, 0) 53%,
+      rgba(34, 211, 238, 0) 56%, rgba(34, 211, 238, 0.55) 72%, #22d3ee 85%, #cffafe 92%, rgba(34, 211, 238, 0) 99%),
+    linear-gradient(135deg, rgba(252, 209, 22, 0.32), rgba(34, 211, 238, 0.32));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: neon-spin 4.5s linear infinite;
+}
+.neon-frame::after { filter: blur(10px) saturate(1.4); padding: 6px; inset: -2px; animation: neon-spin 4.5s linear infinite, neon-flicker 3.2s steps(1, end) infinite; }
+@media (prefers-reduced-motion: reduce) { .neon-frame::before, .neon-frame::after { animation: none; } }
