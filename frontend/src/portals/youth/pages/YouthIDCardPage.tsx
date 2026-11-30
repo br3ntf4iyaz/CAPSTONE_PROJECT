@@ -6,8 +6,9 @@ import { useMe } from '@/hooks/useAuth'
 import apiClient from '@/api/client'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { QueryError } from '@/components/ui/QueryError'
-import DigitalIdCard, { idBackDetails, locationLabel, mapUrlFor } from '../components/DigitalIdCard'
+import DigitalIdCard, { idBackDetails, locationLabel, mapUrlFor, type IdCardData } from '../components/DigitalIdCard'
 import { QrControls, QrFullScreen, useVerificationQr } from '../components/VerificationQr'
+import IdDownloadButtons from '../components/IdDownloadButtons'
 
 const YOUTH_TYPE_LABEL: Record<string, string> = {
   sk: 'SK Official',
@@ -43,6 +44,20 @@ export default function YouthIDCardPage() {
   const account = user as any
   const profile = account.profile as { barangay?: string; municipality?: string; province?: string; gender?: string; birthdate?: string | null; blood_type?: string; civil_status?: string; place_of_birth?: string } | null | undefined
 
+  // the card on the screen and the downloaded file are made from this same data
+  const cardData: IdCardData = {
+    name: user.full_name,
+    accountType: YOUTH_TYPE_LABEL[account.youth_type] ?? 'Youth Member',
+    avatarUrl: account.avatar_url ?? null,
+    location: locationLabel(profile),
+    mapUrl: mapUrlFor(profile),
+    back: idBackDetails(profile),
+    idTypeLabel: verification?.id_type_display,
+    idNumberMasked: verification?.id_number_masked,
+    referenceNumber: verification?.reference_number,
+    verifiedAt: verification?.verified_at,
+  }
+
   return (
     <div className="mx-auto max-w-lg space-y-6 pb-12">
       <div className="flex items-center justify-between print:hidden">
@@ -54,18 +69,7 @@ export default function YouthIDCardPage() {
       </div>
 
       <DigitalIdCard
-        data={{
-          name: user.full_name,
-          accountType: YOUTH_TYPE_LABEL[account.youth_type] ?? 'Youth Member',
-          avatarUrl: account.avatar_url ?? null,
-          location: locationLabel(profile),
-          mapUrl: mapUrlFor(profile),
-          back: idBackDetails(profile),
-          idTypeLabel: verification?.id_type_display,
-          idNumberMasked: verification?.id_number_masked,
-          referenceNumber: verification?.reference_number,
-          verifiedAt: verification?.verified_at,
-        }}
+        data={cardData}
         verified={isVerified}
         qr={isVerified ? qr : null}
         flipped={flipped}
@@ -79,6 +83,7 @@ export default function YouthIDCardPage() {
           </button>
         </div>
         {isVerified && <QrControls qr={qr} onFull={() => qr.image && setBigQr(true)} />}
+        {isVerified && <IdDownloadButtons data={cardData} qrImage={qr.image} />}
       </div>
       {bigQr && qr.image && <QrFullScreen image={qr.image} onClose={() => setBigQr(false)} />}
 

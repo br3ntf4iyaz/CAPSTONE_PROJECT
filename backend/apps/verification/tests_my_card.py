@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from PIL import Image
-from rest_framework.test import APIClient
+from rest_framework.test import APIClient, APITestCase
 
 from .models import IDVerification
 
@@ -74,3 +74,32 @@ class MyVerifiedCardTests(TestCase):
         self.assertTrue(data['ai_face_match'])
         self.assertEqual(data['decision_flags'], ['face_fair'])
         self.assertTrue(data['auto_approved'])
+
+
+class MyAvatarTests(APITestCase):
+    def test_returns_my_own_photo_and_nobody_else_s(self):
+        import shutil, tempfile
+        from io import BytesIO
+        from PIL import Image
+        from django.core.files.base import ContentFile
+        from django.test import override_settings
+        tmp = tempfile.mkdtemp()
+        try:
+            with override_settings(MEDIA_ROOT=tmp):
+                me = get_user_model().objects.create_user(email='av@t.local', password='x', role='youth', is_active=True, is_email_verified=True)
+                b = BytesIO(); Image.new('RGB', (4, 4), 'red').save(b, 'PNG')
+                me.avatar.save('a.png', ContentFile(b.getvalue()))
+                self.client.force_authenticate(get_user_model().objects.get(pk=me.pk))
+                r = self.client.get('/api/verification/mine/avatar/')
+                self.assertEqual(r.status_code, 200)
+                self.assertEqual(r['Content-Type'], 'image/png')
+                self.assertIn('no-store', r['Cache-Control'])
+                b''.join(r.streaming_content)
+                # a person without a photo gets 404; nobody can ask for another person's photo (there is no id in the address)
+                other = get_user_model().objects.create_user(email='av2@t.local', password='x', role='youth', is_active=True, is_email_verified=True)
+                self.client.force_authenticate(get_user_model().objects.get(pk=other.pk))
+                self.assertEqual(self.client.get('/api/verification/mine/avatar/').status_code, 404)
+                self.client.force_authenticate(None)
+                self.assertIn(self.client.get('/api/verification/mine/avatar/').status_code, (401, 403))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)

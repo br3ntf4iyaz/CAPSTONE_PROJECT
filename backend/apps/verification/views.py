@@ -539,6 +539,26 @@ class MyVerifiedPhotoView(APIView):
         return private_file_response(getattr(v, which))
 
 
+class MyAvatarView(APIView):
+    """GET /api/verification/mine/avatar/ : the person's OWN profile photo as image bytes.
+    The page needs it to draw the ID as a downloadable file (a browser may not read a picture from another address into a canvas)."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        import mimetypes
+        from django.http import FileResponse, Http404
+        avatar = request.user.avatar
+        if not avatar:
+            raise Http404()
+        try:
+            handle = avatar.open("rb")
+        except (FileNotFoundError, ValueError):
+            raise Http404()
+        response = FileResponse(handle, content_type=mimetypes.guess_type(avatar.name)[0] or "application/octet-stream")
+        response["Cache-Control"] = "private, no-store"
+        return response
+
+
 class MyCheckLinkView(APIView):
     """GET  /api/verification/mine/check-link/ : the person's QR code (made the first time it is asked for).
     POST /api/verification/mine/check-link/ : make a new one. The old one stops working at once.
