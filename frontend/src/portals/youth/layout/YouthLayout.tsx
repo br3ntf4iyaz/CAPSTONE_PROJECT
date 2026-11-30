@@ -66,7 +66,7 @@ const TABS: Tab[] = [
 
 // The few places a young person uses every day stay in the bar; the rest are one click away under "More".
 // Each role also keeps its own main page in sight. Nothing was removed: every page of the old bar is still reachable.
-const MAIN_PATHS = ['/dashboard', '/learn', '/calendar', '/opportunities', '/community', '/profile']
+const MAIN_PATHS = ['/dashboard', '/news-feed', '/learn', '/calendar', '/opportunities', '/community', '/profile']
 const ROLE_MAIN: Record<string, string> = { sk: '/sk-compliance', youth_org_leader: '/yorp-registration' }
 // On a phone the bottom bar has room for five
 const BOTTOM_PATHS = ['/dashboard', '/learn', '/calendar', '/opportunities', '/community']
@@ -232,7 +232,7 @@ function DesktopTabBar({ tabs, more }: { tabs: Tab[]; more: Tab[] }) {
               )
             }
           >
-            <Icon size={16} />
+            <Icon size={16} className="hidden 2xl:block" aria-hidden />   {/* the small icons only where there is room, so 8 tabs fit on a laptop */}
             {label}
           </NavLink>
         ))}
