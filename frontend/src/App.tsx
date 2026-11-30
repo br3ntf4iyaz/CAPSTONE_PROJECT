@@ -254,7 +254,7 @@ export default function App() {
         <Route path="/admin"                 element={<Wrap><AdminDashPage /></Wrap>} />
         <Route path="/admin/projects"        element={<Wrap><AdminProjectsPage /></Wrap>} />
         <Route path="/admin/yorp"            element={<Wrap><AdminOrgRegistryPage /></Wrap>} />
-        <Route path="/admin/membership"      element={<Navigate to="/admin/yorp?s=members" replace />} />
+        <Route path="/admin/membership"      element={<Navigate to="/admin/yorp" replace />} />
         <Route path="/admin/sk-tracker"      element={<Navigate to="/admin/sk-compliance?tab=other" replace />} />
         <Route path="/admin/sk-officials"    element={<Wrap><AdminSKOfficialsPage /></Wrap>} />
         <Route path="/admin/analytics"       element={<Wrap><AdminAnalyticsPage /></Wrap>} />

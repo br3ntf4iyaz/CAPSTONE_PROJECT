@@ -352,8 +352,8 @@ export default function AdminLayout() {
         list('/applications/'), list('/verification/admin/'), list('/support/tickets/', { status: 'open' }),
       ])
       const sch = await list('/applications/scholarship/')
-      const mem = await list('/youth-orgs/membership-applications/')
-      const orgs = await list('/youth-orgs/')
+      // organization applications that really wait for LYDO (a draft that was not sent yet does not count)
+      const orgWaiting = await apiClient.get('/youth-orgs/registry/stats/').then(r => Number(r.data?.todo?.applications_waiting ?? 0) + Number(r.data?.todo?.under_review ?? 0)).catch(() => 0)
       const reports = await apiClient.get('/community/reports/counts/').then(r => Number(r.data?.open ?? 0)).catch(() => 0)
       const skq = await apiClient.get('/compliance/sk/queue/').then(r => (r.data?.to_verify?.length ?? 0) + (r.data?.ready_to_publish?.length ?? 0)).catch(() => 0)
       return {
@@ -363,8 +363,8 @@ export default function AdminLayout() {
         '/admin/applications:jobs': apps.filter(a => a.status === 'submitted' || a.status === 'under_review').length,
         '/admin/applications:scholarships': sch.filter(a => a.status === 'submitted').length,
         '/admin/verification': ver.filter(v => v.status === 'pending' || v.status === 'reviewing').length,
-        // one entry for organizations and for the people applying to join them; the tabs inside show each one
-        '/admin/yorp': orgs.filter(o => o.status === 'pending').length + mem.filter(m => m.status === 'pending' || m.status === 'reviewing').length,
+        // LYDO only verifies organizations; the members of an organization are decided by its own leader
+        '/admin/yorp': orgWaiting,
         '/admin/support': tix.filter(t => t.status === 'open').length,
         '/admin/community-reports': reports,
       }

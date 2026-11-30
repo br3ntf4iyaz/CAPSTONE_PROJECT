@@ -13,7 +13,6 @@ import {
   DOC_STATUS, DemoBadge, DocPreview, LIFE, NYC_STATUS, REGISTRY, StatusBadge, errorText, fmtDate, openCertificate,
   type RegDetail, type RegDoc, type RegRow,
 } from '@/portals/orgregistry/shared'
-import AdminMembershipPage from './AdminMembershipPage'
 import {
   ActivityPanel, Analytics, CapacitySection, CertPanel, LifecycleRecords, LydcSection, MonitoringSection, NycPanel, RenewalsSection, SettingsPanel, StatusPanel,
 } from './orgregistry/AdminRegistrySections'
@@ -28,7 +27,6 @@ const MAIN = [
   { key: 'applications', label: 'Applications' },
   { key: 'registered', label: 'Registered Organizations' },
   { key: 'monitoring', label: 'Monitoring' },
-  { key: 'members', label: 'Member Applications' },
   { key: 'settings', label: 'Settings & Reports' },
 ] as const
 type MainKey = typeof MAIN[number]['key']
@@ -52,7 +50,7 @@ function Pills<T extends string>({ items, value, onChange, small }: { items: rea
 
 export default function AdminOrgRegistryPage() {
   const [params, setParams] = useSearchParams()
-  const section = ((params.get('tab') ? 'members' : params.get('s')) as MainKey) || 'home'
+  const section = (params.get('s') as MainKey) || 'home'
   const [scope, setScope] = useState<Scope>('all')
   const [openId, setOpenId] = useState<number | null>(null)
   const go = (s: MainKey) => { setOpenId(null); setParams({ s }) }
@@ -70,7 +68,7 @@ export default function AdminOrgRegistryPage() {
           <h1 className="page-title">Youth Organizations</h1>
           <p className="page-subtitle">Check the applications of youth organizations, register them with LYDO, and keep track of them afterwards.</p>
         </div>
-        {section !== 'members' && (
+        {(
           <label className="flex items-center gap-2 whitespace-nowrap text-sm font-semibold text-ink-600">Show
             <select value={scope} onChange={e => setScope(e.target.value as Scope)} className="input min-w-[15rem] py-2 text-sm font-semibold">
               <option value="all">All Records</option><option value="actual">Real Applications Only</option><option value="demo">Demonstration Records Only</option>
@@ -81,14 +79,13 @@ export default function AdminOrgRegistryPage() {
 
       <Pills items={MAIN.map(m => ({ ...m, badge: badges[m.key] }))} value={section} onChange={go} />
 
-      {scope === 'demo' && section !== 'members' && <p className="rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs font-semibold text-red-800">Demonstration records only. They are fictional and are not real organizations.</p>}
+      {scope === 'demo' && <p className="rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs font-semibold text-red-800">Demonstration records only. They are fictional and are not real organizations.</p>}
 
       {openId ? <OrgPage id={openId} onBack={() => setOpenId(null)} />
         : section === 'home' ? <Home scope={scope} stats={stats.data} loading={stats.isLoading} onGo={go} />
         : section === 'applications' ? <Applications scope={scope} onOpen={setOpenId} />
         : section === 'registered' ? <Registered scope={scope} onOpen={setOpenId} />
         : section === 'monitoring' ? <Monitoring scope={scope} />
-        : section === 'members' ? <MembersArea />
         : <SettingsArea scope={scope} />}
     </div>
   )
@@ -243,15 +240,6 @@ function Monitoring({ scope }: { scope: Scope }) {
     <div className="space-y-4">
       <Pills small value={tab} onChange={setTab} items={[{ key: 'reports', label: 'Annual Reports & Updates' }, { key: 'renewals', label: 'Renewals (Every 3 Years)' }, { key: 'lydc', label: 'LYDC Representatives' }]} />
       {tab === 'reports' ? <MonitoringSection scope={scope} /> : tab === 'renewals' ? <RenewalsSection scope={scope} /> : <LydcSection scope={scope} />}
-    </div>
-  )
-}
-
-function MembersArea() {
-  return (
-    <div className="space-y-3">
-      <p className="rounded-xl border border-primary-100 bg-primary-50/60 p-3 text-sm text-primary-950">People who ask to join an organization. Each applicant is marked as <strong>General Youth</strong>, <strong>SK Official</strong> or <strong>Youth Organization Leader</strong>. The leader of an organization decides on its members; LYDO decides only for organizations without a leader account.</p>
-      <AdminMembershipPage embedded />
     </div>
   )
 }
