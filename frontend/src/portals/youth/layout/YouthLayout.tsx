@@ -8,14 +8,14 @@ import {
   Library, MessageSquareWarning, User, LogOut, Bell, Menu, X,
   MessageCircle, FileText, Building2, ChevronDown, HandHeart, Newspaper,
   CheckCheck, ShieldCheck, ShieldAlert, ChevronRight, ChevronLeft, CreditCard, UserCheck,
-  Mail, Paperclip, ClipboardCheck, Landmark, MoreVertical, Trash2,
+  Mail, Paperclip, ClipboardCheck, Landmark, MoreVertical, Trash2, CheckCircle2, XCircle, Clock, Award,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useAuthStore, authStore } from '@/store/authStore'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { useMe } from '@/hooks/useAuth'
 import apiClient from '@/api/client'
-import { cn } from '@/utils'
+import { cn, timeAgo } from '@/utils'
 import FloatingChatbot from '../components/FloatingChatbot'
 import PolicyLinks from '@/components/PolicyLinks'
 import { PageSpinner } from '@/components/ui/Spinner'
@@ -276,6 +276,19 @@ const NOTIF_TYPE_ROUTE: Record<string, string> = {
   announcement: '/news-feed',
 }
 
+/** An icon and colour for a notification, from what it says (approved, declined, reminder...) and what kind it is. */
+function notifLook(n: { title: string; notification_type: string }): { icon: React.ElementType; bg: string; fg: string } {
+  const t = n.title.toLowerCase()
+  if (/approved|accepted|verified|renewed|registered successfully/.test(t)) return { icon: CheckCircle2, bg: 'bg-emerald-100', fg: 'text-emerald-700' }
+  if (/declined|not approved|rejected|cancelled|canceled|removed|revoked|suspended/.test(t)) return { icon: XCircle, bg: 'bg-red-100', fg: 'text-red-700' }
+  if (/reminder|ending|expire|due|waiting|pending/.test(t)) return { icon: Clock, bg: 'bg-amber-100', fg: 'text-amber-700' }
+  if (n.notification_type === 'badge') return { icon: Award, bg: 'bg-amber-100', fg: 'text-amber-700' }
+  if (n.notification_type === 'course') return { icon: BookOpen, bg: 'bg-violet-100', fg: 'text-violet-700' }
+  if (n.notification_type === 'event') return { icon: CalendarDays, bg: 'bg-sky-100', fg: 'text-sky-700' }
+  if (n.notification_type === 'internship') return { icon: Briefcase, bg: 'bg-teal-100', fg: 'text-teal-700' }
+  return { icon: Bell, bg: 'bg-primary-100', fg: 'text-primary-700' }
+}
+
 function NotificationPanel() {
   const [open, setOpen]           = useState(false)
   const [activeTab, setActiveTab] = useState<'updates' | 'messages'>('updates')
@@ -381,29 +394,14 @@ function NotificationPanel() {
       </button>
 
       {open && (
-        <div className="absolute inset-x-3 top-full mt-2 sm:inset-x-auto sm:right-0 sm:w-80 bg-white rounded-2xl shadow-xl border border-ink-100 z-50 overflow-hidden">
+        <div className="absolute inset-x-3 top-full mt-2 sm:inset-x-auto sm:right-0 sm:w-[26rem] bg-white rounded-2xl shadow-2xl border border-ink-100 z-50 overflow-hidden">
           {/* Header */}
-          <div className="flex items-center justify-between px-4 py-3 border-b border-ink-100">
-            <p className="font-semibold text-sm text-ink-900">Notifications</p>
-            <div className="flex items-center gap-3">
-              {hasUnread && (
-                <button
-                  onClick={() => markAll.mutate()}
-                  className="flex items-center gap-1 text-xs text-primary-600 hover:text-primary-800 font-semibold transition-colors"
-                >
-                  <CheckCheck size={13} /> Mark all read
-                </button>
-              )}
-              {updates.length > 0 && (
-                <button
-                  onClick={askDeleteAll}
-                  disabled={deleteAll.isPending}
-                  className="flex items-center gap-1 text-xs text-red-600 hover:text-red-800 font-semibold transition-colors disabled:opacity-50"
-                >
-                  <Trash2 size={13} /> Delete all
-                </button>
-              )}
-            </div>
+          <div className="flex items-center justify-between px-4 py-3.5 border-b border-ink-100 bg-gradient-to-r from-primary-50/70 to-white">
+            <p className="font-display font-bold text-base text-ink-900 flex items-center gap-2">
+              Notifications
+              {(unread.data ?? 0) > 0 && <span className="rounded-full bg-primary-600 px-2 py-0.5 text-[11px] font-bold text-white">{unread.data} new</span>}
+            </p>
+            <button onClick={() => setOpen(false)} aria-label="Close notifications" className="rounded-full p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700"><X size={16} /></button>
           </div>
 
           {/* Tabs */}
@@ -438,8 +436,20 @@ function NotificationPanel() {
             </button>
           </div>
 
+          {/* What can be done with all of them at once */}
+          {activeTab === 'updates' && updates.length > 0 && (
+            <div className="flex items-center justify-between gap-3 border-b border-ink-100 bg-paper-50/60 px-4 py-2">
+              <button onClick={() => markAll.mutate()} disabled={!hasUnreadUpdates || markAll.isPending} className="flex items-center gap-1.5 text-xs font-semibold text-primary-700 hover:text-primary-900 disabled:cursor-default disabled:text-ink-300">
+                <CheckCheck size={14} /> Mark all as read
+              </button>
+              <button onClick={askDeleteAll} disabled={deleteAll.isPending} className="flex items-center gap-1.5 text-xs font-semibold text-red-600 hover:text-red-800 disabled:opacity-50">
+                <Trash2 size={14} /> Delete all
+              </button>
+            </div>
+          )}
+
           {/* List */}
-          <div className="max-h-[65vh] sm:max-h-96 overflow-y-auto divide-y divide-ink-50">
+          <div className="max-h-[65vh] sm:max-h-[28rem] overflow-y-auto">
             {isLoading ? (
               <div className="p-6 text-center text-sm text-ink-500">Loading…</div>
 
@@ -452,73 +462,75 @@ function NotificationPanel() {
                   <p className="text-xs text-ink-400 mt-1">You&apos;re all caught up! New updates will appear here.</p>
                 </div>
               ) : (
-                updates.map(n => {
-                  const dest = n.link || NOTIF_TYPE_ROUTE[n.notification_type] || null
-                  const isExternal = !!dest && (dest.startsWith('http://') || dest.startsWith('https://'))
+                (['New', 'Earlier'] as const).map(group => {
+                  const rows = updates.filter(n => (group === 'New' ? !n.is_read : n.is_read))
+                  if (rows.length === 0) return null
                   return (
-                    <div key={n.id} className="group relative">
-                    <button
-                      onClick={() => {
-                        if (!n.is_read) markRead.mutate(n.id)
-                        if (dest) {
-                          setOpen(false)
-                          if (isExternal) {
-                            window.open(dest, '_blank', 'noopener noreferrer')
-                          } else {
-                            navigate(dest)
-                          }
-                        }
-                      }}
-                      className={cn(
-                        'w-full text-left pl-4 pr-10 py-3 hover:bg-primary-50 transition-colors',
-                        !n.is_read && 'bg-primary-50/50',
-                        dest && 'cursor-pointer',
-                      )}
-                    >
-                      <div className="flex items-start gap-2.5">
-                        {!n.is_read && (
-                          <span className="mt-1.5 flex-shrink-0 w-2 h-2 rounded-full bg-primary-500" />
-                        )}
-                        {n.actor_name && (
-                          <span className="relative flex-shrink-0 w-8 h-8">
-                            <span className="w-8 h-8 rounded-full bg-primary-100 overflow-hidden inline-flex items-center justify-center text-xs font-bold text-primary-700">
-                              {n.actor_avatar ? <img src={n.actor_avatar} alt="" className="w-full h-full object-cover" /> : n.actor_name[0]}
-                            </span>
-                            {n.notification_type === 'community_reaction' && n.reaction_type && (
-                              <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-white ring-1 ring-white flex items-center justify-center text-[10px] leading-none">{REACTION_EMOJI[n.reaction_type]}</span>
-                            )}
-                          </span>
-                        )}
-                        <div className={cn('flex-1 min-w-0', n.is_read && !n.actor_name && 'pl-4.5')}>
-                          <p className={cn('text-sm leading-snug', n.is_read ? 'text-ink-600' : 'font-semibold text-ink-900')}>
-                            {n.title}
-                          </p>
-                          <p className="text-xs text-ink-500 mt-0.5 line-clamp-2">{n.message}</p>
-                          <p className="text-[10px] text-ink-400 mt-1">
-                            {new Date(n.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                          </p>
-                        </div>
+                    <div key={group}>
+                      <p className="sticky top-0 z-10 bg-paper-50/95 px-4 py-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-500 backdrop-blur">{group}{group === 'New' ? ` · ${rows.length}` : ''}</p>
+                      <div className="divide-y divide-ink-50">
+                        {rows.map(n => {
+                          const dest = n.link || NOTIF_TYPE_ROUTE[n.notification_type] || null
+                          const isExternal = !!dest && (dest.startsWith('http://') || dest.startsWith('https://'))
+                          const look = notifLook(n)
+                          const Icon = look.icon
+                          return (
+                            <div key={n.id} className="group relative">
+                              <button
+                                onClick={() => {
+                                  if (!n.is_read) markRead.mutate(n.id)
+                                  if (dest) {
+                                    setOpen(false)
+                                    if (isExternal) window.open(dest, '_blank', 'noopener noreferrer')
+                                    else navigate(dest)
+                                  }
+                                }}
+                                className={cn('relative w-full text-left pl-4 pr-11 py-3 transition-colors hover:bg-primary-50', !n.is_read && 'bg-primary-50/60', dest && 'cursor-pointer')}
+                              >
+                                {!n.is_read && <span className="absolute inset-y-0 left-0 w-1 bg-primary-500" aria-hidden />}
+                                <div className="flex items-start gap-3">
+                                  {n.actor_name ? (
+                                    <span className="relative flex-shrink-0 w-10 h-10">
+                                      <span className="w-10 h-10 rounded-full bg-primary-100 overflow-hidden inline-flex items-center justify-center text-sm font-bold text-primary-700">
+                                        {n.actor_avatar ? <img src={n.actor_avatar} alt="" className="w-full h-full object-cover" /> : n.actor_name[0]}
+                                      </span>
+                                      {n.notification_type === 'community_reaction' && n.reaction_type && (
+                                        <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white ring-1 ring-white flex items-center justify-center text-[11px] leading-none">{REACTION_EMOJI[n.reaction_type]}</span>
+                                      )}
+                                    </span>
+                                  ) : (
+                                    <span className={cn('flex-shrink-0 w-10 h-10 rounded-full inline-flex items-center justify-center', look.bg)}><Icon size={18} className={look.fg} /></span>
+                                  )}
+                                  <div className="flex-1 min-w-0">
+                                    <p className={cn('text-sm leading-snug', n.is_read ? 'font-medium text-ink-700' : 'font-bold text-ink-900')}>{n.title}</p>
+                                    <p className="mt-0.5 text-xs leading-5 text-ink-600 line-clamp-2">{n.message}</p>
+                                    <p className={cn('mt-1 text-[11px] font-semibold', n.is_read ? 'text-ink-400' : 'text-primary-600')}>{timeAgo(n.created_at)}</p>
+                                  </div>
+                                </div>
+                              </button>
+                              {/* Three-dot menu: always visible on touch screens, on hover for desktop */}
+                              <button
+                                type="button"
+                                aria-label="Notification options"
+                                aria-haspopup="menu"
+                                onClick={e => {
+                                  e.stopPropagation()
+                                  if (menu?.id === n.id) { setMenu(null); return }
+                                  const r = e.currentTarget.getBoundingClientRect()
+                                  setMenu({ id: n.id, top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) })
+                                }}
+                                className={cn(
+                                  'absolute top-3 right-2 w-7 h-7 inline-flex items-center justify-center rounded-full text-ink-500 hover:bg-primary-100 hover:text-primary-700 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400',
+                                  'sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100',
+                                  menu?.id === n.id && 'sm:opacity-100 bg-primary-100 text-primary-700',
+                                )}
+                              >
+                                <MoreVertical size={16} />
+                              </button>
+                            </div>
+                          )
+                        })}
                       </div>
-                    </button>
-                    {/* Three-dot menu: always visible on touch screens, on hover for desktop */}
-                    <button
-                      type="button"
-                      aria-label="Notification options"
-                      aria-haspopup="menu"
-                      onClick={e => {
-                        e.stopPropagation()
-                        if (menu?.id === n.id) { setMenu(null); return }
-                        const r = e.currentTarget.getBoundingClientRect()
-                        setMenu({ id: n.id, top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) })
-                      }}
-                      className={cn(
-                        'absolute top-2.5 right-2 w-7 h-7 inline-flex items-center justify-center rounded-full text-ink-500 hover:bg-primary-100 hover:text-primary-700 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400',
-                        'sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100',
-                        menu?.id === n.id && 'sm:opacity-100 bg-primary-100 text-primary-700',
-                      )}
-                    >
-                      <MoreVertical size={16} />
-                    </button>
                     </div>
                   )
                 })
