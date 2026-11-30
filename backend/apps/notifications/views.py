@@ -321,6 +321,12 @@ class NotificationViewSet(viewsets.ModelViewSet):
         count = Notification.objects.filter(user=request.user, is_read=False).count()
         return Response({'count': count})
 
+    @action(detail=False, methods=['post'], url_path='delete_all')
+    def delete_all(self, request):
+        """POST /notifications/delete_all/ — remove ALL of the caller's own update notifications. Messages (announcements) are kept."""
+        deleted, _ = Notification.objects.filter(user=request.user).exclude(notification_type='announcement').delete()
+        return Response({'detail': f'{deleted} notification(s) deleted.', 'deleted': deleted})
+
     @action(detail=False, methods=['post'], url_path='mark_all_read')
     def mark_all_read(self, request):
         now = timezone.now()

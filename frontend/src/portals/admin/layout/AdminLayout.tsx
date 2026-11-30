@@ -16,7 +16,7 @@ import { cn, formatDate } from '@/utils'
 import apiClient from '@/api/client'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { LydoLogo } from '@/components/ui/LydoLogo'
-import { ConfirmDialogHost } from '@/components/ui/ConfirmDialog'
+import { ConfirmDialogHost, confirmDialog } from '@/components/ui/ConfirmDialog'
 
 interface AdminNotification {
   id: number
@@ -91,6 +91,14 @@ function AdminNotificationBell() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-notifications-bell'] }),
   })
 
+  const deleteAll = useMutation({
+    mutationFn: () => apiClient.post('/notifications/delete_all/'),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-notifications-bell'] }),
+  })
+  const askDeleteAll = async () => {
+    if (await confirmDialog({ title: 'Delete all notifications?', description: 'All your notifications will be permanently removed. This cannot be undone.', confirmLabel: 'Yes, delete all', cancelLabel: 'Keep them', tone: 'danger', icon: 'trash' })) deleteAll.mutate()
+  }
+
   // delete ONE notification of the signed-in admin (the server refuses anyone else's and the announcements)
   const deleteNotif = useMutation({
     mutationFn: (id: number) => apiClient.delete(`/notifications/${id}/`),
@@ -137,6 +145,11 @@ function AdminNotificationBell() {
                   className="text-xs text-primary-600 hover:text-primary-700 font-medium flex items-center gap-1"
                 >
                   <CheckCheck size={12} /> Mark all read
+                </button>
+              )}
+              {notifications.length > 0 && (
+                <button onClick={askDeleteAll} disabled={deleteAll.isPending} className="text-xs text-red-600 hover:text-red-700 font-medium flex items-center gap-1 disabled:opacity-50">
+                  <Trash2 size={12} /> Delete all
                 </button>
               )}
               <button onClick={() => setOpen(false)}>

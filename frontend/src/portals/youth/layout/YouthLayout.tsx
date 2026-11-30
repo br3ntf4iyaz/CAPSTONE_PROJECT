@@ -19,7 +19,7 @@ import { cn } from '@/utils'
 import FloatingChatbot from '../components/FloatingChatbot'
 import PolicyLinks from '@/components/PolicyLinks'
 import { PageSpinner } from '@/components/ui/Spinner'
-import { ConfirmDialogHost } from '@/components/ui/ConfirmDialog'
+import { ConfirmDialogHost, confirmDialog } from '@/components/ui/ConfirmDialog'
 
 // ── Tab Definitions ────────────────────────────────────────────────────────────
 interface Tab {
@@ -342,6 +342,24 @@ function NotificationPanel() {
     },
   })
 
+  const deleteAll = useMutation({
+    mutationFn: () => apiClient.post('/notifications/delete_all/'),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['notifications'] })
+      qc.invalidateQueries({ queryKey: ['notifications-unread-count'] })
+    },
+  })
+  const askDeleteAll = async () => {
+    if (await confirmDialog({
+      title: 'Delete all notifications?',
+      description: 'All your updates will be permanently removed. This cannot be undone. Your messages from LYDO are kept.',
+      confirmLabel: 'Yes, delete all',
+      cancelLabel: 'Keep them',
+      tone: 'danger',
+      icon: 'trash',
+    })) deleteAll.mutate()
+  }
+
   const all: Notification[]      = data?.results ?? []
   const updates                  = all.filter(n => n.notification_type !== 'announcement')
   const messages                 = all.filter(n => n.notification_type === 'announcement')
@@ -367,14 +385,25 @@ function NotificationPanel() {
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 border-b border-ink-100">
             <p className="font-semibold text-sm text-ink-900">Notifications</p>
-            {hasUnread && (
-              <button
-                onClick={() => markAll.mutate()}
-                className="flex items-center gap-1 text-xs text-primary-600 hover:text-primary-800 font-semibold transition-colors"
-              >
-                <CheckCheck size={13} /> Mark all read
-              </button>
-            )}
+            <div className="flex items-center gap-3">
+              {hasUnread && (
+                <button
+                  onClick={() => markAll.mutate()}
+                  className="flex items-center gap-1 text-xs text-primary-600 hover:text-primary-800 font-semibold transition-colors"
+                >
+                  <CheckCheck size={13} /> Mark all read
+                </button>
+              )}
+              {updates.length > 0 && (
+                <button
+                  onClick={askDeleteAll}
+                  disabled={deleteAll.isPending}
+                  className="flex items-center gap-1 text-xs text-red-600 hover:text-red-800 font-semibold transition-colors disabled:opacity-50"
+                >
+                  <Trash2 size={13} /> Delete all
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Tabs */}

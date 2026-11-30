@@ -75,3 +75,19 @@ class AdminDeleteNotificationTests(APITestCase):
         self.assertEqual(self.client.delete(f'/api/notifications/{self.note.id}/').status_code, 204)
         self.assertFalse(Notification.objects.filter(id=self.note.id).exists())
         self.assertTrue(Notification.objects.filter(id=self.theirs.id).exists())
+
+
+class DeleteAllNotificationTests(APITestCase):
+    def test_delete_all_removes_only_my_updates_and_keeps_messages_and_other_peoples(self):
+        me = User.objects.create_user(email='m@x.com', password='p', role='youth', is_active=True)
+        other = User.objects.create_user(email='o@x.com', password='p', role='youth', is_active=True)
+        for i in range(3):
+            Notification.objects.create(user=me, title=f'n{i}', message='m', notification_type='event')
+        Notification.objects.create(user=me, title='ann', message='m', notification_type='announcement')
+        Notification.objects.create(user=other, title='theirs', message='m', notification_type='event')
+        self.assertEqual(self.client.post('/api/notifications/delete_all/').status_code, 401)
+        self.client.force_authenticate(me)
+        r = self.client.post('/api/notifications/delete_all/')
+        self.assertEqual((r.status_code, r.data['deleted']), (200, 3))
+        self.assertEqual(list(Notification.objects.filter(user=me).values_list('title', flat=True)), ['ann'])
+        self.assertEqual(Notification.objects.filter(user=other).count(), 1)
