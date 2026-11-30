@@ -26,9 +26,9 @@ export type Scope = 'all' | 'actual' | 'demo'
 const MAIN = [
   { key: 'home', label: 'Home' },
   { key: 'applications', label: 'Applications' },
-  { key: 'registered', label: 'Registered organizations' },
+  { key: 'registered', label: 'Registered Organizations' },
   { key: 'monitoring', label: 'Monitoring' },
-  { key: 'settings', label: 'Settings & reports' },
+  { key: 'settings', label: 'Settings & Reports' },
 ] as const
 type MainKey = typeof MAIN[number]['key'] | 'directory'
 
@@ -70,9 +70,9 @@ export default function AdminOrgRegistryPage() {
           <p className="page-subtitle">Check the applications of youth organizations, register them with LYDO, and keep track of them afterwards.</p>
         </div>
         {section !== 'directory' && (
-          <label className="flex items-center gap-2 whitespace-nowrap text-xs font-semibold text-ink-600">Showing
-            <select value={scope} onChange={e => setScope(e.target.value as Scope)} className="input h-9 text-xs font-bold">
-              <option value="all">All records</option><option value="actual">Real applications only</option><option value="demo">Demonstration records only</option>
+          <label className="flex items-center gap-2 whitespace-nowrap text-sm font-semibold text-ink-600">Show
+            <select value={scope} onChange={e => setScope(e.target.value as Scope)} className="input min-w-[15rem] py-2 text-sm font-semibold">
+              <option value="all">All Records</option><option value="actual">Real Applications Only</option><option value="demo">Demonstration Records Only</option>
             </select>
           </label>
         )}
@@ -105,22 +105,22 @@ function Home({ scope, stats, loading, onGo }: { scope: Scope; stats: any; loadi
   const t = stats.todo ?? {}
   const c = stats.cards ?? {}
   const items = ([
-    { n: t.applications_waiting, text: 'application(s) waiting for you to start the review', to: 'applications' },
-    { n: t.under_review, text: 'application(s) you are still reviewing', to: 'applications' },
-    { n: t.renewals_to_decide, text: 'renewal(s) waiting for your decision', to: 'monitoring' },
-    { n: t.reports_to_review, text: 'report(s) to evaluate', to: 'monitoring' },
+    { n: t.applications_waiting, text: 'Application(s) waiting for you to start the review', to: 'applications' },
+    { n: t.under_review, text: 'Application(s) you are still reviewing', to: 'applications' },
+    { n: t.renewals_to_decide, text: 'Renewal(s) waiting for your decision', to: 'monitoring' },
+    { n: t.reports_to_review, text: 'Report(s) to evaluate', to: 'monitoring' },
     { n: t.lydc_to_verify, text: 'LYDC representative(s) to verify', to: 'monitoring' },
-    { n: t.renewals_due, text: 'registration(s) ending soon or already ended', to: 'monitoring' },
-    { n: t.incomplete_reports, text: 'organization(s) without their annual report', to: 'monitoring' },
+    { n: t.renewals_due, text: 'Registration(s) ending soon or already ended', to: 'monitoring' },
+    { n: t.incomplete_reports, text: 'Organization(s) without their annual report', to: 'monitoring' },
   ] as { n: number; text: string; to: MainKey }[]).filter(i => i.n > 0)
   const steps: [string, number, string][] = [
-    ['1', (c.pending ?? 0), 'Waiting for review'], ['2', c.under_review ?? 0, 'Under review'],
-    ['3', c.returned ?? 0, 'Returned to the applicant'], ['4', c.approved ?? 0, 'Registered with LYDO'],
+    ['1', (c.pending ?? 0), 'Waiting for Review'], ['2', c.under_review ?? 0, 'Under Review'],
+    ['3', c.returned ?? 0, 'Returned to the Applicant'], ['4', c.approved ?? 0, 'Registered With LYDO'],
   ]
   return (
     <div className="space-y-5">
       <section className="card p-5">
-        <h2 className="font-display text-lg font-bold text-ink-900">What needs you now</h2>
+        <h2 className="font-display text-lg font-bold text-ink-900">What Needs Your Attention Now</h2>
         {items.length === 0 ? (
           <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-emerald-800"><CheckCircle2 size={18} /> Nothing is waiting for you. Well done!</p>
         ) : (
@@ -139,7 +139,7 @@ function Home({ scope, stats, loading, onGo }: { scope: Scope; stats: any; loadi
       </section>
 
       <section>
-        <h2 className="mb-2 font-display text-lg font-bold text-ink-900">How applications are going</h2>
+        <h2 className="mb-2 font-display text-lg font-bold text-ink-900">How the Applications Are Going</h2>
         <ol className="grid gap-3 sm:grid-cols-4">
           {steps.map(([n, v, l]) => (
             <li key={n} className="rounded-2xl border border-ink-100 bg-white p-4 shadow-sm">
@@ -156,7 +156,7 @@ function Home({ scope, stats, loading, onGo }: { scope: Scope; stats: any; loadi
         </p>
         <p className="mt-2 rounded-xl border border-ink-200 bg-white p-3 text-xs text-ink-600">
           <strong>Registered with LYDO</strong> is the local registration done by this office. <strong>NYC / YORP</strong> is separate: {c.endorsed ?? 0} endorsed to NYC, {c.nyc_registered ?? 0} confirmed by NYC.
-          {scope === 'all' && ' Demonstration records are counted here; use "Showing" above to separate them.'}
+          {scope === 'all' && ' Demonstration records are counted here; use the Show menu above to separate them.'}
         </p>
       </section>
     </div>
@@ -204,8 +204,8 @@ function Registered({ scope, onOpen }: { scope: Scope; onOpen: (id: number) => v
 }
 
 const ORG_TABS = [
-  { key: 'application', label: 'Application' }, { key: 'certificate', label: 'Certificate' }, { key: 'nyc', label: 'NYC endorsement' },
-  { key: 'status', label: 'Status & history' }, { key: 'activity', label: 'Reports & renewal' },
+  { key: 'application', label: 'Application' }, { key: 'certificate', label: 'Certificate' }, { key: 'nyc', label: 'NYC Endorsement' },
+  { key: 'status', label: 'Status & History' }, { key: 'activity', label: 'Reports & Renewal' },
 ] as const
 
 function OrgPage({ id, onBack }: { id: number; onBack: () => void }) {
@@ -242,7 +242,7 @@ function Monitoring({ scope }: { scope: Scope }) {
   const [tab, setTab] = useState<'reports' | 'renewals' | 'lydc'>('reports')
   return (
     <div className="space-y-4">
-      <Pills small value={tab} onChange={setTab} items={[{ key: 'reports', label: 'Annual reports & updates' }, { key: 'renewals', label: 'Renewals (every 3 years)' }, { key: 'lydc', label: 'LYDC representatives' }]} />
+      <Pills small value={tab} onChange={setTab} items={[{ key: 'reports', label: 'Annual Reports & Updates' }, { key: 'renewals', label: 'Renewals (Every 3 Years)' }, { key: 'lydc', label: 'LYDC Representatives' }]} />
       {tab === 'reports' ? <MonitoringSection scope={scope} /> : tab === 'renewals' ? <RenewalsSection scope={scope} /> : <LydcSection scope={scope} />}
     </div>
   )
@@ -252,7 +252,7 @@ function SettingsArea({ scope, onDirectory }: { scope: Scope; onDirectory: () =>
   const [tab, setTab] = useState<'stats' | 'capacity' | 'records' | 'policy'>('stats')
   return (
     <div className="space-y-4">
-      <Pills small value={tab} onChange={setTab} items={[{ key: 'stats', label: 'Statistics & export' }, { key: 'capacity', label: 'Trainings & opportunities' }, { key: 'records', label: 'Suspension & revocation records' }, { key: 'policy', label: 'Registration policy' }]} />
+      <Pills small value={tab} onChange={setTab} items={[{ key: 'stats', label: 'Statistics & Export' }, { key: 'capacity', label: 'Trainings & Opportunities' }, { key: 'records', label: 'Suspension & Revocation Records' }, { key: 'policy', label: 'Registration Policy' }]} />
       {tab === 'stats' ? <Analytics scope={scope} /> : tab === 'capacity' ? <CapacitySection /> : tab === 'records' ? <LifecycleRecords scope={scope} /> : <SettingsPanel />}
       <p className="border-t border-ink-100 pt-3 text-xs text-ink-500">Looking for older directory entries or the membership applications of an organization? <button onClick={onDirectory} className="font-bold text-primary-700 underline">Open directory entries &amp; members</button></p>
     </div>

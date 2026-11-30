@@ -768,7 +768,21 @@ class RegistryViewSet(viewsets.ViewSet):
             qs = qs.filter(nyc_status=q['nyc'])
         year = timezone.localdate().year - 1
         done = set(OrgReport.objects.filter(kind='annual', year=year).exclude(status='revision').values_list('organization_id', flat=True))
-        return Response([row(o) | {'annual_report_done': o.pk in done, 'report_year': year, 'barangay': o.barangay} for o in qs])
+        return Response([row(o) | {'annual_report_done': o.pk in done, 'report_year': year, 'barangay': o.barangay,
+                                   'report_owed': bool(o.local_reg_date and o.local_reg_date.year <= year)} for o in qs])
+
+    @action(detail=True, methods=['post'], url_path='remind-report')
+    def remind_report(self, request, pk=None):
+        """LYDO reminds the leader of a registered organization to send the annual accomplishment report."""
+        org = self._org(request, pk, admin_only=True)
+        if org.app_status != 'approved':
+            return _fail('detail', 'Only a registered organization sends reports.', 409)
+        year = timezone.localdate().year - 1
+        text = (f'LYDO reminds you to submit the annual accomplishment report of "{org.name}" for {year}. '
+                'Open Organization Registration, choose your organization, then Reports, and send it there.')
+        _tell(org.submitted_by, 'Annual accomplishment report reminder', text, '/yorp-registration')
+        _log(org, request.user, 'report', 'report reminder sent', '', year, text)
+        return Response({'detail': 'The reminder was sent.', 'has_leader': org.submitted_by_id is not None})
 
     @action(detail=False, methods=['get'], url_path='export')
     def export(self, request):

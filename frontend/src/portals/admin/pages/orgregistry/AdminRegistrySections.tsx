@@ -60,7 +60,7 @@ function Table({ head, children, empty }: { head: string[]; children: React.Reac
 const Name = ({ r }: { r: { name: string; is_demo?: boolean } }) => <><p className="font-semibold text-ink-900">{r.name}</p>{r.is_demo && <DemoBadge className="mt-1" />}</>
 
 const useRegistered = (scope: Scope, extra: Record<string, string> = {}) =>
-  useQuery({ queryKey: ['registry-registered', scope, extra], queryFn: async () => (await apiClient.get(`${REGISTRY}/registered/`, { params: { scope, ...extra } })).data as (RegRow & { annual_report_done: boolean; report_year: number })[] })
+  useQuery({ queryKey: ['registry-registered', scope, extra], queryFn: async () => (await apiClient.get(`${REGISTRY}/registered/`, { params: { scope, ...extra } })).data as (RegRow & { annual_report_done: boolean; report_year: number; report_owed: boolean })[] })
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // 6. LYDC participation
@@ -76,11 +76,11 @@ export function LydcSection({ scope }: { scope: Scope }) {
   return (
     <div className="space-y-4">
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Local registration does <strong>not</strong> give an organization a seat or a vote in the Local Youth Development Council. LYDO verifies each representative and decides eligibility under the LYDC rules; both are off until you turn them on.</div>
-      <h3 className="font-display font-bold">Locally registered organizations</h3>
+      <h3 className="font-display font-bold">Locally Registered Organizations</h3>
       <Table head={['Organization', 'Contact person', 'Contact', 'Nomination']} empty={q.data?.registered.length ? undefined : 'No active registered organization.'}>
         {q.data?.registered.map(o => <tr key={o.id} className="border-b border-ink-50"><td className="p-2.5"><Name r={o} /></td><td className="p-2.5 text-xs">{o.contact_person}</td><td className="p-2.5 text-xs">{o.contact_phone} · {o.contact_email}</td><td className="p-2.5"><button onClick={() => setAdd(o.id)} className="btn-secondary btn-sm"><Plus size={13} /> Record nominee</button></td></tr>)}
       </Table>
-      <h3 className="font-display font-bold">Nominations and participation</h3>
+      <h3 className="font-display font-bold">Nominations and Participation</h3>
       <Table head={['Organization', 'Representative', 'Contact', 'Nominated', 'Verified', 'Eligible', 'Participation']} empty={q.data?.nominations.length ? undefined : 'No nomination recorded yet.'}>
         {q.data?.nominations.map(n => (
           <tr key={n.id} className="border-b border-ink-50 align-top">
@@ -111,14 +111,25 @@ export function MonitoringSection({ scope }: { scope: Scope }) {
   const [review, setReview] = useState<any | null>(null)
   const [preview, setPreview] = useState<any | null>(null)
   const refresh = () => { qc.invalidateQueries({ queryKey: ['registry-all-reports'] }); qc.invalidateQueries({ queryKey: ['registry-registered'] }) }
-  const late = (orgs.data ?? []).filter(o => !o.annual_report_done && o.lifecycle === 'active')
+  const late = (orgs.data ?? []).filter(o => o.report_owed && !o.annual_report_done && o.lifecycle === 'active')
+  const remind = async (o: { id: number; name: string }) => {
+    try { const r = await apiClient.post(`${REGISTRY}/${o.id}/remind-report/`); toast.success(r.data?.has_leader === false ? 'This organization has no leader account to notify.' : `A reminder was sent to ${o.name}.`) } catch (e) { toast.error(errorText(e)) }
+  }
   return (
     <div className="space-y-4">
-      <h3 className="font-display font-bold">Annual accomplishment report: still missing ({late.length})</h3>
-      <Table head={['Organization', 'Registered', 'Report year', 'Status']} empty={late.length ? undefined : 'Every active registered organization has an annual report on file.'}>
-        {late.map(o => <tr key={o.id} className="border-b border-ink-50"><td className="p-2.5"><Name r={o} /></td><td className="p-2.5 text-xs">{fmtDate(o.local_reg_date)}</td><td className="p-2.5 text-xs">{o.report_year}</td><td className="p-2.5"><span className="badge-yellow">Incomplete</span></td></tr>)}
+      <h3 className="font-display font-bold">Annual Accomplishment Reports Not Yet Submitted ({late.length})</h3>
+      <p className="text-sm text-ink-600">Every registered organization sends one annual accomplishment report for the previous year. The organizations below have not sent theirs. They submit it themselves under Organization Registration, then Reports. You may send them a reminder.</p>
+      <Table head={['Organization', 'Report Missing', 'What Is Needed', 'Action']} empty={late.length ? undefined : 'Every active registered organization has submitted its annual accomplishment report.'}>
+        {late.map(o => (
+          <tr key={o.id} className="border-b border-ink-50 align-top">
+            <td className="p-2.5"><Name r={o} /><p className="text-xs text-ink-500">Registered on {fmtDate(o.local_reg_date)}</p></td>
+            <td className="p-2.5 text-sm"><span className="badge-yellow">Not Submitted</span><p className="mt-1 font-semibold text-ink-800">Annual Accomplishment Report for {o.report_year}</p></td>
+            <td className="p-2.5 text-xs leading-5 text-ink-700">The activities conducted, the number of youth beneficiaries, the accomplishments and the challenges encountered, with supporting documents if there are any.</td>
+            <td className="p-2.5"><button onClick={() => remind(o)} className="btn-secondary btn-sm whitespace-nowrap">Send Reminder</button></td>
+          </tr>
+        ))}
       </Table>
-      <h3 className="font-display font-bold">Reports and updates submitted</h3>
+      <h3 className="font-display font-bold">Reports and Updates Submitted</h3>
       <Table head={['Organization', 'Kind', 'Year', 'Title', 'Beneficiaries', 'Status', 'Actions']} empty={reports.data?.length ? undefined : 'No report submitted yet.'}>
         {(reports.data ?? []).map(r => (
           <tr key={r.id} className="border-b border-ink-50 align-top">
@@ -265,7 +276,7 @@ export function Analytics({ scope }: { scope: Scope }) {
   }
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-display text-lg font-bold">Organization database and statistics</h3><button onClick={exportCsv} className="btn-secondary btn-sm"><Download size={14} /> Export CSV</button></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-display text-lg font-bold">Organization Database and Statistics</h3><button onClick={exportCsv} className="btn-secondary btn-sm"><Download size={14} /> Export CSV</button></div>
       <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">{tiles.map(([l, n]) => <div key={l} className="rounded-xl border border-ink-100 bg-white p-3"><p className="font-display text-2xl font-extrabold text-primary-800">{n ?? 0}</p><p className="text-[11px] font-semibold text-ink-600">{l}</p></div>)}</div>
       <div className="grid gap-3 lg:grid-cols-3"><Bars title="By barangay" rows={a.by_barangay ?? []} /><Bars title="By advocacy" rows={a.by_advocacy ?? []} /><Bars title="By Center of Participation" rows={a.by_center ?? []} /></div>
       <p className="text-xs text-ink-500">Counted from the registered records ({scope === 'all' ? 'demonstration records included' : scope === 'actual' ? 'actual applications only' : 'demonstration records only'}). Search and filter the full list under Registered Organizations.</p>
@@ -283,7 +294,7 @@ export function SettingsPanel() {
   const F = ({ k, label, type = 'text' }: { k: string; label: string; type?: string }) => <label className="block text-xs font-semibold">{label}<input type={type} className="input mt-1 w-full font-normal" value={v[k] ?? ''} onChange={e => setV({ ...v, [k]: e.target.value })} /></label>
   return (
     <section className="card space-y-3 p-4">
-      <h3 className="flex items-center gap-2 font-display font-bold"><Award size={16} /> Registration policy and certificate signatory</h3>
+      <h3 className="flex items-center gap-2 font-display font-bold"><Award size={16} /> Registration Policy and Certificate Signatory</h3>
       <p className="text-xs text-ink-600">Change these when the local registration policy changes. New approvals and renewals use them; existing registrations keep their dates.</p>
       <div className="grid gap-3 sm:grid-cols-3"><F k="validity_years" label="Registration validity (years)" type="number" /><F k="reminder_days" label="Renewal reminder (days before)" type="number" /><F k="min_members" label="Minimum active members" type="number" /></div>
       <div className="grid gap-3 sm:grid-cols-3"><F k="issuing_office" label="Issuing office" /><F k="signatory_name" label="Authorized signatory (printed name)" /><F k="signatory_title" label="Signatory position" /></div>
@@ -386,7 +397,7 @@ export function StatusPanel({ id }: { id: number }) {
       <p className="flex items-center gap-2">Current status: <span className={LIFE[d.lifecycle]}>{d.lifecycle_display}</span></p>
       <p className="text-xs text-ink-600">Every change needs a reason. The organization is told, and nothing is deleted: the history below stays.</p>
       <div className="flex flex-wrap gap-2">{acts.map(a => <button key={a} onClick={() => setAsk(a)} className={cn('btn-sm', a === 'restore' ? 'btn-primary' : a === 'revoke' ? 'btn-danger' : 'btn-secondary')}>{LABEL[a]}</button>)}</div>
-      <h4 className="pt-2 text-xs font-bold uppercase text-ink-500">History of status changes</h4>
+      <h4 className="pt-2 text-xs font-bold uppercase text-ink-500">History of Status Changes</h4>
       {hist.length === 0 ? <p className="text-xs text-ink-500">No change yet.</p> : (
         <ul className="space-y-1.5 text-xs">{hist.map(h => <li key={h.id} className="rounded-lg bg-white p-2 ring-1 ring-ink-100"><span className="font-mono text-ink-500">{fmtDate(h.at)}</span> <strong className="capitalize">{h.action}</strong> ({h.from_value} → {h.to_value}) by {h.by}<br />{h.note}</li>)}</ul>
       )}
@@ -422,7 +433,7 @@ export function ActivityPanel({ id }: { id: number }) {
         ) : <p className="text-xs text-ink-500">Loading…</p>}
       </section>
       <section className="rounded-xl border border-ink-200 bg-white p-4">
-        <h4 className="font-bold">Reports and updates from the organization</h4>
+        <h4 className="font-bold">Reports and Updates From the Organization</h4>
         {(reports.data ?? []).length === 0 ? <p className="mt-1 text-xs text-ink-500">Nothing submitted yet.</p> : (
           <ul className="mt-2 space-y-2">{(reports.data ?? []).map(r => (
             <li key={r.id} className="rounded-lg bg-ink-50 p-2.5">

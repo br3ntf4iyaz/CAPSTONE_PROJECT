@@ -253,3 +253,19 @@ class RegistryWorkflowTests(TestCase):
         call_command('send_renewal_reminders', stdout=__import__('io').StringIO())
         call_command('send_renewal_reminders', stdout=__import__('io').StringIO())
         self.assertEqual(Notification.objects.filter(user=self.leader, title='Registration renewal reminder').count(), 1)
+
+    def test_report_reminder_only_for_the_owed_year_and_tells_the_leader(self):
+        call_command('seed_demo_orgs', '--yes', stdout=__import__('io').StringIO())
+        org = YouthOrganization.objects.get(is_demo=True, app_status='approved')
+        org.submitted_by = self.leader
+        org.save()
+        a = self.c(self.admin)
+        row = [r for r in a.get(f'{R}/registered/').json() if r['id'] == org.pk][0]
+        self.assertTrue(row['report_owed'])          # registered in an earlier year
+        self.assertEqual(self.c(self.leader).post(f'{R}/{org.pk}/remind-report/').status_code, 400)   # only LYDO
+        self.assertEqual(a.post(f'{R}/{org.pk}/remind-report/').status_code, 200)
+        self.assertTrue(Notification.objects.filter(user=self.leader, title='Annual accomplishment report reminder').exists())
+        org.local_reg_date = timezone.localdate()     # registered this year: nothing is owed yet
+        org.save()
+        row = [r for r in a.get(f'{R}/registered/').json() if r['id'] == org.pk][0]
+        self.assertFalse(row['report_owed'])
