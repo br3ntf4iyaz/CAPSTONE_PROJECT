@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, ArrowRight, Building2, CheckCircle2, Clock, FilePlus2, Landmark, MapPin, MessageCircle, RotateCcw, Users } from 'lucide-react'
 import apiClient from '@/api/client'
-import { CompletionRing } from '@/components/ComplianceKit'
+import ComplianceDial from './ComplianceDial'
 import { cn } from '@/utils'
 
 interface Overview {
@@ -72,7 +72,7 @@ export function SKCouncilCard() {
       <Decor />
       <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center">
         <div className="flex items-center gap-4">
-          <CompletionRing percent={o.percent} size={92} />
+          <ComplianceDial percent={o.percent} size={112} />
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-accent-300">Your SK council · {o.year}</p>
             <h2 className="font-display text-2xl font-extrabold leading-tight">{o.me.barangay?.name}</h2>
