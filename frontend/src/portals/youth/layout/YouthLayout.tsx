@@ -66,7 +66,9 @@ const TABS: Tab[] = [
 
 // The few places a young person uses every day stay in the bar; the rest are one click away under "More".
 // Each role also keeps its own main page in sight. Nothing was removed: every page of the old bar is still reachable.
-const MAIN_PATHS = ['/dashboard', '/news-feed', '/learn', '/calendar', '/opportunities', '/community', '/profile']
+const MAIN_PATHS = ['/dashboard', '/news-feed', '/learn', '/calendar', '/opportunities', '/community']
+// My Space comes last, right before "More"; a role's own page sits just before it
+const LAST_PATH = '/profile'
 const ROLE_MAIN: Record<string, string> = { sk: '/sk-compliance', youth_org_leader: '/yorp-registration' }
 // On a phone the bottom bar has room for five
 const BOTTOM_PATHS = ['/dashboard', '/learn', '/calendar', '/opportunities', '/community']
@@ -74,7 +76,7 @@ const BOTTOM_PATHS = ['/dashboard', '/learn', '/calendar', '/opportunities', '/c
 const NOT_IN_BAR = ['/verify-identity']
 
 function splitTabs(tabs: Tab[], youthType?: string) {
-  const mainPaths = [...MAIN_PATHS, ...(ROLE_MAIN[youthType ?? ''] ? [ROLE_MAIN[youthType ?? '']] : [])]
+  const mainPaths = [...MAIN_PATHS, ...(ROLE_MAIN[youthType ?? ''] ? [ROLE_MAIN[youthType ?? '']] : []), LAST_PATH]
   return {
     main: mainPaths.map(to => tabs.find(t => t.to === to)).filter(Boolean) as Tab[],
     more: tabs.filter(t => !mainPaths.includes(t.to) && !NOT_IN_BAR.includes(t.to)),
