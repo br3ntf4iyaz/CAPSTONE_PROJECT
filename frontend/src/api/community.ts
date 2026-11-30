@@ -77,6 +77,10 @@ export const communityApi = {
   update: (id: number, content: string) =>
     apiClient.patch<CommunityPost>(`/community/posts/${id}/`, { content }).then(r => r.data),
 
+  /** Edit the text and the photos together: `form` holds content, order (JSON) and the new images. */
+  updateWithPhotos: (id: number, form: FormData) =>
+    apiClient.patch<CommunityPost>(`/community/posts/${id}/`, form, { headers: { 'Content-Type': undefined } }).then(r => r.data),
+
   delete: (id: number) => apiClient.delete<void>(`/community/posts/${id}/`),
 
   react: (id: number, reaction: string) =>

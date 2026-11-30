@@ -15,6 +15,7 @@ import { LikeButton, ReactionSummary, REACTIONS, REACTION_BY_KEY, type ReactionK
 import type { CommunityPost, CommunityPostImage, CommunityPostPage, CommunityComment, CommunityReactor } from '@/api/community'
 import { useAuthStore } from '@/store/authStore'
 import ReportDialog from '../../components/ReportDialog'
+import PhotoOrganizer, { type PhotoItem } from '../../components/PhotoOrganizer'
 import { cn, toArray, timeAgo } from '@/utils'
 
 interface YouthOrg {
@@ -84,6 +85,7 @@ export default function CommunityHubPage() {
   const [editingPostId, setEditingPostId] = useState<number | null>(null)
   const [postToDelete, setPostToDelete] = useState<number | null>(null)
   const [editContent, setEditContent] = useState('')
+  const [editPhotos, setEditPhotos] = useState<PhotoItem[]>([])
   const [reactorsPostId, setReactorsPostId] = useState<number | null>(null)
   const [reportPostId, setReportPostId] = useState<number | null>(null)
   const [photosOk, setPhotosOk] = useState(false)   // the person confirmed they may share the photos
@@ -225,13 +227,30 @@ export default function CommunityHubPage() {
     onError: (e) => toast.error(serverMsg(e, 'Could not save your reaction.')),
   })
 
+  /** Throw away the previews of photos that were added while editing. */
+  const releaseEditPhotos = (items: PhotoItem[]) => items.forEach(it => { if (it.file) URL.revokeObjectURL(it.url) })
+  const closeEdit = () => {
+    releaseEditPhotos(editPhotos)
+    setEditingPostId(null)
+    setEditContent('')
+    setEditPhotos([])
+  }
+
   const editPostMutation = useMutation({
-    mutationFn: ({ id, content }: { id: number; content: string }) =>
-      communityApi.update(id, content),
+    mutationFn: ({ id, content, photos, original }: { id: number; content: string; photos: PhotoItem[]; original: number[] }) => {
+      const sameAsBefore = photos.length === original.length && photos.every((p, i) => p.id === original[i])
+      if (sameAsBefore) return communityApi.update(id, content)   // only the words changed
+      const form = new FormData()
+      form.append('content', content)
+      let n = 0
+      form.append('order', JSON.stringify(photos.map(p => (p.id !== undefined ? `e:${p.id}` : `n:${n++}`))))
+      photos.forEach(p => { if (p.file) form.append('images', p.file) })
+      return communityApi.updateWithPhotos(id, form)
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['community-posts'] })
-      setEditingPostId(null)
-      setEditContent('')
+      queryClient.invalidateQueries({ queryKey: ['community-post'] })
+      closeEdit()
       toast.success('Post updated.')
     },
     onError: (e) => toast.error(serverMsg(e, 'Could not save changes.')),
@@ -606,7 +625,12 @@ export default function CommunityHubPage() {
                           mine={post.is_own}
                           isAdmin={isAdmin}
                           pinned={post.is_pinned}
-                          onEdit={() => { setEditingPostId(post.id); setEditContent(post.content) }}
+                          onEdit={() => {
+                            releaseEditPhotos(editPhotos)
+                            setEditingPostId(post.id)
+                            setEditContent(post.content)
+                            setEditPhotos(post.images.map(im => ({ key: `e${im.id}`, url: im.url, id: im.id })))
+                          }}
                           onDelete={() => setPostToDelete(post.id)}
                           onPin={() => pinMutation.mutate(post.id)}
                           onReport={() => setReportPostId(post.id)}
@@ -624,16 +648,28 @@ export default function CommunityHubPage() {
                         onChange={e => setEditContent(e.target.value)}
                         autoFocus
                       />
-                      <div className="flex gap-2 mt-2">
+                      <PhotoOrganizer
+                        items={editPhotos}
+                        max={MAX_PHOTOS}
+                        onChange={setEditPhotos}
+                        onAdd={files => setEditPhotos(prev => {
+                          const added = files.map((f, k) => ({ key: `n${Date.now()}-${k}`, url: URL.createObjectURL(f), file: f }))
+                          const room = Math.max(0, MAX_PHOTOS - prev.length)
+                          if (added.length > room) toast.error(`A post can have up to ${MAX_PHOTOS} photos.`)
+                          added.slice(room).forEach(a => URL.revokeObjectURL(a.url))
+                          return [...prev, ...added.slice(0, room)]
+                        })}
+                      />
+                      <div className="flex gap-2 mt-3">
                         <button
-                          onClick={() => editPostMutation.mutate({ id: post.id, content: editContent })}
+                          onClick={() => editPostMutation.mutate({ id: post.id, content: editContent, photos: editPhotos, original: post.images.map(im => im.id) })}
                           disabled={!editContent.trim() || editPostMutation.isPending}
                           className="bg-primary-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg hover:bg-primary-700 disabled:opacity-50 transition-colors"
                         >
                           Save
                         </button>
                         <button
-                          onClick={() => setEditingPostId(null)}
+                          onClick={closeEdit}
                           className="text-xs text-ink-500 hover:text-ink-800 px-3 py-1.5 transition-colors"
                         >
                           Cancel
@@ -847,6 +883,7 @@ function PostContent({ content }: { content: string }) {
 function PhotoGrid({ images }: { images: CommunityPostImage[] }) {
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null)
   const [portrait, setPortrait] = useState(false)
+  const swipe = useRef<{ x: number; y: number } | null>(null)
 
   // Keyboard for the open photo: Right and Left arrows move between the photos, Esc closes it
   const total = images.length
@@ -928,6 +965,16 @@ function PhotoGrid({ images }: { images: CommunityPostImage[] }) {
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/90"
           role="dialog" aria-modal="true" aria-label="Photo viewer. Use the left and right arrow keys to change photo, Escape to close."
           onClick={() => setLightboxIdx(null)}
+          onTouchStart={e => { swipe.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }}
+          onTouchEnd={e => {
+            const s0 = swipe.current
+            swipe.current = null
+            if (!s0 || count < 2) return
+            const dx = e.changedTouches[0].clientX - s0.x
+            const dy = e.changedTouches[0].clientY - s0.y
+            // a clear sideways swipe: left shows the next photo, right shows the previous one
+            if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) setLightboxIdx(i => (i === null ? null : dx < 0 ? (i + 1) % count : (i - 1 + count) % count))
+          }}
         >
           {count > 1 && <button
             onClick={e => { e.stopPropagation(); setLightboxIdx(i => i !== null ? (i - 1 + count) % count : null) }}

@@ -103,9 +103,57 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
             return Response({'detail': 'Content is required.'}, status=status.HTTP_400_BAD_REQUEST)
         if len(content) > MAX_POST_CHARS:
             return Response({'detail': f'Post too long (max {MAX_POST_CHARS} characters).'}, status=status.HTTP_400_BAD_REQUEST)
+        order_raw = request.data.get('order')
+        if order_raw is not None:
+            error = self._apply_photo_order(post, order_raw, request.FILES.getlist('images'))
+            if error:
+                return error
         post.content = content
         post.save(update_fields=['content'])
-        return Response(self.get_serializer(post).data)
+        return Response(self.get_serializer(self.get_queryset().get(pk=post.pk)).data)
+
+    @staticmethod
+    def _apply_photo_order(post, order_raw, uploaded):
+        """
+        Photos of a post, edited. `order` is a JSON list that says the final photos and their order:
+        'e:<id>' keeps an existing photo, 'n:<i>' adds the i-th newly uploaded file. A photo that is not listed is removed
+        (its file leaves the disk). Nothing is changed unless the whole list is valid.
+        """
+        import json
+        from django.db import transaction
+        try:
+            tokens = json.loads(order_raw)
+            assert isinstance(tokens, list) and all(isinstance(t, str) for t in tokens)
+        except Exception:
+            return Response({'detail': 'The photo order is not valid.'}, status=status.HTTP_400_BAD_REQUEST)
+        if len(tokens) > MAX_IMAGES:
+            return Response({'detail': f'A post can have up to {MAX_IMAGES} photos.'}, status=status.HTTP_400_BAD_REQUEST)
+        files = validate_images(uploaded)
+        existing = {i.id: i for i in post.images.all()}
+        plan, seen = [], set()
+        for t in tokens:
+            kind, _, ref = t.partition(':')
+            try:
+                ref = int(ref)
+            except ValueError:
+                return Response({'detail': 'The photo order is not valid.'}, status=status.HTTP_400_BAD_REQUEST)
+            if t in seen or (kind == 'e' and ref not in existing) or (kind == 'n' and not 0 <= ref < len(files)) or kind not in ('e', 'n'):
+                return Response({'detail': 'The photo order is not valid.'}, status=status.HTTP_400_BAD_REQUEST)
+            seen.add(t)
+            plan.append((kind, ref))
+        with transaction.atomic():
+            keep_ids = {ref for kind, ref in plan if kind == 'e'}
+            for image_id, image in existing.items():
+                if image_id not in keep_ids:
+                    image.delete()   # the file goes from the disk too
+            for position, (kind, ref) in enumerate(plan):
+                if kind == 'e':
+                    if existing[ref].order != position:
+                        existing[ref].order = position
+                        existing[ref].save(update_fields=['order'])
+                else:
+                    CommunityPostImage.objects.create(post=post, image=files[ref], order=position)
+        return None
 
     def destroy(self, request, *args, **kwargs):
         post = self.get_object()
