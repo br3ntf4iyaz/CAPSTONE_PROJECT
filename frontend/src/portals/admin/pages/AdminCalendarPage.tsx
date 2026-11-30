@@ -216,12 +216,15 @@ function AttendanceModal({ event, onClose }: { event: Event; onClose: () => void
             )}
 
             {approvedRecords.length > 0 && (
+              <div>
+                <p className="mb-1 text-xs font-bold uppercase tracking-wide text-emerald-700">Registered ({approvedRecords.length})</p>
               <div className="divide-y divide-ink-100">
                 {approvedRecords.map(rec => (
                   <div key={rec.id} className="flex items-center justify-between gap-3 py-3">
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-ink-800 truncate">{rec.user_full_name || '—'}</p>
+                      <p className="text-sm font-medium text-ink-800 truncate">{rec.reg_full_name || rec.user_full_name || '—'}</p>
                       <p className="text-xs text-ink-500 truncate">{rec.user_email}</p>
+                      {rec.reg_full_name && <p className="text-xs text-ink-600">{[rec.reg_age ? `${rec.reg_age} yrs old` : '', rec.reg_gender, rec.reg_barangay].filter(Boolean).join(' · ')}</p>}
                     </div>
                     <button
                       onClick={() => toggleAttendance.mutate({ regId: rec.id, attended: !rec.attended })}
@@ -240,6 +243,7 @@ function AttendanceModal({ event, onClose }: { event: Event; onClose: () => void
                   </div>
                 ))}
               </div>
+              </div>
             )}
 
             {declinedRecords.length > 0 && (
@@ -249,8 +253,8 @@ function AttendanceModal({ event, onClose }: { event: Event; onClose: () => void
                   {declinedRecords.map(rec => (
                     <div key={rec.id} className="flex items-center justify-between gap-3 py-2 opacity-70">
                       <div className="min-w-0">
-                        <p className="text-sm text-ink-700 truncate">{rec.user_full_name || '—'}</p>
-                        <p className="text-xs text-ink-500 truncate">{rec.user_email}</p>
+                        <p className="text-sm text-ink-700 truncate">{rec.reg_full_name || rec.user_full_name || '—'}</p>
+                        <p className="text-xs text-ink-500 truncate">{rec.user_email}{rec.reg_full_name ? ` · ${[rec.reg_age ? `${rec.reg_age} yrs` : '', rec.reg_barangay].filter(Boolean).join(' · ')}` : ''}</p>
                       </div>
                       <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-600">Declined</span>
                     </div>
@@ -547,7 +551,8 @@ export default function AdminCalendarPage() {
             </thead>
             <tbody>
               {filtered.map(e => (
-                <tr key={e.id}>
+                <tr key={e.id} className="cursor-pointer hover:bg-primary-50/40" title="Click to see who registered"
+                  onClick={ev => { if (!(ev.target as HTMLElement).closest('button, a, input, select, label')) setAttendanceEvent(e) }}>
                   <td className="font-medium">
                     <div className="flex items-center gap-2">
                       {e.thumbnail && (
