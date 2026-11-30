@@ -145,18 +145,24 @@ class EventViewSet(viewsets.ModelViewSet):
             locked_event = Event.objects.select_for_update().get(pk=event.pk)
             existing = EventRegistration.objects.filter(event=locked_event, user=request.user).first()
             if existing:
-                if existing.status == 'declined':
-                    return Response({'detail': 'LYDO declined your registration for this event.'}, status=status.HTTP_400_BAD_REQUEST)
                 if existing.status == 'pending':
                     return Response({'detail': 'Your registration is waiting for LYDO to approve it.'}, status=status.HTTP_400_BAD_REQUEST)
-                return Response({'detail': 'You are already registered for this event.'}, status=status.HTTP_400_BAD_REQUEST)
+                if existing.status != 'declined':
+                    return Response({'detail': 'You are already registered for this event.'}, status=status.HTTP_400_BAD_REQUEST)
             # a pending request holds a seat too, so the event cannot be overbooked
             if locked_event.capacity and locked_event.registrations.exclude(status='declined').count() >= locked_event.capacity:
-                return Response({'detail': 'This event has reached its capacity.'}, status=status.HTTP_400_BAD_REQUEST)
-            registration = EventRegistration.objects.create(
-                event=locked_event, user=request.user,
-                status='pending' if locked_event.requires_approval else 'approved', **details,
-            )
+                return Response({'detail': f'Sorry, this event is already full ({locked_event.capacity}/{locked_event.capacity} slots taken). '
+                                           'Please check other events, or try again later in case someone cancels.', 'code': 'event_full'},
+                                status=status.HTTP_400_BAD_REQUEST)
+            new_status = 'pending' if locked_event.requires_approval else 'approved'
+            if existing:      # LYDO did not approve the first try: the person may try again while there are slots, with updated details
+                for k, v in details.items():
+                    setattr(existing, k, v)
+                existing.status, existing.reviewed_at = new_status, None
+                existing.save()
+                registration = existing
+            else:
+                registration = EventRegistration.objects.create(event=locked_event, user=request.user, status=new_status, **details)
         self._tell_about_registration(request.user, locked_event, registered=True, pending=registration.status == 'pending')
         serializer = EventRegistrationSerializer(registration, context={'request': request})
         return Response(serializer.data, status=status.HTTP_201_CREATED)

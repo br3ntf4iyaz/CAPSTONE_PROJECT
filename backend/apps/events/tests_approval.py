@@ -159,3 +159,32 @@ class RegistrationDetailsTests(TestCase):
         a.force_authenticate(admin)
         row = a.get(f'/api/events/{ev.pk}/attendance/').json()[0]
         self.assertEqual((row['reg_full_name'], row['reg_age'], row['reg_barangay'], row['reg_gender']), ('Test Person', 22, 'Cotta', 'Female'))
+
+
+class DeclinedCanTryAgainTests(TestCase):
+    def test_a_declined_person_registers_again_while_there_are_slots_and_is_told_when_full(self):
+        admin = User.objects.create_user(email='a2@t.local', password='x', role='lgu_admin', is_active=True)
+        people = []
+        for i in range(2):
+            u = User.objects.create_user(email=f'q{i}@t.local', password='x', role='youth', is_active=True)
+            IDVerification.objects.update_or_create(user=u, defaults={'status': 'approved'})
+            people.append(u)
+        ev = Event.objects.create(title='Cap', description='d', event_type='workshop', start_datetime=timezone.now() + timedelta(days=3),
+                                  end_datetime=timezone.now() + timedelta(days=3, hours=2), location='x', organizer=admin, is_published=True,
+                                  requires_approval=True, capacity=1)
+        url = f'/api/events/{ev.pk}/register/'
+        a, b = APIClient(), APIClient()
+        a.force_authenticate(people[0]); b.force_authenticate(people[1])
+        self.assertEqual(a.post(url, DETAILS, format='json').status_code, 201)
+        reg = EventRegistration.objects.get(user=people[0])
+        # the event is full: the other person is told so
+        r = b.post(url, DETAILS, format='json')
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.json()['code'], 'event_full')
+        # LYDO does not approve the first person: the slot is free and they may try again
+        adm = APIClient(); adm.force_authenticate(admin)
+        self.assertEqual(adm.post(f'/api/events/{ev.pk}/registrations/{reg.pk}/review/', {'decision': 'decline'}, format='json').status_code, 200)
+        self.assertEqual(a.post(url, {**DETAILS, 'age': 23}, format='json').status_code, 201)
+        reg.refresh_from_db()
+        self.assertEqual((reg.status, reg.reg_age), ('pending', 23))
+        self.assertEqual(EventRegistration.objects.filter(user=people[0]).count(), 1)

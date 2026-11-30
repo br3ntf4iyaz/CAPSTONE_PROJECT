@@ -388,6 +388,13 @@ export default function YouthCalendarPage() {
                             ? `${event.registration_count} / ${event.capacity}`
                             : `${event.registration_count} registered`}
                         </div>
+                        {event.capacity != null && !isPast && (
+                          isFull
+                            ? <span className="rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-bold text-red-700">Full: no slots left</span>
+                            : event.capacity - event.registration_count <= 5
+                              ? <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">Only {event.capacity - event.registration_count} slot{event.capacity - event.registration_count === 1 ? '' : 's'} left</span>
+                              : null
+                        )}
                       </div>
                     </div>
 
@@ -421,9 +428,14 @@ export default function YouthCalendarPage() {
                           )}
                         </>
                       ) : event.registration_status === 'declined' ? (
-                        <span className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-center text-xs font-semibold text-red-700">
-                          LYDO did not approve this
-                        </span>
+                        <div className="flex flex-col items-end gap-1.5">
+                          <span className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-center text-xs font-semibold text-red-700">LYDO did not approve this</span>
+                          {isPast ? null : isFull ? (
+                            <span className="text-xs font-semibold text-ink-500">Sorry, no slots left</span>
+                          ) : (
+                            <button className="btn-primary btn-sm" disabled={registerMutation.isPending} onClick={() => setRegisterFor(event)}>Register again</button>
+                          )}
+                        </div>
                       ) : event.is_registered ? (
                         <>
                           <button
@@ -593,7 +605,10 @@ export default function YouthCalendarPage() {
                       )}
                     </>
                   ) : ev.registration_status === 'declined' ? (
-                    <span className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700">LYDO did not approve this</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700">LYDO did not approve this</span>
+                      {past ? null : full ? <span className="text-xs font-semibold text-ink-500">Sorry, no slots left</span> : <button className="btn-primary btn-sm" onClick={() => setRegisterFor(ev)}>Register again</button>}
+                    </div>
                   ) : ev.is_registered ? (
                     !past && (
                       <button
