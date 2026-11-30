@@ -30,11 +30,11 @@ export const statusOf = (b: DirBarangay): CouncilStatus =>
   pctOf(b) >= 100 ? 'full' : b.overdue_count > 0 ? 'overdue' : b.submitted_count > 0 ? 'progress' : 'notstarted'
 
 // Every council keeps the navy of the brand; the STATUS is told by the colour of its water, its chip and the edge of the card (never by greying a card out)
-export const STATUS_LOOK: Record<CouncilStatus, { label: string; chip: string; water: string; water2: string; card: string; edge: string }> = {
-  full:       { label: 'Fully Compliant', chip: 'bg-emerald-100 text-emerald-800 ring-emerald-300', water: '#34d399', water2: '#10b981', card: 'from-emerald-700 via-primary-800 to-primary-900', edge: 'border-l-emerald-400' },
-  overdue:    { label: 'Overdue',         chip: 'bg-red-100 text-red-800 ring-red-300',             water: '#f87171', water2: '#ef4444', card: 'from-primary-600 via-primary-700 to-primary-900', edge: 'border-l-red-500' },
-  progress:   { label: 'On Track',        chip: 'bg-amber-100 text-amber-800 ring-amber-300',       water: '#fcd116', water2: '#fbbf24', card: 'from-primary-600 via-primary-700 to-primary-900', edge: 'border-l-accent-400' },
-  notstarted: { label: 'Not Started',     chip: 'bg-sky-100 text-sky-800 ring-sky-300',             water: '#7dd3fc', water2: '#38bdf8', card: 'from-primary-600 via-primary-700 to-primary-900', edge: 'border-l-sky-300' },
+export const STATUS_LOOK: Record<CouncilStatus, { label: string; chip: string; water: string; water2: string; card: string; edge: string; bar: string; glow: string }> = {
+  full:       { label: 'Fully Compliant', chip: 'bg-emerald-100 text-emerald-800 ring-emerald-300', water: '#34d399', water2: '#10b981', card: 'from-emerald-700 via-primary-800 to-primary-900', edge: 'border-l-emerald-400', bar: 'bg-emerald-400', glow: 'hover:shadow-emerald-500/30' },
+  overdue:    { label: 'Overdue',         chip: 'bg-red-100 text-red-800 ring-red-300',             water: '#f87171', water2: '#ef4444', card: 'from-primary-600 via-primary-700 to-primary-900', edge: 'border-l-red-500', bar: 'bg-red-500', glow: 'hover:shadow-red-500/30' },
+  progress:   { label: 'On Track',        chip: 'bg-amber-100 text-amber-800 ring-amber-300',       water: '#fcd116', water2: '#fbbf24', card: 'from-primary-600 via-primary-700 to-primary-900', edge: 'border-l-accent-400', bar: 'bg-accent-400', glow: 'hover:shadow-amber-400/40' },
+  notstarted: { label: 'Not Started',     chip: 'bg-sky-100 text-sky-800 ring-sky-300',             water: '#7dd3fc', water2: '#38bdf8', card: 'from-primary-600 via-primary-700 to-primary-900', edge: 'border-l-sky-300', bar: 'bg-sky-400', glow: 'hover:shadow-sky-400/30' },
 }
 
 export function StatusChip({ status, className }: { status: CouncilStatus; className?: string }) {
@@ -43,7 +43,7 @@ export function StatusChip({ status, className }: { status: CouncilStatus; class
 }
 
 /** A round gauge that fills like water to the percent, with two waves on top that keep moving. */
-export function WaveRing({ pct, size = 64, status }: { pct: number; size?: number; status: CouncilStatus }) {
+export function WaveRing({ pct, size = 64, status, tone = 'dark' }: { pct: number; size?: number; status: CouncilStatus; tone?: 'dark' | 'light' }) {
   const uid = useId().replace(/:/g, '')
   const [level, setLevel] = useState(100)
   useEffect(() => {
@@ -58,7 +58,7 @@ export function WaveRing({ pct, size = 64, status }: { pct: number; size?: numbe
         <clipPath id={`${uid}c`}><circle cx="50" cy="50" r="44" /></clipPath>
         <linearGradient id={`${uid}g`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={look.water} /><stop offset="1" stopColor={look.water2} /></linearGradient>
       </defs>
-      <circle cx="50" cy="50" r="48" fill="rgba(255,255,255,0.10)" stroke="rgba(255,255,255,0.55)" strokeWidth="2.5" />
+      <circle cx="50" cy="50" r="48" fill={tone === 'light' ? '#eef3fb' : 'rgba(255,255,255,0.10)'} stroke={tone === 'light' ? '#cbd5e1' : 'rgba(255,255,255,0.55)'} strokeWidth="2.5" />
       <g clipPath={`url(#${uid}c)`}>
         <g style={{ transform: `translateY(${level}px)`, transition: 'transform 1.6s cubic-bezier(.2,.8,.2,1)' }}>
           <path d={wave} fill={look.water2} opacity="0.55" transform="translate(0 -2)">
@@ -69,7 +69,7 @@ export function WaveRing({ pct, size = 64, status }: { pct: number; size?: numbe
           </path>
         </g>
       </g>
-      <text x="50" y="58" textAnchor="middle" fontSize="26" fontWeight="800" fill="#fff" stroke="rgba(0,20,70,0.55)" strokeWidth="3.5" paintOrder="stroke" style={{ fontFamily: 'inherit' }}>{pct}%</text>
+      <text x="50" y="58" textAnchor="middle" fontSize="26" fontWeight="800" fill={tone === 'light' ? '#0b2a5b' : '#fff'} stroke={tone === 'light' ? 'rgba(255,255,255,0.9)' : 'rgba(0,20,70,0.55)'} strokeWidth="3.5" paintOrder="stroke" style={{ fontFamily: 'inherit' }}>{pct}%</text>
     </svg>
   )
 }

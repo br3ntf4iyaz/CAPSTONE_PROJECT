@@ -873,122 +873,80 @@ function BarangayCard({
 
   return (
     <div className={cn(
-      'bg-white rounded-2xl border-2 shadow-lg shadow-ink-900/15 overflow-hidden hover:-translate-y-0.5 hover:shadow-xl transition-all',
+      'group/card relative overflow-hidden rounded-3xl bg-white shadow-md ring-1 ring-ink-100 transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl',
+      STATUS_LOOK[status].glow,
       // the card of YOUR barangay is framed in yellow
-      isOwn ? 'border-accent-400 ring-4 ring-accent-400/25' : 'border-transparent',
-      // the top 3 in compliance (once they have submitted something) get a golden edge and a soft glow
-      !isOwn && rank && rank <= 3 && pct > 0 && 'border-amber-300 shadow-[0_0_22px_rgba(251,191,36,0.55)]',
+      isOwn && 'ring-2 ring-accent-400',
     )}>
-      <div role="button" tabIndex={0}
-        className={cn('group/row relative w-full cursor-pointer flex items-stretch text-left text-white bg-gradient-to-br border-l-[6px] transition-all hover:brightness-110', STATUS_LOOK[status].card, STATUS_LOOK[status].edge, compact && 'xl:flex-col')}
+      {/* the colour of the status runs across the top */}
+      <span aria-hidden className={cn('absolute inset-x-0 top-0 z-20 h-1.5', STATUS_LOOK[status].bar)} />
+
+      {/* The picture of the council, with the name over it */}
+      <div role="button" tabIndex={0} className="relative h-40 cursor-pointer overflow-hidden bg-gradient-to-br from-primary-700 to-primary-900"
         onClick={() => setExpanded(e => !e)}
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(x => !x) } }}
-      >
-        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
-        <div className={cn('relative flex items-center gap-4 min-w-0 flex-1 p-4 sm:p-5', compact && 'xl:flex-none xl:pb-3')}>
-          {/* Logo / icon — bigger so uploaded logos are visible */}
-          {b.group_photo_url ? (
-            <button
-              type="button"
-              onClick={e => { e.stopPropagation(); setGroupZoom(true) }}
-              onKeyDown={e => e.stopPropagation()}
-              aria-label={`View a larger group picture of the ${b.barangay_name} SK council`}
-              title={`Compliance ${pct}% · click to enlarge`}
-              className={cn('group relative block h-[4.5rem] w-24 sm:h-20 sm:w-28 flex-shrink-0 cursor-zoom-in overflow-hidden rounded-2xl bg-primary-100', tile.ring)}
-            >
-              <img src={b.group_photo_url} alt={`${b.barangay_name} SK council`} loading="lazy" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105" />
-            </button>
-          ) : (
-          <div className={cn('relative w-16 h-16 rounded-2xl flex items-center justify-center flex-shrink-0 overflow-hidden group', tile.ring, b.logo_url ? 'bg-primary-100' : tile.bg)} title={`Compliance ${pct}%`}>
-            {b.logo_url
-              ? <img src={b.logo_url} alt={b.barangay_name} className="w-full h-full object-cover" />
-              : <tile.Icon size={26} className={tile.icon} />
-            }
-            {canEditLogo && (
-              <button
-                type="button"
-                title="Upload barangay logo"
-                onClick={e => { e.stopPropagation(); fileInputRef.current?.click() }}
-                className={cn(
-                  'absolute inset-0 flex items-center justify-center rounded-2xl transition-opacity',
-                  'bg-black/50 opacity-0 group-hover:opacity-100',
-                  uploadLogoMutation.isPending && 'opacity-100',
-                )}
-              >
-                {uploadLogoMutation.isPending
-                  ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  : <Camera size={16} className="text-white" />
-                }
-              </button>
-            )}
+        aria-expanded={expanded} aria-label={`${b.barangay_name}: show the requirements`}>
+        {b.group_photo_url ? (
+          <img src={b.group_photo_url} alt={`${b.barangay_name} SK council`} loading="lazy" className="h-full w-full object-cover transition-transform duration-700 group-hover/card:scale-105" />
+        ) : b.logo_url ? (
+          <div className="grid h-full w-full place-items-center"><img src={b.logo_url} alt={b.barangay_name} className="h-24 w-24 rounded-3xl bg-white/90 object-cover p-1 shadow-lg" /></div>
+        ) : (
+          <div className="relative grid h-full w-full place-items-center bg-gradient-to-br from-primary-700 via-primary-600 to-sky-500" style={{ backgroundImage: 'radial-gradient(circle at 85% 15%, rgba(252,209,22,.35), transparent 45%), radial-gradient(circle, rgba(255,255,255,.14) 1px, transparent 1px)', backgroundSize: 'auto, 18px 18px' }}>
+            <Users size={48} className="text-white/45" />
           </div>
-          )}
-          {groupZoom && b.group_photo_url && (
-            <div onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
-              <ImageLightbox
-                src={b.group_photo_url}
-                alt={`${b.barangay_name} SK council`}
-                caption={`SK Council of ${b.barangay_name}`}
-                subcaption="Sangguniang Kabataan"
-                onClose={() => setGroupZoom(false)}
-              />
-            </div>
-          )}
+        )}
+        <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-primary-950/90 via-primary-900/35 to-transparent" />
 
-          <div className="relative min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <p className="font-extrabold text-base text-white drop-shadow-sm">{b.barangay_name}</p>
-              {rank && rank <= 3 && pct > 0 && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white text-primary-900 text-xs font-extrabold leading-none flex-shrink-0 shadow-sm" title={`Number ${rank} in compliance`}>
-                  <Trophy size={10} className="text-amber-500" /> #{rank}
-                </span>
-              )}
-              {isOwn && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-accent-400 text-primary-900 text-xs font-bold leading-none flex-shrink-0 shadow-sm">
-                  <Star size={10} className="fill-current" /> Yours
-                </span>
-              )}
-            </div>
-            {b.sk_chairperson && (
-              <button
-                type="button"
-                onClick={e => { e.stopPropagation(); onViewProfile(b) }}
-                className="block text-sm text-accent-300 hover:text-accent-200 hover:underline font-semibold transition-colors mt-0.5 text-left"
-              >
-                {b.sk_chairperson}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={e => { e.stopPropagation(); onViewProfile(b) }}
-              className="mt-1.5 ml-0 inline-flex items-center gap-1 text-xs font-semibold text-white bg-white/15 hover:bg-white/25 border border-white/25 rounded-full px-2.5 py-1 transition-colors"
-            >
-              <Users size={12} /> View SK officials
-            </button>
-            {/* Mobile compliance summary */}
-            <div className="flex items-center gap-2 mt-1 sm:hidden">
-              <div className="flex-1 h-1.5 bg-white/25 rounded-full overflow-hidden max-w-[80px]">
-                <div className={cn('h-full rounded-full', tile.bar)} style={{ width: `${pct}%` }} />
-              </div>
-              <span className="text-xs font-bold whitespace-nowrap text-white">{pct}%</span>
-            </div>
-          </div>
+        <div className="absolute left-3 top-4 flex items-center gap-1.5">
+          <StatusChip status={status} className="shadow-md" />
+          {rank && rank <= 3 && pct > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-300 px-2 py-1 text-[11px] font-extrabold text-primary-900 shadow-md" title={`Number ${rank} in compliance`}><Trophy size={11} /> #{rank}</span>
+          )}
+          {isOwn && <span className="inline-flex items-center gap-1 rounded-full bg-accent-400 px-2 py-1 text-[11px] font-extrabold text-primary-900 shadow-md"><Star size={10} className="fill-current" /> Yours</span>}
         </div>
 
-        <div className={cn('relative flex items-center justify-end gap-3 sm:flex-1 min-w-0 px-3 sm:px-5', compact && 'xl:flex-none xl:justify-between xl:px-4 xl:pb-4')}>
-          {/* The compliance as a ring that fills like water, with its status */}
-          <div className={cn('hidden sm:flex items-center gap-3', compact && 'xl:flex-1')}>
-            <WaveRing pct={pct} size={compact ? 64 : 72} status={status} />
-            <div className="flex flex-col items-start gap-1.5">
-              <StatusChip status={status} />
-              <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold text-white/90">
-                <span className="rounded-full bg-white/15 px-2 py-0.5">{b.submitted_count} done</span>
-                <span className="rounded-full bg-white/15 px-2 py-0.5">{notYet} left</span>
-              </div>
-            </div>
-          </div>
-          {expanded ? <ChevronUp size={20} className="text-white" /> : <ChevronDown size={20} className="text-white" />}
+        <div className="absolute right-3 top-4 flex items-center gap-1.5">
+          {b.group_photo_url && (
+            <button type="button" onClick={e => { e.stopPropagation(); setGroupZoom(true) }} onKeyDown={e => e.stopPropagation()} aria-label={`View a larger group picture of the ${b.barangay_name} SK council`}
+              className="grid h-8 w-8 place-items-center rounded-full bg-black/40 text-white backdrop-blur transition hover:bg-black/60"><ZoomIn size={15} /></button>
+          )}
+          {canEditLogo && (
+            <button type="button" title="Upload barangay logo" onClick={e => { e.stopPropagation(); fileInputRef.current?.click() }} onKeyDown={e => e.stopPropagation()}
+              className="grid h-8 w-8 place-items-center rounded-full bg-black/40 text-white backdrop-blur transition hover:bg-black/60">
+              {uploadLogoMutation.isPending ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" /> : <Camera size={15} />}
+            </button>
+          )}
         </div>
+
+        <h3 className="absolute inset-x-4 bottom-3 pr-24 font-display text-xl font-extrabold leading-tight text-white drop-shadow-md">{b.barangay_name}</h3>
+      </div>
+      {groupZoom && b.group_photo_url && (
+        <div onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
+          <ImageLightbox src={b.group_photo_url} alt={`${b.barangay_name} SK council`} caption={`SK Council of ${b.barangay_name}`} subcaption="Sangguniang Kabataan" onClose={() => setGroupZoom(false)} />
+        </div>
+      )}
+
+      {/* The compliance ring sits on the edge of the picture */}
+      <div className="absolute right-4 top-[7.4rem] z-10 rounded-full bg-white p-1.5 shadow-xl ring-1 ring-ink-100">
+        <WaveRing pct={pct} size={72} status={status} tone="light" />
+      </div>
+
+      <div className="px-4 pb-4 pt-3 pr-28">
+        <p className="text-[11px] font-bold uppercase tracking-wide text-ink-400">SK Chairperson</p>
+        {b.sk_chairperson ? (
+          <button type="button" onClick={() => onViewProfile(b)} className="block max-w-full truncate text-left text-sm font-extrabold text-primary-900 hover:text-primary-600 hover:underline">{b.sk_chairperson}</button>
+        ) : <p className="text-sm font-semibold text-ink-400">Not listed yet</p>}
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 ring-1 ring-emerald-200"><CheckCircle2 size={11} /> {b.submitted_count} done</span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-primary-50 px-2.5 py-1 text-[11px] font-bold text-primary-800 ring-1 ring-primary-200"><Circle size={11} /> {notYet} left</span>
+          {b.overdue_count > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-700 ring-1 ring-red-200">{b.overdue_count} overdue</span>}
+        </div>
+      </div>
+      <div className="flex items-center justify-between gap-2 border-t border-ink-100 bg-ink-50/60 px-4 py-2.5">
+        <button type="button" onClick={() => onViewProfile(b)} className="inline-flex items-center gap-1.5 rounded-full bg-primary-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-primary-800"><Users size={13} /> View SK officials</button>
+        <button type="button" onClick={() => setExpanded(e => !e)} className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-bold text-primary-700 transition hover:bg-primary-50">
+          {expanded ? 'Hide requirements' : 'Requirements'} {expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+        </button>
       </div>
 
       {/* Hidden file input for logo upload */}
