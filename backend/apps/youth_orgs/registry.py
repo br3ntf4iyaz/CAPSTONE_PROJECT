@@ -847,6 +847,15 @@ class RegistryViewSet(viewsets.ViewSet):
         doc.save()
         _log(org, request.user, 'document', f'{doc.name}: {doc.get_review_status_display()}', old, new, note)
         _audit(request, 'org_document_reviewed', org, document=doc.name, result=new)
+        if new != 'pending' and old != new or (new in ('revision', 'rejected') and note):
+            # the person who registered the organization (a leader, an SK official or a general youth) is told right away, with LYDO's comment
+            if new == 'verified':
+                _tell(org.submitted_by, 'Document verified', f'LYDO verified "{doc.name}" of "{org.name}".', '/yorp-registration')
+            else:
+                what = 'needs revision' if new == 'revision' else 'was rejected'
+                _tell(org.submitted_by, f'Document {"needs revision" if new == "revision" else "rejected"}',
+                      f'LYDO says "{doc.name}" of "{org.name}" {what}: {note} When LYDO finishes reviewing, the application is returned to you so you can upload a corrected file.',
+                      '/yorp-registration')
         return Response(doc_dict(doc, org))
 
     @action(detail=True, methods=['post'], url_path='start-review')

@@ -83,6 +83,22 @@ function OrgCard({ row, onOpen }: { row: RegRow; onOpen: () => void }) {
           <p className="mt-2 font-semibold">Next: upload the corrected documents, then resubmit.</p>
         </div>
       )}
+      {d && !['draft', 'approved'].includes(row.app_status) && d.documents.some(x => x.has_file) && (
+        <details open={d.documents.some(x => x.review_status === 'revision' || x.review_status === 'rejected')} className="rounded-xl border border-ink-200 bg-white p-3 text-sm">
+          <summary className="cursor-pointer font-bold text-ink-800">How LYDO is reviewing your documents</summary>
+          <ul className="mt-2 space-y-2">
+            {d.documents.filter(x => x.has_file).map(x => (
+              <li key={x.code} className="rounded-lg bg-ink-50 p-2.5">
+                <p className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold text-ink-900">{x.name}</span><span className={DOC_STATUS[x.review_status]}>{x.review_status_display}</span></p>
+                {x.review_note && <p className="mt-1 text-xs text-ink-700"><strong>LYDO comment:</strong> {x.review_note}</p>}
+              </li>
+            ))}
+          </ul>
+          {d.documents.some(x => x.review_status === 'revision' || x.review_status === 'rejected') && row.app_status !== 'returned' && (
+            <p className="mt-2 text-xs text-amber-800">Some documents need correction. LYDO will return the application to you when it finishes reviewing, and then you can upload corrected files.</p>
+          )}
+        </details>
+      )}
       {row.app_status === 'rejected' && d?.admin_notes && <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900"><strong>Reason:</strong> {d.admin_notes}</p>}
       {(row.app_status === 'draft') && <p className="text-sm text-ink-700">Still missing: {(row.blockers ?? []).length ? `${row.blockers!.length} item(s)` : 'nothing; you can submit it'}.</p>}
       {['pending_review', 'submitted', 'under_evaluation', 'resubmitted'].includes(row.app_status) && <p className="flex items-center gap-1.5 text-sm text-ink-700"><Clock size={14} /> Waiting for LYDO. You will be notified of every update.</p>}

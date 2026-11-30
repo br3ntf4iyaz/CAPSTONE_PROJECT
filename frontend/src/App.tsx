@@ -150,13 +150,13 @@ function SubmissionsGuard({ children }: { children: React.ReactNode }) {
 /** Only Youth Org leaders can access YORP Registration */
 /** Only a youth organization leader decides on members. */
 function LeaderGuard() {
-  const youthType = (authStore.user as any)?.youth_type
-  return youthType === 'youth_org_leader' ? <Wrap><MemberApplicationsPage /></Wrap> : <Navigate to="/dashboard" replace />
+  // whoever registered an organization (a leader, an SK official or a general youth) decides on its members; the page is empty for anyone else
+  return (authStore.user as any)?.role === 'youth' ? <Wrap><MemberApplicationsPage /></Wrap> : <Navigate to="/dashboard" replace />
 }
 
 function YORPGuard() {
-  const youthType = (authStore.user as any)?.youth_type
-  if (youthType === 'youth_org_leader') {
+  // every youth account may register an organization (the server asks for a verified ID); it is not only for leaders
+  if ((authStore.user as any)?.role === 'youth') {
     return <Wrap><YORPRegistrationPage /></Wrap>
   }
   return <Navigate to="/dashboard" replace />

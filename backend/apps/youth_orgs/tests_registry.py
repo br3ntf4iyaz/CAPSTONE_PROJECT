@@ -271,3 +271,38 @@ class RegistryWorkflowTests(TestCase):
         org.save()
         row = [r for r in a.get(f'{R}/registered/').json() if r['id'] == org.pk][0]
         self.assertFalse(row['report_owed'])
+
+    def test_document_reviews_notify_whoever_registered_the_organization(self):
+        # a youth organization leader, an SK official and a general youth can all register an organization, and all are told what LYDO decided
+        for kind in ('youth_org_leader', 'sk', 'general_youth'):
+            who = User.objects.create_user(email=f'{kind}@t.local', password='x', role='youth', youth_type=kind, is_active=True)
+            IDVerification.objects.update_or_create(user=who, defaults={'status': 'approved'})
+            self.leader = who
+            self.profile = {**self.profile, 'name': f'Org of {kind}'}
+            oid = self.draft()
+            self.fill(oid)
+            self.upload_all(oid)
+            self.assertEqual(self.submit(oid).status_code, 200)
+            a = self.c(self.admin)
+            for code, status, note, title in (('cbl', 'revision', 'The election rules are missing.', 'Document needs revision'),
+                                              ('officers', 'rejected', 'This is not the officers list.', 'Document rejected'),
+                                              ('masterlist', 'revision', 'This document is missing or could not be opened.', 'Document needs revision'),
+                                              ('action_plan', 'verified', '', 'Document verified')):
+                r = a.post(f'{R}/{oid}/review-doc/', {'code': code, 'status': status, 'note': note}, format='json')
+                self.assertEqual(r.status_code, 200, r.content)
+                n = Notification.objects.filter(user=who, title=title).order_by('-id').first()
+                self.assertIsNotNone(n, (kind, code))
+                self.assertIn(OrgDocument.objects.get(organization_id=oid, code=code).name, n.message)
+                if note:
+                    self.assertIn(note, n.message)
+                self.assertEqual(n.link, '/yorp-registration')
+            # the person sees LYDO's comments on their own documents, before the application is returned
+            docs = {d['code']: d for d in self.c(who).get(f'{R}/{oid}/detail/').data['documents']}
+            self.assertEqual(docs['officers']['review_note'], 'This is not the officers list.')
+            self.assertEqual(docs['cbl']['review_status'], 'revision')
+            # returning and rejecting the whole application tell them too
+            self.assertEqual(a.post(f'{R}/{oid}/return/', {'note': 'Please fix the documents.'}, format='json').status_code, 200)
+            self.assertTrue(Notification.objects.filter(user=who, title='Your application was returned').exists())
+            self.assertEqual(a.post(f'{R}/{oid}/reject/', {'note': 'Not eligible.'}, format='json').status_code, 200)
+            self.assertTrue(Notification.objects.filter(user=who, title='Application not approved', message__contains='Not eligible.').exists())
+
