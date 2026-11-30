@@ -20,23 +20,19 @@
     <title>Local Youth Development Office Platform (LYDOP)</title>
   </head>
   <body>
-    <!-- filters that make the neon frames look like smoke: the light is pushed about by moving noise -->
+    <!-- filters for the neon flame frame: moving noise tears the light into feathery spikes, like the sample video -->
     <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
-      <filter id="neon-smoke" x="-12%" y="-45%" width="124%" height="190%" color-interpolation-filters="sRGB">
-        <feTurbulence type="fractalNoise" baseFrequency="0.012 0.03" numOctaves="3" seed="4" result="n">
-          <animate attributeName="baseFrequency" dur="7s" values="0.012 0.03;0.019 0.046;0.012 0.03" repeatCount="indefinite" />
+      <filter id="neon-flame" x="-5%" y="-30%" width="110%" height="160%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.05 0.14" numOctaves="3" seed="7" result="n">
+          <animate attributeName="baseFrequency" dur="3.2s" values="0.05 0.14;0.07 0.19;0.05 0.14" repeatCount="indefinite" />
         </feTurbulence>
-        <feDisplacementMap in="SourceGraphic" in2="n" scale="30" xChannelSelector="R" yChannelSelector="G" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="52" xChannelSelector="R" yChannelSelector="G" />
       </filter>
-      <filter id="neon-smoke-still" x="-12%" y="-45%" width="124%" height="190%" color-interpolation-filters="sRGB">
-        <feTurbulence type="fractalNoise" baseFrequency="0.015 0.035" numOctaves="3" seed="4" result="n" />
-        <feDisplacementMap in="SourceGraphic" in2="n" scale="20" xChannelSelector="R" yChannelSelector="G" />
-      </filter>
-      <filter id="neon-fine" x="-5%" y="-30%" width="110%" height="160%" color-interpolation-filters="sRGB">
-        <feTurbulence type="fractalNoise" baseFrequency="0.05 0.12" numOctaves="2" seed="9" result="n">
-          <animate attributeName="baseFrequency" dur="4s" values="0.05 0.12;0.08 0.16;0.05 0.12" repeatCount="indefinite" />
+      <filter id="neon-core" x="-5%" y="-30%" width="110%" height="160%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.06 0.18" numOctaves="2" seed="3" result="n">
+          <animate attributeName="baseFrequency" dur="2.4s" values="0.06 0.18;0.09 0.24;0.06 0.18" repeatCount="indefinite" />
         </feTurbulence>
-        <feDisplacementMap in="SourceGraphic" in2="n" scale="7" xChannelSelector="R" yChannelSelector="G" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="8" xChannelSelector="R" yChannelSelector="G" />
       </filter>
     </svg>
     <div id="root"></div>

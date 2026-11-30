@@ -84,8 +84,7 @@ export function DirectoryHero({ barangays, loading }: { barangays: DirBarangay[]
   const avg = pcts.length ? Math.round(pcts.reduce((a, v) => a + v, 0) / pcts.length) : 0
   const submitted = barangays.filter(b => b.submitted_count > 0).length
   return (
-    <div className="neon-frame">
-    <header className="relative overflow-hidden rounded-[1.6rem] bg-gradient-to-br from-primary-700 via-primary-800 to-primary-900 p-7 text-white sm:p-9">
+    <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 via-primary-800 to-primary-900 p-7 text-white shadow-xl shadow-primary-900/15 sm:p-9">
       <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '24px 24px' }} />
       <div aria-hidden className="pointer-events-none absolute -bottom-20 -right-10 h-72 w-72 rounded-full bg-accent-400/20 blur-3xl" />
       <div className="relative flex flex-wrap items-center justify-between gap-6">
@@ -106,19 +105,16 @@ export function DirectoryHero({ barangays, loading }: { barangays: DirBarangay[]
           <p className="mt-4 text-xs text-primary-100/90">Not listed yet? Coordinate with LYDO for SK verification and registration.</p>
         </div>
         {!loading && barangays.length > 0 && (
-          <div className="neon-frame" style={{ borderRadius: '1.7rem' }}>
-            <div className="flex items-center gap-4 rounded-[1.5rem] bg-primary-900/70 p-4 backdrop-blur">
-              <WaveRing pct={avg} size={104} status={avg >= 100 ? 'full' : avg > 0 ? 'progress' : 'notstarted'} />
-              <div className="max-w-[10rem]">
-                <p className="font-display text-base font-bold leading-tight">City average</p>
-                <p className="mt-1 text-xs leading-5 text-primary-100">{submitted === 0 ? 'No barangay has submitted a requirement yet.' : `${submitted} of ${barangays.length} barangays have submitted something.`}</p>
-              </div>
+          <div className="neon-flame flex items-center gap-4 p-6">
+            <WaveRing pct={avg} size={104} status={avg >= 100 ? 'full' : avg > 0 ? 'progress' : 'notstarted'} />
+            <div className="max-w-[10rem]">
+              <p className="font-display text-base font-bold leading-tight">City average</p>
+              <p className="mt-1 text-xs leading-5 text-primary-100">{submitted === 0 ? 'No barangay has submitted a requirement yet.' : `${submitted} of ${barangays.length} barangays have submitted something.`}</p>
             </div>
           </div>
         )}
       </div>
     </header>
-    </div>
   )
 }
 
