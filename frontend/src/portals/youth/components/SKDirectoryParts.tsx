@@ -29,11 +29,12 @@ export type CouncilStatus = 'full' | 'overdue' | 'progress' | 'notstarted'
 export const statusOf = (b: DirBarangay): CouncilStatus =>
   pctOf(b) >= 100 ? 'full' : b.overdue_count > 0 ? 'overdue' : b.submitted_count > 0 ? 'progress' : 'notstarted'
 
-export const STATUS_LOOK: Record<CouncilStatus, { label: string; chip: string; water: string; water2: string; card: string }> = {
-  full:       { label: 'Fully Compliant', chip: 'bg-emerald-100 text-emerald-800 ring-emerald-300', water: '#34d399', water2: '#10b981', card: 'from-emerald-700 via-primary-800 to-primary-900' },
-  overdue:    { label: 'Overdue',         chip: 'bg-red-100 text-red-800 ring-red-300',             water: '#f87171', water2: '#ef4444', card: 'from-primary-600 via-primary-700 to-primary-900' },
-  progress:   { label: 'On Track',        chip: 'bg-sky-100 text-sky-800 ring-sky-300',             water: '#fcd116', water2: '#fbbf24', card: 'from-primary-600 via-primary-700 to-primary-900' },
-  notstarted: { label: 'Not Started',     chip: 'bg-slate-100 text-slate-700 ring-slate-300',       water: '#cbd5e1', water2: '#94a3b8', card: 'from-slate-500 via-slate-600 to-slate-700' },
+// Every council keeps the navy of the brand; the STATUS is told by the colour of its water, its chip and the edge of the card (never by greying a card out)
+export const STATUS_LOOK: Record<CouncilStatus, { label: string; chip: string; water: string; water2: string; card: string; edge: string }> = {
+  full:       { label: 'Fully Compliant', chip: 'bg-emerald-100 text-emerald-800 ring-emerald-300', water: '#34d399', water2: '#10b981', card: 'from-emerald-700 via-primary-800 to-primary-900', edge: 'border-l-emerald-400' },
+  overdue:    { label: 'Overdue',         chip: 'bg-red-100 text-red-800 ring-red-300',             water: '#f87171', water2: '#ef4444', card: 'from-primary-600 via-primary-700 to-primary-900', edge: 'border-l-red-500' },
+  progress:   { label: 'On Track',        chip: 'bg-amber-100 text-amber-800 ring-amber-300',       water: '#fcd116', water2: '#fbbf24', card: 'from-primary-600 via-primary-700 to-primary-900', edge: 'border-l-accent-400' },
+  notstarted: { label: 'Not Started',     chip: 'bg-sky-100 text-sky-800 ring-sky-300',             water: '#7dd3fc', water2: '#38bdf8', card: 'from-primary-600 via-primary-700 to-primary-900', edge: 'border-l-sky-300' },
 }
 
 export function StatusChip({ status, className }: { status: CouncilStatus; className?: string }) {

@@ -880,7 +880,7 @@ function BarangayCard({
       !isOwn && rank && rank <= 3 && pct > 0 && 'border-amber-300 shadow-[0_0_22px_rgba(251,191,36,0.55)]',
     )}>
       <div role="button" tabIndex={0}
-        className={cn('group/row relative w-full cursor-pointer flex items-stretch text-left text-white bg-gradient-to-br transition-all hover:brightness-110', STATUS_LOOK[status].card, compact && 'xl:flex-col')}
+        className={cn('group/row relative w-full cursor-pointer flex items-stretch text-left text-white bg-gradient-to-br border-l-[6px] transition-all hover:brightness-110', STATUS_LOOK[status].card, STATUS_LOOK[status].edge, compact && 'xl:flex-col')}
         onClick={() => setExpanded(e => !e)}
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(x => !x) } }}
       >
