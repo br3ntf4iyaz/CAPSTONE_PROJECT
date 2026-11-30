@@ -216,7 +216,8 @@ function DesktopTabBar({ tabs, more }: { tabs: Tab[]; more: Tab[] }) {
           <ChevronLeft size={14} />
         </button>
       )}
-      <nav ref={navRef} className="flex items-center gap-0.5 overflow-x-auto no-scrollbar flex-1 min-w-0">
+      {/* the bar is as wide as its tabs, so "More" sits right after the last one; it scrolls only when the window is too narrow */}
+      <nav ref={navRef} className="flex items-center gap-0.5 overflow-x-auto no-scrollbar min-w-0">
         {tabs.map(({ label, icon: Icon, to }) => (
           <NavLink
             key={to + label}
