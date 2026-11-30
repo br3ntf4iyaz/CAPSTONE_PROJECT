@@ -36,6 +36,10 @@ interface AttendanceRecord {
   user: number
   user_email: string
   user_full_name: string
+  reg_full_name?: string
+  reg_age?: number | null
+  reg_barangay?: string
+  reg_gender?: string
   registered_at: string
   attended: boolean
   status: 'pending' | 'approved' | 'declined'
@@ -189,8 +193,9 @@ function AttendanceModal({ event, onClose }: { event: Event; onClose: () => void
                   {pendingRecords.map(rec => (
                     <div key={rec.id} className="flex items-center justify-between gap-3 py-3">
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-ink-800 truncate">{rec.user_full_name || '—'}</p>
+                        <p className="text-sm font-medium text-ink-800 truncate">{rec.reg_full_name || rec.user_full_name || '—'}</p>
                         <p className="text-xs text-ink-500 truncate">{rec.user_email}</p>
+                        {rec.reg_full_name ? <p className="text-xs font-semibold text-ink-700">{[rec.reg_age ? `${rec.reg_age} yrs old` : '', rec.reg_gender, rec.reg_barangay].filter(Boolean).join(' · ')}</p> : <p className="text-xs italic text-ink-400">No details given (registered before they were required)</p>}
                       </div>
                       <div className="flex flex-shrink-0 gap-1.5">
                         <button

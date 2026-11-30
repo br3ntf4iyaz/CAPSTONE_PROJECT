@@ -52,6 +52,27 @@ class EventPagination(PageNumberPagination):
     max_page_size = 200
 
 
+def _registration_details(data):
+    """Who is registering: full name, age, barangay and gender. Returns (fields, None) or (None, (field, message))."""
+    from apps.youth_orgs.serializers import sanitize
+    name = sanitize(str(data.get('full_name', '') or '').strip())[:200]
+    barangay = sanitize(str(data.get('barangay', '') or '').strip())[:100]
+    gender = str(data.get('gender', '') or '').strip()
+    if len(name.split()) < 2:
+        return None, ('full_name', 'Write your full name (first and last name).')
+    try:
+        age = int(data.get('age'))
+    except (TypeError, ValueError):
+        return None, ('age', 'Write your age as a number.')
+    if not 10 <= age <= 100:
+        return None, ('age', 'Write your real age.')
+    if not barangay:
+        return None, ('barangay', 'Choose the barangay where you live.')
+    if gender not in ('Male', 'Female', 'Prefer not to say'):
+        return None, ('gender', 'Choose your gender.')
+    return {'reg_full_name': name, 'reg_age': age, 'reg_barangay': barangay, 'reg_gender': gender}, None
+
+
 class EventViewSet(viewsets.ModelViewSet):
     """
     list/retrieve: authenticated users see published+active events.
@@ -117,6 +138,9 @@ class EventViewSet(viewsets.ModelViewSet):
         event = self.get_object()
         if event.end_datetime and event.end_datetime < timezone.now():
             return Response({'detail': 'This event has already ended.'}, status=status.HTTP_400_BAD_REQUEST)
+        details, problem = _registration_details(request.data)
+        if problem:
+            return Response({problem[0]: [problem[1]], 'detail': problem[1]}, status=status.HTTP_400_BAD_REQUEST)
         with transaction.atomic():
             locked_event = Event.objects.select_for_update().get(pk=event.pk)
             existing = EventRegistration.objects.filter(event=locked_event, user=request.user).first()
@@ -131,7 +155,7 @@ class EventViewSet(viewsets.ModelViewSet):
                 return Response({'detail': 'This event has reached its capacity.'}, status=status.HTTP_400_BAD_REQUEST)
             registration = EventRegistration.objects.create(
                 event=locked_event, user=request.user,
-                status='pending' if locked_event.requires_approval else 'approved',
+                status='pending' if locked_event.requires_approval else 'approved', **details,
             )
         self._tell_about_registration(request.user, locked_event, registered=True, pending=registration.status == 'pending')
         serializer = EventRegistrationSerializer(registration, context={'request': request})

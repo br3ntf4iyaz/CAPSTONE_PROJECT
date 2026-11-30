@@ -68,6 +68,11 @@ class EventRegistration(models.Model):
     attended = models.BooleanField(default=False)
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='approved')
     reviewed_at = models.DateTimeField(null=True, blank=True)
+    # what the person wrote when registering, so LYDO has something to check before approving (blank for older registrations)
+    reg_full_name = models.CharField(max_length=200, blank=True)
+    reg_age = models.PositiveSmallIntegerField(null=True, blank=True)
+    reg_barangay = models.CharField(max_length=100, blank=True)
+    reg_gender = models.CharField(max_length=20, blank=True)
 
     class Meta:
         ordering = ['-registered_at']

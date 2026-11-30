@@ -11,6 +11,7 @@ import { QueryError } from '@/components/ui/QueryError'
 import { EmptyState } from '@/components/ui/EmptyState'
 import CalendarIcon from '@/components/ui/CalendarIcon'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
+import EventRegisterModal, { type RegistrationDetails } from '../components/EventRegisterModal'
 
 interface Event {
   id: number
@@ -96,7 +97,13 @@ export default function YouthCalendarPage() {
   const { data: events = [], isLoading, isError, refetch } = useQuery<Event[]>({
     queryKey: ['youth-events'],
     queryFn: () => apiClient.get('/events/', { params: { page_size: 200 } }).then(r => toArray<Event>(r.data)),
+    // always show where the registration really stands: LYDO may have approved it since the page was opened
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+    refetchInterval: 20_000,
   })
+  const [registerFor, setRegisterFor] = useState<Event | null>(null)
 
   const { data: verification } = useQuery<{ is_verified: boolean }>({
     queryKey: ['verification-status'],
@@ -106,7 +113,7 @@ export default function YouthCalendarPage() {
   const isVerified = verification?.is_verified ?? false
 
   const registerMutation = useMutation({
-    mutationFn: (eventId: number) => apiClient.post(`/events/${eventId}/register/`),
+    mutationFn: ({ eventId, details }: { eventId: number; details: RegistrationDetails }) => apiClient.post(`/events/${eventId}/register/`, details),
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ['youth-events'] })
       if (res?.data?.status === 'pending') toast.success('Request sent. LYDO will review it, and you are not registered until it is approved.', { duration: 6000 })
@@ -148,6 +155,9 @@ export default function YouthCalendarPage() {
 
   if (isLoading) return <ListSkeleton />
   if (isError) return <QueryError onRetry={() => refetch()} />
+  const registerModal = registerFor && (
+    <EventRegisterModal event={registerFor} onClose={() => setRegisterFor(null)} onSubmit={details => registerMutation.mutateAsync({ eventId: registerFor.id, details })} />
+  )
 
   const filteredEvents = events
     .filter(event => {
@@ -182,6 +192,7 @@ export default function YouthCalendarPage() {
 
   return (
     <div className="space-y-6">
+      {registerModal}
       {/* Hero, in the same banner style as the other pages */}
       <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 to-primary-900 text-white p-8 sm:p-10">
         <div className="absolute inset-0 opacity-[0.07] pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '24px 24px' }} />
@@ -454,9 +465,9 @@ export default function YouthCalendarPage() {
                         <button
                           className="btn-primary btn-sm"
                           disabled={registerMutation.isPending}
-                          onClick={() => registerMutation.mutate(event.id)}
+                          onClick={() => setRegisterFor(event)}
                         >
-                          {registerMutation.isPending && registerMutation.variables === event.id ? 'Registering…' : 'Register'}
+                          {registerMutation.isPending && registerMutation.variables?.eventId === event.id ? 'Registering…' : 'Register'}
                         </button>
                       )}
                     </div>
@@ -602,8 +613,8 @@ export default function YouthCalendarPage() {
                   ) : full ? (
                     <span className="text-xs text-ink-400 font-medium px-3 py-1.5 bg-gray-100 rounded-lg">Event Full</span>
                   ) : (
-                    <button className="btn-primary btn-sm" disabled={registerMutation.isPending} onClick={() => registerMutation.mutate(ev.id)}>
-                      {registerMutation.isPending && registerMutation.variables === ev.id ? 'Registering…' : 'Register'}
+                    <button className="btn-primary btn-sm" disabled={registerMutation.isPending} onClick={() => setRegisterFor(ev)}>
+                      {registerMutation.isPending && registerMutation.variables?.eventId === ev.id ? 'Registering…' : 'Register'}
                     </button>
                   )}
                 </div>

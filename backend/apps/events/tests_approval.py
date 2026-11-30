@@ -13,6 +13,9 @@ from .models import Event, EventRegistration
 User = get_user_model()
 
 
+DETAILS = {'full_name': 'Test Person', 'age': 22, 'barangay': 'Cotta', 'gender': 'Female'}
+
+
 class EventApprovalTests(TestCase):
     def setUp(self):
         self.admin = User.objects.create_user(email='ad@t.local', password='x', role='lgu_admin', is_active=True)
@@ -29,7 +32,7 @@ class EventApprovalTests(TestCase):
         self.a.force_authenticate(self.admin)
 
     def _reg(self, event):
-        return self.c.post(f'/api/events/{event.pk}/register/')
+        return self.c.post(f'/api/events/{event.pk}/register/', DETAILS, format='json')
 
     def test_an_event_without_approval_confirms_at_once_as_before(self):
         r = self._reg(self.open_event)
@@ -92,7 +95,7 @@ class EventApprovalTests(TestCase):
             IDVerification.objects.create(user=u, id_type='umid', status='approved')
             c = APIClient()
             c.force_authenticate(u)
-            self.assertEqual(c.post(f'/api/events/{self.gated.pk}/register/').status_code, 201)
+            self.assertEqual(c.post(f'/api/events/{self.gated.pk}/register/', DETAILS, format='json').status_code, 201)
         self.assertEqual(self._reg(self.gated).status_code, 400)
 
     def test_cancelling_a_pending_request_sends_no_notice_to_anyone_new(self):
@@ -132,3 +135,27 @@ class UpcomingEventsApprovalMigrationTests(TestCase):
         self.assertTrue(soon.requires_approval)
         self.assertTrue(running.requires_approval)
         self.assertFalse(gone.requires_approval)
+
+
+class RegistrationDetailsTests(TestCase):
+    """Registering needs the person's full name, age, barangay and gender, and LYDO sees them."""
+
+    def test_the_details_are_required_and_shown_to_lydo(self):
+        from django.utils import timezone as tz
+        from datetime import timedelta
+        from apps.verification.models import IDVerification
+        u = User.objects.create_user(email='p@t.local', password='x', role='youth', is_active=True)
+        IDVerification.objects.update_or_create(user=u, defaults={'status': 'approved'})
+        admin = User.objects.create_user(email='a@t.local', password='x', role='lgu_admin', is_active=True)
+        ev = Event.objects.create(title='E', description='d', event_type='workshop', start_datetime=tz.now() + timedelta(days=3),
+                                  end_datetime=tz.now() + timedelta(days=3, hours=2), location='x', organizer=admin, is_published=True, requires_approval=True)
+        c = APIClient()
+        c.force_authenticate(u)
+        url = f'/api/events/{ev.pk}/register/'
+        for bad in ({}, {**DETAILS, 'full_name': 'Single'}, {**DETAILS, 'age': 'abc'}, {**DETAILS, 'age': 3}, {**DETAILS, 'barangay': ''}, {**DETAILS, 'gender': 'x'}):
+            self.assertEqual(c.post(url, bad, format='json').status_code, 400, bad)
+        self.assertEqual(c.post(url, DETAILS, format='json').status_code, 201)
+        a = APIClient()
+        a.force_authenticate(admin)
+        row = a.get(f'/api/events/{ev.pk}/attendance/').json()[0]
+        self.assertEqual((row['reg_full_name'], row['reg_age'], row['reg_barangay'], row['reg_gender']), ('Test Person', 22, 'Cotta', 'Female'))

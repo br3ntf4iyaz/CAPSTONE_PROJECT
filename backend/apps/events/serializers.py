@@ -189,7 +189,7 @@ class AttendanceSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = EventRegistration
-        fields = ['id', 'user', 'user_email', 'user_full_name', 'registered_at', 'attended', 'status']
+        fields = ['id', 'user', 'user_email', 'user_full_name', 'registered_at', 'attended', 'status', 'reg_full_name', 'reg_age', 'reg_barangay', 'reg_gender']
 
 
 # ---------------------------------------------------------------------------
