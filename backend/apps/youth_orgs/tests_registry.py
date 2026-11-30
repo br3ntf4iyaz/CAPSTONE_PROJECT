@@ -206,6 +206,8 @@ class RegistryWorkflowTests(TestCase):
         self.assertEqual(cert.status_code, 200)
         apps = a.get(f'{R}/applications/?scope=demo&status=returned').json()
         self.assertEqual(apps['count'], 1)
+        self.assertEqual(a.get(f'{R}/applications/?scope=demo').json()['count'], 2)   # the approved demo is a Registered Organization, not an application any more
+        self.assertEqual(len(a.get(f'{R}/registered/?scope=demo').json()), 1)
 
     def test_a_leader_real_org_counts_separately_from_demo(self):
         call_command('seed_demo_orgs', '--yes', stdout=__import__('io').StringIO())
