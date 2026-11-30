@@ -54,6 +54,9 @@ function serverMsg(e: any, fallback: string): string {
   return first ? String(first) : fallback
 }
 
+// No everyday limit for a person; the server only keeps a safety net of the same size.
+const MAX_PHOTOS = 50
+
 /** Sends a report to LYDO. Resolves when it was received (or was already sent before), so the dialog can close. */
 async function sendReport(postId: number, commentId: number | null, reason: string, details: string): Promise<boolean> {
   try {
@@ -241,7 +244,11 @@ export default function CommunityHubPage() {
 
   const handleAddImages = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? [])
-    setPostImages(prev => [...prev, ...files].slice(0, 4))
+    setPostImages(prev => {
+      const all = [...prev, ...files]
+      if (all.length > MAX_PHOTOS) toast.error(`A post can have up to ${MAX_PHOTOS} photos. Share the rest in another post.`)
+      return all.slice(0, MAX_PHOTOS)
+    })
     e.target.value = ''
   }
 
@@ -484,11 +491,11 @@ export default function CommunityHubPage() {
                   <div className="flex items-center justify-between mt-2">
                     <button
                       onClick={() => fileInputRef.current?.click()}
-                      disabled={postImages.length >= 4}
+                      disabled={postImages.length >= MAX_PHOTOS}
                       className="flex items-center gap-1.5 text-sm text-ink-500 hover:text-primary-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                     >
                       <ImagePlus size={16} />
-                      <span>{postImages.length > 0 ? `${postImages.length}/4 photos` : 'Add photos'}</span>
+                      <span>{postImages.length > 0 ? `${postImages.length} photo${postImages.length === 1 ? '' : 's'}` : 'Add photos'}</span>
                     </button>
                     <div className="flex gap-2">
                       <button

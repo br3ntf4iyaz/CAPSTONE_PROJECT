@@ -98,7 +98,7 @@ class ReportSerializer(serializers.ModelSerializer):
         if not o.post_id:
             return []
         request = self.context.get('request')
-        return [request.build_absolute_uri(i.image.url) for i in o.post.images.all()[:4]]
+        return [request.build_absolute_uri(i.image.url) for i in o.post.images.all()]
 
     def get_content_gone(self, o):
         return not (o.post_id or o.comment_id)

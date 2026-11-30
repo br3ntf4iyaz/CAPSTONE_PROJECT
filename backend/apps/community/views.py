@@ -11,13 +11,16 @@ from . import notify
 ALLOWED_IMAGE_TYPES = {'JPEG', 'PNG', 'WEBP', 'GIF'}
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_POST_CHARS = 2000
+MAX_IMAGES = 50   # no everyday limit for a person, only a safety net so one post cannot fill the disk of the server
 
 
 def validate_images(files):
-    """Only real images (checked by content, not by file name), 5 MB each, at most 4."""
+    """Only real images (checked by content, not by file name), 5 MB each, up to MAX_IMAGES per post."""
     from PIL import Image
+    if len(files) > MAX_IMAGES:
+        raise ValidationError({'images': f'A post can have up to {MAX_IMAGES} photos. Share the rest in another post.'})
     good = []
-    for f in files[:4]:
+    for f in files:
         if f.size > MAX_IMAGE_BYTES:
             raise ValidationError({'images': 'Each photo must be 5 MB or smaller.'})
         try:
