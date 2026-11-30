@@ -19,6 +19,7 @@ import CalendarIcon from '@/components/ui/CalendarIcon'
 import { PageSpinner } from '@/components/ui/Spinner'
 import OpportunitiesTracker from './home/OpportunitiesTracker'
 import GetStarted from './home/GetStarted'
+import WaveTile from './home/WaveTile'
 import { SKCouncilCard, OrganizationCard } from './home/RoleCard'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -263,7 +264,9 @@ export default function YouthDashboardPage() {
           <div className="flex flex-col gap-3 lg:items-end">
             {heroStats.length > 0 && (
               <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:gap-3">
-                {heroStats.map(st => (
+                {heroStats.map(st => st.label === 'Profile' && completeness !== null ? (
+                  <WaveTile key={st.label} value={completeness} label={st.label} className="sm:min-w-[6.5rem]" />
+                ) : (
                   <div key={st.label} className="rounded-2xl border border-white/15 bg-white/10 px-3 py-3 backdrop-blur-sm sm:min-w-[6.5rem] sm:px-4">
                     <p className="font-display text-2xl font-extrabold leading-none">{st.value}</p>
                     <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-wider text-primary-100">{st.label}</p>
