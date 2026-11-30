@@ -214,7 +214,7 @@
 @property --neon-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
 @keyframes neon-spin { to { --neon-a: 360deg; } }
 @keyframes neon-flicker { 0%, 100% { opacity: 1; } 40% { opacity: 0.85; } 48% { opacity: 1; } 56% { opacity: 0.8; } 63% { opacity: 1; } }
-.neon-flame { position: relative; isolation: isolate; overflow: hidden; border-radius: 1.6rem; background: #020b2a; box-shadow: inset 0 0 22px rgba(34, 211, 238, 0.18), inset 0 0 6px rgba(252, 209, 22, 0.2); }
+.neon-flame { position: relative; isolation: isolate; overflow: hidden; border-radius: 1.6rem; background: rgba(255, 255, 255, 0.10); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 .neon-flame::before,
 .neon-flame::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: -1; pointer-events: none;
