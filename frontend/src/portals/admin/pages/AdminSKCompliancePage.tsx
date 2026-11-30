@@ -185,9 +185,11 @@ export default function AdminSKCompliancePage() {
                 <tr className="text-left text-xs font-extrabold uppercase tracking-wide">
                   <th className="sticky left-0 z-10 rounded-xl bg-primary-50 px-4 py-3 text-primary-900">Barangay</th>
                   {o.categories.map(c => (
-                    <th key={c.key} className="rounded-xl bg-primary-50 px-3 py-3 align-bottom text-primary-900" title={`${c.label}: ${c.description}`}>
+                    <th key={c.key} className="min-w-[160px] whitespace-normal rounded-xl bg-primary-50 px-3 py-3 align-top text-primary-900" title={`${c.label}: ${c.description}`}>
                       <span className="block">{c.short}</span>
-                      <span className="mt-0.5 block max-w-[150px] text-[10px] font-semibold normal-case leading-tight tracking-normal text-primary-700">{c.label.replace(/ \([A-Z]+\)$/, '')}</span>
+                      {/* the full name wraps inside the column (two lines at most; the whole text is in the tooltip), so it never runs into the next column */}
+                      <span className="mt-1 block whitespace-normal break-words text-[10px] font-semibold normal-case leading-snug tracking-normal text-primary-700"
+                        style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{c.label.replace(/ \([A-Z]+\)$/, '')}</span>
                     </th>
                   ))}
                   <th className="rounded-xl bg-primary-50 px-4 py-3 text-right text-primary-900">Compliance</th>
