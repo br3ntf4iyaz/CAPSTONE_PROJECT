@@ -2,14 +2,9 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { BarChart3, Users, TrendingUp, Activity } from 'lucide-react'
 import PageHero from '@/components/ui/PageHero'
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
-  PieChart, Pie, Cell,
-  LineChart, Line,
-} from 'recharts'
 import apiClient from '@/api/client'
 import { PageSpinner } from '@/components/ui/Spinner'
-import { StatCard } from '@/components/ui/StatCard'
+import { ChartCard, ChartEmpty, Donut, GradientBars, GroupedBars, KpiCard, RankedBars } from '@/components/charts'
 import { toArray } from '@/utils'
 
 const ACRONYMS = new Set(['lydo', 'nyc', 'sk', 'yorp', 'ngo'])
@@ -24,12 +19,12 @@ interface YouthTypeSummary { [key: string]: number }
 interface Submission { id: number; title: string; category: string; male_participants?: number; female_participants?: number; status: string; submitted_at: string }
 
 const CLASSIFICATION_COLORS: Record<string, string> = {
-  'school_based': '#6366f1',
+  'school_based': '#0038a8',
   'community_based': '#10b981',
-  'faith_based': '#f59e0b',
+  'faith_based': '#fcd116',
 }
 
-const REG_COLORS = ['#6366f1', '#10b981', '#f59e0b']
+const REG_COLORS = ['#0038a8', '#10b981', '#fcd116']
 
 const PROGRAM_CATEGORIES = [
   'social_inclusion', 'health', 'active_citizenship', 'peace_building',
@@ -121,7 +116,7 @@ export default function AdminAnalyticsPage() {
     sk: 'SK',
     youth_org_leader: 'Youth Leaders',
   }
-  const YOUTH_TYPE_COLORS = ['#6366f1', '#10b981', '#f59e0b']
+  const YOUTH_TYPE_COLORS = ['#0038a8', '#fcd116', '#10b981']
   const userRoleData = Object.entries(YOUTH_TYPE_LABELS).map(([key, label], i) => ({
     name: label,
     value: youthSummary[key] ?? 0,
@@ -155,93 +150,40 @@ export default function AdminAnalyticsPage() {
         )}
       </PageHero>
 
-      {/* Summary stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label="Total Participants" value={totalParticipants} icon={Users} iconBg="bg-blue-50" iconColor="text-blue-600" />
-        <StatCard label="Male %" value={totalParticipants > 0 ? `${malePct}%` : '—'} icon={TrendingUp} iconBg="bg-indigo-50" iconColor="text-indigo-600" />
-        <StatCard label="Female %" value={totalParticipants > 0 ? `${femalePct}%` : '—'} icon={TrendingUp} iconBg="bg-pink-50" iconColor="text-pink-600" />
-        <StatCard label="Top Category" value={pretty(mostActiveCategory)} icon={Activity} iconBg="bg-green-50" iconColor="text-green-600" />
+      {/* Summary numbers */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <KpiCard label="Total Participants" value={totalParticipants} icon={Users} tone="blue" hint="From recent accomplishment reports" />
+        <KpiCard label="Male Participants" value={totalParticipants > 0 ? `${malePct}%` : '—'} icon={TrendingUp} tone="sky" />
+        <KpiCard label="Female Participants" value={totalParticipants > 0 ? `${femalePct}%` : '—'} icon={TrendingUp} tone="red" />
+        <KpiCard label="Most Active Category" value={pretty(mostActiveCategory)} icon={Activity} tone="gold" />
       </div>
 
-      {/* Row 1: Org charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="card p-5">
-          <h3 className="section-title mb-4">Organizations by Classification</h3>
-          <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={orgClassData} margin={{ top: 0, right: 10, left: -20, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-              <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
-              <Tooltip />
-              <Bar dataKey="value" radius={[4, 4, 0, 0]}>
-                {orgClassData.map((entry, i) => <Cell key={i} fill={entry.color} />)}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-
-        <div className="card p-5">
-          <h3 className="section-title mb-4">Organizations by Registration Category</h3>
-          <ResponsiveContainer width="100%" height={220}>
-            <PieChart>
-              <Pie data={orgRegData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label>
-                {orgRegData.map((entry, i) => <Cell key={i} fill={entry.color} />)}
-              </Pie>
-              <Tooltip />
-              <Legend />
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
+      {/* Organizations */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <ChartCard title="Organizations by Classification" note="School-based, community-based and faith-based" total={`${orgs.length} organizations`}>
+          <GradientBars data={orgClassData} />
+        </ChartCard>
+        <ChartCard title="Organizations by Registration Category" note="Registered locally with LYDO, with NYC, or not yet registered" total={`${orgs.length} organizations`}>
+          <Donut data={orgRegData} centerLabel="Organizations" />
+        </ChartCard>
       </div>
 
-      {/* Row 2: Program charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="card p-5">
-          <h3 className="section-title mb-4">Programs by Category</h3>
-          <ResponsiveContainer width="100%" height={240}>
-            <BarChart data={programsByCat} layout="vertical" margin={{ top: 0, right: 20, left: 60, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-              <XAxis type="number" tick={{ fontSize: 11 }} allowDecimals={false} />
-              <YAxis dataKey="name" type="category" tick={{ fontSize: 11 }} width={70} />
-              <Tooltip />
-              <Bar dataKey="count" fill="#6366f1" radius={[0, 4, 4, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-
-        <div className="card p-5">
-          <h3 className="section-title mb-4">Gender Breakdown — Recent Accomplishment Reports</h3>
-          {genderData.length === 0 ? (
-            <div className="flex h-48 flex-col items-center justify-center gap-1 text-center text-sm text-gray-400"><span className="font-semibold text-gray-500">Nothing to show yet</span><span className="text-xs">Numbers appear here once reports with this information are submitted.</span></div>
-          ) : (
-            <ResponsiveContainer width="100%" height={240}>
-              <BarChart data={genderData} margin={{ top: 0, right: 10, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-                <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
-                <Tooltip />
-                <Legend />
-                <Bar dataKey="Male" fill="#6366f1" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Female" fill="#f472b6" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          )}
-        </div>
+      {/* Programs and participants */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <ChartCard title="Programs by Category" note="The ten centers of participation" total={`${programs.length} programs`}>
+          <RankedBars data={programsByCat.map(c => ({ name: c.name, value: c.count }))} />
+        </ChartCard>
+        <ChartCard title="Gender Breakdown of Recent Accomplishment Reports" note="Male and female participants per report">
+          {genderData.length === 0
+            ? <ChartEmpty note="Numbers appear here once reports with this information are submitted." />
+            : <GroupedBars data={genderData} series={[{ key: 'Male', color: '#0038a8' }, { key: 'Female', color: '#f472b6' }]} />}
+        </ChartCard>
       </div>
 
-      {/* Row 3: Users by role */}
-      <div className="card p-5 max-w-md">
-        <h3 className="section-title mb-4">Users by Role</h3>
-        <ResponsiveContainer width="100%" height={200}>
-          <PieChart>
-            <Pie data={userRoleData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={75} label>
-              {userRoleData.map((entry, i) => <Cell key={i} fill={entry.color} />)}
-            </Pie>
-            <Tooltip />
-            <Legend />
-          </PieChart>
-        </ResponsiveContainer>
-      </div>
+      {/* Users */}
+      <ChartCard title="Users by Role" note="Members of the youth portal" total={`${userRoleData.reduce((n, d) => n + d.value, 0)} users`} className="max-w-2xl">
+        <Donut data={userRoleData} centerLabel="Users" />
+      </ChartCard>
     </div>
   )
 }

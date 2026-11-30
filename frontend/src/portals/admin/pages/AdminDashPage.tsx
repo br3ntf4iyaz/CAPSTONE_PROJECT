@@ -5,12 +5,8 @@ import {
   Eye, Plus, UserCog, BarChart3, Shield, AlertTriangle,
   CheckCircle2, ArrowRight, ClipboardCheck, History, LifeBuoy, FileCheck2,
 } from 'lucide-react'
-import {
-  PieChart, Pie, Cell, Legend, Tooltip, ResponsiveContainer,
-  BarChart, Bar, XAxis, YAxis, CartesianGrid,
-} from 'recharts'
 import apiClient from '@/api/client'
-import { StatCard } from '@/components/ui/StatCard'
+import { ChartCard, Donut, GradientBars, KpiCard } from '@/components/charts'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { formatDateTime, getStatusColor, toArray } from '@/utils'
@@ -199,17 +195,20 @@ export default function AdminDashPage() {
 
   // Charts
   const roleGroups = groupBy(users, 'role')
+  const titleCase = (w: string) => w.split(/[_\s]+/).map(x => x.charAt(0).toUpperCase() + x.slice(1)).join(' ')
+  const BRAND_ROLE: Record<string, string> = { youth: '#0038a8', lgu_admin: '#fcd116', super_admin: '#ce1126' }
   const roleChartData = Object.entries(roleGroups).map(([role, count]) => ({
-    name: role.replace('_', ' '),
+    name: role === 'lgu_admin' ? 'LGU Admin' : titleCase(role),
     value: count,
-    color: ROLE_COLORS[role] ?? '#6b7280',
+    color: BRAND_ROLE[role] ?? ROLE_COLORS[role] ?? '#64748b',
   }))
 
   const statusGroups = groupBy(programs, 'status')
+  const BRAND_STATUS: Record<string, string> = { completed: '#10b981', ongoing: '#0038a8', upcoming: '#fcd116', cancelled: '#94a3b8' }
   const statusChartData = Object.entries(statusGroups).map(([status, count]) => ({
-    name: status.replace('_', ' '),
-    count,
-    fill: STATUS_COLORS[status] ?? '#6b7280',
+    name: titleCase(status),
+    value: count,
+    color: BRAND_STATUS[status] ?? STATUS_COLORS[status] ?? '#64748b',
   }))
 
   return (
@@ -338,99 +337,24 @@ export default function AdminDashPage() {
         )}
       </section>
 
-      {/* ── Stat cards ─────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
-        <StatCard
-          label="Total Users"
-          value={users.length}
-          icon={Users}
-          iconBg="bg-blue-50"
-          iconColor="text-blue-600"
-          onClick={() => navigate('/admin/users')}
-        />
-        <StatCard
-          label="Active Programs"
-          value={activePrograms.length}
-          icon={FolderOpen}
-          iconBg="bg-green-50"
-          iconColor="text-green-600"
-          onClick={() => navigate('/admin/projects')}
-        />
-        <StatCard
-          label="Youth Organizations"
-          value={orgs.length}
-          icon={Building2}
-          iconBg="bg-purple-50"
-          iconColor="text-purple-600"
-          onClick={() => navigate('/admin/yorp')}
-        />
-        <StatCard
-          label="Needs Review"
-          value={pendingSubs.length}
-          icon={ClipboardList}
-          iconBg={pendingSubs.length > 0 ? 'bg-yellow-50' : 'bg-gray-50'}
-          iconColor={pendingSubs.length > 0 ? 'text-yellow-600' : 'text-gray-400'}
-          onClick={() => navigate('/admin/projects')}
-        />
-        <StatCard
-          label="Upcoming Events"
-          value={upcomingEvents.length}
-          icon={CalendarDays}
-          iconBg="bg-red-50"
-          iconColor="text-red-600"
-          onClick={() => navigate('/admin/calendar')}
-        />
-        <StatCard
-          label="Pending Verifications"
-          value={pendingVerifs.length}
-          icon={Shield}
-          iconBg={pendingVerifs.length > 0 ? 'bg-amber-50' : 'bg-gray-50'}
-          iconColor={pendingVerifs.length > 0 ? 'text-amber-600' : 'text-gray-400'}
-          onClick={() => navigate('/admin/verification')}
-        />
+      {/* ── Numbers ────────────────────────────────────────────────────── */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <KpiCard label="Total Users" value={users.length} icon={Users} tone="blue" onClick={() => navigate('/admin/users')} />
+        <KpiCard label="Active Programs" value={activePrograms.length} icon={FolderOpen} tone="green" onClick={() => navigate('/admin/projects')} />
+        <KpiCard label="Youth Organizations" value={orgs.length} icon={Building2} tone="violet" onClick={() => navigate('/admin/yorp')} />
+        <KpiCard label="Needs Review" value={pendingSubs.length} icon={ClipboardList} tone={pendingSubs.length > 0 ? 'gold' : 'slate'} hint={pendingSubs.length > 0 ? 'Waiting for your review' : 'Nothing waiting'} onClick={() => navigate('/admin/projects')} />
+        <KpiCard label="Upcoming Events" value={upcomingEvents.length} icon={CalendarDays} tone="red" onClick={() => navigate('/admin/calendar')} />
+        <KpiCard label="Pending Verifications" value={pendingVerifs.length} icon={Shield} tone={pendingVerifs.length > 0 ? 'gold' : 'slate'} hint={pendingVerifs.length > 0 ? 'IDs waiting to be checked' : 'Nothing waiting'} onClick={() => navigate('/admin/verification')} />
       </div>
 
       {/* ── Charts ─────────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="card p-5">
-          <h3 className="section-title mb-4">Users by Role</h3>
-          {roleChartData.length === 0 ? (
-            <EmptyState icon={Users} title="No user data" />
-          ) : (
-            <ResponsiveContainer width="100%" height={220}>
-              <PieChart>
-                <Pie data={roleChartData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label>
-                  {roleChartData.map((entry, i) => (
-                    <Cell key={i} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip />
-                <Legend />
-              </PieChart>
-            </ResponsiveContainer>
-          )}
-        </div>
-
-        <div className="card p-5">
-          <h3 className="section-title mb-4">Programs by Status</h3>
-          {statusChartData.length === 0 ? (
-            <EmptyState icon={FolderOpen} title="No program data" />
-          ) : (
-            <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={statusChartData} margin={{ top: 0, right: 10, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
-                <Tooltip />
-                <Bar dataKey="count" radius={[4, 4, 0, 0]}>
-                  {statusChartData.map((entry, i) => (
-                    <Cell key={i} fill={entry.fill} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          )}
-        </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <ChartCard title="Users by Role" note="Everyone with an account" total={`${users.length} users`}>
+          <Donut data={roleChartData} centerLabel="Users" />
+        </ChartCard>
+        <ChartCard title="Programs by Status" note="Where every program stands" total={`${programs.length} programs`}>
+          <GradientBars data={statusChartData} />
+        </ChartCard>
       </div>
 
       {/* ── Submissions table ──────────────────────────────────────────── */}
