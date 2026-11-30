@@ -1,3 +1,4 @@
+import datetime as dt
 import os
 
 from django.core.files.storage import default_storage
@@ -285,6 +286,29 @@ class RecordReviewView(APIView):
         action = request.data.get('action')
         remarks = str(request.data.get('remarks', '')).strip()[:2000]
 
+        if action == 'remind':
+            # A message to the SK about this document (wrong, incomplete, unreadable...) without changing its status.
+            if len(remarks) < 5:
+                return Response({'remarks': ['Write what is wrong or missing, so the SK knows what to do.']}, status=http.HTTP_400_BAD_REQUEST)
+            rec.review_remarks = remarks
+            rec.save(update_fields=['review_remarks'])
+            _audit(request, 'sk_compliance_reminder_sent', rec, remarks=remarks)
+            sk.notify(sk.sk_users_of(rec.barangay), 'Message from LYDO about your SK compliance document',
+                      f'{sk.describe(rec)}: {remarks}', '/sk-compliance')
+            return Response(record_data(rec))
+
+        if action == 'remove':
+            # LYDO takes the submission away (for example a wrong or test document), whatever its status, and tells the SK why.
+            if len(remarks) < 3:
+                return Response({'remarks': ['Say why it is removed, so the SK knows.']}, status=http.HTTP_400_BAD_REQUEST)
+            _audit(request, 'sk_compliance_removed', rec, remarks=remarks, status_was=rec.status, filename=rec.original_name)
+            label = sk.describe(rec)
+            barangay = rec.barangay
+            _delete_record(rec)
+            sk.notify(sk.sk_users_of(barangay), 'LYDO removed a document from SK compliance',
+                      f'{label} was removed by LYDO. {remarks} You can submit it again.', '/sk-compliance')
+            return Response({'removed': True})
+
         if 'description' in request.data:
             rec.description = str(request.data.get('description'))[:3000]
         if 'title' in request.data:
@@ -341,6 +365,99 @@ class RecordReviewView(APIView):
             sk.notify(sk.sk_users_of(rec.barangay), 'SK compliance document published',
                       f'{sk.describe(rec)} is now published on the FPDPB.', link)
         return Response(record_data(rec))
+
+
+def _delete_record(rec):
+    """Deletes a compliance record. The file goes too when it is the record's own upload (RCB, MIL); the file of CBYDP, ABYIP and the
+    Annual Budget belongs to the SK Requirements page and stays there."""
+    if rec.file:
+        rec.file.delete(save=False)
+    rec.delete()
+
+
+class RecordWithdrawView(APIView):
+    """POST /compliance/sk/records/<id>/withdraw/ : the SK takes back a submission that LYDO has not verified yet.
+    An RCB or MIL document is deleted with its file. CBYDP, ABYIP and the Annual Budget go back to a draft in SK Requirements
+    (the file stays there, where the SK can replace or delete it). Nothing that LYDO verified or published can be withdrawn this way."""
+    permission_classes = [IsAuthenticated]
+
+    @transaction.atomic
+    def post(self, request, pk):
+        rec = SKComplianceRecord.objects.select_for_update().select_related('barangay', 'requirement').filter(pk=pk).first()
+        own = sk.own_barangay(request.user)
+        if rec is None or own is None or own.pk != rec.barangay_id:
+            raise Http404
+        if rec.status not in ('submitted', 'under_verification'):
+            msg = ('LYDO already verified this document. Ask LYDO to remove it.' if rec.status in ('verified', 'published')
+                   else 'Only a submission that is waiting for LYDO can be withdrawn.')
+            return Response({'detail': msg, 'code': 'cannot_withdraw'}, status=http.HTTP_409_CONFLICT)
+        label = sk.describe(rec)
+        _audit(request, 'sk_compliance_withdrawn', rec, status_was=rec.status, filename=rec.original_name)
+        back_to_draft = False
+        req = rec.requirement
+        if req is not None and req.status == 'submitted':
+            req.status = 'draft'   # the file stays in SK Requirements as a draft
+            req.save(update_fields=['status'])
+            back_to_draft = True
+        _delete_record(rec)
+        sk.notify(sk.admin_users(), 'An SK withdrew a submission',
+                  f'{own.barangay_name} withdrew {label}. It is no longer waiting for verification.', '/admin/sk-compliance')
+        return Response({'withdrawn': True, 'back_to_draft': back_to_draft})
+
+
+class RecordRequestRemovalView(APIView):
+    """POST /compliance/sk/records/<id>/request-removal/ {reason} : the SK asks LYDO to take down a document LYDO already verified or published.
+    Only LYDO can remove those (they may be public), so this sends LYDO a message."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        rec = SKComplianceRecord.objects.select_related('barangay').filter(pk=pk).first()
+        own = sk.own_barangay(request.user)
+        if rec is None or own is None or own.pk != rec.barangay_id:
+            raise Http404
+        if rec.status not in ('verified', 'published'):
+            return Response({'detail': 'You can withdraw this one yourself.', 'code': 'withdraw_instead'}, status=http.HTTP_409_CONFLICT)
+        reason = str(request.data.get('reason', '')).strip()[:500]
+        if len(reason) < 5:
+            return Response({'reason': ['Tell LYDO why it should be removed.']}, status=http.HTTP_400_BAD_REQUEST)
+        since = timezone.now() - dt.timedelta(hours=24)
+        if AuditLog.objects.filter(action='sk_compliance_removal_requested', object_id=rec.pk, created_at__gte=since).exists():
+            return Response({'detail': 'You already asked LYDO today. They will look at it.', 'code': 'already_requested'}, status=http.HTTP_409_CONFLICT)
+        _audit(request, 'sk_compliance_removal_requested', rec, reason=reason)
+        sk.notify(sk.admin_users(), 'An SK asks to remove a document',
+                  f'{own.barangay_name} asks to remove {sk.describe(rec)} ({sk.STATUS_LABELS[rec.status]}). Reason: {reason}', '/admin/sk-compliance')
+        return Response({'requested': True})
+
+
+class RemindView(APIView):
+    """POST /compliance/sk/remind/ {barangay, category, year, quarter?, month?, message} : LYDO reminds the SK of a document that is missing
+    or has to be sent again. (For a document that was sent, use the review of that submission.)"""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        if not sk.is_admin(request.user):
+            return _forbidden('Only LYDO administrators can send reminders.')
+        d = request.data
+        barangay = SKBarangay.objects.filter(pk=d.get('barangay') or 0, is_active=True).first()
+        category = d.get('category')
+        message = str(d.get('message', '')).strip()[:1000]
+        if barangay is None or category not in CATEGORY_KEYS:
+            return Response({'detail': 'Choose the barangay and the document.'}, status=http.HTTP_400_BAD_REQUEST)
+        if len(message) < 5:
+            return Response({'message': ['Write the reminder for the SK.']}, status=http.HTTP_400_BAD_REQUEST)
+        try:
+            year = int(d.get('year'))
+            quarter = int(d['quarter']) if d.get('quarter') else None
+            month = int(d['month']) if d.get('month') else None
+        except (TypeError, ValueError):
+            return Response({'detail': 'The period is not valid.'}, status=http.HTTP_400_BAD_REQUEST)
+        stub = SKComplianceRecord(barangay=barangay, category=category, year=year, quarter=quarter, month=month)
+        label = sk.describe(stub)
+        recipients = sk.sk_users_of(barangay)
+        sent = sk.notify(recipients, 'Reminder from LYDO: SK compliance document', f'{label}: {message}', '/sk-compliance')
+        AuditLog.objects.create(user=request.user, action='sk_compliance_reminder_sent', model_name='SKBarangay', object_id=barangay.pk,
+                                details={'barangay': barangay.barangay_name, 'category': category, 'year': year, 'quarter': quarter, 'month': month, 'message': message})
+        return Response({'sent': sent, 'recipients': recipients.count()})
 
 
 class QueueView(APIView):

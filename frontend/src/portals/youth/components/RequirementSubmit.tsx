@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, CalendarDays, CheckCircle2, Circle, Clock, Eye, FileUp, Info, Pencil, RotateCcw, ShieldCheck, Trash2, Upload, X } from 'lucide-react'
+import { AlertTriangle, CalendarDays, CheckCircle2, Circle, Clock, Eye, FileUp, Info, Pencil, RotateCcw, ShieldCheck, Trash2, Undo2, Upload, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { openPrivateFile } from '@/components/ui/SecureImage'
@@ -206,6 +206,18 @@ export function SubmitDocumentModal({ item, onClose }: { item: MyRequirement; on
 export function RequirementActions({ item, onSubmit }: { item: MyRequirement; onSubmit: (i: MyRequirement) => void }) {
   const periodic = item.type === 'quarterly_cash' || item.type === 'monthly_pr'
   const view = () => item.id && openPrivateFile(`/api/sk-requirements/requirements/${item.id}/file/`).catch(() => toast.error('Could not open the file'))
+  const qc = useQueryClient()
+  // Take back a document that LYDO has not verified yet: it goes back to a draft (the file is kept) that can be replaced or deleted
+  const withdraw = useMutation({
+    mutationFn: () => apiClient.post(`/sk-requirements/requirements/${item.id}/withdraw/`),
+    onSuccess: () => {
+      toast.success('Withdrawn. It is saved as a draft: you can change it, send it again or delete it.')
+      qc.invalidateQueries({ queryKey: ['sk-requirements-mine'] })
+      qc.invalidateQueries({ queryKey: ['sk-compliance-slots'] })
+      qc.invalidateQueries({ queryKey: ['sk-compliance-overview'] })
+    },
+    onError: (e: any) => toast.error(e?.response?.data?.detail ?? 'Could not withdraw it. Please try again.'),
+  })
   return (
     <div className="flex flex-wrap items-center gap-2">
       {item.can_submit && (
@@ -218,6 +230,13 @@ export function RequirementActions({ item, onSubmit }: { item: MyRequirement; on
       )}
       {item.has_file && item.id && (
         <button type="button" onClick={view} className="inline-flex items-center gap-1.5 rounded-lg border border-ink-200 px-3 py-1.5 text-xs font-semibold text-ink-700 hover:bg-ink-50"><Eye size={12} /> View file</button>
+      )}
+      {item.status === 'submitted' && !periodic && item.id && (
+        <button type="button" disabled={withdraw.isPending}
+          onClick={async () => { if (await confirmDialog({ title: 'Withdraw this document?', description: 'LYDO will no longer review it. It goes back to a draft: you can change it, send it again, or delete it.', confirmLabel: 'Withdraw', tone: 'danger' })) withdraw.mutate() }}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-50">
+          <Undo2 size={12} /> {withdraw.isPending ? 'Withdrawing…' : 'Withdraw'}
+        </button>
       )}
     </div>
   )

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, CheckCircle2, ChevronRight, Clock, Download, FileCheck2, FileText, Globe2, History, Info, Landmark, MousePointerClick, RotateCcw, Search, ShieldCheck, X } from 'lucide-react'
+import { AlertTriangle, BellRing, CheckCircle2, ChevronRight, Clock, Download, FileCheck2, FileText, Globe2, History, Info, Landmark, MousePointerClick, RotateCcw, Search, ShieldCheck, Trash2, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { cn } from '@/utils'
@@ -30,7 +30,7 @@ interface Rec {
   submitted_by: string; reviewed_at: string | null; reviewed_by: string; review_remarks: string; is_none_declaration: boolean; has_file: boolean
   filename: string; via_existing_requirement: boolean; total_amount: string | null; published_at: string | null
 }
-interface Slot { label: string; deadline: string | null; status: ComplianceStatus; late: boolean; current: Rec | null; history: Rec[] }
+interface Slot { label: string; quarter?: number | null; month?: number | null; deadline: string | null; status: ComplianceStatus; late: boolean; current: Rec | null; history: Rec[] }
 interface Detail { barangay: { id: number; name: string }; category: string; year: number; label: string; description: string; slots: Slot[] }
 interface QueueRow extends Rec { barangay: string; barangay_id: number; category: string; category_short: string; period: string; waiting_days: number }
 
@@ -492,6 +492,51 @@ function Queue({ data, loading, onOpen }: { data?: { to_verify: QueueRow[]; read
     <Block title="Verified and ready to publish" rows={data.ready_to_publish} empty="No verified documents are waiting for publication." /></div>
 }
 
+/** The usual things LYDO has to tell an SK about a document: one press fills the message, and it can be edited. */
+const MESSAGE_PRESETS = [
+  ['Wrong document', 'This is not the document we asked for. Please send the correct one.'],
+  ['Incomplete', 'The document is incomplete. Please complete it and send it again.'],
+  ['Wrong period', 'This document is for a different period. Please check the period and send the right one.'],
+  ['Cannot be read', 'The file cannot be opened or read. Please upload it again.'],
+]
+
+function Presets({ onPick }: { onPick: (text: string) => void }) {
+  return (
+    <div className="mt-1 flex flex-wrap gap-1.5">
+      {MESSAGE_PRESETS.map(([label, text]) => (
+        <button key={label} type="button" onClick={() => onPick(text)} className="rounded-full border border-gray-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-gray-600 transition-colors hover:border-primary-300 hover:text-primary-700">{label}</button>
+      ))}
+    </div>
+  )
+}
+
+/** For a period where nothing was sent: remind the SK of that barangay. */
+function MissingReminder({ barangay_id, category, year, slot }: { barangay_id: number; category: string; year: number; slot: Slot }) {
+  const [open, setOpen] = useState(false)
+  const [message, setMessage] = useState('')
+  const send = useMutation({
+    mutationFn: () => apiClient.post('/compliance/sk/remind/', { barangay: barangay_id, category, year, quarter: slot.quarter ?? '', month: slot.month ?? '', message: message.trim() }).then(r => r.data as { recipients: number }),
+    onSuccess: d => { toast.success(d.recipients ? 'The reminder was sent to the SK.' : 'No SK official of this barangay has an account yet, so nobody was told.'); setOpen(false); setMessage('') },
+    onError: e => toast.error(apiMessage(e)),
+  })
+  return (
+    <div className="mt-2 text-sm">
+      <p className="text-gray-400">Nothing submitted for this period.</p>
+      {!open ? (
+        <button type="button" onClick={() => { setOpen(true); setMessage(`Please send ${slot.label}.`) }} className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-primary-700 hover:underline"><BellRing size={13} /> Remind the SK</button>
+      ) : (
+        <div className="mt-2 space-y-2 rounded-xl bg-gray-50 p-3">
+          <textarea className="input text-sm" rows={2} maxLength={1000} value={message} onChange={e => setMessage(e.target.value)} />
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" className="btn-secondary btn-sm" onClick={() => setOpen(false)}>Cancel</button>
+            <button type="button" className="btn-primary btn-sm" disabled={message.trim().length < 5 || send.isPending} onClick={() => send.mutate()}><BellRing size={13} /> {send.isPending ? 'Sending…' : 'Send reminder'}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function DetailModal({ barangay_id, barangay, category, year, onClose }: { barangay_id: number; barangay: string; category: string; year: number; onClose: () => void }) {
   const q = useQuery({
     queryKey: ['sk-compliance-detail', barangay_id, category, year],
@@ -515,7 +560,7 @@ function DetailModal({ barangay_id, barangay, category, year, onClose }: { baran
                     <p className="text-xs text-gray-500">{s.deadline ? `Deadline ${fmtDate(s.deadline)}` : 'No deadline set'}{s.late ? ' · submitted late' : ''}</p></div>
                   <StatusChip status={s.status} />
                 </div>
-                {s.current ? <Review rec={s.current} category={category} onDone={() => q.refetch()} /> : <p className="mt-2 text-sm text-gray-400">Nothing submitted for this period.</p>}
+                {s.current ? <Review rec={s.current} category={category} onDone={() => q.refetch()} /> : <MissingReminder barangay_id={barangay_id} category={category} year={year} slot={s} />}
                 {s.history.length > 1 && (
                   <div className="mt-2"><button type="button" className="inline-flex items-center gap-1 text-xs font-semibold text-primary-700 hover:underline" onClick={() => setHist(hist === i ? null : i)}><History size={12} /> History ({s.history.length})</button>
                     {hist === i && <ul className="mt-1.5 space-y-1 rounded-lg bg-gray-50 p-2.5 text-xs">{s.history.map(h => (
@@ -543,7 +588,7 @@ function Review({ rec, category, onDone }: { rec: Rec; category: string; onDone:
   const act = useMutation({
     mutationFn: (body: Record<string, unknown>) => apiClient.post(`/compliance/sk/records/${rec.id}/review/`, body).then(r => r.data),
     onSuccess: (_d, b) => {
-      toast.success({ start: 'Review started.', verify: 'Verified.', return: 'Returned for correction.', publish: 'Published on the FPDPB.', unpublish: 'Removed from the FPDPB.', update: 'Saved.' }[String(b.action)] ?? 'Done.')
+      toast.success({ start: 'Review started.', verify: 'Verified.', return: 'Returned for correction.', publish: 'Published on the FPDPB.', unpublish: 'Removed from the FPDPB.', update: 'Saved.', remind: 'Your message was sent to the SK.', remove: 'The document was removed. The SK was told why.' }[String(b.action)] ?? 'Done.')
       qc.invalidateQueries({ queryKey: ['sk-compliance-overview'] }); qc.invalidateQueries({ queryKey: ['sk-compliance-queue'] })
       onDone()
     },
@@ -578,10 +623,9 @@ function Review({ rec, category, onDone }: { rec: Rec; category: string; onDone:
         </div>
       )}
 
-      {(st === 'submitted' || st === 'under_verification' || st === 'verified') && (
-        <div><label className="text-xs font-semibold text-gray-500">Remarks <span className="font-normal text-gray-400">(required when returning; never shown to the public)</span></label>
-          <textarea className="input mt-1 text-sm" rows={2} maxLength={2000} value={remarks} onChange={e => setRemarks(e.target.value)} /></div>
-      )}
+      <div><label className="text-xs font-semibold text-gray-500">Message to the SK <span className="font-normal text-gray-400">(needed to send a message, return or remove; never shown to the public)</span></label>
+        <textarea className="input mt-1 text-sm" rows={2} maxLength={2000} value={remarks} onChange={e => setRemarks(e.target.value)} placeholder="Say what is wrong or missing" />
+        <Presets onPick={setRemarks} /></div>
       {(st === 'verified' || st === 'published') && (
         <div><label className="text-xs font-semibold text-gray-500">Public description <span className="font-normal text-gray-400">(shown on the FPDPB)</span></label>
           <input className="input mt-1 text-sm" maxLength={3000} value={description} onChange={e => setDescription(e.target.value)} /></div>
@@ -592,6 +636,12 @@ function Review({ rec, category, onDone }: { rec: Rec; category: string; onDone:
         {(st === 'submitted' || st === 'under_verification' || st === 'verified') && <button type="button" className="btn-secondary btn-sm text-orange-700" disabled={act.isPending || !remarks.trim()} title={remarks.trim() ? undefined : 'Write the remarks first'} onClick={() => go('return', 'Return this document to the SK for correction?')}><RotateCcw size={13} /> Return for correction</button>}
         {st === 'verified' && <button type="button" className="btn-primary btn-sm" disabled={act.isPending} onClick={() => go('publish', 'Publish this document on the public FPDPB? Anyone will be able to see it.')}><Globe2 size={13} /> Approve and publish</button>}
         {st === 'published' && <button type="button" className="btn-secondary btn-sm" disabled={act.isPending} onClick={() => go('unpublish', 'Remove this document from the public FPDPB?')}>Unpublish</button>}
+      </div>
+      <div className="flex flex-wrap gap-2 border-t border-dashed border-gray-200 pt-3">
+        <button type="button" className="btn-secondary btn-sm" disabled={act.isPending || remarks.trim().length < 5} title={remarks.trim().length < 5 ? 'Write the message first' : 'Tell the SK what is wrong or missing. The status does not change.'}
+          onClick={() => go('remind')}><BellRing size={13} /> Send message to the SK</button>
+        <button type="button" className="btn-secondary btn-sm text-red-700" disabled={act.isPending || remarks.trim().length < 3} title={remarks.trim().length < 3 ? 'Write why it is removed first' : 'Delete this submission and its file'}
+          onClick={() => go('remove', st === 'published' ? 'Delete this document for good? It is public now: it also leaves the FPDPB.' : 'Delete this submission for good?')}><Trash2 size={13} /> Remove document</button>
       </div>
     </div>
   )

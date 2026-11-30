@@ -554,7 +554,7 @@ class SKRequirementViewSet(viewsets.ModelViewSet):
 
     def get_permissions(self):
         # SK officials may read and upload their OWN barangay's checklist; the rest is admin only.
-        if self.action in ('mine', 'upload', 'file', 'discard_draft'):
+        if self.action in ('mine', 'upload', 'file', 'discard_draft', 'withdraw'):
             return [IsAuthenticated()]
         return [IsAuthenticated(), IsAdminRole()]
 
@@ -698,6 +698,34 @@ class SKRequirementViewSet(viewsets.ModelViewSet):
         AuditLog.objects.create(user=request.user, action='sk_requirement_draft_discarded', model_name='SKRequirement', object_id=req.pk,
                                 ip_address=get_client_ip(request), details={'barangay': barangay.barangay_name, 'requirement': req.requirement_type})
         return Response({'id': req.id, 'status': 'not_submitted'})
+
+    @action(detail=True, methods=['post'], url_path='withdraw')
+    def withdraw(self, request, pk=None):
+        """The SK takes back a document that is waiting for LYDO. It goes back to a draft (the file is kept, so it can be replaced or deleted).
+        A document LYDO already verified is not withdrawn this way: the SK asks LYDO to reopen it."""
+        from apps.accounts.models import AuditLog
+        from apps.accounts.views import get_client_ip
+        from apps.compliance.models import SKComplianceRecord
+        from apps.compliance.sk_compliance import admin_users, notify
+        from .states import MONITORED, directory_states
+        barangay = _own_barangay(request.user)
+        req = get_object_or_404(SKRequirement, pk=pk)
+        if barangay is None or req.barangay_id != barangay.id:
+            return Response({'detail': 'Not found.'}, status=status.HTTP_404_NOT_FOUND)
+        state = next(r['status'] for r in directory_states([barangay])[barangay.id] if r['key'] == req.requirement_type)
+        if state != 'submitted':
+            return Response({'detail': 'Only a document that is waiting for LYDO can be withdrawn.'}, status=status.HTTP_409_CONFLICT)
+        if req.requirement_type in MONITORED:
+            # the copy that was sent to SK Compliance Monitoring goes too (only what was not yet verified)
+            for rec in SKComplianceRecord.objects.filter(requirement=req, status__in=('submitted', 'under_verification')):
+                rec.delete()
+        req.status = 'draft'
+        req.save(update_fields=['status'])
+        AuditLog.objects.create(user=request.user, action='sk_requirement_withdrawn', model_name='SKRequirement', object_id=req.pk,
+                                ip_address=get_client_ip(request), details={'barangay': barangay.barangay_name, 'requirement': req.requirement_type})
+        notify(admin_users(), 'An SK withdrew a document',
+               f'{barangay.barangay_name} withdrew {req.get_requirement_type_display()}. It is no longer waiting for review.', '/admin/sk-compliance?tab=queue')
+        return Response({'id': req.id, 'status': 'draft'})
 
     @action(detail=True, methods=['get'], url_path='file')
     def file(self, request, pk=None):

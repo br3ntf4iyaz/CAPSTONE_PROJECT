@@ -6,7 +6,7 @@ from .disclosure_views import (
     SubmissionVisibilityView,
 )
 from .sk_views import (
-    OverviewView as SKOverviewView, PublicFileView, PublicListView, QueueView, RecordCreateView, RecordFileView, RecordReviewView,
+    OverviewView as SKOverviewView, PublicFileView, PublicListView, QueueView, RecordCreateView, RecordFileView, RecordRequestRemovalView, RecordReviewView, RecordWithdrawView, RemindView,
     SlotsView as SKSlotsView,
 )
 from .views import (
@@ -39,6 +39,9 @@ urlpatterns = [
     path('sk/queue/', QueueView.as_view(), name='sk-compliance-queue'),
     path('sk/records/', RecordCreateView.as_view(), name='sk-compliance-submit'),
     path('sk/records/<int:pk>/review/', RecordReviewView.as_view(), name='sk-compliance-review'),
+    path('sk/records/<int:pk>/withdraw/', RecordWithdrawView.as_view(), name='sk-compliance-withdraw'),
+    path('sk/records/<int:pk>/request-removal/', RecordRequestRemovalView.as_view(), name='sk-compliance-request-removal'),
+    path('sk/remind/', RemindView.as_view(), name='sk-compliance-remind'),
     path('sk/records/<int:pk>/file/', RecordFileView.as_view(), name='sk-compliance-file'),
     # FPDPB: the public face. Published documents only.
     path('fpdpb/public/', PublicListView.as_view(), name='fpdpb-public'),

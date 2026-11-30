@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, CheckCircle2, ChevronDown, Clock, ExternalLink, Eye, FileCheck2, FileText, Globe2, History, RotateCcw, ShieldAlert, ShieldCheck, Upload, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronDown, Clock, ExternalLink, Eye, FileCheck2, FileText, Flag, Globe2, History, RotateCcw, ShieldAlert, ShieldCheck, Undo2, Upload, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { cn } from '@/utils'
@@ -155,6 +155,18 @@ function Category({ cat, year, barangayId, canSubmit }: { cat: Overview['categor
   const [open, setOpen] = useState(cat.kind === 'single' || cat.kind === 'quarterly')
   const [modal, setModal] = useState<Slot | null>(null)
   const [history, setHistory] = useState<number | null>(null)
+  const [removal, setRemoval] = useState<Rec | null>(null)
+  const qc = useQueryClient()
+  const refresh = () => { qc.invalidateQueries({ queryKey: ['sk-compliance-slots'] }); qc.invalidateQueries({ queryKey: ['sk-compliance-overview'] }); qc.invalidateQueries({ queryKey: ['sk-requirements-mine'] }) }
+  // take back a submission that LYDO has not verified yet
+  const withdraw = useMutation({
+    mutationFn: (id: number) => apiClient.post(`/compliance/sk/records/${id}/withdraw/`).then(r => r.data as { back_to_draft: boolean }),
+    onSuccess: d => {
+      toast.success(d.back_to_draft ? 'Withdrawn. Your file is saved as a draft in SK Requirements: you can change it, send it again or delete it there.' : 'Withdrawn and deleted. You can submit it again.')
+      refresh()
+    },
+    onError: e => toast.error(apiMessage(e)),
+  })
   const q = useQuery({
     queryKey: ['sk-compliance-slots', cat.key, year, barangayId],
     queryFn: () => apiClient.get('/compliance/sk/slots/', { params: { category: cat.key, year } }).then(r => r.data as Detail),
@@ -208,8 +220,8 @@ function Category({ cat, year, barangayId, canSubmit }: { cat: Overview['categor
                             {rec?.submitted_at && <> · Submitted {fmtDate(rec.submitted_at)}</>}
                             {rec?.status === 'verified' || rec?.status === 'published' ? <> · Verified {fmtDate(rec.reviewed_at)}</> : null}
                           </p>
-                          {rec?.status === 'returned' && rec.review_remarks && (
-                            <p className="mt-1.5 rounded-lg bg-orange-50 px-3 py-2 text-xs text-orange-900"><strong>LYDO remarks:</strong> {rec.review_remarks}</p>
+                          {rec?.review_remarks && ['returned', 'submitted', 'under_verification'].includes(rec.status) && (
+                            <p className="mt-1.5 rounded-lg bg-orange-50 px-3 py-2 text-xs text-orange-900"><strong>{rec.status === 'returned' ? 'LYDO remarks' : 'Message from LYDO'}:</strong> {rec.review_remarks}</p>
                           )}
                           {cat.key === 'annual_budget' && rec?.total_amount && <p className="mt-1 text-xs text-gray-600">Total approved budget: {peso(rec.total_amount)}</p>}
                         </div>
@@ -223,6 +235,19 @@ function Category({ cat, year, barangayId, canSubmit }: { cat: Overview['categor
                           {canAct && (
                             <button type="button" className="btn-primary btn-sm" onClick={() => setModal(s)}>
                               <Upload size={13} /> {rec?.status === 'returned' ? 'Submit again' : 'Submit'}
+                            </button>
+                          )}
+                          {rec && (rec.status === 'submitted' || rec.status === 'under_verification') && (
+                            <button type="button" disabled={withdraw.isPending}
+                              onClick={async () => { if (await confirmDialog({ title: `Withdraw ${s.label}?`, description: 'LYDO will no longer review it. ' + (cat.kind === 'single' ? 'Your file goes back to a draft in SK Requirements.' : 'The document you sent is deleted and you can submit it again.'), confirmLabel: 'Withdraw', tone: 'danger' })) withdraw.mutate(rec.id) }}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-50 disabled:opacity-50">
+                              <Undo2 size={13} /> Withdraw
+                            </button>
+                          )}
+                          {rec && (rec.status === 'verified' || rec.status === 'published') && (
+                            <button type="button" onClick={() => setRemoval(rec)}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-50">
+                              <Flag size={13} /> Ask LYDO to remove
                             </button>
                           )}
                           {s.history.length > 1 && (
@@ -269,7 +294,35 @@ function Category({ cat, year, barangayId, canSubmit }: { cat: Overview['categor
       )}
 
       {modal && d && <SubmitModal cat={cat} slot={modal} year={year} onClose={() => setModal(null)} />}
+      {removal && <RemovalRequestModal rec={removal} label={cat.short} onClose={() => setRemoval(null)} />}
     </section>
+  )
+}
+
+/** A document LYDO verified or published can only be taken down by LYDO: the SK tells LYDO why. */
+function RemovalRequestModal({ rec, label, onClose }: { rec: Rec; label: string; onClose: () => void }) {
+  const [reason, setReason] = useState('')
+  const send = useMutation({
+    mutationFn: () => apiClient.post(`/compliance/sk/records/${rec.id}/request-removal/`, { reason: reason.trim() }),
+    onSuccess: () => { toast.success('Sent. LYDO will look at your request.'); onClose() },
+    onError: e => toast.error(apiMessage(e)),
+  })
+  return (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Ask LYDO to remove this document">
+      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div><h2 className="text-lg font-bold text-gray-900">Ask LYDO to remove it</h2>
+            <p className="mt-1 text-sm text-gray-600">{label} was already {rec.status === 'published' ? 'published' : 'verified'} by LYDO{rec.status === 'published' ? ', so anyone can see it' : ''}. Only LYDO can take it down.</p></div>
+          <button type="button" aria-label="Close" className="rounded-lg p-1 text-gray-500 hover:bg-gray-100" onClick={onClose}><X size={18} /></button>
+        </div>
+        <label className="label">Why should it be removed?</label>
+        <textarea className="input" rows={3} maxLength={500} value={reason} onChange={e => setReason(e.target.value)} placeholder="For example: I sent the wrong file." />
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" className="btn-secondary btn-sm" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn-primary btn-sm" disabled={reason.trim().length < 5 || send.isPending} onClick={() => send.mutate()}>{send.isPending ? 'Sending…' : 'Send to LYDO'}</button>
+        </div>
+      </div>
+    </div>
   )
 }
 
