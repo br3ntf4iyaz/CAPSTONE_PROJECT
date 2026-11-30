@@ -306,3 +306,20 @@ class RegistryWorkflowTests(TestCase):
             self.assertEqual(a.post(f'{R}/{oid}/reject/', {'note': 'Not eligible.'}, format='json').status_code, 200)
             self.assertTrue(Notification.objects.filter(user=who, title='Application not approved', message__contains='Not eligible.').exists())
 
+    def test_a_rejected_organization_has_its_own_list_and_can_be_reopened(self):
+        oid = self.draft()
+        self.fill(oid)
+        self.upload_all(oid)
+        self.submit(oid)
+        a = self.c(self.admin)
+        self.assertEqual(a.post(f'{R}/{oid}/reject/', {'note': 'Documents are not valid.'}, format='json').status_code, 200)
+        self.assertEqual(a.get(f'{R}/applications/').json()['count'], 0)                      # not among the open applications
+        self.assertEqual(a.get(f'{R}/applications/?status=rejected').json()['count'], 1)      # it is in the Rejected Organizations list
+        self.assertEqual(self.c(self.leader).post(f'{R}/{oid}/reopen/').status_code, 400)     # only LYDO
+        self.assertEqual(a.post(f'{R}/{oid}/reopen/', {}, format='json').status_code, 200)
+        org = YouthOrganization.objects.get(pk=oid)
+        self.assertEqual((org.app_status, org.is_active), ('under_evaluation', False))
+        self.assertTrue(Notification.objects.filter(user=self.leader, title='Your application is being reviewed again').exists())
+        self.assertEqual(a.get(f'{R}/applications/').json()['count'], 1)
+        self.assertEqual(a.post(f'{R}/{oid}/reopen/', {}, format='json').status_code, 409)   # only a rejected one
+

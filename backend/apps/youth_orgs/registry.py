@@ -736,7 +736,8 @@ class RegistryViewSet(viewsets.ViewSet):
             return denied
         q = request.query_params
         # an approved organization is a Registered Organization now, so it leaves this list; only what still needs a decision (or was rejected) stays
-        qs = self._scope(request, YouthOrganization.objects.filter(REGISTRY).exclude(app_status__in=('draft', 'approved')).select_related('submitted_by'))
+        hidden = ('draft', 'approved') if 'rejected' in (q.get('status') or '') else ('draft', 'approved', 'rejected')   # rejected ones have their own tab
+        qs = self._scope(request, YouthOrganization.objects.filter(REGISTRY).exclude(app_status__in=hidden).select_related('submitted_by'))
         if q.get('search'):
             s = q['search'].strip()
             qs = qs.filter(Q(name__icontains=s) | Q(reference_number__icontains=s) | Q(advocacy__icontains=s))
@@ -868,6 +869,21 @@ class RegistryViewSet(viewsets.ViewSet):
         org.save(update_fields=['app_status', 'updated_at'])
         _log(org, request.user, 'application', 'review started', was, 'under_evaluation')
         _tell(org.submitted_by, 'Your application is under review', f'LYDO started evaluating "{org.name}" ({org.reference_number}).')
+        return Response(detail(org, request))
+
+    @action(detail=True, methods=['post'], url_path='reopen')
+    def reopen(self, request, pk=None):
+        """A rejected application can be reviewed again (new documents, new facts, a mistake): it goes back to Under Evaluation."""
+        org = self._org(request, pk, admin_only=True)
+        if org.app_status != 'rejected':
+            return _fail('detail', 'Only a rejected application can be reopened.', 409)
+        org.app_status = 'under_evaluation'
+        org.status = 'pending'
+        org.is_active = False
+        org.save(update_fields=['app_status', 'status', 'is_active', 'updated_at'])
+        _log(org, request.user, 'application', 'reopened for review', 'rejected', 'under_evaluation', _text(request.data, 'note', 1000))
+        _audit(request, 'org_reopened', org)
+        _tell(org.submitted_by, 'Your application is being reviewed again', f'LYDO reopened the application of "{org.name}" ({org.reference_number}) for a new review.', '/yorp-registration')
         return Response(detail(org, request))
 
     @action(detail=True, methods=['post'], url_path='return')

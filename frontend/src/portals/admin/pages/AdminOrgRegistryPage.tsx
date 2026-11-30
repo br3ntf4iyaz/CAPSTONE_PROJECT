@@ -26,6 +26,7 @@ const MAIN = [
   { key: 'home', label: 'Home' },
   { key: 'applications', label: 'Organization Applications' },
   { key: 'registered', label: 'Registered Organizations' },
+  { key: 'rejected', label: 'Rejected Organizations' },
   { key: 'monitoring', label: 'Monitoring' },
   { key: 'settings', label: 'Settings & Reports' },
 ] as const
@@ -61,7 +62,7 @@ export default function AdminOrgRegistryPage() {
     monitoring: (todo.renewals_to_decide ?? 0) + (todo.reports_to_review ?? 0) + (todo.lydc_to_verify ?? 0),
   }
   // the number of organizations in each list, shown in brackets: applications still to be decided, and organizations registered with LYDO
-  const counts: Record<string, number> = { applications: Math.max(0, (cards.total ?? 0) - (cards.approved ?? 0)), registered: cards.approved ?? 0 }
+  const counts: Record<string, number> = { applications: Math.max(0, (cards.total ?? 0) - (cards.approved ?? 0) - (cards.rejected ?? 0)), registered: cards.approved ?? 0, rejected: cards.rejected ?? 0 }
 
   return (
     <div className="space-y-5">
@@ -87,6 +88,7 @@ export default function AdminOrgRegistryPage() {
         : section === 'home' ? <Home scope={scope} stats={stats.data} loading={stats.isLoading} onGo={go} />
         : section === 'applications' ? <Applications scope={scope} onOpen={setOpenId} />
         : section === 'registered' ? <Registered scope={scope} onOpen={setOpenId} />
+        : section === 'rejected' ? <Applications scope={scope} onOpen={setOpenId} rejectedOnly />
         : section === 'monitoring' ? <Monitoring scope={scope} />
         : <SettingsArea scope={scope} />}
     </div>
@@ -270,8 +272,8 @@ function Applicant({ r }: { r: RegRow }) {
   )
 }
 
-function Applications({ scope, onOpen }: { scope: Scope; onOpen: (id: number) => void }) {
-  const [f, setF] = useState({ search: '', kind: '', applicant_type: '', status: '', date_from: '', date_to: '', ordering: '-submitted_at', page: 1 })
+function Applications({ scope, onOpen, rejectedOnly }: { scope: Scope; onOpen: (id: number) => void; rejectedOnly?: boolean }) {
+  const [f, setF] = useState({ search: '', kind: '', applicant_type: '', status: rejectedOnly ? 'rejected' : '', date_from: '', date_to: '', ordering: '-submitted_at', page: 1 })
   const q = useQuery({
     queryKey: ['registry-apps', scope, f], placeholderData: p => p,
     queryFn: async () => (await apiClient.get(`${REGISTRY}/applications/`, { params: { ...f, scope, page_size: 10 } })).data as { count: number; page: number; results: RegRow[] },
@@ -288,10 +290,10 @@ function Applications({ scope, onOpen }: { scope: Scope; onOpen: (id: number) =>
         <div className="relative lg:col-span-2"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" /><input className="input w-full pl-8" placeholder="Search name, reference or advocacy" value={f.search} onChange={e => set({ search: e.target.value })} /></div>
         <select className="input" value={f.kind} onChange={e => set({ kind: e.target.value })}><option value="">All classifications</option><option value="yo">Youth Organization (YO)</option><option value="yso">Youth-Serving (YSO)</option></select>
         <select className="input" value={f.applicant_type} onChange={e => set({ applicant_type: e.target.value })}><option value="">All Applicants</option><option value="general_youth">General Youth</option><option value="sk">SK Officials</option><option value="youth_org_leader">Youth Organization Leaders</option></select>
-        <select className="input" value={f.status} onChange={e => set({ status: e.target.value })}>
+        {!rejectedOnly && <select className="input" value={f.status} onChange={e => set({ status: e.target.value })}>
           <option value="">All statuses</option>
-          {[['submitted,pending_review,resubmitted', 'Pending'], ['under_evaluation', 'Under evaluation'], ['returned', 'Returned'], ['rejected', 'Rejected']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
+          {[['submitted,pending_review,resubmitted', 'Pending'], ['under_evaluation', 'Under evaluation'], ['returned', 'Returned']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>}
         <input type="date" className="input" aria-label="From date" value={f.date_from} onChange={e => set({ date_from: e.target.value })} />
         <input type="date" className="input" aria-label="To date" value={f.date_to} onChange={e => set({ date_to: e.target.value })} />
       </div>
@@ -310,11 +312,11 @@ function Applications({ scope, onOpen }: { scope: Scope; onOpen: (id: number) =>
                 <td className="p-2.5 text-center">{r.members}</td>
                 <td className="whitespace-nowrap p-2.5 text-xs">{fmtDate(r.submitted_at)}</td>
                 <td className="p-2.5"><StatusBadge status={r.app_status} /></td>
-                <td className="p-2.5"><button onClick={() => onOpen(r.id)} className="btn-secondary btn-sm">Review</button></td>
+                <td className="p-2.5"><button onClick={() => onOpen(r.id)} className="btn-secondary btn-sm">{rejectedOnly ? 'Review Again' : 'Review'}</button></td>
               </tr>
             ))}
             {q.isLoading && <tr><td colSpan={10} className="p-8 text-center"><Loader2 className="mx-auto animate-spin text-ink-400" /></td></tr>}
-            {!q.isLoading && !(q.data?.results.length) && <tr><td colSpan={10} className="p-8 text-center text-sm text-ink-500">No organization application matches. New applications appear here; approved ones move to Registered Organizations.</td></tr>}
+            {!q.isLoading && !(q.data?.results.length) && <tr><td colSpan={10} className="p-8 text-center text-sm text-ink-500">{rejectedOnly ? 'No rejected organization. Applications that LYDO rejects are kept here and can be reviewed again.' : 'No organization application matches. New applications appear here; approved ones move to Registered Organizations.'}</td></tr>}
           </tbody>
         </table>
       </div>
@@ -381,6 +383,7 @@ function ApplicationReview({ id, onBack, embedded }: { id: number; onBack: () =>
           {withLydo && <button onClick={() => setReturning(true)} className="btn-secondary btn-sm">Return for compliance</button>}
           {withLydo && <button onClick={reject} className="btn-danger btn-sm">Reject</button>}
           {withLydo && <button onClick={approve} className="btn-primary btn-sm">Approve for local registration</button>}
+          {d.app_status === 'rejected' && <button onClick={async () => { if (await confirmDialog({ title: `Review ${d.name} again?`, description: 'The application goes back to Under Evaluation, so you can verify the documents and approve, return or reject it again. The applicant is told.', confirmLabel: 'Yes, reopen it', tone: 'primary' })) act.mutate({ path: 'reopen' }) }} className="btn-primary btn-sm">Reopen for Review</button>}
           {d.app_status === 'approved' && <button onClick={() => openCertificate(d.id).catch(e => toast.error(errorText(e)))} className="btn-primary btn-sm"><Award size={14} /> Certificate (PDF)</button>}
         </div>
       </div>
@@ -391,6 +394,14 @@ function ApplicationReview({ id, onBack, embedded }: { id: number; onBack: () =>
             ? <><p className="flex items-center gap-1.5 font-bold text-amber-800"><ShieldAlert size={15} /> Not ready to approve yet</p><ul className="mt-1 list-disc pl-5 text-xs text-ink-700">{d.approve_blockers.map(b => <li key={b}>{b}</li>)}</ul></>
             : <p className="font-bold text-emerald-800">All qualifications are met and every document is verified: it can be approved.</p>}
           <label className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-600">Registration valid until (optional, otherwise the default period):<input type="date" className="input" value={validUntil} onChange={e => setValidUntil(e.target.value)} /></label>
+        </div>
+      )}
+
+      {d.app_status === 'rejected' && (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+          <p className="font-bold">This application was rejected</p>
+          {d.admin_notes && <p className="mt-1"><strong>Reason given:</strong> {d.admin_notes}</p>}
+          <p className="mt-1 text-xs">The documents and details below are kept. Use Reopen for Review if it should be evaluated again.</p>
         </div>
       )}
 
