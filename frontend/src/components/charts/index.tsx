@@ -124,21 +124,24 @@ export interface Slice { name: string; value: number; color?: string }
 
 /** A ring chart with the total in the middle and a legend that shows each part and its percent. */
 export function Donut({ data, centerLabel = 'Total', height = 230 }: { data: Slice[]; centerLabel?: string; height?: number }) {
+  const [spin, setSpin] = useState(0)   // click the ring to watch it turn again
   const total = data.reduce((s, d) => s + d.value, 0)
   const colored = data.map((d, i) => ({ ...d, color: d.color ?? PALETTE[i % PALETTE.length] }))
   if (total === 0) return <ChartEmpty />
   return (
     <div className="flex flex-col items-center gap-4 sm:flex-row">
-      <div className="relative w-full max-w-[220px] flex-shrink-0" style={{ height }}>
+      <div className="relative w-full max-w-[220px] flex-shrink-0 cursor-pointer" style={{ height }} onClick={() => setSpin(n => n + 1)} title="Click to replay">
+        <div key={spin} className="absolute inset-0 donut-spin">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie data={colored} dataKey="value" nameKey="name" innerRadius="62%" outerRadius="92%" paddingAngle={colored.length > 1 ? 3 : 0} cornerRadius={8} stroke="none" startAngle={90} endAngle={-270}
-              animationDuration={900}>
+              animationDuration={1300} animationEasing="ease-out">
               {colored.map((d, i) => <Cell key={i} fill={d.color} />)}
             </Pie>
             <Tooltip content={<Tip />} />
           </PieChart>
         </ResponsiveContainer>
+        </div>
         <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
           <div>
             <AnimatedNumber value={total} className="block font-display text-3xl font-extrabold leading-none text-ink-900 dark:text-white" />
@@ -157,6 +160,36 @@ export function Donut({ data, centerLabel = 'Total', height = 230 }: { data: Sli
         ))}
       </ul>
     </div>
+  )
+}
+
+/** The shape of a bar: it rises from the bottom, and its top is a moving wave (two layers, so it looks like water). */
+function WaveBar(props: any) {
+  const { x, y, width, height, fill, index = 0 } = props
+  const uid = useId().replace(/:/g, '')
+  if (!height || height <= 0 || !width) return null
+  const amp = Math.min(5, height / 4)
+  const w = width
+  const wave = (a: number, phase: number) => {
+    let d = `M ${-w} ${a + phase}`
+    for (let i = 0; i < 4; i++) d += ` q ${w / 4} ${-a * 2} ${w / 2} 0 t ${w / 2} 0`
+    return d + ` V ${height + 10} H ${-w} Z`
+  }
+  return (
+    <g transform={`translate(${x},${y})`}>
+      <g style={{ transformBox: 'fill-box', transformOrigin: '50% 100%', animation: `bar-rise 1s cubic-bezier(.2,.8,.2,1) ${index * 90}ms both` }}>
+        <defs><clipPath id={`${uid}-c`}><rect x={0} y={0} width={w} height={height} rx={10} ry={10} /></clipPath></defs>
+        <g clipPath={`url(#${uid}-c)`}>
+          <rect x={0} y={0} width={w} height={height} fill={fill} />
+          <path d={wave(amp, 0)} fill="#ffffff" opacity={0.28}>
+            <animateTransform attributeName="transform" type="translate" from="0 0" to={`${w} 0`} dur={`${2.6 + index * 0.3}s`} repeatCount="indefinite" />
+          </path>
+          <path d={wave(amp * 0.7, amp * 0.8)} fill="#ffffff" opacity={0.18}>
+            <animateTransform attributeName="transform" type="translate" from={`${w} 0`} to="0 0" dur={`${3.8 + index * 0.4}s`} repeatCount="indefinite" />
+          </path>
+        </g>
+      </g>
+    </g>
   )
 }
 
@@ -182,7 +215,7 @@ export function GradientBars({ data, height = 240, valueKey = 'value' }: { data:
         <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#64748b', fontWeight: 600 }} />
         <YAxis tickLine={false} axisLine={false} allowDecimals={false} tick={{ fontSize: 11, fill: '#94a3b8' }} />
         <Tooltip content={<Tip />} cursor={{ fill: 'rgba(0,56,168,0.06)', radius: 8 }} />
-        <Bar dataKey={valueKey} radius={[10, 10, 4, 4]} maxBarSize={56} animationDuration={900}>
+        <Bar dataKey={valueKey} maxBarSize={56} isAnimationActive={false} shape={<WaveBar />}>
           {data.map((_, i) => <Cell key={i} fill={`url(#${uid}-${i})`} />)}
           <LabelList dataKey={valueKey} position="top" style={{ fontSize: 12, fontWeight: 800, fill: '#0f172a' }} />
         </Bar>

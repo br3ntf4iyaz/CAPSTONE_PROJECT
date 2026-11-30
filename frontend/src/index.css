@@ -202,3 +202,9 @@
   .animate-reaction-pop, .animate-reaction-in,
   [class*='reaction-anim-'] { animation: none !important; }
 }
+
+/* charts of the admin portal */
+@keyframes donut-spin { from { transform: rotate(-200deg) scale(0.88); opacity: 0.15; } to { transform: rotate(0deg) scale(1); opacity: 1; } }
+.donut-spin { animation: donut-spin 1.3s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes bar-rise { from { transform: scaleY(0); opacity: 0.4; } to { transform: scaleY(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .donut-spin { animation: none; } }
