@@ -358,45 +358,59 @@ def certificate_pdf(org, verify_url):
     c.setFillColor(colors.black)
     c.setFont('Helvetica', 12)
     c.drawCentredString(w / 2, h - 195, 'This is to certify that')
-    c.setFont('Helvetica-Bold', 26)
-    name = org.name
-    while c.stringWidth(name, 'Helvetica-Bold', 26) > w - 140:
-        name = name[:-2]
-    c.drawCentredString(w / 2, h - 232, name)
+    from reportlab.lib.utils import simpleSplit
+    maxw = w - 140
+    size = 26
+    while size > 16 and c.stringWidth(org.name, 'Helvetica-Bold', size) > maxw:
+        size -= 1
+    lines = [org.name] if c.stringWidth(org.name, 'Helvetica-Bold', size) <= maxw else simpleSplit(org.name, 'Helvetica-Bold', 20, maxw)   # a long name wraps, it is never cut
+    size = size if len(lines) == 1 else 20
+    c.setFont('Helvetica-Bold', size)
+    y = h - 232
+    for ln in lines:
+        c.drawCentredString(w / 2, y, ln)
+        y -= size + 4
+    y += size + 4          # y is now the baseline of the last name line
+    shift = h - 232 - y
     c.setFont('Helvetica', 12)
     kind = org.get_org_kind_display() or 'Youth Organization'
-    c.drawCentredString(w / 2, h - 258, f'a {kind} based in {org.barangay or "Lucena City"}, Lucena City,')
-    c.drawCentredString(w / 2, h - 276, 'has been duly evaluated and is registered with this Office as a LOCAL youth organization.')
+    c.drawCentredString(w / 2, h - 258 - shift, f'a {kind} based in {org.barangay or "Lucena City"}, Lucena City,')
+    c.drawCentredString(w / 2, h - 276 - shift, 'has been duly evaluated and is registered with this Office as a LOCAL youth organization.')
     c.setFont('Helvetica', 11)
     reg_date = org.local_reg_date.strftime('%B %d, %Y') if org.local_reg_date else '-'
     valid = org.registration_valid_until.strftime('%B %d, %Y') if org.registration_valid_until else '-'
-    lines = [('Registration No.', org.local_reg_number), ('Certificate ID', org.certificate_number), ('Date of Registration', reg_date), ('Valid Until', valid),
-             ('Primary Advocacy', org.advocacy[:70]), ('Center of Participation', CENTER_LABEL.get(org.primary_center, ''))]
-    y = h - 320
-    for k, v in lines:
+    lines_kv = [('Registration No.', org.local_reg_number), ('Certificate ID', org.certificate_number), ('Date of Registration', reg_date), ('Valid Until', valid),
+                ('Primary Advocacy', org.advocacy[:70]), ('Center of Participation', CENTER_LABEL.get(org.primary_center, ''))]
+    y = h - 318 - shift
+    for k, v in lines_kv:
         c.setFont('Helvetica-Bold', 11)
         c.drawRightString(w / 2 - 10, y, k + ':')
         c.setFont('Helvetica', 11)
         c.drawString(w / 2 + 6, y, v or '-')
-        y -= 18
-    c.setFont('Helvetica-Oblique', 9)
-    c.setFillColor(colors.HexColor('#444444'))
-    c.drawCentredString(w / 2, 92, 'This certificate shows LOCAL registration with the Lucena City LYDO only. It is not National Youth Commission (NYC) / YORP accreditation.')
+        y -= 17
+    # signatory block (bottom right), QR (bottom left), and the notice centered underneath: nothing overlaps
     c.setFillColor(colors.black)
-    c.line(w - 290, 120, w - 70, 120)
+    c.setStrokeColor(colors.black)
+    c.setLineWidth(0.8)
+    c.line(w - 300, 128, w - 80, 128)
     c.setFont('Helvetica-Bold', 11)
-    c.drawCentredString(w - 180, 106, cfg.signatory_name or '(Authorized signatory)')
+    c.drawCentredString(w - 190, 114, cfg.signatory_name or '(Authorized signatory)')
     c.setFont('Helvetica', 9)
-    c.drawCentredString(w - 180, 93, cfg.signatory_title or '(Position)')
+    c.drawCentredString(w - 190, 101, cfg.signatory_title or '(Position)')
+    c.setFont('Helvetica-Oblique', 8)
+    c.setFillColor(colors.HexColor('#444444'))
+    c.drawCentredString(w / 2, 70, 'This certificate shows LOCAL registration with the Lucena City LYDO only.')
+    c.drawCentredString(w / 2, 59, 'It is not National Youth Commission (NYC) / YORP accreditation.')
+    c.setFillColor(colors.black)
     try:
         import qrcode
         img = qrcode.make(verify_url)
         qb = io.BytesIO()
         img.save(qb, format='PNG')
         qb.seek(0)
-        c.drawImage(ImageReader(qb), 60, 60, 80, 80)
+        c.drawImage(ImageReader(qb), 70, 92, 72, 72)
         c.setFont('Helvetica', 7)
-        c.drawString(60, 52, 'Scan to verify this certificate')
+        c.drawString(70, 84, 'Scan to verify this certificate')
     except Exception:
         pass
     if org.is_demo:
