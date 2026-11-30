@@ -220,6 +220,7 @@ function Wizard({ orgId, onClose }: { orgId: number | null; onClose: () => void 
   const [consent, setConsent] = useState(false)
   const [accurate, setAccurate] = useState(false)
   const [done, setDone] = useState<RegDetail | null>(null)
+  const [docsChecked, setDocsChecked] = useState(false)   // "Missing" is only shown after the person tried to move on or submit
   const loaded = useRef(false)
 
   const detail = useQuery({ queryKey: ['registry-detail', id], enabled: !!id, queryFn: async () => (await apiClient.get(`${REGISTRY}/${id}/detail/`)).data as RegDetail })
@@ -281,7 +282,7 @@ function Wizard({ orgId, onClose }: { orgId: number | null; onClose: () => void 
       if (!form.centers.length || !form.primary_center) return toast.error('Select at least one Center of Participation and mark your primary one.')
       return editable ? guard(() => saveProfile.mutateAsync(), 5, 'Saved') : setStep(5)
     }
-    if (step === 5) return setStep(6)
+    if (step === 5) { if ((d?.documents ?? []).some(x => !x.is_optional && !x.has_file)) setDocsChecked(true); return setStep(6) }
   }
   const saveDraft = () => guard(async () => {
     if (step <= 2 || !id) await saveProfile.mutateAsync()
@@ -396,7 +397,7 @@ function Wizard({ orgId, onClose }: { orgId: number | null; onClose: () => void 
           </>
         )}
 
-        {step === 5 && id && cfg.data && <DocumentsStep orgId={id} docs={d?.documents ?? []} editable={editable} endorser={endorser ?? d?.endorser} maxMb={cfg.data.max_upload_mb} onChange={refresh} />}
+        {step === 5 && id && cfg.data && <DocumentsStep showMissing={docsChecked} orgId={id} docs={d?.documents ?? []} editable={editable} endorser={endorser ?? d?.endorser} maxMb={cfg.data.max_upload_mb} onChange={refresh} />}
 
         {step === 6 && (
           <>
@@ -577,7 +578,7 @@ function MembershipStep(p: {
 
 // ---- step 5 ---------------------------------------------------------------------------------------------------------------------
 
-function DocumentsStep({ orgId, docs, editable, endorser, maxMb, onChange }: { orgId: number; docs: RegDoc[]; editable: boolean; endorser?: string; maxMb: number; onChange: () => void }) {
+function DocumentsStep({ showMissing, orgId, docs, editable, endorser, maxMb, onChange }: { showMissing: boolean; orgId: number; docs: RegDoc[]; editable: boolean; endorser?: string; maxMb: number; onChange: () => void }) {
   const [preview, setPreview] = useState<RegDoc | null>(null)
   const [progress, setProgress] = useState<Record<string, number>>({})
   const required = docs.filter(x => !x.is_optional)
@@ -598,21 +599,21 @@ function DocumentsStep({ orgId, docs, editable, endorser, maxMb, onChange }: { o
     <>
       <h2 className="font-display text-lg font-bold">Step 5: Documentary requirements</h2>
       <p className="text-sm text-ink-600">PDF, JPG, JPEG or PNG, up to {maxMb} MB each. LYDO checks each document by hand.</p>
-      <div className={cn('rounded-xl border p-3 text-sm font-bold', have === required.length ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-amber-300 bg-amber-50 text-amber-900')}>
-        {have} of {required.length} required documents uploaded{have < required.length ? ': the missing ones are marked below.' : '.'}
+      <div className={cn('rounded-xl border p-3 text-sm font-bold', have === required.length ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : showMissing ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-ink-200 bg-ink-50 text-ink-800')}>
+        {have} of {required.length} required documents uploaded{have < required.length && showMissing ? ': the missing ones are marked below.' : '.'}
       </div>
       <ul className="space-y-2">
         {docs.map(doc => {
           const flagged = doc.review_status === 'revision' || doc.review_status === 'rejected'
           const canReplace = editable && doc.review_status !== 'verified'
           return (
-            <li key={doc.code} className={cn('rounded-xl border p-3', flagged ? 'border-amber-400 bg-amber-50' : !doc.has_file && !doc.is_optional ? 'border-red-200 bg-red-50/40' : 'border-ink-200')}>
+            <li key={doc.code} className={cn('rounded-xl border p-3', flagged ? 'border-amber-400 bg-amber-50' : !doc.has_file && !doc.is_optional && showMissing ? 'border-red-200 bg-red-50/40' : 'border-ink-200')}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-sm font-bold text-ink-900">{doc.name} {doc.is_optional ? <span className="badge-gray ml-1">Optional</span> : <span className="badge-blue ml-1">Required</span>}</p>
                   <p className="text-xs text-ink-600">{doc.code === 'endorsement' && endorser ? `Issued by ${endorser}.` : doc.hint}</p>
                 </div>
-                {doc.has_file ? <span className={DOC_STATUS[doc.review_status]}>{doc.review_status_display}</span> : !doc.is_optional && <span className="badge-red">Missing</span>}
+                {doc.has_file ? <span className={DOC_STATUS[doc.review_status]}>{doc.review_status_display}</span> : !doc.is_optional && (showMissing ? <span className="badge-red">Missing</span> : <span className="badge-gray">Not uploaded yet</span>)}
               </div>
               {flagged && <p className="mt-2 rounded-lg bg-white p-2 text-xs text-amber-900"><strong>LYDO says:</strong> {doc.review_note}</p>}
               {doc.has_file && <p className="mt-2 flex items-center gap-1.5 text-xs text-ink-700"><FileText size={13} /> {doc.original_name}</p>}
