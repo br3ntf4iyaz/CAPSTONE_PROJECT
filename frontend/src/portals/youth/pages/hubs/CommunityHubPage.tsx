@@ -847,6 +847,21 @@ function PostContent({ content }: { content: string }) {
 function PhotoGrid({ images }: { images: CommunityPostImage[] }) {
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null)
   const [portrait, setPortrait] = useState(false)
+
+  // Keyboard for the open photo: Right and Left arrows move between the photos, Esc closes it
+  const total = images.length
+  const open = lightboxIdx !== null
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); setLightboxIdx(null) }
+      else if (e.key === 'ArrowRight' && total > 1) { e.preventDefault(); setLightboxIdx(i => (i === null ? null : (i + 1) % total)) }
+      else if (e.key === 'ArrowLeft' && total > 1) { e.preventDefault(); setLightboxIdx(i => (i === null ? null : (i - 1 + total) % total)) }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, total])
+
   if (!images.length) return null
 
   const count = images.length
@@ -911,28 +926,29 @@ function PhotoGrid({ images }: { images: CommunityPostImage[] }) {
       {lightboxIdx !== null && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/90"
+          role="dialog" aria-modal="true" aria-label="Photo viewer. Use the left and right arrow keys to change photo, Escape to close."
           onClick={() => setLightboxIdx(null)}
         >
-          <button
+          {count > 1 && <button
             onClick={e => { e.stopPropagation(); setLightboxIdx(i => i !== null ? (i - 1 + count) % count : null) }}
             className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/10 hover:bg-white/25 flex items-center justify-center text-white transition-colors"
             aria-label="Previous"
           >
             <ChevronLeft size={22} />
-          </button>
+          </button>}
           <img
             src={images[lightboxIdx].url}
             alt=""
             className="max-h-[90vh] max-w-[90vw] object-contain rounded-lg shadow-2xl"
             onClick={e => e.stopPropagation()}
           />
-          <button
+          {count > 1 && <button
             onClick={e => { e.stopPropagation(); setLightboxIdx(i => i !== null ? (i + 1) % count : null) }}
             className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/10 hover:bg-white/25 flex items-center justify-center text-white transition-colors"
             aria-label="Next"
           >
             <ChevronRight size={22} />
-          </button>
+          </button>}
           <button
             onClick={() => setLightboxIdx(null)}
             className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/10 hover:bg-white/25 flex items-center justify-center text-white transition-colors"
