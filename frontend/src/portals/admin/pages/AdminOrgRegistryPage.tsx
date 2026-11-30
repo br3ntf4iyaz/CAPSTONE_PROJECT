@@ -18,12 +18,11 @@ import {
 } from './orgregistry/AdminRegistrySections'
 
 /** LYDO's central place for youth organizations. Five places, by the work LYDO does:
- *  Home (what needs me now) · Applications (review) · Registered organizations (one page for each) · Monitoring · Settings and reports. */
+ *  Applications (review) · Registered organizations (one page for each) · Monitoring · Settings and reports. */
 
 export type Scope = 'all' | 'actual' | 'demo'
 
 const MAIN = [
-  { key: 'home', label: 'Home' },
   { key: 'applications', label: 'Organization Applications' },
   { key: 'registered', label: 'Registered Organizations' },
   { key: 'rejected', label: 'Rejected Organizations' },
@@ -51,7 +50,7 @@ function Pills<T extends string>({ items, value, onChange, small }: { items: rea
 
 export default function AdminOrgRegistryPage() {
   const [params, setParams] = useSearchParams()
-  const section = (params.get('s') as MainKey) || 'home'
+  const section = (params.get('s') as MainKey) || 'applications'
   const [scope, setScope] = useState<Scope>('all')
   const [openId, setOpenId] = useState<number | null>(null)
   const go = (s: MainKey) => { setOpenId(null); setParams({ s }) }
@@ -85,79 +84,11 @@ export default function AdminOrgRegistryPage() {
       {scope === 'demo' && <p className="rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs font-semibold text-red-800">Demonstration records only. They are fictional and are not real organizations.</p>}
 
       {openId ? <OrgPage id={openId} onBack={() => setOpenId(null)} />
-        : section === 'home' ? <Home scope={scope} stats={stats.data} loading={stats.isLoading} onGo={go} />
         : section === 'applications' ? <Applications scope={scope} onOpen={setOpenId} />
         : section === 'registered' ? <Registered scope={scope} onOpen={setOpenId} />
         : section === 'rejected' ? <Applications scope={scope} onOpen={setOpenId} rejectedOnly />
         : section === 'monitoring' ? <Monitoring scope={scope} />
         : <SettingsArea scope={scope} />}
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------------------------------------------------------------------------
-// Home: what needs LYDO now, then the journey of an application in four steps
-// ---------------------------------------------------------------------------------------------------------------------------------
-
-function Home({ scope, stats, loading, onGo }: { scope: Scope; stats: any; loading: boolean; onGo: (s: MainKey) => void }) {
-  if (loading || !stats) return <PageSpinner />
-  const t = stats.todo ?? {}
-  const c = stats.cards ?? {}
-  const items = ([
-    { n: t.applications_waiting, text: 'Application(s) waiting for you to start the review', to: 'applications' },
-    { n: t.under_review, text: 'Application(s) you are still reviewing', to: 'applications' },
-    { n: t.renewals_to_decide, text: 'Renewal(s) waiting for your decision', to: 'monitoring' },
-    { n: t.reports_to_review, text: 'Report(s) to evaluate', to: 'monitoring' },
-    { n: t.lydc_to_verify, text: 'LYDC representative(s) to verify', to: 'monitoring' },
-    { n: t.renewals_due, text: 'Registration(s) ending soon or already ended', to: 'monitoring' },
-    { n: t.incomplete_reports, text: 'Organization(s) without their annual report', to: 'monitoring' },
-  ] as { n: number; text: string; to: MainKey }[]).filter(i => i.n > 0)
-  const steps: [string, number, string][] = [
-    ['1', (c.pending ?? 0), 'Waiting for Review'], ['2', c.under_review ?? 0, 'Under Review'],
-    ['3', c.returned ?? 0, 'Returned to the Applicant'], ['4', c.approved ?? 0, 'Registered With LYDO'],
-  ]
-  return (
-    <div className="space-y-5">
-      <section className="card p-5">
-        <h2 className="font-display text-lg font-bold text-ink-900">What Needs Your Attention Now</h2>
-        {items.length === 0 ? (
-          <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-emerald-800"><CheckCircle2 size={18} /> Nothing is waiting for you. Well done!</p>
-        ) : (
-          <ul className="mt-3 divide-y divide-ink-100">
-            {items.map(i => (
-              <li key={i.text}>
-                <button onClick={() => onGo(i.to)} className="flex w-full items-center justify-between gap-3 py-3 text-left hover:text-primary-700">
-                  <span className="flex items-center gap-3"><span className="grid h-8 min-w-8 place-items-center rounded-full bg-amber-100 px-2 text-sm font-extrabold text-amber-800">{i.n}</span><span className="text-sm font-semibold">{i.text}</span></span>
-                  <Go size={16} className="text-ink-400" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {(t.waiting_for_applicants ?? 0) > 0 && <p className="mt-2 text-xs text-ink-500">{t.waiting_for_applicants} returned application(s) are waiting for the applicant to correct them (nothing to do yet).</p>}
-      </section>
-
-      <section>
-        <h2 className="mb-2 font-display text-lg font-bold text-ink-900">How the Applications Are Going</h2>
-        <ol className="grid gap-3 sm:grid-cols-4">
-          {steps.map(([n, v, l]) => (
-            <li key={n} className="rounded-2xl border border-ink-100 bg-white p-4 shadow-sm">
-              <p className="text-[11px] font-bold uppercase text-ink-400">Step {n}</p>
-              <p className="font-display text-3xl font-extrabold text-primary-800">{v}</p>
-              <p className="text-xs font-semibold text-ink-700">{l}</p>
-            </li>
-          ))}
-        </ol>
-        <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-600">
-          <span>Rejected: <strong>{c.rejected ?? 0}</strong></span><span>Drafts not yet submitted: <strong>{c.drafts ?? 0}</strong></span>
-          {(c.suspended ?? 0) > 0 && <span className="font-bold text-amber-800">Suspended: {c.suspended}</span>}
-          {(c.expired ?? 0) > 0 && <span className="font-bold text-red-700">Expired registrations: {c.expired}</span>}
-        </p>
-        <p className="mt-2 rounded-xl border border-ink-200 bg-white p-3 text-xs text-ink-600">
-          <strong>Registered with LYDO</strong> is the local registration done by this office. <strong>NYC / YORP</strong> is separate: {c.endorsed ?? 0} endorsed to NYC, {c.nyc_registered ?? 0} confirmed by NYC.
-          {scope === 'all' && ' Demonstration records are counted here; use the Show menu above to separate them.'}
-        </p>
-      </section>
     </div>
   )
 }
