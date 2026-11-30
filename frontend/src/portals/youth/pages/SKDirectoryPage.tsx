@@ -872,9 +872,8 @@ function BarangayCard({
   }
 
   return (
-    <div className="neon-frame neon-frame--card">
     <div className={cn(
-      'group/card relative overflow-hidden rounded-[1.4rem] bg-white shadow-md transition-shadow duration-300 hover:shadow-2xl',
+      'group/card relative overflow-hidden rounded-3xl bg-white shadow-md ring-1 ring-ink-100 transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl',
       STATUS_LOOK[status].glow,
     )}>
       {/* the colour of the status runs across the top */}
@@ -1008,7 +1007,6 @@ function BarangayCard({
         </div>
       )}
       {submitting && <SubmitDocumentModal item={submitting} onClose={() => setSubmitting(null)} />}
-    </div>
     </div>
   )
 }

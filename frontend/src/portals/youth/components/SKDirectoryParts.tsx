@@ -106,11 +106,13 @@ export function DirectoryHero({ barangays, loading }: { barangays: DirBarangay[]
           <p className="mt-4 text-xs text-primary-100/90">Not listed yet? Coordinate with LYDO for SK verification and registration.</p>
         </div>
         {!loading && barangays.length > 0 && (
-          <div className="flex items-center gap-4 rounded-3xl border border-white/15 bg-white/10 p-4 backdrop-blur">
-            <WaveRing pct={avg} size={104} status={avg >= 100 ? 'full' : avg > 0 ? 'progress' : 'notstarted'} />
-            <div className="max-w-[10rem]">
-              <p className="font-display text-base font-bold leading-tight">City average</p>
-              <p className="mt-1 text-xs leading-5 text-primary-100">{submitted === 0 ? 'No barangay has submitted a requirement yet.' : `${submitted} of ${barangays.length} barangays have submitted something.`}</p>
+          <div className="neon-frame" style={{ borderRadius: '1.7rem' }}>
+            <div className="flex items-center gap-4 rounded-[1.5rem] bg-primary-900/70 p-4 backdrop-blur">
+              <WaveRing pct={avg} size={104} status={avg >= 100 ? 'full' : avg > 0 ? 'progress' : 'notstarted'} />
+              <div className="max-w-[10rem]">
+                <p className="font-display text-base font-bold leading-tight">City average</p>
+                <p className="mt-1 text-xs leading-5 text-primary-100">{submitted === 0 ? 'No barangay has submitted a requirement yet.' : `${submitted} of ${barangays.length} barangays have submitted something.`}</p>
+              </div>
             </div>
           </div>
         )}
@@ -143,8 +145,7 @@ export function YourCouncilCard({ b, rank, ranked, total, isSK, onViewProfile, o
   const next = [...open].filter(r => r.due_date).sort((a, c) => (a.due_date! < c.due_date! ? -1 : 1))[0]
   const left = isSK ? open.length : b.pending_count + b.overdue_count
   return (
-    <div className="neon-frame">
-    <section aria-label="Your SK council" className="relative overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-primary-700 via-primary-800 to-primary-900 p-6 text-white">
+    <section aria-label="Your SK council" className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 via-primary-800 to-primary-900 p-6 text-white shadow-2xl shadow-primary-900/25 ring-1 ring-primary-300/30">
       <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
       <div aria-hidden className="pointer-events-none absolute -left-10 -top-16 h-56 w-56 rounded-full bg-accent-400/15 blur-3xl" />
       <div className="relative flex flex-wrap items-center gap-6">
@@ -187,7 +188,6 @@ export function YourCouncilCard({ b, rank, ranked, total, isSK, onViewProfile, o
         </div>
       </div>
     </section>
-    </div>
   )
 }
 
