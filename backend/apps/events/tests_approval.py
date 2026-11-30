@@ -78,7 +78,7 @@ class EventApprovalTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertTrue(Notification.objects.filter(user=self.person, title='Event registration declined').exists())
         self.assertEqual(self.a.get(f'/api/events/{self.gated.pk}/').data['registration_count'], 0)
-        self.assertEqual(self._reg(self.gated).status_code, 400)  # a declined person cannot just try again
+        self.assertEqual(self._reg(self.gated).status_code, 201)  # a declined person may try again while there are slots
 
     def test_only_an_admin_can_review_and_only_once(self):
         self._reg(self.gated)
