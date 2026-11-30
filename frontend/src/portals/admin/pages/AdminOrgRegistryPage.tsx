@@ -56,10 +56,12 @@ export default function AdminOrgRegistryPage() {
   const go = (s: MainKey) => { setOpenId(null); setParams({ s }) }
   const stats = useQuery({ queryKey: ['registry-stats', scope], queryFn: async () => (await apiClient.get(`${REGISTRY}/stats/`, { params: { scope } })).data })
   const todo = stats.data?.todo ?? {}
+  const cards = stats.data?.cards ?? {}
   const badges: Record<string, number> = {
-    applications: (todo.applications_waiting ?? 0) + (todo.under_review ?? 0),
     monitoring: (todo.renewals_to_decide ?? 0) + (todo.reports_to_review ?? 0) + (todo.lydc_to_verify ?? 0),
   }
+  // the number of organizations in each list, shown in brackets: applications still to be decided, and organizations registered with LYDO
+  const counts: Record<string, number> = { applications: Math.max(0, (cards.total ?? 0) - (cards.approved ?? 0)), registered: cards.approved ?? 0 }
 
   return (
     <div className="space-y-5">
@@ -77,7 +79,7 @@ export default function AdminOrgRegistryPage() {
         )}
       </header>
 
-      <Pills items={MAIN.map(m => ({ ...m, badge: badges[m.key] }))} value={section} onChange={go} />
+      <Pills items={MAIN.map(m => ({ ...m, label: m.key in counts ? `${m.label} (${counts[m.key]})` : m.label, badge: badges[m.key] }))} value={section} onChange={go} />
 
       {scope === 'demo' && <p className="rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs font-semibold text-red-800">Demonstration records only. They are fictional and are not real organizations.</p>}
 
@@ -176,7 +178,7 @@ function Registered({ scope, onOpen }: { scope: Scope; onOpen: (id: number) => v
       {q.isLoading ? <PageSpinner /> : (
         <div className="overflow-x-auto rounded-2xl border border-ink-100 bg-white">
           <table className="w-full min-w-[940px] text-sm">
-            <thead className="border-b border-ink-100 bg-ink-50"><tr>{['Organization', 'Applicant', 'Type', 'Registration no.', 'Valid until', 'Status', 'NYC / YORP', ''].map(h => <th key={h} className="whitespace-nowrap p-2.5 text-left text-[11px] font-bold uppercase text-ink-500">{h}</th>)}</tr></thead>
+            <thead className="border-b border-ink-100 bg-ink-50"><tr>{['Organization', 'Applicant', 'Type', 'Registration no.', 'Valid until', 'Status', 'NYC / YORP', ''].map(h => <th key={h} className={`whitespace-nowrap p-2.5 text-[11px] font-bold uppercase text-ink-500 ${h === 'Applicant' ? 'text-center' : 'text-left'}`}>{h}</th>)}</tr></thead>
             <tbody>
               {(q.data ?? []).map(r => (
                 <tr key={r.id} onClick={() => onOpen(r.id)} className="cursor-pointer border-b border-ink-50 hover:bg-primary-50/40">
@@ -261,9 +263,9 @@ const TYPE_BADGE: Record<string, string> = { general_youth: 'badge-blue', sk: 'b
 /** Who registered (or is registering) the organization: the person and what kind of account they have. */
 function Applicant({ r }: { r: RegRow }) {
   return (
-    <div className="min-w-0">
-      <p className="truncate text-xs font-semibold text-ink-800">{r.applicant || '-'}</p>
-      {r.applicant_type_display && <span className={cn('mt-0.5 inline-block', TYPE_BADGE[r.applicant_type ?? ''] ?? 'badge-gray')}>{r.applicant_type_display}</span>}
+    <div className="flex min-w-0 flex-col items-center text-center">
+      <p className="text-sm font-bold leading-tight text-ink-900">{r.applicant || '-'}</p>
+      {r.applicant_type_display && <span className={cn('mt-1 inline-block text-[11px]', TYPE_BADGE[r.applicant_type ?? ''] ?? 'badge-gray')}>{r.applicant_type_display}</span>}
     </div>
   )
 }
@@ -295,7 +297,7 @@ function Applications({ scope, onOpen }: { scope: Scope; onOpen: (id: number) =>
       </div>
       <div className="overflow-x-auto rounded-2xl border border-ink-100 bg-white">
         <table className="w-full min-w-[920px] text-sm">
-          <thead className="border-b border-ink-100 bg-ink-50"><tr><Th k="reference_number">Reference</Th><Th k="name">Organization</Th><Th>Applicant</Th><Th k="org_kind">Type</Th><Th>Affiliation</Th><Th k="advocacy">Advocacy</Th><Th>Members</Th><Th k="submitted_at">Applied</Th><Th k="app_status">Status</Th><Th>Action</Th></tr></thead>
+          <thead className="border-b border-ink-100 bg-ink-50"><tr><Th k="reference_number">Reference</Th><Th k="name">Organization</Th><th className="whitespace-nowrap p-2.5 text-center text-[11px] font-bold uppercase text-ink-500">Applicant</th><Th k="org_kind">Type</Th><Th>Affiliation</Th><Th k="advocacy">Advocacy</Th><Th>Members</Th><Th k="submitted_at">Applied</Th><Th k="app_status">Status</Th><Th>Action</Th></tr></thead>
           <tbody>
             {(q.data?.results ?? []).map(r => (
               <tr key={r.id} className="border-b border-ink-50 hover:bg-ink-50/60">
