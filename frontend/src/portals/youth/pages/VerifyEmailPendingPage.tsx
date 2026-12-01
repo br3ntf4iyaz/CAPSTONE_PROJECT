@@ -35,7 +35,7 @@ export default function VerifyEmailPendingPage() {
 
       {/* Top brand strip */}
       <div className="bg-white border-b border-ink-100">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        <div className="w-full px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2.5">
             <LydoLogo size={36} />
             <span className="flex flex-col leading-none">
