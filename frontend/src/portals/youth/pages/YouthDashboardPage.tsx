@@ -268,9 +268,9 @@ export default function YouthDashboardPage() {
                 {heroStats.map(st => st.label === 'Profile' && completeness !== null ? (
                   <WaveTile key={st.label} value={completeness} label={st.label} className="sm:min-w-[6.5rem]" />
                 ) : (
-                  <div key={st.label} className="rounded-2xl border border-white/15 bg-white/10 px-3 py-3 backdrop-blur-sm sm:min-w-[6.5rem] sm:px-4">
+                  <div key={st.label} className="rounded-2xl border border-white/15 bg-white/10 px-2 py-3 backdrop-blur-sm min-[360px]:px-3 sm:min-w-[6.5rem] sm:px-4">
                     <p className="font-display text-2xl font-extrabold leading-none">{st.value}</p>
-                    <p className="mt-1.5 text-[10px] font-semibold uppercase tracking-wide text-primary-100 sm:text-[11px] sm:tracking-wider">{st.label}</p>
+                    <p className="mt-1.5 text-[9px] font-semibold uppercase tracking-normal text-primary-100 min-[360px]:text-[10px] min-[360px]:tracking-wide sm:text-[11px] sm:tracking-wider">{st.label}</p>
                   </div>
                 ))}
               </div>

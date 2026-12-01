@@ -560,7 +560,7 @@ export default function AdminLayout() {
               {new Date().toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
             </span>
             <AdminNotificationBell />
-            <div className="flex items-center gap-2.5 rounded-full border border-ink-100 bg-paper-50 py-1 pl-1 pr-1 sm:pr-4">
+            <div className="flex max-[419px]:hidden items-center gap-2.5 rounded-full border border-ink-100 bg-paper-50 py-1 pl-1 pr-1 sm:pr-4">
               <span aria-hidden className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-primary-600 to-primary-800 text-sm font-extrabold text-white ring-2 ring-accent-300/70">{initials(auth.user.full_name)}</span>
               <div className="hidden sm:block text-left leading-tight">
                 <p className="text-sm font-bold text-ink-900">{auth.user.full_name}</p>

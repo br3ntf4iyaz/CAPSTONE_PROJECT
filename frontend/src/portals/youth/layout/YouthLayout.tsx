@@ -112,7 +112,7 @@ function MobileTabBar({ tabs }: { tabs: Tab[] }) {
           }
         >
           <Icon size={20} />
-          <span className="max-w-full truncate text-center leading-tight tracking-tight [overflow-wrap:normal] max-[359px]:text-[9px]">{label}</span>
+          <span className="max-w-full truncate text-center leading-tight tracking-tight [overflow-wrap:normal] max-[359px]:text-[9px] max-[329px]:text-[8px]">{label}</span>
         </NavLink>
       ))}
     </nav>
@@ -788,6 +788,22 @@ function UserMenu({ user }: { user: NonNullable<ReturnType<typeof useAuthStore>[
   )
 }
 
+/** The account links of the avatar menu, for the narrowest screens where the avatar is not in the header. */
+function MobileAccountLinks({ user, onNavigate }: { user: NonNullable<ReturnType<typeof useAuthStore>['user']>; onNavigate: () => void }) {
+  const qc = useQueryClient()
+  const navigate = useNavigate()
+  const row = 'flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-semibold text-ink-700 hover:bg-primary-50 hover:text-primary-700'
+  return (
+    <div className="border-t border-ink-100 px-4 py-2">
+      <p className="truncate px-4 pb-1 pt-1 text-xs text-ink-500">{user.first_name} {user.last_name} · {user.email}</p>
+      <Link to="/my-id-card" onClick={onNavigate} className={row}><CreditCard size={17} /> My Digital ID</Link>
+      <button type="button" onClick={() => { authStore.logout(); qc.clear(); navigate('/login') }} className={cn(row, 'w-full !justify-start text-left text-alert-600 hover:bg-alert-50 hover:text-alert-600')}>
+        <LogOut size={17} /> Log out
+      </button>
+    </div>
+  )
+}
+
 // Pages that are publicly browsable without login. Unauthenticated visitors
 // clicking these from the public nav get the public layout; logged-in users
 // clicking from the tab bar get the full auth layout (tab bar + notifications).
@@ -854,7 +870,7 @@ export default function YouthLayout() {
             {/* Brand */}
             <div className="flex items-center gap-2.5 flex-shrink-0">
               <ViewableLogo size={36} />
-              <Link to="/dashboard" aria-label="LYDO home" className="hidden sm:flex flex-col leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded-lg">
+              <Link to="/dashboard" aria-label="LYDO home" className="hidden max-[419px]:flex sm:flex flex-col leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded-lg">
                 <span className="font-display font-extrabold text-lg text-ink-900 tracking-tightish">LYDO</span>
                 <span className="text-[10px] font-semibold text-ink-500 uppercase tracking-wider">Local Youth</span>
               </Link>
@@ -867,10 +883,13 @@ export default function YouthLayout() {
 
             {/* Right controls */}
             <div className="flex items-center gap-1.5 flex-shrink-0">
-              <VerifyBadge />
-              <NotificationPanel />
+              {/* on the narrowest screens (a very zoomed-in page) only the logo and the menu button remain; the rest is inside the menu */}
+              <div className="flex items-center gap-1.5 max-[419px]:hidden">
+                <VerifyBadge />
+                <NotificationPanel />
 
-              {auth.user && <UserMenu user={auth.user} />}
+                {auth.user && <UserMenu user={auth.user} />}
+              </div>
 
               <button
                 className="md:hidden p-2 rounded-lg text-ink-500 hover:bg-primary-50 hover:text-primary-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
@@ -889,17 +908,21 @@ export default function YouthLayout() {
       {/* ── Mobile full-screen menu ────────────────────────────────────── */}
       {mobileMenuOpen && (
         <div id="mobile-menu" className="fixed inset-0 z-[60] bg-white flex flex-col">
-          <div className="flex items-center justify-between px-4 py-4 border-b border-ink-100">
+          <div className="relative flex items-center justify-between gap-2 px-4 py-4 border-b border-ink-100">
             <span className="font-display font-bold text-lg text-ink-900">Navigation</span>
-            <button
-              onClick={() => setMobileMenuOpen(false)}
-              className="p-2 rounded-lg text-ink-500 hover:bg-primary-50 hover:text-primary-700"
-              aria-label="Close menu"
-            >
-              <X size={20} />
-            </button>
+            <div className="flex items-center gap-1">
+              <div className="min-[420px]:hidden"><NotificationPanel /></div>
+              <button
+                onClick={() => setMobileMenuOpen(false)}
+                className="p-2 rounded-lg text-ink-500 hover:bg-primary-50 hover:text-primary-700"
+                aria-label="Close menu"
+              >
+                <X size={20} />
+              </button>
+            </div>
           </div>
-          <nav className="flex-1 overflow-y-auto p-4 space-y-1">
+          <div className="flex-1 overflow-y-auto">
+          <nav className="p-4 space-y-1">
             {tabs.map(({ label, icon: Icon, to }) => (
               <NavLink
                 key={to + label}
@@ -920,6 +943,8 @@ export default function YouthLayout() {
               </NavLink>
             ))}
           </nav>
+          {auth.user && <div className="min-[420px]:hidden"><MobileAccountLinks user={auth.user} onNavigate={() => setMobileMenuOpen(false)} /></div>}
+          </div>
           <div className="p-4 border-t border-ink-100">
             <Link
               to="/chatbot"

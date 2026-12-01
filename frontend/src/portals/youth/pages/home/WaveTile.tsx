@@ -139,8 +139,8 @@ export default function WaveTile({ value, label, className }: { value: number; l
       ))}
 
       <div className="relative px-3 py-3 sm:px-4">
-        <p className="font-display text-2xl font-extrabold leading-none tabular-nums drop-shadow-[0_1px_2px_rgba(0,17,64,0.55)]">{shown}%</p>
-        <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/90 drop-shadow-[0_1px_2px_rgba(0,17,64,0.55)]">{label}</p>
+        <p className="whitespace-nowrap font-display text-xl min-[360px]:text-2xl font-extrabold leading-none tabular-nums drop-shadow-[0_1px_2px_rgba(0,17,64,0.55)]">{shown}%</p>
+        <p className="mt-1.5 text-[9px] min-[360px]:text-[11px] font-semibold uppercase tracking-normal min-[360px]:tracking-wider text-white/90 drop-shadow-[0_1px_2px_rgba(0,17,64,0.55)]">{label}</p>
       </div>
     </div>
   )
