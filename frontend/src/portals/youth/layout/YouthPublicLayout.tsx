@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { Outlet, NavLink, Link } from 'react-router-dom'
 import { Menu, X, LayoutDashboard } from 'lucide-react'
 import { LydoLogo, ViewableLogo } from '@/components/ui/LydoLogo'
@@ -10,6 +10,22 @@ import PolicyLinks from '@/components/PolicyLinks'
 
 export default function YouthPublicLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
+  const [progress, setProgress] = useState(0)
+  useEffect(() => {
+    let raf = 0
+    const update = () => {
+      raf = 0
+      const max = document.documentElement.scrollHeight - window.innerHeight
+      setScrolled(window.scrollY > 8)
+      setProgress(max > 0 ? Math.min(100, (window.scrollY / max) * 100) : 0)
+    }
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update) }
+    update()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); if (raf) cancelAnimationFrame(raf) }
+  }, [])
   const auth = useAuthStore()
   // Re-hydrate user on refresh so the auth-aware nav works correctly
   useMe()
@@ -28,7 +44,7 @@ export default function YouthPublicLayout() {
       <div className="ph-stripe h-1 w-full" />
 
       {/* ── Header ──────────────────────────────────────────────────── */}
-      <header className="bg-white border-b border-ink-100 sticky top-0 z-50 backdrop-blur-md bg-white/95">
+      <header className={cn('sticky top-0 z-50 border-b backdrop-blur-xl transition-all duration-300', scrolled ? 'border-ink-200/70 bg-white/80 shadow-[0_8px_30px_-12px_rgba(0,30,100,0.28)]' : 'border-ink-100 bg-white/95')}>
         <div className="w-full px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16 gap-4">
 
@@ -110,6 +126,9 @@ export default function YouthPublicLayout() {
             </div>
           </div>
         </div>
+
+        {/* reading progress */}
+        <div aria-hidden className="absolute bottom-0 left-0 h-[3px] bg-gradient-to-r from-primary-600 via-primary-500 to-accent-400 transition-[width] duration-150 ease-out" style={{ width: `${progress}%`, opacity: progress > 0.5 ? 1 : 0 }} />
 
         {/* Mobile dropdown */}
         {mobileOpen && (

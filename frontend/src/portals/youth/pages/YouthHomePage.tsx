@@ -5,6 +5,7 @@ import { isUpcomingEvent } from '@/utils/events'
 import { toArray } from '@/utils'
 import { useAuthStore } from '@/store/authStore'
 import { HeroSection } from './home/HeroSection'
+import { Reveal } from '@/components/ui/Reveal'
 import { ActivitiesSection } from './home/ActivitiesSection'
 import { YouthOrgProgramsSection } from './home/YouthOrgProgramsSection'
 import { FeaturedPostsSection } from './home/FeaturedPostsSection'
@@ -80,16 +81,16 @@ export default function YouthHomePage() {
   return (
     <div className="bg-paper-50">
       <HeroSection isAuthenticated={isAuthenticated} stats={statsQ.data} />
-      <ActivitiesSection slides={slides} />
-      <YouthOrgProgramsSection />
-      <FeaturedPostsSection posts={featuredPostsQ.data ?? []} isLoading={featuredPostsQ.isLoading} />
-      <HowItWorksSection />
-      <OpportunitiesSection />
-      <EventsSection events={publicEventsQ.data} isLoading={publicEventsQ.isLoading} gated={gated} />
-      <ResourcesSection />
-      <SurveysSection surveys={publicSurveysQ.data} isLoading={publicSurveysQ.isLoading} gated={gated} />
-      <ChatbotPromoSection gated={gated} />
-      <CtaSection />
+      <Reveal><ActivitiesSection slides={slides} /></Reveal>
+      <Reveal><YouthOrgProgramsSection /></Reveal>
+      <Reveal><FeaturedPostsSection posts={featuredPostsQ.data ?? []} isLoading={featuredPostsQ.isLoading} /></Reveal>
+      <Reveal><HowItWorksSection /></Reveal>
+      <Reveal><OpportunitiesSection /></Reveal>
+      <Reveal><EventsSection events={publicEventsQ.data} isLoading={publicEventsQ.isLoading} gated={gated} /></Reveal>
+      <Reveal><ResourcesSection /></Reveal>
+      <Reveal><SurveysSection surveys={publicSurveysQ.data} isLoading={publicSurveysQ.isLoading} gated={gated} /></Reveal>
+      <Reveal><ChatbotPromoSection gated={gated} /></Reveal>
+      <Reveal><CtaSection /></Reveal>
     </div>
   )
 }

@@ -321,3 +321,26 @@
     white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; text-overflow: clip;
   }
 }
+
+/* ── scroll reveal (landing page): a block fades up when it scrolls into view and its card grids pop in one after another ── */
+.rv { opacity: 0; transform: translateY(28px); transition: opacity 0.8s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.rv-in { opacity: 1; transform: none; }
+.rv-in .grid > * { animation: rv-pop 0.65s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+.rv-in .grid > *:nth-child(2) { animation-delay: 0.08s; }
+.rv-in .grid > *:nth-child(3) { animation-delay: 0.16s; }
+.rv-in .grid > *:nth-child(4) { animation-delay: 0.24s; }
+.rv-in .grid > *:nth-child(5) { animation-delay: 0.32s; }
+.rv-in .grid > *:nth-child(6) { animation-delay: 0.4s; }
+.rv-in .grid > *:nth-child(n+7) { animation-delay: 0.48s; }
+@keyframes rv-pop { from { opacity: 0; transform: translateY(22px) scale(0.97); } }
+/* the yellow marker under "young Lucenahins" is drawn from left to right */
+.hl-draw { transform-origin: left center; animation: hl-draw 0.9s 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+@keyframes hl-draw { from { transform: scaleX(0); } }
+/* slow drifting glow in the hero */
+.hero-glow { animation: hero-glow 14s ease-in-out infinite alternate; }
+@keyframes hero-glow { from { transform: translate(0, 0) scale(1); } to { transform: translate(-40px, 30px) scale(1.15); } }
+@media (prefers-reduced-motion: reduce) {
+  .rv { opacity: 1; transform: none; transition: none; }
+  .rv-in .grid > * { animation: none; }
+  .hl-draw, .hero-glow { animation: none; }
+}

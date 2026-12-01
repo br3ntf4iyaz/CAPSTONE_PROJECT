@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, ChevronDown, Sparkles } from 'lucide-react'
 import type { PublicStats } from './types'
@@ -34,9 +34,41 @@ export function HeroSection({ isAuthenticated, stats }: { isAuthenticated: boole
     return () => clearInterval(t)
   }, [])
 
+  // The photo moves slower than the page (parallax), and a soft light follows the pointer. Both are skipped for reduced motion / touch screens.
+  const sectionRef = useRef<HTMLElement>(null)
+  const bgRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const sec = sectionRef.current
+    const bg = bgRef.current
+    if (!sec || !bg || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    let raf = 0
+    const onScroll = () => {
+      if (raf) return
+      raf = requestAnimationFrame(() => {
+        raf = 0
+        const y = Math.max(0, Math.min(window.scrollY, sec.offsetHeight))
+        bg.style.transform = `translate3d(0, ${Math.round(y * 0.22)}px, 0)`
+      })
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    const fine = window.matchMedia?.('(pointer: fine)').matches
+    const onMove = (e: PointerEvent) => {
+      const r = sec.getBoundingClientRect()
+      sec.style.setProperty('--mx', `${e.clientX - r.left}px`)
+      sec.style.setProperty('--my', `${e.clientY - r.top}px`)
+    }
+    if (fine) sec.addEventListener('pointermove', onMove)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      if (fine) sec.removeEventListener('pointermove', onMove)
+      if (raf) cancelAnimationFrame(raf)
+    }
+  }, [])
+
   return (
-    <section className="relative overflow-hidden bg-primary-900 text-white">
-      {/* Hero background slideshow — crossfade + Ken Burns zoom */}
+    <section ref={sectionRef} className="relative overflow-hidden bg-primary-900 text-white">
+      {/* Hero background slideshow — crossfade + Ken Burns zoom, inside a layer that moves slowly with the scroll */}
+      <div ref={bgRef} className="pointer-events-none absolute inset-x-0 -top-[25%] bottom-0 will-change-transform">
       {HERO_IMAGES.map((src, i) => (
         <img
           key={src}
@@ -52,6 +84,7 @@ export function HeroSection({ isAuthenticated, stats }: { isAuthenticated: boole
           }}
         />
       ))}
+      </div>
       {/* Ken Burns keyframe */}
       <style>{`
         @keyframes heroZoom {
@@ -69,7 +102,9 @@ export function HeroSection({ isAuthenticated, stats }: { isAuthenticated: boole
           backgroundSize: '24px 24px',
         }}
       />
-      <div aria-hidden className="absolute -top-20 -right-20 w-96 h-96 rounded-full bg-accent-400/15 blur-3xl pointer-events-none" />
+      <div aria-hidden className="hero-glow absolute -top-20 -right-20 w-96 h-96 rounded-full bg-accent-400/15 blur-3xl pointer-events-none" />
+      {/* soft light that follows the pointer (wide screens with a mouse) */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 hidden opacity-70 md:block" style={{ background: 'radial-gradient(520px circle at var(--mx, 50%) var(--my, 30%), rgba(252, 209, 22, 0.13), transparent 62%)' }} />
 
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-24 sm:pt-20 sm:pb-32">
         <div className="max-w-3xl mx-auto text-center">
@@ -89,7 +124,7 @@ export function HeroSection({ isAuthenticated, stats }: { isAuthenticated: boole
               Built for{' '}
               <span className="relative inline-block">
                 <span className="relative z-10 text-accent-300">young Lucenahins</span>
-                <span className="absolute left-0 right-0 bottom-1 h-3 bg-accent-400/30 rounded-sm -z-0" />
+                <span className="hl-draw absolute left-0 right-0 bottom-1 h-3 bg-accent-400/30 rounded-sm -z-0" />
               </span>
               <br />
               ready to lead.
