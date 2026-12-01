@@ -166,7 +166,7 @@ export default function SKFeedbackInboxPage() {
       </div>
 
       {/* Status filter tabs */}
-      <div className="flex gap-1 border-b border-ink-200">
+      <div className="flex gap-1 overflow-x-auto border-b border-ink-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {STATUS_TABS.map(tab => {
           const count = tab.key === 'all' ? allFeedback.length : allFeedback.filter(f => f.status === tab.key).length
           return (
@@ -174,7 +174,7 @@ export default function SKFeedbackInboxPage() {
               key={tab.key}
               onClick={() => setStatusFilter(tab.key)}
               className={cn(
-                'px-4 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px flex items-center gap-1.5',
+                'flex-shrink-0 whitespace-nowrap px-4 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px flex items-center gap-1.5',
                 statusFilter === tab.key
                   ? 'border-primary-600 text-primary-700'
                   : 'border-transparent text-ink-500 hover:text-ink-700',

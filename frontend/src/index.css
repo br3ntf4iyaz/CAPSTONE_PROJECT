@@ -13,7 +13,7 @@
   }
   /* Phone safety net: a long email, name or link wraps instead of pushing the whole
      page wider than the screen, and media never exceeds its container. */
-  html { -webkit-text-size-adjust: 100%; }
+  html { -webkit-text-size-adjust: 100%; overflow-x: clip; }   /* clip on both: with only the body, the page could still be widened (and zoomed out) by one wide element */
   body { overflow-x: clip; }
   p, h1, h2, h3, h4, li, td, th, label, dd, dt, a, span { overflow-wrap: anywhere; }
   img, video, canvas { max-width: 100%; height: auto; }
@@ -253,3 +253,69 @@
 @keyframes sk-ring-breathe { 0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(252, 209, 22, 0)); } 50% { transform: scale(1.035); filter: drop-shadow(0 0 14px rgba(252, 209, 22, 0.45)); } }
 .sk-ring-breathe { animation: sk-ring-breathe 2.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .sk-ring-breathe { animation: none; } }
+
+/* ── tables on a phone ───────────────────────────────────────────────────────
+   A table with many columns is read as a list of cards: one card per row, each line "COLUMN  value".
+   useStackedTables() puts the column name on every cell (data-label) and marks the table (data-stack).
+   Tablet and desktop keep the normal table. A table that must stay a grid has class "no-stack". */
+@media (max-width: 767px) {
+  :has(> table[data-stack]) { overflow-x: visible !important; background: transparent !important; border: 0 !important; box-shadow: none !important; }
+  table[data-stack] { display: block; width: 100%; min-width: 0 !important; font-size: 0.9rem; }
+  table[data-stack] thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  table[data-stack] tbody { display: block; }
+  table[data-stack] tbody tr {
+    display: block; margin: 0 0 0.75rem; padding: 0.35rem 0.9rem; border: 1px solid #e3e8f0; border-radius: 1rem;
+    background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  }
+  table[data-stack] tbody td {
+    display: flex; align-items: center; justify-content: space-between; gap: 0.9rem; min-height: 2.5rem;
+    padding: 0.45rem 0; border: 0; border-bottom: 1px solid rgba(227, 232, 240, 0.7); text-align: right; white-space: normal;
+  }
+  table[data-stack] tbody td:last-child { border-bottom: 0; }
+  table[data-stack] tbody td { flex-wrap: wrap; row-gap: 0.35rem; max-width: none; }
+  table[data-stack] tbody td[class*='max-w'], table[data-stack] tbody td.truncate { max-width: none; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+  table[data-stack] tbody td > * { max-width: 100%; }
+  table[data-stack] tbody td *:not(button):not(svg):not(svg *) { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+  table[data-stack] tbody td .truncate { overflow: visible; text-overflow: clip; }
+  table[data-stack] tbody td[data-label]::before {
+    content: attr(data-label); flex: 0 0 34%; max-width: 34%; text-align: left; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em;
+    text-transform: uppercase; color: #64748b;
+  }
+  table[data-stack] tbody td[colspan] { display: block; text-align: center; }
+  table[data-stack] tbody td[colspan]::before { display: none; }
+  /* a cell with many things (buttons, badges) keeps them together on the right */
+  table[data-stack] tbody td > div, table[data-stack] tbody td > span { min-width: 0; }
+  html.dark table[data-stack] tbody tr { background: #111827; border-color: #1f2937; box-shadow: none; }
+  html.dark table[data-stack] tbody td { border-bottom-color: #1f2937; }
+  html.dark table[data-stack] tbody td[data-label]::before { color: #94a3b8; }
+}
+
+/* ── touch screens: controls that are easy to tap ───────────────────────────
+   On a phone (or any touch screen) a button, a choice list, a field and a tab are at least 44 px tall, a round icon
+   button at least 40 px square, and a field is 16 px so a phone does not zoom in when it is touched. */
+@media (max-width: 767px), (pointer: coarse) {
+  button:not([class*='h-']):not(.no-tap),
+  [role='tab'], select, a.btn, a[class*='btn-'] { min-height: 44px; }
+  button[class*='w-6'][class*='h-6'], button[class*='w-7'][class*='h-7'], button[class*='w-8'][class*='h-8'],
+  button[class*='h-6'][class*='rounded-full'], button[class*='h-7'][class*='rounded-full'] { min-width: 40px; min-height: 40px; }
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='hidden']), select, textarea { min-height: 44px; font-size: 16px !important; }
+  textarea { min-height: 5.5rem; }
+  button:has(> svg:only-child):not(.no-tap) { min-width: 40px; min-height: 40px; justify-content: center; }
+  /* the tap area of a very small link or dot grows without moving anything */
+  a:where([class*='text-xs']):not(.btn):not([class*='btn-']), nav a { position: relative; }
+  a:where([class*='text-xs'])::after { content: ''; position: absolute; inset: -0.6rem 0; }
+}
+
+/* ── very large screens: a little larger text and a wider (but still capped) page, so it does not look tiny or stretched ── */
+@media (min-width: 2200px) {
+  html { font-size: 19px; }
+  .max-w-screen-2xl { max-width: 1760px; }
+}
+@media (min-width: 3000px) {
+  html { font-size: 22px; }
+  .max-w-screen-2xl { max-width: 2000px; }
+}
+
+/* ── dialogs: a dialog taller than the screen (a phone on its side, a small window) scrolls instead of being cut at the top and bottom ── */
+.fixed.inset-0.items-center.justify-center { align-items: safe center; overflow-y: auto; overscroll-behavior: contain; }
+[role='dialog'], [role='alertdialog'] { max-width: 100%; }

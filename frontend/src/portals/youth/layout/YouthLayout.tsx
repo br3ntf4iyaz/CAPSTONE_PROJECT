@@ -16,6 +16,7 @@ import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { useMe } from '@/hooks/useAuth'
 import apiClient from '@/api/client'
 import { cn, timeAgo } from '@/utils'
+import { useStackedTables } from '@/hooks/useStackedTables'
 import FloatingChatbot from '../components/FloatingChatbot'
 import PolicyLinks from '@/components/PolicyLinks'
 import { PageSpinner } from '@/components/ui/Spinner'
@@ -95,7 +96,7 @@ function useTabs(youthType?: string) {
 function MobileTabBar({ tabs }: { tabs: Tab[] }) {
   const primary = BOTTOM_PATHS.map(to => tabs.find(t => t.to === to)).filter(Boolean) as Tab[]
   return (
-    <nav className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-ink-100 flex md:hidden shadow-[0_-1px_2px_rgba(0,0,0,0.04)]">
+    <nav aria-label="Main" className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-ink-100 flex md:hidden pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_2px_rgba(0,0,0,0.04)]">
       {primary.map(({ label, icon: Icon, to }) => (
         <NavLink
           key={to + label}
@@ -103,7 +104,7 @@ function MobileTabBar({ tabs }: { tabs: Tab[] }) {
           end={to === '/dashboard'}
           className={({ isActive }) =>
             cn(
-              'flex-1 flex flex-col items-center justify-center py-2 text-[10px] font-semibold transition-colors gap-0.5',
+              'flex-1 min-w-0 flex flex-col items-center justify-center px-0.5 py-2.5 text-[10px] font-semibold transition-colors gap-0.5',
               isActive
                 ? 'text-primary-700'
                 : 'text-ink-500 hover:text-primary-700',
@@ -111,7 +112,7 @@ function MobileTabBar({ tabs }: { tabs: Tab[] }) {
           }
         >
           <Icon size={20} />
-          <span>{label}</span>
+          <span className="max-w-full truncate text-center leading-tight tracking-tight [overflow-wrap:normal] max-[359px]:text-[9px]">{label}</span>
         </NavLink>
       ))}
     </nav>
@@ -800,6 +801,7 @@ const DISCOVERY_PATHS = [
 
 // ── Main Layout ────────────────────────────────────────────────────────────────
 export default function YouthLayout() {
+  useStackedTables()
   const auth = useAuthStore()
   const location = useLocation()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)

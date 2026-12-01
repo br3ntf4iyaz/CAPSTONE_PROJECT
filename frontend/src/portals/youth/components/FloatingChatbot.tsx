@@ -102,7 +102,7 @@ function FloatingChatbotInner() {
       <div
         className={cn(
           'fixed bottom-24 right-4 md:bottom-24 md:right-6 z-50',
-          'w-[340px] max-w-[calc(100vw-2rem)] flex flex-col',
+          'w-[340px] max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-8.5rem)] flex flex-col',   // never taller than the screen
           'rounded-2xl overflow-hidden',
           'transition-all duration-300 ease-out origin-bottom-right',
           open
@@ -231,7 +231,7 @@ function FloatingChatbotInner() {
         aria-expanded={open}
         className={cn(
           'fixed bottom-[72px] right-4 md:bottom-6 md:right-6 z-50',
-          'w-14 h-14 rounded-full flex items-center justify-center',
+          'w-14 h-14 rounded-full flex items-center justify-center overflow-hidden',   // the pulsing ring stays inside, so it never widens the page
           'shadow-lg hover:shadow-xl hover:scale-110 active:scale-95',
           'transition-all duration-200',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-400',

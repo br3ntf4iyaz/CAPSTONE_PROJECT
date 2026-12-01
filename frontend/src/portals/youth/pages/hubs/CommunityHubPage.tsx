@@ -557,6 +557,8 @@ export function CommunityFeed({ scope = 'all' }: { scope?: FeedScope }) {
                     </div>
                   </div>
 
+                  {/* on a phone the words, photos and comments use the whole width of the card (the avatar only stays beside the name) */}
+                  <div className="max-sm:-ml-[3.25rem]">
                   {editingPostId === post.id ? (
                     <div className="mt-2">
                       <textarea
@@ -620,7 +622,7 @@ export function CommunityFeed({ scope = 'all' }: { scope?: FeedScope }) {
                   )}
 
                   {/* Like (hover or long-press for all seven reactions) + Comment */}
-                  <div className="mt-2 pt-2 border-t border-ink-100 flex items-center gap-3">
+                  <div className="mt-2 pt-2 border-t border-ink-100 flex flex-wrap items-center gap-x-1 gap-y-0.5 sm:gap-x-3">
                     <LikeButton
                       value={post.my_reaction}
                       disabled={!auth.user}
@@ -646,6 +648,7 @@ export function CommunityFeed({ scope = 'all' }: { scope?: FeedScope }) {
                   </div>
 
                   <CommentsSection postId={post.id} currentUser={auth.user} showList={openCommentIds.has(post.id)} highlightCommentId={post.id === linkedPostId ? linkedCommentId : null} />
+                  </div>
                 </div>
               </div>
             </div>
@@ -892,10 +895,10 @@ function VisibilityBadge({ value }: { value: PostVisibility }) {
 /** A compact choice of who may see a new post. */
 function VisibilitySelect({ value, onChange }: { value: PostVisibility; onChange: (v: PostVisibility) => void }) {
   return (
-    <label className="inline-flex items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-2 py-1 text-xs font-semibold text-ink-600" title="Who can see this post">
+    <label className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-2 py-1 text-xs font-semibold text-ink-600" title="Who can see this post">
       {(() => { const Icon = (VISIBILITY_META[value] ?? VISIBILITY_META.public).icon; return <Icon size={13} aria-hidden /> })()}
       <span className="sr-only">Who can see this post</span>
-      <select value={value} onChange={e => onChange(e.target.value as PostVisibility)} className="bg-transparent pr-1 text-xs font-semibold focus:outline-none">
+      <select value={value} onChange={e => onChange(e.target.value as PostVisibility)} className="min-w-0 max-w-full flex-1 truncate bg-transparent pr-1 text-xs font-semibold focus:outline-none">
         {VISIBILITY_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     </label>
@@ -1665,7 +1668,7 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
                 }
               }}
               placeholder={replyTo ? 'Write a reply… (Enter to post)' : 'Write a comment… (Enter to post)'}
-              className="flex-1 rounded-full border border-ink-200 bg-ink-50/60 px-4 py-2 text-sm transition-colors focus:border-primary-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-100"
+              className="min-w-0 flex-1 rounded-full border border-ink-200 bg-ink-50/60 px-4 py-2 text-sm transition-colors focus:border-primary-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-100"
             />
             <button
               onClick={() => { if (text.trim()) addComment.mutate({ content: text.trim(), parent: replyTo?.id ?? null }) }}

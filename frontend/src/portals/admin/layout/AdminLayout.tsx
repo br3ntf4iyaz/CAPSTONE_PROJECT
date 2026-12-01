@@ -17,6 +17,7 @@ import apiClient from '@/api/client'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { LydoLogo } from '@/components/ui/LydoLogo'
 import { ConfirmDialogHost, confirmDialog } from '@/components/ui/ConfirmDialog'
+import { useStackedTables } from '@/hooks/useStackedTables'
 
 interface AdminNotification {
   id: number
@@ -340,6 +341,7 @@ function initials(name: string) {
 }
 
 export default function AdminLayout() {
+  useStackedTables()
   const auth = useAuthStore()
   const navigate = useNavigate()
   const qc = useQueryClient()
@@ -577,7 +579,10 @@ export default function AdminLayout() {
 
         {/* Page content */}
         <main className="admin-main flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-          <Outlet />
+          {/* on a very wide screen the page keeps a comfortable width instead of stretching across the whole monitor */}
+          <div className="mx-auto w-full max-w-[1760px]">
+            <Outlet />
+          </div>
         </main>
       </div>
       <ConfirmDialogHost />

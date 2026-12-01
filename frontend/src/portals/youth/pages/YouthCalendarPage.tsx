@@ -221,9 +221,9 @@ export default function YouthCalendarPage() {
 
       {/* Verification banner */}
       {!isVerified && (
-        <div className="flex items-center gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200">
+        <div className="flex flex-wrap items-center gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200">
           <Lock size={18} className="text-amber-600 flex-shrink-0" />
-          <p className="text-sm text-amber-800 flex-1">
+          <p className="min-w-0 flex-1 basis-48 text-sm text-amber-800">
             <span className="font-semibold">Identity verification required</span> — you must verify your ID before registering for events.
           </p>
           <Link
