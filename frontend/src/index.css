@@ -353,12 +353,18 @@
   padding-right: 0;
 }
 
-/* the page of the signed-in portal is as wide as the tab bar (set by YouthLayout): from under "Home" to under "More" */
-html.page-aligned .youth-main,
-html.page-aligned .youth-foot {
-  max-width: none;
-  margin-left: 0;
-  margin-right: 0;
-  padding-left: var(--page-l);
-  padding-right: var(--page-r);
+/* ── signed-in portal, wide window: the header is a grid [logo | tab bar | account] and the page has the SAME centre column, so the page runs
+   exactly from under "Home" to under "More" (pure CSS: nothing is measured, nothing jumps while the page loads). Both are capped at 1320px. ── */
+:root { --yside: 10rem; --ypad: 2rem; }
+@media (min-width: 1366px) {
+  html .youth-head-row { display: grid; grid-template-columns: var(--yside) minmax(0, 1fr) var(--yside); column-gap: 0; }
+  .youth-head-row > :first-child { justify-self: start; }
+  .youth-head-row > :last-child { justify-self: end; }
+  html .youth-main, html .youth-foot {
+    max-width: none;
+    margin-left: 0;
+    margin-right: 0;
+    padding-left: max(calc(var(--ypad) + var(--yside)), calc((100% - 1320px) / 2));
+    padding-right: max(calc(var(--ypad) + var(--yside)), calc((100% - 1320px) / 2));
+  }
 }

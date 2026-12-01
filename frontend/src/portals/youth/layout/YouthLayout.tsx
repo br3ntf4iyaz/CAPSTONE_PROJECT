@@ -182,7 +182,7 @@ function VerifyBadge() {
   ) : (
     <Link to="/verify-identity" title="Verify your ID to apply and join events" aria-label="Verify your ID"
       className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-2.5 text-xs font-bold text-amber-800 sm:py-1.5 transition-colors hover:bg-amber-100">
-      <ShieldAlert size={15} /> <span className="hidden 2xl:inline">Verify ID</span>
+      <ShieldAlert size={15} /> <span className="hidden min-[1700px]:inline">Verify ID</span>
     </Link>
   )
 }
@@ -719,7 +719,7 @@ function UserMenu({ user }: { user: NonNullable<ReturnType<typeof useAuthStore>[
             ? <img src={avatarUrl} alt={user.first_name} className="w-full h-full object-cover" />
             : initials}
         </div>
-        <span className="hidden sm:block text-sm font-semibold text-ink-800 max-w-[100px] truncate">
+        <span className="hidden min-[1700px]:block text-sm font-semibold text-ink-800 max-w-[100px] truncate">
           {user.first_name}
         </span>
         <ChevronDown size={14} className="text-ink-500" />
@@ -826,38 +826,6 @@ export default function YouthLayout() {
   // but _user is in-memory only, so it's null until this fetch completes).
   const meQuery = useMe()
 
-  // The page below the header is exactly as wide as the tab bar: its left edge is under the first tab (Home) and its right edge under "More".
-  // The bar is measured (it changes with the window), and the numbers go to the page as --page-l / --page-r. On a narrow window the page keeps its normal width.
-  const signedIn = !!auth.user
-  useEffect(() => {
-    if (!signedIn) return
-    const root = document.documentElement
-    let bar: HTMLElement | null = null
-    let ro: ResizeObserver | null = null
-    const apply = () => {
-      const el = document.querySelector<HTMLElement>('[data-tabbar]')
-      if (!el) return
-      const r = el.getBoundingClientRect()
-      const w = root.clientWidth
-      if (window.innerWidth >= 1280 && r.width >= 900) {
-        root.style.setProperty('--page-l', `${Math.round(r.left)}px`)
-        root.style.setProperty('--page-r', `${Math.round(w - r.right)}px`)
-        root.classList.add('page-aligned')
-      } else {
-        root.classList.remove('page-aligned')
-      }
-    }
-    const watch = () => {
-      const el = document.querySelector<HTMLElement>('[data-tabbar]')
-      if (el && el !== bar) { ro?.disconnect(); bar = el; ro = new ResizeObserver(apply); ro.observe(el); ro.observe(root) }
-      apply()
-    }
-    watch()
-    window.addEventListener('resize', watch)
-    const t = window.setTimeout(watch, 400)
-    return () => { window.removeEventListener('resize', watch); window.clearTimeout(t); ro?.disconnect(); root.classList.remove('page-aligned') }
-  }, [signedIn])
-
   // a leader sees how many people wait for their decision, on the tab itself (a hook: it stays above every early return)
   const isLeader = (auth.user as any)?.youth_type === 'youth_org_leader'
   const waiting = useQuery<{ pending_applications?: number }[]>({
@@ -897,7 +865,7 @@ export default function YouthLayout() {
       {/* ── Top Navbar ────────────────────────────────────────────────── */}
       <header className="sticky top-0 z-50 bg-white border-b border-ink-100 backdrop-blur-md bg-white/95">
         <div className="w-full px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 gap-3">
+          <div className="youth-head-row flex items-center justify-between h-16 gap-3">
 
             {/* Brand */}
             <div className="flex items-center gap-2.5 flex-shrink-0">
