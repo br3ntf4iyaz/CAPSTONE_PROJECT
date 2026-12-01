@@ -269,8 +269,8 @@ export default function AdminUsersPage() {
             <tbody>
               {filtered.map(u => (
                 <tr key={u.id}>
-                  <td className="font-medium">{u.full_name}</td>
-                  <td className="text-gray-500 text-xs">{u.email}</td>
+                  <td className="whitespace-nowrap font-medium">{u.full_name}</td>
+                  <td className="max-w-[9.5rem] truncate text-gray-500 text-xs" title={u.email}>{u.email}</td>
                   <td>
                     {isSuperAdmin && u.id !== myId ? (
                       <select
@@ -314,7 +314,7 @@ export default function AdminUsersPage() {
                     )}
                   </td>
                   <td className="text-gray-500 text-xs">{u.profile?.barangay ?? '\u2014'}</td>
-                  <td className="text-xs text-gray-500">{formatDate(u.date_joined)}</td>
+                  <td className="whitespace-nowrap text-xs text-gray-500">{formatDate(u.date_joined)}</td>
                   <td>
                     <span className={u.is_active ? 'badge-green' : 'badge-red'}>
                       {u.is_active ? 'Active' : 'Suspended'}

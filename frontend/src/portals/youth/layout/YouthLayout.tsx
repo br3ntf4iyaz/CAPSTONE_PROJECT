@@ -180,7 +180,7 @@ function VerifyBadge() {
     </Link>
   ) : (
     <Link to="/verify-identity" title="Verify your ID to apply and join events" aria-label="Verify your ID"
-      className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-800 transition-colors hover:bg-amber-100">
+      className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-2.5 text-xs font-bold text-amber-800 sm:py-1.5 transition-colors hover:bg-amber-100">
       <ShieldAlert size={15} /> <span className="hidden 2xl:inline">Verify ID</span>
     </Link>
   )
@@ -939,7 +939,7 @@ export default function YouthLayout() {
       <footer className="border-t border-ink-100 bg-white py-4 pb-20 text-xs text-ink-500 md:pb-4">
         <div className="mx-auto flex max-w-screen-2xl flex-col gap-2 px-4 sm:flex-row sm:items-center sm:justify-between">
           <span>&copy; City Government of Lucena · Youth Development Office</span>
-          <PolicyLinks disclosure linkClassName="hover:text-primary-700" />
+          <PolicyLinks disclosure linkClassName="inline-block py-2 hover:text-primary-700 md:py-0" />
         </div>
       </footer>
 

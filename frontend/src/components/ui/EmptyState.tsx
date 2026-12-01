@@ -9,17 +9,23 @@ interface Props {
   className?: string
 }
 
+/** Shown when a list has nothing in it yet: what is missing, why, and what to do next. Used in every portal. */
 export function EmptyState({ icon: Icon, title, description, action, className }: Props) {
   return (
-    <div className={cn('flex flex-col items-center justify-center py-16 text-center', className)}>
+    <div className={cn('mx-auto flex w-full max-w-md flex-col items-center justify-center px-4 py-14 text-center', className)}>
       {Icon && (
-        <div className="w-14 h-14 bg-gray-100 rounded-xl flex items-center justify-center mb-4">
-          <Icon size={28} className="text-gray-400" />
+        <div className="relative mb-5">
+          {/* a soft ring behind the icon, in the navy of the brand */}
+          <span aria-hidden className="absolute -inset-2 rounded-3xl bg-primary-50" />
+          <span aria-hidden className="absolute -inset-4 rounded-[1.75rem] border border-dashed border-primary-100" />
+          <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-white shadow-sm ring-1 ring-primary-100">
+            <Icon size={26} className="text-primary-600" />
+          </div>
         </div>
       )}
-      <h3 className="text-base font-semibold text-gray-700">{title}</h3>
-      {description && <p className="text-sm text-gray-400 mt-1 max-w-xs">{description}</p>}
-      {action && <div className="mt-4">{action}</div>}
+      <h3 className="font-display text-base font-bold text-ink-900">{title}</h3>
+      {description && <p className="mt-1.5 max-w-xs text-sm leading-relaxed text-ink-500">{description}</p>}
+      {action && <div className="mt-5">{action}</div>}
     </div>
   )
 }

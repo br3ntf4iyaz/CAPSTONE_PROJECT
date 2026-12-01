@@ -141,6 +141,17 @@
   .admin-main table { font-size: 0.875rem; }
   .admin-main thead th { padding: 0.75rem 0.75rem; font-size: 0.7rem; }
   .admin-main tbody td { padding: 0.75rem 0.75rem; }
+  /* A table wider than its card shows a soft shadow on the side where there is more to scroll to (light mode). */
+  html:not(.dark) .admin-main .table-wrap {
+    background:
+      linear-gradient(to right, #fff 30%, rgba(255, 255, 255, 0)) 0 0 / 44px 100% no-repeat local,
+      linear-gradient(to left, #fff 30%, rgba(255, 255, 255, 0)) 100% 0 / 44px 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, rgba(0, 32, 96, 0.16), rgba(0, 32, 96, 0)) 0 0 / 14px 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, rgba(0, 32, 96, 0.16), rgba(0, 32, 96, 0)) 100% 0 / 14px 100% no-repeat scroll,
+      #fff;
+  }
+  /* A status badge, a date and a person's name stay on one line in a table; the table scrolls sideways before they break in two. */
+  .admin-main tbody td:has(> .badge, > [class*='badge-'], > span.inline-flex), .admin-main tbody td.whitespace-nowrap { white-space: nowrap; }
   /* Every admin page starts the same way: a big title with a short yellow bar and a calm line under it. */
   .admin-main .page-title { font-family: 'Bricolage Grotesque', 'Manrope', system-ui, sans-serif; font-size: 1.875rem; line-height: 1.1; font-weight: 800; letter-spacing: -0.025em; position: relative; padding-bottom: 0.6rem; }
   .admin-main .page-title::after { content: ''; position: absolute; left: 0; bottom: 0; width: 2.5rem; height: 4px; border-radius: 9999px; background: #fcd34d; }
