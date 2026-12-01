@@ -17,10 +17,10 @@ export default function YouthPublicLayout() {
 
   const navItemClass = ({ isActive }: { isActive: boolean }) =>
     cn(
-      'relative font-semibold text-[15px] px-5 min-h-[40px] inline-flex items-center transition-all rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400',
+      'relative font-semibold text-[15px] px-4 min-h-[44px] inline-flex items-center transition-colors rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400',
       isActive
-        ? 'bg-primary-600 text-white shadow-md shadow-primary-600/25'
-        : 'text-ink-600 hover:text-primary-700 hover:bg-white',
+        ? 'text-primary-700'
+        : 'text-ink-600 hover:text-primary-700 hover:bg-primary-50',
     )
 
   return (
@@ -31,11 +31,11 @@ export default function YouthPublicLayout() {
       {/* ── Header ──────────────────────────────────────────────────── */}
       <header className="bg-white border-b border-ink-100 sticky top-0 z-50 backdrop-blur-md bg-white/95">
         <div className="w-full px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-[4.5rem] gap-4">
+          <div className="flex items-center justify-between h-16 gap-4">
 
             {/* Brand */}
             <div className="flex items-center gap-2.5 flex-shrink-0 px-1">
-              <ViewableLogo size={40} />
+              <ViewableLogo size={36} />
               <Link
                 to="/"
                 aria-label="LYDO home"
@@ -51,7 +51,7 @@ export default function YouthPublicLayout() {
             </div>
 
             {/* Desktop nav */}
-            <nav className="hidden md:flex items-center gap-1 rounded-full border border-ink-100 bg-paper-50 p-1 shadow-inner">
+            <nav className="hidden md:flex items-center gap-1">
               <NavLink to="/" end className={navItemClass}>Home</NavLink>
               <NavLink to="/community" className={navItemClass}>Community</NavLink>
               <NavLink to="/opportunities" className={navItemClass}>Opportunities</NavLink>
