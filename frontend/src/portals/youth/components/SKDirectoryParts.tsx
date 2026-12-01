@@ -151,8 +151,13 @@ export function YourCouncilCard({ b, rank, ranked, total, isSK, onViewProfile, o
           <p className="flex flex-wrap items-center gap-2 text-[11px] font-extrabold uppercase tracking-widest text-accent-300">
             <Sparkles size={13} /> {isSK ? 'Your SK council' : 'Your barangay'} <StatusChip status={status} />
           </p>
-          <h2 className="mt-1 font-display text-2xl font-extrabold leading-tight sm:text-3xl"><MapLink place={b.barangay_name} className="hover:text-accent-300">{b.barangay_name}</MapLink></h2>
-          {b.sk_chairperson && <p className="text-sm font-semibold text-accent-300">SK Chairperson: {b.sk_chairperson}</p>}
+          <h2 className="mt-1 font-display text-2xl font-extrabold leading-tight sm:text-3xl"><MapLink place={b.barangay_name}>{b.barangay_name}</MapLink></h2>
+          {b.sk_chairperson && (
+            <div className="mt-2">
+              <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-accent-300">SK Chairperson</p>
+              <p className="font-display text-xl font-bold leading-tight text-white sm:text-2xl">{b.sk_chairperson}</p>
+            </div>
+          )}
 
           <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
             {rank ? (

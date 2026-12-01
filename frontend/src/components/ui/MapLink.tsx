@@ -32,7 +32,8 @@ export default function MapLink({ place, children, area, className, pin, pinSize
   const text = children ?? place
   if (!isMappable(place)) return <span className={className}>{pin && <MapPin size={pinSize} className="mr-1 inline flex-shrink-0" />}{text}</span>
   const url = mapsUrl(place, area)
-  const cls = cn('cursor-pointer underline decoration-dotted decoration-1 underline-offset-2 transition-colors hover:text-primary-700 hover:decoration-solid', className)
+  // no underline until it is pointed at (it must never fade or change colour, so it reads on dark and light backgrounds alike)
+  const cls = cn('cursor-pointer underline-offset-2 transition-[text-decoration-color] hover:underline hover:decoration-1', className)
   const content = <>{pin && <MapPin size={pinSize} className="mr-1 inline flex-shrink-0" />}{text}</>
   const open = (e: MouseEvent | KeyboardEvent) => { e.preventDefault(); e.stopPropagation(); window.open(url, '_blank', 'noopener,noreferrer') }
   // a span that acts as a link, so it is safe inside a card that is itself a link or a button

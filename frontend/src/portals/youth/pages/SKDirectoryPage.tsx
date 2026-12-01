@@ -920,7 +920,7 @@ function BarangayCard({
           )}
         </div>
 
-        <h3 className="absolute inset-x-4 bottom-3 pr-24 font-display text-xl font-extrabold leading-tight text-white drop-shadow-md"><MapLink place={b.barangay_name} className="hover:text-accent-300">{b.barangay_name}</MapLink></h3>
+        <h3 className="absolute inset-x-4 bottom-3 pr-24 font-display text-xl font-extrabold leading-tight text-white drop-shadow-md"><MapLink place={b.barangay_name}>{b.barangay_name}</MapLink></h3>
       </div>
       {groupZoom && b.group_photo_url && (
         <div onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
@@ -934,9 +934,9 @@ function BarangayCard({
       </div>
 
       <div className="px-4 pb-4 pt-3 pr-28">
-        <p className="text-[11px] font-bold uppercase tracking-wide text-ink-400">SK Chairperson</p>
+        <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-primary-500">SK Chairperson</p>
         {b.sk_chairperson ? (
-          <button type="button" onClick={() => onViewProfile(b)} className="block max-w-full truncate text-left text-sm font-extrabold text-primary-900 hover:text-primary-600 hover:underline">{b.sk_chairperson}</button>
+          <button type="button" onClick={() => onViewProfile(b)} className="block max-w-full truncate text-left font-display text-lg font-bold leading-tight text-primary-900 hover:text-primary-600 hover:underline">{b.sk_chairperson}</button>
         ) : <p className="text-sm font-semibold text-ink-400">Not listed yet</p>}
         <div className="mt-2 flex flex-wrap gap-1.5">
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 ring-1 ring-emerald-200"><CheckCircle2 size={11} /> {b.submitted_count} done</span>
