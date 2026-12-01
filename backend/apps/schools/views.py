@@ -62,11 +62,19 @@ class SchoolViewSet(viewsets.ModelViewSet):
         # Text search across name, program names (signed in only), municipality, province
         search = self.request.query_params.get('search', '').strip()
         if search:
+            # A short word (STEM, ABM, IT) must be a whole word: "STEM" must not find "Educational Systems".
+            def whole(field):
+                if len(search) > 5:
+                    return Q(**{f'{field}__icontains': search})
+                return (Q(**{f'{field}__istartswith': search}) | Q(**{f'{field}__icontains': f' {search}'})
+                        | Q(**{f'{field}__icontains': f'({search}'}) | Q(**{f'{field}__icontains': f'-{search}'}))
+            if len(search) <= 5:
+                text = whole('name') | whole('address') | whole('description')
+            else:
+                text = Q(name__icontains=search) | Q(address__icontains=search) | Q(description__icontains=search)
             cond = (
-                Q(name__icontains=search)
+                text
                 | Q(municipality__icontains=search)
-                | Q(address__icontains=search)
-                | Q(description__icontains=search)
                 | Q(province__icontains=search)
                 | Q(barangay__icontains=search)
                 | Q(acronym__icontains=search)
@@ -83,11 +91,11 @@ class SchoolViewSet(viewsets.ModelViewSet):
                 cond = cond | Q(offers_tvl=True)
             if signed_in:
                 cond = (cond
-                        | Q(offerings__name__icontains=search, offerings__verification_status='verified')
+                        | (whole('offerings__name') & Q(offerings__verification_status='verified'))
                         | Q(offerings__code__icontains=search, offerings__verification_status='verified'))
             if signed_in:
                 cond = (cond
-                        | Q(school_programs__program__name__icontains=search, school_programs__verification_status='verified')
+                        | (whole('school_programs__program__name') & Q(school_programs__verification_status='verified'))
                         | Q(school_programs__program__field_of_study__icontains=search, school_programs__verification_status='verified'))
             qs = qs.filter(cond).distinct()
 

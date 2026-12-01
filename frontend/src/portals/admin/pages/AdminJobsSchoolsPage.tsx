@@ -62,6 +62,7 @@ interface School {
   phone: string
   email: string
   website: string
+  facebook_url?: string
   program_count: number
   is_active: boolean
   is_featured: boolean
@@ -77,7 +78,7 @@ interface School {
   last_verified_at?: string | null
 }
 
-const INFO_STATUS: Record<string, string> = { verified: 'Verified', pending: 'Pending verification', needs_update: 'Needs update' }
+const INFO_STATUS: Record<string, string> = { verified: 'Verified', partial: 'Partially verified', website_only: 'Official website available', unavailable: 'Information unavailable', pending: 'Pending verification', needs_update: 'Needs update' }
 
 const initialSchoolForm = {
   barangay: '',
@@ -97,6 +98,7 @@ const initialSchoolForm = {
   phone: '',
   email: '',
   website: '',
+  facebook_url: '',
   description: '',
   source_url: '',
   verification_note: '',
@@ -295,6 +297,7 @@ export default function AdminJobsSchoolsPage() {
       phone: s.phone,
       email: s.email,
       website: s.website,
+      facebook_url: full.facebook_url ?? s.facebook_url ?? '',
       description: full.description ?? '',
       source_url: full.source_url ?? '',
       verification_note: full.verification_note ?? '',
@@ -1020,7 +1023,7 @@ export default function AdminJobsSchoolsPage() {
                   <select className="input" value={schoolForm.info_status} onChange={e => setSchoolForm(f => ({ ...f, info_status: e.target.value }))}>
                     {Object.entries(INFO_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
-                  <p className="mt-1 text-[11px] text-gray-500">Mark it Verified only after the address, the level and the classification are checked against the DepEd or TESDA records.</p>
+                  <p className="mt-1 text-[11px] text-gray-500">Verified: address, level and offerings were checked against an official source. Partially verified: some of it. Official website available: only the school's own page is known. Information unavailable: nothing could be verified. Students do not see this status.</p>
                 </div>
               </div>
 
@@ -1038,6 +1041,12 @@ export default function AdminJobsSchoolsPage() {
               <div>
                 <label className="label">Website</label>
                 <input type="url" className="input" value={schoolForm.website} onChange={e => setSchoolForm(f => ({ ...f, website: e.target.value }))} placeholder="https://…" />
+              </div>
+
+              <div>
+                <label className="label">Official Facebook page</label>
+                <input type="url" className="input" value={schoolForm.facebook_url} onChange={e => setSchoolForm(f => ({ ...f, facebook_url: e.target.value }))} placeholder="https://www.facebook.com/…" />
+                <p className="mt-1 text-[11px] text-gray-500">Only the school's own, official page. Students see it as "Visit Official Facebook Page".</p>
               </div>
 
               <div>

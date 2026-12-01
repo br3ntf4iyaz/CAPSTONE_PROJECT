@@ -207,6 +207,41 @@ function OfferingList({ title, rows, empty, tesda }: { title: string; rows: ShsO
   )
 }
 
+/** Where the full and current information is: the school's own website and Facebook page. Shown for every school. */
+function OfficialInfoBox({ s, hasList }: { s: School; hasList: boolean }) {
+  const kind = s._tesda ? 'tesda' : s._shs ? 'shs' : 'college'
+  const ask = hasList
+    ? "Want to see the complete list of available courses, programs, admission requirements, and other school information? Visit the school's official website or Facebook page through the link below."
+    : kind === 'tesda' ? "Want to explore the available technical-vocational courses and qualifications? Visit the official website or training provider page below."
+    : kind === 'shs' ? "Want to see the available Senior High School strands? Visit the school's official website or Facebook page below."
+    : "Want to see the available courses and programs offered by this school? Visit its official website or Facebook page using the link below."
+  const has = !!(s.website || s.facebook_url)
+  return (
+    <section aria-label="Explore official school information" className="rounded-2xl border border-primary-200 bg-gradient-to-br from-primary-50 to-white p-4">
+      <h3 className="flex items-center gap-1.5 text-sm font-bold text-primary-900"><ExternalLink size={14} className="text-primary-600" /> Explore Official School Information</h3>
+      {has ? (
+        <>
+          <p className="mt-1.5 text-sm leading-relaxed text-ink-700">{ask}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {s.website && (
+              <a href={s.website} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-primary-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-800">
+                <Globe size={15} /> Visit Official Website <ExternalLink size={12} />
+              </a>
+            )}
+            {s.facebook_url && (
+              <a href={s.facebook_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#1877F2] px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90">
+                <Facebook size={15} /> Visit Official Facebook Page <ExternalLink size={12} />
+              </a>
+            )}
+          </div>
+        </>
+      ) : (
+        <p className="mt-1.5 flex items-start gap-2 text-sm text-ink-600"><AlertCircle size={15} className="mt-0.5 flex-shrink-0 text-gray-400" /> The official website or Facebook page of this school could not be verified, so the school's official online information is currently unavailable.</p>
+      )}
+    </section>
+  )
+}
+
 function SchoolDetailDrawer({ school, onClose, mode }: { school: School; onClose: () => void; mode?: 'college' | 'senior_high' | 'tesda' }) {
   const signedIn = useAuthStore().isAuthenticated
   const { data: detail, isLoading } = useQuery<School>({
@@ -287,20 +322,6 @@ function SchoolDetailDrawer({ school, onClose, mode }: { school: School; onClose
               {s.email && (
                 <a href={`mailto:${s.email}`} className="flex items-center gap-2.5 text-sm text-primary-700 hover:underline">
                   <Mail size={14} className="text-primary-500 flex-shrink-0" /> {s.email}
-                </a>
-              )}
-              {s.website && (
-                <a href={s.website} target="_blank" rel="noopener noreferrer"
-                  className="flex items-center gap-2.5 text-sm text-primary-700 hover:underline">
-                  <Globe size={14} className="text-primary-500 flex-shrink-0" /> Visit website
-                  <ExternalLink size={11} />
-                </a>
-              )}
-              {s.facebook_url && (
-                <a href={s.facebook_url} target="_blank" rel="noopener noreferrer"
-                  className="flex items-center gap-2.5 text-sm text-blue-600 hover:underline">
-                  <Facebook size={14} className="text-[#1877F2] flex-shrink-0" /> Facebook page
-                  <ExternalLink size={11} />
                 </a>
               )}
             </div>
@@ -386,6 +407,8 @@ function SchoolDetailDrawer({ school, onClose, mode }: { school: School; onClose
                 </div>
               )
             )}
+
+            {detail && <OfficialInfoBox s={s} hasList={s._shs ? (s.strands ?? []).length > 0 : s._tesda ? (s.tesda_programs ?? []).length > 0 : (s.programs ?? []).length > 0 || (s.program_count ?? 0) > 0} />}
           </div>
         )}
 

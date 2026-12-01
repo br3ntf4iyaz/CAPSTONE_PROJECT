@@ -45,6 +45,9 @@ class School(models.Model):
     shs_note = models.TextField(blank=True, help_text='Shown to the public on the Senior High list, e.g. a clarification about where the Senior High School is.')
     INFO_STATUS_CHOICES = [
         ('verified', 'Verified'),
+        ('partial', 'Partially verified'),
+        ('website_only', 'Official website available'),
+        ('unavailable', 'Information unavailable'),
         ('pending', 'Pending verification'),
         ('needs_update', 'Needs update'),
     ]
