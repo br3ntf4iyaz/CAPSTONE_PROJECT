@@ -442,3 +442,57 @@
   backdrop-filter: blur(6px);
   border-top: 1px solid rgba(15, 23, 42, 0.08);
 }
+
+/* ── admin forms (in a page or in a dialog): clearer labels, calmer fields with a soft blue focus, a flag-coloured edge on a form card ── */
+.admin-main .label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #00246e;
+  margin-bottom: 0.4rem;
+}
+.admin-main .label .font-normal, .admin-main .label span { letter-spacing: 0; }
+.admin-main .input {
+  padding-block: 0.6rem;
+  font-size: 0.95rem;
+  background-color: #fbfcff;
+  border-color: #d5dcea;
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+.admin-main .input:hover { border-color: #aebbd6; }
+.admin-main .input:focus {
+  background-color: #fff;
+  border-color: #0038a8;
+  box-shadow: 0 0 0 4px rgba(0, 56, 168, 0.12);
+  --tw-ring-shadow: 0 0 #0000;
+}
+.admin-main .input.input-error:focus { box-shadow: 0 0 0 4px rgba(206, 17, 38, 0.14); border-color: #ce1126; }
+.admin-main .input:disabled { background-color: #f1f4fa; color: #7b879f; }
+.admin-main input[type='checkbox'], .admin-main input[type='radio'] { accent-color: #0038a8; }
+.admin-main :is(form.card, .card.p-5.space-y-4) { position: relative; overflow: hidden; }
+.admin-main :is(form.card, .card.p-5.space-y-4)::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, #0038a8 0 34%, #ce1126 34% 67%, #fcd116 67%);
+}
+.admin-main form.card > p.font-medium:first-child, .admin-main form.card > h2:first-child {
+  font-family: 'Bricolage Grotesque', Manrope, system-ui, sans-serif;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #002d87;
+}
+.admin-main input[type='file'] { font-size: 0.85rem; color: #4b5870; }
+.admin-main input[type='file']::file-selector-button {
+  margin-right: 0.75rem;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid #c7d3ef;
+  border-radius: 0.65rem;
+  background: #eef3ff;
+  color: #0038a8;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.admin-main input[type='file']::file-selector-button:hover { background: #dfe8ff; }
