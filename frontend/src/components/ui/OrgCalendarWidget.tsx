@@ -1,5 +1,6 @@
 ﻿import { useQuery } from '@tanstack/react-query'
 import { CalendarDays, MapPin, Clock, ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react'
+import MapLink from '@/components/ui/MapLink'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import CalendarIcon from '@/components/ui/CalendarIcon'
@@ -196,7 +197,7 @@ export default function OrgCalendarWidget({ title = 'Calendar', className, admin
                 <p className="font-semibold text-gray-900 dark:text-gray-100">{ev.title}</p>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-gray-500 dark:text-gray-400">
                   <span className="flex items-center gap-1"><Clock size={10} />{new Date(ev.start_datetime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                  {ev.location && <span className="flex items-center gap-1"><MapPin size={10} />{ev.location}</span>}
+                  {ev.location && <span className="flex items-center gap-1"><MapPin size={10} /><MapLink place={ev.location} /></span>}
                   <span className={cn('rounded px-1.5 py-0.5 font-medium', EVENT_TYPE_COLORS[ev.event_type] ?? EVENT_TYPE_COLORS.other)}>{ev.event_type.replace('_', ' ')}</span>
                 </div>
               </Link>
@@ -241,7 +242,7 @@ export default function OrgCalendarWidget({ title = 'Calendar', className, admin
                     </div>
                     {event.location && (
                       <p className="mt-0.5 flex items-start gap-1 text-[10px] leading-snug text-gray-500 dark:text-gray-400">
-                        <MapPin size={9} className="mt-0.5 flex-shrink-0" /> <span className="line-clamp-2">{event.location}</span>
+                        <MapPin size={9} className="mt-0.5 flex-shrink-0" /> <MapLink place={event.location} className="line-clamp-2" />
                       </p>
                     )}
                   </div>

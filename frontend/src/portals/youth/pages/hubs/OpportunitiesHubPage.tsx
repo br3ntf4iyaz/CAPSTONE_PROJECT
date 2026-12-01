@@ -5,6 +5,7 @@ import {
   Clock, Star, Building2, AlertCircle, TrendingUp,
   BookOpen, GraduationCap, DollarSign, Calendar, ChevronRight,
 } from 'lucide-react'
+import MapLink from '@/components/ui/MapLink'
 import apiClient from '@/api/client'
 import { formatDate, cn, toArray } from '@/utils'
 import VerifyBanner from '../../components/VerifyBanner'
@@ -407,7 +408,7 @@ function JobPreviewCard({ job }: { job: Job }) {
           <Building2 size={10} className="flex-shrink-0" /> {job.company_or_org}
         </p>
         <p className="text-xs text-ink-400 flex items-center gap-1">
-          <MapPin size={10} className="flex-shrink-0" /> {job.location}
+          <MapPin size={10} className="flex-shrink-0" /> <MapLink place={job.location} area="Philippines" />
         </p>
       </div>
       <div className="flex items-center justify-between mt-auto pt-1 border-t border-ink-50">

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { CalendarDays, MapPin, Users, ArrowRight, Clock } from 'lucide-react'
+import MapLink from '@/components/ui/MapLink'
 import apiClient from '@/api/client'
 import { isUpcomingEvent } from '@/utils/events'
 import { toArray, cn } from '@/utils'
@@ -94,7 +95,7 @@ export default function PublicEventsPage() {
                   )}
                   <div className="space-y-1 text-xs text-ink-400 mt-auto">
                     {evt.location && (
-                      <p className="flex items-center gap-1.5"><MapPin size={11} /> {evt.location}</p>
+                      <p className="flex items-center gap-1.5"><MapPin size={11} /> <MapLink place={evt.location} /></p>
                     )}
                     <p className="flex items-center gap-1.5"><Clock size={11} /> {time}</p>
                     <p className="flex items-center gap-1.5"><Users size={11} /> {evt.registration_count} registered</p>

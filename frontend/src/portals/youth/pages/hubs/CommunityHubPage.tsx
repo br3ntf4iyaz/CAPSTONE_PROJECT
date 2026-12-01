@@ -8,6 +8,7 @@ import {
   TrendingUp, Shield, Heart, Pin, ImagePlus, X, MessageSquare,
   ChevronLeft, ChevronRight, Trash2, Trophy, MoreVertical, EyeOff, Eye, CornerDownRight, Flag, Pencil, ShieldAlert,
 } from 'lucide-react'
+import MapLink from '@/components/ui/MapLink'
 import { compliancePercent, complianceTile } from '@/components/ui/ComplianceBadge'
 import apiClient from '@/api/client'
 import { communityApi } from '@/api/community'
@@ -1444,7 +1445,7 @@ function OrgPreviewCard({ org }: { org: YouthOrg }) {
       <div className="space-y-1">
         {org.barangay && (
           <p className="text-xs font-medium text-primary-800 flex items-center gap-1">
-            <MapPin size={10} className="flex-shrink-0 text-primary-500" /> {org.barangay}
+            <MapPin size={10} className="flex-shrink-0 text-primary-500" /> <MapLink place={org.barangay} />
           </p>
         )}
       </div>

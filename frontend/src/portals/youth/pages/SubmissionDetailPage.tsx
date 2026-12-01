@@ -25,6 +25,7 @@ import {
   Plus,
   Upload,
 } from 'lucide-react'
+import MapLink from '@/components/ui/MapLink'
 import toast from 'react-hot-toast'
 import { submissionsApi, type Submission, type SubmissionStatus } from '@/api/submissions'
 import { PageSpinner } from '@/components/ui/Spinner'
@@ -458,13 +459,13 @@ export default function SubmissionDetailPage() {
               <div className="flex items-center gap-2 text-ink-600">
                 <MapPin size={14} className="text-ink-400 flex-shrink-0" />
                 <span className="font-medium">Location:</span>
-                <span>{submission.location || '\u2014'}</span>
+                <span>{submission.location ? <MapLink place={[submission.location, submission.barangay].filter(Boolean).join(', ')}>{submission.location}</MapLink> : '\u2014'}</span>
               </div>
               {submission.barangay && (
                 <div className="flex items-center gap-2 text-ink-600">
                   <MapPin size={14} className="text-ink-400 flex-shrink-0" />
                   <span className="font-medium">Barangay:</span>
-                  <span>{submission.barangay}</span>
+                  <span><MapLink place={submission.barangay} /></span>
                 </div>
               )}
               {submission.expected_participants !== null && (

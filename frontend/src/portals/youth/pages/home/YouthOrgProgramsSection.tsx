@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { CalendarDays, Mail, MapPin, Phone, Target, Users, X, Sparkles } from 'lucide-react'
+import MapLink from '@/components/ui/MapLink'
 import TopicCover from '@/components/ui/TopicCover'
 import apiClient from '@/api/client'
 import { cn, toArray } from '@/utils'
@@ -106,7 +107,7 @@ export function YouthOrgProgramsSection() {
                 <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-ink-600">{p.description}</p>
                 <dl className="mt-3 space-y-1.5 text-xs text-ink-600">
                   <div className="flex items-start gap-2"><CalendarDays size={13} className="mt-0.5 shrink-0 text-ink-400" /><dd>{schedule(p)}</dd></div>
-                  {p.location && <div className="flex items-start gap-2"><MapPin size={13} className="mt-0.5 shrink-0 text-ink-400" /><dd>{p.location}</dd></div>}
+                  {p.location && <div className="flex items-start gap-2"><MapPin size={13} className="mt-0.5 shrink-0 text-ink-400" /><dd><MapLink place={[p.location, p.barangay].filter(Boolean).join(', ')}>{p.location}</MapLink></dd></div>}
                   {p.target_beneficiaries && <div className="flex items-start gap-2"><Users size={13} className="mt-0.5 shrink-0 text-ink-400" /><dd className="line-clamp-1">{p.target_beneficiaries}</dd></div>}
                 </dl>
                 <button type="button" className="btn-secondary btn-sm mt-4 self-start" onClick={() => setOpen(p)}>View details</button>
@@ -141,7 +142,7 @@ export function YouthOrgProgramsSection() {
               {open.target_beneficiaries && <div><p className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-ink-400"><Users size={12} /> Who it is for</p><p className="whitespace-pre-line">{open.target_beneficiaries}</p></div>}
               <div className="grid gap-3 rounded-xl bg-paper-50 p-4 sm:grid-cols-2">
                 <div className="flex items-start gap-2"><CalendarDays size={15} className="mt-0.5 text-primary-600" /><div><p className="text-xs font-semibold text-ink-500">Schedule</p><p>{schedule(open)}</p></div></div>
-                {(open.location || open.barangay) && <div className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 text-primary-600" /><div><p className="text-xs font-semibold text-ink-500">Where</p><p>{[open.location, open.barangay].filter(Boolean).join(', ')}</p></div></div>}
+                {(open.location || open.barangay) && <div className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 text-primary-600" /><div><p className="text-xs font-semibold text-ink-500">Where</p><p><MapLink place={[open.location, open.barangay].filter(Boolean).join(', ')} /></p></div></div>}
               </div>
               {(open.contact_person || open.contact_email || open.contact_phone) && (
                 <div>

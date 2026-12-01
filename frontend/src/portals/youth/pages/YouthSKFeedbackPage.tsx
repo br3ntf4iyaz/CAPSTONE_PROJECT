@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { MessageSquare, MapPin, CheckCircle2, ImagePlus, X } from 'lucide-react'
+import MapLink from '@/components/ui/MapLink'
 import toast from 'react-hot-toast'
 import { skFeedbackApi } from '@/api/skFeedback'
 import { useAuthStore } from '@/store/authStore'
@@ -94,7 +95,7 @@ export default function YouthSKFeedbackPage() {
           {userBarangay ? (
             <>
               <p className="text-xs font-semibold text-primary-600 uppercase tracking-wide">Sending to</p>
-              <p className="font-bold text-base text-primary-900">SK {userBarangay}</p>
+              <p className="font-bold text-base text-primary-900">SK <MapLink place={userBarangay} /></p>
             </>
           ) : (
             <>

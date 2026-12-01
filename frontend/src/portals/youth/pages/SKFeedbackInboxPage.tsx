@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { MessageSquare, ChevronDown, MapPin, Star } from 'lucide-react'
+import MapLink from '@/components/ui/MapLink'
 import toast from 'react-hot-toast'
 import { skFeedbackApi, SKFeedbackItem } from '@/api/skFeedback'
 import { useAuthStore } from '@/store/authStore'
@@ -153,7 +154,7 @@ export default function SKFeedbackInboxPage() {
           <h1 className="page-title">Feedback Inbox</h1>
           <p className="page-subtitle flex items-center gap-1.5">
             <MapPin size={13} className="text-primary-500" />
-            SK {userBarangay}
+            SK <MapLink place={userBarangay} />
           </p>
         </div>
         {newCount > 0 && (

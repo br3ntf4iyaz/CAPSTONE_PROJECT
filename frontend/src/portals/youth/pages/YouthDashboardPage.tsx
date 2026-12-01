@@ -9,6 +9,7 @@ import {
   Activity, MessageSquare, Trophy, PlayCircle, Heart, Trash2,
   Building2, ChevronRight, Megaphone,
 } from 'lucide-react'
+import MapLink from '@/components/ui/MapLink'
 import apiClient from '@/api/client'
 import { isUpcomingEvent } from '@/utils/events'
 import { communityApi } from '@/api/community'
@@ -541,7 +542,7 @@ export default function YouthDashboardPage() {
                       </span>
                       {event.location && (
                         <span className="inline-flex items-center gap-1">
-                          <MapPin size={11} /> {event.location}
+                          <MapPin size={11} /> <MapLink place={event.location} />
                         </span>
                       )}
                     </p>
@@ -820,7 +821,7 @@ function Spotlight({
               </span>
               {prompt.event.location && (
                 <span className="inline-flex items-center gap-1.5">
-                  <MapPin size={14} /> {prompt.event.location}
+                  <MapPin size={14} /> <MapLink place={prompt.event.location} />
                 </span>
               )}
             </div>

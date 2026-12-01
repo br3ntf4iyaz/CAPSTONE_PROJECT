@@ -5,6 +5,7 @@ import {
   Star, ExternalLink, X, Calendar, ChevronRight,
   Building2, Filter, Bookmark, BookmarkCheck,
 } from 'lucide-react'
+import MapLink from '@/components/ui/MapLink'
 import toast from 'react-hot-toast'
 import ApplyModal, { splitRequirements } from '../components/ApplyModal'
 import { AppliedBadge, AppliedNotice, useApplied } from '../components/AppliedStatus'
@@ -171,7 +172,7 @@ function JobDetailDrawer({ job, onClose }: { job: Job; onClose: () => void }) {
         {/* Meta pills */}
         <div className="px-6 pt-4 pb-3 flex flex-wrap gap-2 border-b border-primary-100 bg-primary-50/50">
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary-800 bg-white px-3 py-1.5 rounded-full border border-primary-200">
-            <MapPin size={11} className="text-primary-500" /> {j.location}
+            <MapPin size={11} className="text-primary-500" /> <MapLink place={j.location} area="Philippines" />
           </span>
           {j.salary_range && (
             <span className="inline-flex items-center gap-1.5 text-xs text-green-700 bg-green-50 px-3 py-1.5 rounded-full border border-green-200">
@@ -297,7 +298,7 @@ function JobCard({ job, onClick }: { job: Job; onClick: () => void }) {
           {/* Meta row */}
           <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-400">
             <span className="flex items-center gap-1">
-              <MapPin size={10} /> {job.location}
+              <MapPin size={10} /> <MapLink place={job.location} area="Philippines" />
             </span>
             {job.salary_range && (
               <span className="flex items-center gap-1 text-green-600 font-medium">

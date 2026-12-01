@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { X, GraduationCap, Check, Minus, ExternalLink } from 'lucide-react'
+import MapLink from '@/components/ui/MapLink'
 import apiClient from '@/api/client'
 import { cn } from '@/utils'
 import { TYPE_LABELS } from './constants'
@@ -118,7 +119,7 @@ export function CompareSheet({ items, onClose }: { items: CompareItem[]; onClose
 
   const rowsSpec: { label: string; cell: (s: SchoolDetail) => React.ReactNode }[] = [
     { label: 'Type', cell: s => TYPE_LABELS[s.school_type] ?? s.school_type },
-    { label: 'Location', cell: s => [s.address, s.municipality, s.province].filter(Boolean).join(', ') || '—' },
+    { label: 'Location', cell: s => { const where = [s.address, s.municipality, s.province].filter(Boolean).join(', '); return where ? <MapLink place={`${s.name} ${where}`} area="">{where}</MapLink> : '—' } },
     { label: 'Programs offered', cell: s => `${s.programs?.length ?? 0}` },
     { label: 'Tuition', cell: s => tuitionRange(s.programs) },
     {

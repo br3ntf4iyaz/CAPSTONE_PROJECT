@@ -1,4 +1,5 @@
 import { CalendarDays, ArrowRight, MapPin, Users } from 'lucide-react'
+import MapLink from '@/components/ui/MapLink'
 import type { PublicEvent } from './types'
 
 export function EventsSection({ events, isLoading, gated }: { events?: PublicEvent[]; isLoading: boolean; gated: (dest: string) => () => void }) {
@@ -50,7 +51,7 @@ export function EventsSection({ events, isLoading, gated }: { events?: PublicEve
                       </h3>
                       {evt.location && (
                         <p className="flex items-center gap-1 text-[11px] text-ink-500 mt-1">
-                          <MapPin size={10} /> {evt.location}
+                          <MapPin size={10} /> <MapLink place={evt.location} />
                         </p>
                       )}
                     </div>

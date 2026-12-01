@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Search, FolderOpen, Users, MapPin, Clock, Star } from 'lucide-react'
+import MapLink from '@/components/ui/MapLink'
 
 const CATEGORY_GRADIENT: Record<string, string> = {
   livelihood:   'from-emerald-600 to-emerald-900',
@@ -112,7 +113,7 @@ function FeaturedProgramCard({ prog }: { prog: Program }) {
           )}
           {prog.barangay && (
             <span className="flex items-center gap-1">
-              <MapPin size={10} /> {prog.barangay}
+              <MapPin size={10} /> <MapLink place={prog.barangay} />
             </span>
           )}
           {prog.start_date && (
@@ -297,7 +298,7 @@ export default function ProgramsPage() {
                         )}
                         {prog.barangay && (
                           <span className="flex items-center gap-1">
-                            <MapPin size={12} /> {prog.barangay}
+                            <MapPin size={12} /> <MapLink place={prog.barangay} />
                           </span>
                         )}
                         {prog.start_date && (

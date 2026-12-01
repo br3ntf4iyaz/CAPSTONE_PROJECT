@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Users, Search, CheckCircle2, Circle, ChevronDown, ChevronUp, X, Mail, Phone, MapPin, Award, Camera, Star, MessageSquare, ImagePlus, User as UserIcon, ArrowLeft, ZoomIn, Trash2, Facebook, Crown, Pencil, ExternalLink, Trophy, Info } from 'lucide-react'
+import MapLink from '@/components/ui/MapLink'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { skFeedbackApi } from '@/api/skFeedback'
@@ -919,7 +920,7 @@ function BarangayCard({
           )}
         </div>
 
-        <h3 className="absolute inset-x-4 bottom-3 pr-24 font-display text-xl font-extrabold leading-tight text-white drop-shadow-md">{b.barangay_name}</h3>
+        <h3 className="absolute inset-x-4 bottom-3 pr-24 font-display text-xl font-extrabold leading-tight text-white drop-shadow-md"><MapLink place={b.barangay_name} className="hover:text-accent-300">{b.barangay_name}</MapLink></h3>
       </div>
       {groupZoom && b.group_photo_url && (
         <div onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>

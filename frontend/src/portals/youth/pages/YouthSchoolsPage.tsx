@@ -8,6 +8,7 @@ import {
   Phone, Mail, Globe, X, ExternalLink,
   ChevronRight, Star, Facebook, BadgeCheck, AlertCircle, Lock,
 } from 'lucide-react'
+import MapLink from '@/components/ui/MapLink'
 import apiClient from '@/api/client'
 import { cn, toArray } from '@/utils'
 import { ListSkeleton } from '@/components/ui/Skeleton'
@@ -275,7 +276,7 @@ function SchoolDetailDrawer({ school, onClose, mode }: { school: School; onClose
             <div className="space-y-2.5 rounded-2xl border border-primary-100 bg-primary-50/50 p-4">
               {s.address && (
                 <div className="flex items-start gap-2.5 text-sm text-gray-600">
-                  <MapPin size={14} className="text-primary-500 flex-shrink-0 mt-0.5" /> {s.address}
+                  <MapPin size={14} className="text-primary-500 flex-shrink-0 mt-0.5" /> <MapLink place={`${s.name} ${s.address}`} area="">{s.address}</MapLink>
                 </div>
               )}
               {s.phone && (
@@ -466,7 +467,7 @@ function SchoolCard({
           <div className="flex flex-wrap gap-1.5 text-xs mt-1.5">
             {school.municipality && !school.address && (
               <span className="flex items-center gap-1 rounded-full border border-primary-200 bg-primary-50 px-2.5 py-0.5 font-medium text-primary-800">
-                <MapPin size={10} className="text-primary-500" /> {school.municipality}{school.province ? `, ${school.province}` : ''}
+                <MapPin size={10} className="text-primary-500" /> <MapLink place={`${school.name} ${school.municipality}`} area="">{school.municipality}{school.province ? `, ${school.province}` : ''}</MapLink>
               </span>
             )}
             {school._shs || school._tesda ? null : school.program_count > 0 ? (
@@ -476,7 +477,9 @@ function SchoolCard({
             ) : null}
           </div>
           {school.address && (
-            <p className={cn('text-xs text-ink-600 mt-1.5', school._shs || school._tesda ? 'line-clamp-2' : 'line-clamp-1')}>{school.address}</p>
+            <p className={cn('text-xs text-ink-600 mt-1.5', school._shs || school._tesda ? 'line-clamp-2' : 'line-clamp-1')}>
+              <MapLink place={`${school.name} ${school.address}`} area="">{school.address}</MapLink>
+            </p>
           )}
           {school._shs && school.shs_note && <p className="mt-1.5 text-[11px] text-sky-800 line-clamp-2">{school.shs_note}</p>}
           {school._tesda && !visitor && (

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, MapPin, Users, ExternalLink, ShieldCheck, Lock, UserMinus, Download, Hash, CheckCircle2, ChevronDown } from 'lucide-react'
+import MapLink from '@/components/ui/MapLink'
 import { Link, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
@@ -389,7 +390,7 @@ export default function YouthCalendarPage() {
                         {event.location && (
                           <div className="flex items-center gap-1.5 rounded-full border border-primary-200 bg-primary-50 px-3 py-1">
                             <MapPin size={15} className="text-primary-500" />
-                            {event.location}
+                            <MapLink place={event.location} />
                           </div>
                         )}
                         <div className="flex items-center gap-1.5 rounded-full border border-primary-200 bg-primary-50 px-3 py-1">
@@ -582,7 +583,7 @@ export default function YouthCalendarPage() {
                   </div>
                   {ev.location && (
                     <div className="flex items-center gap-2 rounded-xl border border-primary-200 bg-primary-50 px-3 py-2">
-                      <MapPin size={15} className="text-primary-500 shrink-0" /> {ev.location}
+                      <MapPin size={15} className="text-primary-500 shrink-0" /> <MapLink place={ev.location} />
                     </div>
                   )}
                   <div className="flex items-center gap-2 rounded-xl border border-primary-200 bg-primary-50 px-3 py-2">
