@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Proyekto!">
+<defs><filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0b1220" flood-opacity=".28"/></filter></defs>
+<g filter="url(#s)">
+<circle cx="100" cy="88" r="80" fill="#fff"/>
+<rect x="26" y="146" width="148" height="38" rx="19" fill="#fff"/>
+</g>
+<circle cx="100" cy="88" r="73" fill="#0b2a6f"/>
+<g transform="translate(100 76) scale(.9) translate(-100 -86)"><line x1="124.0" y1="86.0" x2="142.0" y2="86.0" stroke="#fff" stroke-width="13" stroke-linecap="round"/><line x1="117.0" y1="103.0" x2="129.7" y2="115.7" stroke="#fff" stroke-width="13" stroke-linecap="round"/><line x1="100.0" y1="110.0" x2="100.0" y2="128.0" stroke="#fff" stroke-width="13" stroke-linecap="round"/><line x1="83.0" y1="103.0" x2="70.3" y2="115.7" stroke="#fff" stroke-width="13" stroke-linecap="round"/><line x1="76.0" y1="86.0" x2="58.0" y2="86.0" stroke="#fff" stroke-width="13" stroke-linecap="round"/><line x1="83.0" y1="69.0" x2="70.3" y2="56.3" stroke="#fff" stroke-width="13" stroke-linecap="round"/><line x1="100.0" y1="62.0" x2="100.0" y2="44.0" stroke="#fff" stroke-width="13" stroke-linecap="round"/><line x1="117.0" y1="69.0" x2="129.7" y2="56.3" stroke="#fff" stroke-width="13" stroke-linecap="round"/><circle cx="100" cy="86" r="31" fill="#fff"/><circle cx="100" cy="86" r="13" fill="#0b2a6f"/><circle cx="100" cy="86" r="31" fill="none" stroke="#fcd116" stroke-width="3"/></g>
+<rect x="31" y="151" width="138" height="28" rx="14" fill="#10b981"/>
+<text x="100" y="171" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="20" fill="#fff">Proyekto!</text>
+</svg>

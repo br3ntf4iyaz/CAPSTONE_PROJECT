@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Resolusyon!">
+<defs><filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0b1220" flood-opacity=".28"/></filter></defs>
+<g filter="url(#s)">
+<circle cx="100" cy="88" r="80" fill="#fff"/>
+<rect x="26" y="146" width="148" height="38" rx="19" fill="#fff"/>
+</g>
+<circle cx="100" cy="88" r="73" fill="#0f766e"/>
+<g transform="translate(100 76) scale(.9) translate(-100 -86)"><polygon points="122,126 114,150 124,144 132,152 134,126" fill="#ce1126" transform="translate(-8 -22)"/><rect x="66" y="46" width="68" height="88" rx="6" fill="#fff"/><path d="M78 66 h44 M78 80 h44 M78 94 h30" stroke="#94a3b8" stroke-width="4.5" stroke-linecap="round"/><circle cx="116" cy="112" r="15" fill="#ce1126" stroke="#fff" stroke-width="3"/><polygon points="116.0,104.0 118.0,109.2 123.6,109.5 119.2,113.1 120.7,118.5 116.0,115.4 111.3,118.5 112.8,113.1 108.4,109.5 114.0,109.2" fill="#fff"/></g>
+<rect x="31" y="151" width="138" height="28" rx="14" fill="#0b2a6f"/>
+<text x="100" y="171" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="14" fill="#fff">Resolusyon!</text>
+</svg>

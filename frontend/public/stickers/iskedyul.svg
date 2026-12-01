@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Iskedyul!">
+<defs><filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0b1220" flood-opacity=".28"/></filter></defs>
+<g filter="url(#s)">
+<circle cx="100" cy="88" r="80" fill="#fff"/>
+<rect x="26" y="146" width="148" height="38" rx="19" fill="#fff"/>
+</g>
+<circle cx="100" cy="88" r="73" fill="#ce1126"/>
+<g transform="translate(100 76) scale(.9) translate(-100 -86)"><rect x="58" y="54" width="84" height="80" rx="9" fill="#fff"/><path d="M58 63 a9 9 0 0 1 9 -9 h66 a9 9 0 0 1 9 9 v14 h-84 z" fill="#0b2a6f"/><rect x="76" y="46" width="9" height="18" rx="4.5" fill="#cbd5e1"/><rect x="115" y="46" width="9" height="18" rx="4.5" fill="#cbd5e1"/><rect x="72" y="86" width="12" height="11" rx="2.5" fill="#cbd5e1"/><rect x="72" y="100" width="12" height="11" rx="2.5" fill="#cbd5e1"/><rect x="72" y="114" width="12" height="11" rx="2.5" fill="#cbd5e1"/><rect x="100" y="86" width="12" height="11" rx="2.5" fill="#cbd5e1"/><rect x="100" y="100" width="12" height="11" rx="2.5" fill="#fcd116"/><rect x="100" y="114" width="12" height="11" rx="2.5" fill="#cbd5e1"/><rect x="114" y="86" width="12" height="11" rx="2.5" fill="#cbd5e1"/><rect x="114" y="100" width="12" height="11" rx="2.5" fill="#cbd5e1"/><rect x="114" y="114" width="12" height="11" rx="2.5" fill="#cbd5e1"/></g>
+<rect x="31" y="151" width="138" height="28" rx="14" fill="#0b2a6f"/>
+<text x="100" y="171" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="20" fill="#fff">Iskedyul!</text>
+</svg>

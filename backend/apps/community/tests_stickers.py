@@ -68,3 +68,11 @@ class StickerCommentTests(APITestCase):
             self.skipTest('frontend folder not available')
         missing = [k for k in STICKERS if not os.path.exists(os.path.join(folder, f'{k}.svg'))]
         self.assertEqual(missing, [])
+
+    def test_there_is_no_picture_without_a_sticker_in_the_pack(self):
+        import os
+        folder = os.path.join(os.path.dirname(__file__), '..', '..', '..', 'frontend', 'public', 'stickers')
+        if not os.path.isdir(folder):
+            self.skipTest('frontend folder not available')
+        extra = [f for f in os.listdir(folder) if f.endswith('.svg') and f[:-4] not in STICKERS]
+        self.assertEqual(extra, [])

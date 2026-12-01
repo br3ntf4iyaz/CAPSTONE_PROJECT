@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Inspirasyon!">
+<defs><filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0b1220" flood-opacity=".28"/></filter></defs>
+<g filter="url(#s)">
+<circle cx="100" cy="88" r="80" fill="#fff"/>
+<rect x="26" y="146" width="148" height="38" rx="19" fill="#fff"/>
+</g>
+<circle cx="100" cy="88" r="73" fill="#7c3aed"/>
+<g transform="translate(100 76) scale(.9) translate(-100 -86)"><path d="M100 48 Q100 88 140 88 Q100 88 100 128 Q100 88 60 88 Q100 88 100 48 Z" fill="#fcd116"/><path d="M146 37 Q146 52 161 52 Q146 52 146 67 Q146 52 131 52 Q146 52 146 37 Z" fill="#fff"/><path d="M54 105 Q54 118 67 118 Q54 118 54 131 Q54 118 41 118 Q54 118 54 105 Z" fill="#fff"/><path d="M150 111 Q150 120 159 120 Q150 120 150 129 Q150 120 141 120 Q150 120 150 111 Z" fill="#fde68a"/></g>
+<rect x="31" y="151" width="138" height="28" rx="14" fill="#fcd116"/>
+<text x="100" y="171" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="14" fill="#0b2a6f">Inspirasyon!</text>
+</svg>

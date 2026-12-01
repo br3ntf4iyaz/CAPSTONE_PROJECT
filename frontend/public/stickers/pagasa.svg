@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Pag-asa!">
+<defs><filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0b1220" flood-opacity=".28"/></filter></defs>
+<g filter="url(#s)">
+<circle cx="100" cy="88" r="80" fill="#fff"/>
+<rect x="26" y="146" width="148" height="38" rx="19" fill="#fff"/>
+</g>
+<circle cx="100" cy="88" r="73" fill="#ecfccb"/>
+<g transform="translate(100 76) scale(.9) translate(-100 -86)"><ellipse cx="100" cy="124" rx="36" ry="10" fill="#92400e"/><path d="M100 124 V82" stroke="#15803d" stroke-width="6" stroke-linecap="round"/><path d="M100 98 C72 98 64 74 64 60 C90 60 100 76 100 98 Z" fill="#22c55e"/><path d="M100 84 C128 84 136 60 136 46 C110 46 100 62 100 84 Z" fill="#4ade80"/><line x1="162.0" y1="56.0" x2="168.0" y2="56.0" stroke="#facc15" stroke-width="3.5" stroke-linecap="round"/><line x1="158.5" y1="64.5" x2="162.7" y2="68.7" stroke="#facc15" stroke-width="3.5" stroke-linecap="round"/><line x1="150.0" y1="68.0" x2="150.0" y2="74.0" stroke="#facc15" stroke-width="3.5" stroke-linecap="round"/><line x1="141.5" y1="64.5" x2="137.3" y2="68.7" stroke="#facc15" stroke-width="3.5" stroke-linecap="round"/><line x1="138.0" y1="56.0" x2="132.0" y2="56.0" stroke="#facc15" stroke-width="3.5" stroke-linecap="round"/><line x1="141.5" y1="47.5" x2="137.3" y2="43.3" stroke="#facc15" stroke-width="3.5" stroke-linecap="round"/><line x1="150.0" y1="44.0" x2="150.0" y2="38.0" stroke="#facc15" stroke-width="3.5" stroke-linecap="round"/><line x1="158.5" y1="47.5" x2="162.7" y2="43.3" stroke="#facc15" stroke-width="3.5" stroke-linecap="round"/><circle cx="150" cy="56" r="8" fill="#facc15"/></g>
+<rect x="31" y="151" width="138" height="28" rx="14" fill="#15803d"/>
+<text x="100" y="171" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="20" fill="#fff">Pag-asa!</text>
+</svg>

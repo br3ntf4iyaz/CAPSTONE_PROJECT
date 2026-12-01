@@ -7,5 +7,5 @@
 <circle cx="100" cy="88" r="73" fill="#ce1126"/>
 <g transform="translate(100 76) scale(.9) translate(-100 -86)"><polygon points="100.0,40.0 111.8,71.8 145.7,73.2 119.0,94.2 128.2,126.8 100.0,108.0 71.8,126.8 81.0,94.2 54.3,73.2 88.2,71.8" fill="#fcd116" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><circle cx="52" cy="52" r="4" fill="#fff"/><circle cx="150" cy="56" r="3" fill="#fff"/><circle cx="146" cy="120" r="4" fill="#fff"/></g>
 <rect x="31" y="151" width="138" height="28" rx="14" fill="#0b2a6f"/>
-<text x="100" y="171" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="17" fill="#fff">Ang galing!</text>
+<text x="100" y="171" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="14" fill="#fff">Ang galing!</text>
 </svg>

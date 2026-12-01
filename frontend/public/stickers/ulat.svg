@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Ulat!">
+<defs><filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0b1220" flood-opacity=".28"/></filter></defs>
+<g filter="url(#s)">
+<circle cx="100" cy="88" r="80" fill="#fff"/>
+<rect x="26" y="146" width="148" height="38" rx="19" fill="#fff"/>
+</g>
+<circle cx="100" cy="88" r="73" fill="#1e40af"/>
+<g transform="translate(100 76) scale(.9) translate(-100 -86)"><rect x="62" y="102" width="18" height="28" rx="3" fill="#fcd116"/><rect x="88" y="82" width="18" height="48" rx="3" fill="#fff"/><rect x="114" y="64" width="18" height="66" rx="3" fill="#10b981"/><path d="M58 132 H138" stroke="#bfdbfe" stroke-width="4" stroke-linecap="round"/><path d="M60 88 L92 66 L112 76 L142 46" fill="none" stroke="#f97316" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><polygon points="144,40 150,56 134,52" fill="#f97316"/></g>
+<rect x="31" y="151" width="138" height="28" rx="14" fill="#fcd116"/>
+<text x="100" y="171" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="20" fill="#0b2a6f">Ulat!</text>
+</svg>

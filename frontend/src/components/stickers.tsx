@@ -2,25 +2,22 @@ import { useEffect, useRef, useState } from 'react'
 import { Smile } from 'lucide-react'
 import { cn } from '@/utils'
 
-/** The sections of the pack, shown as headings in the picker. */
-const GROUP_OF: Record<string, string> = {
-  mabuhay: 'Pagbati at pasasalamat', galing: 'Pagbati at pasasalamat', salamat: 'Pagbati at pasasalamat', congrats: 'Pagbati at pasasalamat', proud: 'Pagbati at pasasalamat', saludo: 'Pagbati at pasasalamat', kumusta: 'Pagbati at pasasalamat', ingat: 'Pagbati at pasasalamat',
-  laban: 'Kabataan at SK', tara: 'Kabataan at SK', padayon: 'Kabataan at SK', go_sk: 'Kabataan at SK', kabataan: 'Kabataan at SK', bayanihan: 'Kabataan at SK', bumoto: 'Kabataan at SK', balita: 'Kabataan at SK', pasayahan: 'Kabataan at SK', chami: 'Kabataan at SK', aral: 'Kabataan at SK', idea: 'Kabataan at SK', game: 'Kabataan at SK',
-}
+/**
+ * The LYDO sticker pack, in the sections shown in the picker. The keys are the same as in the server
+ * (backend/apps/community/stickers.py); the pictures are in public/stickers/<key>.svg.
+ */
+const SECTIONS: { title: string; items: [key: string, label: string][] }[] = [
+  { title: 'Pagbati at pasasalamat', items: [['mabuhay', 'Mabuhay!'], ['galing', 'Ang galing!'], ['salamat', 'Salamat!'], ['congrats', 'Congrats!'], ['proud', 'Proud!'], ['saludo', 'Saludo!'], ['kumusta', 'Kumusta!'], ['ingat', 'Ingat!']] },
+  { title: 'Pamumuno', items: [['lider', 'Lider ka!'], ['plano', 'May plano!'], ['pagkakaisa', 'Pagkakaisa!'], ['inspirasyon', 'Inspirasyon!'], ['tanglaw', 'Tanglaw!']] },
+  { title: 'Mga opisyal ng SK', items: [['go_sk', 'Go SK!'], ['opisyal', 'Opisyal!'], ['pulong', 'Pulong na!'], ['resolusyon', 'Resolusyon!'], ['pondo', 'Pondo!'], ['iskedyul', 'Iskedyul!'], ['ulat', 'Ulat!'], ['balita', 'Balita!'], ['bumoto', 'Bumoto!']] },
+  { title: 'Mga lider ng organisasyon', items: [['samahan', 'Samahan!'], ['miyembro', 'Miyembro!'], ['proyekto', 'Proyekto!'], ['tulong', 'Tulong!'], ['bayanihan', 'Bayanihan!'], ['sertipiko', 'Sertipiko!']] },
+  { title: 'Kabataan', items: [['kabataan', 'Kabataan!'], ['laban', 'Laban!'], ['padayon', 'Padayon!'], ['tara', 'Tara na!'], ['game', 'Game na!'], ['idea', 'Idea!'], ['aral', 'Aral muna!'], ['pasayahan', 'Pasayahan!'], ['chami', 'Chami na!']] },
+  { title: 'Buhay-kabataan', items: [['goodluck', 'Good luck!'], ['iskolar', 'Iskolar!'], ['trabaho', 'Trabaho!'], ['kape', 'Kape muna!'], ['tugtog', 'Tugtog!'], ['laro', 'Laro tayo!'], ['pagasa', 'Pag-asa!'], ['pagod', 'Pagod na!']] },
+  { title: 'Reaksyon', items: [['puso', 'Puso!'], ['haha', 'Haha!'], ['wow', 'Wow!'], ['okay', 'Okay!'], ['ayos', 'Ayos!'], ['kilig', 'Kilig!'], ['hala', 'Hala!'], ['sayang', 'Sayang!'], ['antok', 'Antok na!'], ['init', 'Ang init!'], ['ulan', 'Umuulan!']] },
+]
 
-/** The LYDO sticker pack. The keys are the same as in the server (backend/apps/community/stickers.py); the pictures are in public/stickers. */
-export const STICKERS: { key: string; label: string; group: string }[] = ([
-  { key: 'mabuhay', label: 'Mabuhay!' }, { key: 'galing', label: 'Ang galing!' }, { key: 'salamat', label: 'Salamat!' }, { key: 'congrats', label: 'Congrats!' },
-  { key: 'laban', label: 'Laban!' }, { key: 'tara', label: 'Tara na!' }, { key: 'padayon', label: 'Padayon!' }, { key: 'go_sk', label: 'Go SK!' },
-  { key: 'puso', label: 'Puso!' }, { key: 'haha', label: 'Haha!' }, { key: 'wow', label: 'Wow!' }, { key: 'okay', label: 'Okay!' },
-  { key: 'ingat', label: 'Ingat!' }, { key: 'kumusta', label: 'Kumusta!' }, { key: 'chami', label: 'Chami na!' }, { key: 'sayang', label: 'Sayang!' },
-  { key: 'bayanihan', label: 'Bayanihan!' }, { key: 'pasayahan', label: 'Pasayahan!' }, { key: 'kabataan', label: 'Kabataan!' }, { key: 'proud', label: 'Proud!' },
-  { key: 'idea', label: 'Idea!' }, { key: 'aral', label: 'Aral muna!' }, { key: 'ayos', label: 'Ayos!' }, { key: 'hala', label: 'Hala!' },
-  { key: 'kilig', label: 'Kilig!' }, { key: 'antok', label: 'Antok na!' }, { key: 'init', label: 'Ang init!' }, { key: 'ulan', label: 'Umuulan!' },
-  { key: 'saludo', label: 'Saludo!' }, { key: 'bumoto', label: 'Bumoto!' }, { key: 'balita', label: 'Balita!' }, { key: 'game', label: 'Game na!' },
-] as { key: string; label: string }[]).map(s => ({ ...s, group: GROUP_OF[s.key] ?? 'Reaksyon' }))
-
-const GROUPS = ['Pagbati at pasasalamat', 'Kabataan at SK', 'Reaksyon']
+export const STICKERS: { key: string; label: string; group: string }[] = SECTIONS.flatMap(sec => sec.items.map(([key, label]) => ({ key, label, group: sec.title })))
+const GROUPS = SECTIONS.map(sec => sec.title)
 
 export const stickerSrc = (key: string) => `/stickers/${key}.svg`
 

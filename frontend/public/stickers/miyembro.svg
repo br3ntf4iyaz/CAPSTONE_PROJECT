@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Miyembro!">
+<defs><filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0b1220" flood-opacity=".28"/></filter></defs>
+<g filter="url(#s)">
+<circle cx="100" cy="88" r="80" fill="#fff"/>
+<rect x="26" y="146" width="148" height="38" rx="19" fill="#fff"/>
+</g>
+<circle cx="100" cy="88" r="73" fill="#0ea5e9"/>
+<g transform="translate(100 76) scale(.9) translate(-100 -86)"><circle cx="88" cy="70" r="17" fill="#fff"/><path d="M52 126 a36 31 0 0 1 72 0 z" fill="#fff"/><circle cx="136" cy="62" r="17" fill="#10b981" stroke="#fff" stroke-width="3"/><path d="M136 53 v18 M127 62 h18" stroke="#fff" stroke-width="5" stroke-linecap="round"/></g>
+<rect x="31" y="151" width="138" height="28" rx="14" fill="#0b2a6f"/>
+<text x="100" y="171" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="20" fill="#fff">Miyembro!</text>
+</svg>

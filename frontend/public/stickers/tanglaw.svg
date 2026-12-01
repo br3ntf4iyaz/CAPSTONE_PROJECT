@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Tanglaw!">
+<defs><filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0b1220" flood-opacity=".28"/></filter></defs>
+<g filter="url(#s)">
+<circle cx="100" cy="88" r="80" fill="#fff"/>
+<rect x="26" y="146" width="148" height="38" rx="19" fill="#fff"/>
+</g>
+<circle cx="100" cy="88" r="73" fill="#0b2a6f"/>
+<g transform="translate(100 76) scale(.9) translate(-100 -86)"><path d="M100 40 C126 62 120 82 100 90 C80 82 74 62 100 40 Z" fill="#f97316"/><path d="M100 58 C113 70 109 82 100 86 C91 82 87 70 100 58 Z" fill="#fcd116"/><polygon points="82,90 118,90 108,106 92,106" fill="#92400e" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/><polygon points="92,106 108,106 104,140 96,140" fill="#b45309" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></g>
+<rect x="31" y="151" width="138" height="28" rx="14" fill="#f97316"/>
+<text x="100" y="171" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="20" fill="#fff">Tanglaw!</text>
+</svg>

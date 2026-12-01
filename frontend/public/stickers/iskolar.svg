@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Iskolar!">
+<defs><filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0b1220" flood-opacity=".28"/></filter></defs>
+<g filter="url(#s)">
+<circle cx="100" cy="88" r="80" fill="#fff"/>
+<rect x="26" y="146" width="148" height="38" rx="19" fill="#fff"/>
+</g>
+<circle cx="100" cy="88" r="73" fill="#0b2a6f"/>
+<g transform="translate(100 76) scale(.9) translate(-100 -86)"><path d="M72 92 V114 C84 128 116 128 128 114 V92 L100 106 Z" fill="#cbd5e1" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><polygon points="100,52 158,76 100,100 42,76" fill="#f8fafc" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M148 79 V112" stroke="#fcd116" stroke-width="4" stroke-linecap="round"/><circle cx="148" cy="116" r="6" fill="#fcd116"/></g>
+<rect x="31" y="151" width="138" height="28" rx="14" fill="#fcd116"/>
+<text x="100" y="171" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="20" fill="#0b2a6f">Iskolar!</text>
+</svg>

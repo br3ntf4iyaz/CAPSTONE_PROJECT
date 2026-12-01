@@ -13,6 +13,12 @@ STICKERS = {
     'idea': 'Idea!', 'aral': 'Aral muna!', 'ayos': 'Ayos!', 'hala': 'Hala!',
     'kilig': 'Kilig!', 'antok': 'Antok na!', 'init': 'Ang init!', 'ulan': 'Umuulan!',
     'saludo': 'Saludo!', 'bumoto': 'Bumoto!', 'balita': 'Balita!', 'game': 'Game na!',
+    # third batch: leadership, SK officials, youth organization leaders, everyday life of the youth
+    'lider': 'Lider ka!', 'plano': 'May plano!', 'pagkakaisa': 'Pagkakaisa!', 'inspirasyon': 'Inspirasyon!', 'tanglaw': 'Tanglaw!',
+    'opisyal': 'Opisyal!', 'pondo': 'Pondo!', 'resolusyon': 'Resolusyon!', 'pulong': 'Pulong na!', 'iskedyul': 'Iskedyul!', 'ulat': 'Ulat!',
+    'samahan': 'Samahan!', 'miyembro': 'Miyembro!', 'proyekto': 'Proyekto!', 'tulong': 'Tulong!', 'sertipiko': 'Sertipiko!',
+    'goodluck': 'Good luck!', 'iskolar': 'Iskolar!', 'trabaho': 'Trabaho!', 'kape': 'Kape muna!', 'tugtog': 'Tugtog!', 'laro': 'Laro tayo!',
+    'pagod': 'Pagod na!', 'pagasa': 'Pag-asa!',
 }
 
 

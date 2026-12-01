@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Good luck!">
+<defs><filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0b1220" flood-opacity=".28"/></filter></defs>
+<g filter="url(#s)">
+<circle cx="100" cy="88" r="80" fill="#fff"/>
+<rect x="26" y="146" width="148" height="38" rx="19" fill="#fff"/>
+</g>
+<circle cx="100" cy="88" r="73" fill="#10b981"/>
+<g transform="translate(100 76) scale(.9) translate(-100 -86)"><path d="M100 104 C100 120 108 128 118 134" fill="none" stroke="#166534" stroke-width="6" stroke-linecap="round"/><circle cx="85" cy="72" r="17" fill="#bbf7d0" stroke="#166534" stroke-width="3.5"/><circle cx="115" cy="72" r="17" fill="#bbf7d0" stroke="#166534" stroke-width="3.5"/><circle cx="85" cy="102" r="17" fill="#bbf7d0" stroke="#166534" stroke-width="3.5"/><circle cx="115" cy="102" r="17" fill="#bbf7d0" stroke="#166534" stroke-width="3.5"/><circle cx="100" cy="87" r="6" fill="#86efac" stroke="#166534" stroke-width="2.5"/></g>
+<rect x="31" y="151" width="138" height="28" rx="14" fill="#0b2a6f"/>
+<text x="100" y="171" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="17" fill="#fff">Good luck!</text>
+</svg>

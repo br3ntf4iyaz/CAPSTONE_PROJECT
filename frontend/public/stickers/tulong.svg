@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Tulong!">
+<defs><filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0b1220" flood-opacity=".28"/></filter></defs>
+<g filter="url(#s)">
+<circle cx="100" cy="88" r="80" fill="#fff"/>
+<rect x="26" y="146" width="148" height="38" rx="19" fill="#fff"/>
+</g>
+<circle cx="100" cy="88" r="73" fill="#ce1126"/>
+<g transform="translate(100 76) scale(.9) translate(-100 -86)"><circle cx="100" cy="86" r="42" fill="#fff"/><circle cx="100" cy="86" r="31" fill="none" stroke="#ce1126" stroke-width="19" stroke-dasharray="48.7 48.7" stroke-dashoffset="24"/><circle cx="100" cy="86" r="21.5" fill="#ce1126"/><circle cx="100" cy="86" r="42" fill="none" stroke="#e2e8f0" stroke-width="2"/></g>
+<rect x="31" y="151" width="138" height="28" rx="14" fill="#0b2a6f"/>
+<text x="100" y="171" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="20" fill="#fff">Tulong!</text>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Pagkakaisa!">
+<defs><filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0b1220" flood-opacity=".28"/></filter></defs>
+<g filter="url(#s)">
+<circle cx="100" cy="88" r="80" fill="#fff"/>
+<rect x="26" y="146" width="148" height="38" rx="19" fill="#fff"/>
+</g>
+<circle cx="100" cy="88" r="73" fill="#fcd116"/>
+<g transform="translate(100 76) scale(.9) translate(-100 -86)"><circle cx="82" cy="86" r="28" fill="none" stroke="#0b2a6f" stroke-width="11"/><circle cx="118" cy="86" r="28" fill="none" stroke="#ce1126" stroke-width="11"/><path d="M100 66 a28 28 0 0 1 0 40" fill="none" stroke="#0b2a6f" stroke-width="11"/></g>
+<rect x="31" y="151" width="138" height="28" rx="14" fill="#0b2a6f"/>
+<text x="100" y="171" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="14" fill="#fff">Pagkakaisa!</text>
+</svg>

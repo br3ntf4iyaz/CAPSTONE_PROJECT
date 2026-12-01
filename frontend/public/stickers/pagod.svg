@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Pagod na!">
+<defs><filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0b1220" flood-opacity=".28"/></filter></defs>
+<g filter="url(#s)">
+<circle cx="100" cy="88" r="80" fill="#fff"/>
+<rect x="26" y="146" width="148" height="38" rx="19" fill="#fff"/>
+</g>
+<circle cx="100" cy="88" r="73" fill="#cbd5e1"/>
+<g transform="translate(100 76) scale(.9) translate(-100 -86)"><circle cx="100" cy="86" r="46" fill="#fcd34d" stroke="#b45309" stroke-width="3"/><path d="M72 84 q9 7 18 0 M110 84 q9 7 18 0" fill="none" stroke="#7c2d12" stroke-width="5" stroke-linecap="round"/><path d="M73 94 q8 5 16 0 M111 94 q8 5 16 0" fill="none" stroke="#a16207" stroke-width="3" stroke-linecap="round" opacity=".7"/><path d="M84 114 q8 -4 16 0 q8 4 16 0" fill="none" stroke="#7c2d12" stroke-width="5" stroke-linecap="round"/><path d="M142 54 q9 12 0 18 q-9 -6 0 -18" fill="#38bdf8"/></g>
+<rect x="31" y="151" width="138" height="28" rx="14" fill="#475569"/>
+<text x="100" y="171" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="20" fill="#fff">Pagod na!</text>
+</svg>
