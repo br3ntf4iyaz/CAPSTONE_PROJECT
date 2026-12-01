@@ -90,7 +90,7 @@ export function DirectoryHero({ barangays, loading }: { barangays: DirBarangay[]
       <div aria-hidden className="pointer-events-none absolute -bottom-20 -right-10 h-72 w-72 rounded-full bg-accent-400/20 blur-3xl" />
       <div className="relative flex flex-wrap items-center justify-between gap-6">
         <div className="max-w-xl">
-          <p className="eyebrow-on-dark mb-2 flex items-center gap-1.5"><Users size={13} /> Sangguniang Kabataan</p>
+          <p className="eyebrow-on-dark mb-2 flex flex-wrap items-center gap-x-3 gap-y-1"><span className="inline-flex items-center gap-1.5"><Users size={13} /> Sangguniang Kabataan</span><span className="text-[11px] font-medium normal-case tracking-normal text-primary-100/80">Not listed? Coordinate with LYDO.</span></p>
           <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">SK Barangay Directory</h1>
           <p className="mt-2 text-base text-primary-100">The SK council of every barangay of Lucena, and how complete their requirements are.</p>
           {!loading && barangays.length > 0 && (
@@ -103,7 +103,6 @@ export function DirectoryHero({ barangays, loading }: { barangays: DirBarangay[]
               ))}
             </div>
           )}
-          <p className="mt-4 text-xs text-primary-100/90">Not listed yet? Coordinate with LYDO for SK verification and registration.</p>
         </div>
         {!loading && barangays.length > 0 && (
           <div className="neon-flame flex items-center gap-4 p-6">
@@ -141,15 +140,26 @@ export function YourCouncilCard({ b, rank, ranked, total, isSK, onViewProfile, o
   const open = (mine.data?.requirements ?? []).filter(r => r.status !== 'verified' && r.monitored !== false)
   const next = [...open].filter(r => r.due_date).sort((a, c) => (a.due_date! < c.due_date! ? -1 : 1))[0]
   const left = isSK ? open.length : b.pending_count + b.overdue_count
+  const all = b.submitted_count + b.pending_count + b.overdue_count
+  const done = b.submitted_count
+  const everything = left === 0 && pct >= 100
   return (
-    <section aria-label="Your SK council" className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 via-primary-800 to-primary-900 p-6 text-white shadow-2xl shadow-primary-900/25 ring-1 ring-primary-300/30">
+    <section aria-label="Your SK council" className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 via-primary-800 to-primary-900 p-6 text-white shadow-2xl shadow-primary-900/25 ring-1 ring-primary-300/30 sm:p-7">
       <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
       <div aria-hidden className="pointer-events-none absolute -left-10 -top-16 h-56 w-56 rounded-full bg-accent-400/15 blur-3xl" />
-      <div className="relative flex flex-wrap items-center gap-6">
-        <WaveRing pct={pct} size={150} status={status} />
+      <div className="relative flex flex-wrap items-center gap-6 lg:flex-nowrap">
+        {/* the ring; at 0% it breathes and says where to start */}
+        <div className="flex flex-col items-center gap-2">
+          <div className={pct === 0 ? 'sk-ring-breathe' : undefined}><WaveRing pct={pct} size={150} status={status} /></div>
+          {pct === 0 && <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-accent-300">Start here</p>}
+        </div>
+
         <div className="min-w-0 flex-1" style={{ minWidth: '15rem' }}>
           <p className="flex flex-wrap items-center gap-2 text-[11px] font-extrabold uppercase tracking-widest text-accent-300">
             <Sparkles size={13} /> {isSK ? 'Your SK council' : 'Your barangay'} <StatusChip status={status} />
+            {rank
+              ? <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-1 text-[11px] font-bold normal-case tracking-normal text-white"><Trophy size={11} className="text-accent-300" /> #{rank} of {ranked}</span>
+              : <span className="inline-flex items-center rounded-full bg-white/10 px-2 py-1 text-[11px] font-semibold normal-case tracking-normal text-primary-100">Be the first of {total}</span>}
           </p>
           <h2 className="mt-1 font-display text-2xl font-extrabold leading-tight sm:text-3xl"><MapLink place={b.barangay_name}>{b.barangay_name}</MapLink></h2>
           {b.sk_chairperson && (
@@ -159,25 +169,21 @@ export function YourCouncilCard({ b, rank, ranked, total, isSK, onViewProfile, o
             </div>
           )}
 
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-            {rank ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 font-bold"><Trophy size={14} className="text-accent-300" /> #{rank} of {ranked} that have submitted</span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 font-semibold">Be the first to submit among {total} barangays</span>
-            )}
-          </div>
-
-          {/* What to do next */}
-          <div className="mt-3 rounded-2xl bg-white/10 p-3 text-sm backdrop-blur">
-            {left === 0 && pct >= 100 ? (
+          {/* What to do next: one box, with how far along the council is */}
+          <div className="mt-4 rounded-2xl bg-white/10 p-3.5 text-sm backdrop-blur">
+            {everything ? (
               <p className="flex items-center gap-2 font-bold"><CheckCircle2 size={16} className="text-emerald-300" /> Every requirement is complete. Well done!</p>
             ) : (
               <>
-                <p className="flex items-center gap-2 font-bold"><ClipboardList size={16} className="text-accent-300" /> {left} requirement{left === 1 ? '' : 's'} still to complete</p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="flex items-center gap-2 font-bold"><ClipboardList size={16} className="text-accent-300" /> {left} requirement{left === 1 ? '' : 's'} still to complete</p>
+                  <span className="text-xs font-semibold text-primary-100">{done} of {all || left} verified</span>
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-gradient-to-r from-accent-400 to-emerald-300 transition-all duration-700" style={{ width: `${all ? Math.max(done === 0 ? 0 : 4, Math.round((done / all) * 100)) : 0}%` }} /></div>
                 {isSK && next?.due_date && (
-                  <p className="mt-1 flex flex-wrap items-center gap-2 text-primary-100">Next deadline: <strong className="text-white">{next.label}</strong> <Countdown iso={next.due_date} /></p>
+                  <p className="mt-2 flex flex-wrap items-center gap-2 text-primary-100">Next deadline: <strong className="text-white">{next.label}</strong> <Countdown iso={next.due_date} /></p>
                 )}
-                {isSK && !next && open.length > 0 && <p className="mt-1 text-primary-100">Open your compliance page to see each one and upload it.</p>}
+                {isSK && !next && open.length > 0 && <p className="mt-2 text-primary-100">Open your compliance page to see each one and upload it.</p>}
               </>
             )}
           </div>
@@ -188,6 +194,23 @@ export function YourCouncilCard({ b, rank, ranked, total, isSK, onViewProfile, o
             {onFeedback && <button type="button" onClick={onFeedback} className="inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-white/10 px-4 py-2 text-xs font-bold text-white transition hover:bg-white/20"><MessageSquare size={13} /> Send feedback to your SK</button>}
           </div>
         </div>
+
+        {/* The picture of the council fills the right side; without one, the requirements of the SK council */}
+        {b.group_photo_url ? (
+          <button type="button" onClick={onViewProfile} aria-label="Open the SK officials" className="group hidden w-72 shrink-0 overflow-hidden rounded-3xl bg-primary-950/60 shadow-xl ring-1 ring-white/20 transition hover:ring-accent-300/60 lg:block xl:w-80">
+            <img src={b.group_photo_url} alt={`${b.barangay_name} SK council`} className="h-52 w-full object-contain transition-transform duration-500 group-hover:scale-[1.03]" />
+          </button>
+        ) : isSK && (mine.data?.requirements?.length ?? 0) > 0 ? (
+          <ul className="hidden w-72 shrink-0 space-y-1.5 rounded-3xl bg-white/10 p-4 text-xs backdrop-blur lg:block">
+            <p className="mb-1 text-[11px] font-extrabold uppercase tracking-widest text-accent-300">Your requirements</p>
+            {mine.data!.requirements.slice(0, 6).map(r => (
+              <li key={`${r.type}-${r.id ?? ''}`} className="flex items-center justify-between gap-2">
+                <span className="truncate text-primary-50">{r.label}</span>
+                <span className={cn('h-2.5 w-2.5 shrink-0 rounded-full', r.status === 'verified' ? 'bg-emerald-400' : r.status === 'overdue' ? 'bg-red-400' : r.status === 'submitted' ? 'bg-amber-300' : 'bg-white/30')} title={r.status} />
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </div>
     </section>
   )
