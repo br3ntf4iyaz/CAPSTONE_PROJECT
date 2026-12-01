@@ -9,7 +9,7 @@ import { PageSpinner } from '@/components/ui/Spinner'
 import { openPrivateFile } from '@/components/ui/SecureImage'
 import { complianceTile, compliancePercent } from '@/components/ui/ComplianceBadge'
 import { MONTHS, STATUS_META, StatusChip, StatusLegend, fmtDate, type ComplianceStatus } from '@/components/ComplianceStatus'
-import { KpiCard, SEGMENT_TINT, groupTone, type Tone } from '@/components/ComplianceKit'
+import { KpiCard, groupTone, type Tone } from '@/components/ComplianceKit'
 import ComplianceDial from '@/components/ComplianceDial'
 import { apiMessage, downloadWithLogin } from '@/portals/youth/lms'
 import AdminSKTrackerPage from './AdminSKTrackerPage'
@@ -45,11 +45,6 @@ const PILL: Record<ComplianceStatus, string> = {
   published: 'bg-primary-600 text-white border-primary-700',
   overdue: 'bg-red-100 text-red-800 border-red-200',
 }
-function TileChip({ status }: { status: ComplianceStatus }) {
-  const m = STATUS_META[status]
-  return <span className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-bold', PILL[status])}><m.icon size={12} /> {m.label}</span>
-}
-
 export default function AdminSKCompliancePage() {
   const [search, setSearch] = useSearchParams()
   const tab = (['monitor', 'queue', 'other', 'office', 'setup'].includes(search.get('tab') ?? '') ? search.get('tab') : 'monitor') as 'monitor' | 'queue' | 'other' | 'office' | 'setup'
@@ -58,6 +53,7 @@ export default function AdminSKCompliancePage() {
   const [open, setOpen] = useState<{ barangay_id: number; barangay: string; category: string; year: number } | null>(null)
   const [otherOpen, setOtherOpen] = useState<{ barangay: string; label: string; id: number | null; status: ComplianceStatus } | null>(null)
   const [sort, setSort] = useState<'name' | 'behind' | 'best'>('name')
+  const [find, setFind] = useState('')
   const params = Object.fromEntries(Object.entries(f).filter(([, v]) => v))
   const q = useQuery({
     queryKey: ['sk-compliance-overview', 'admin', params],
@@ -71,6 +67,26 @@ export default function AdminSKCompliancePage() {
   if (q.isError || !q.data) return <p className="p-6 text-sm text-red-600">Could not load the SK compliance records.</p>
   const o = q.data
   const s = o.summary
+  const rowsShown = [...o.rows]
+    .filter(r => r.barangay.toLowerCase().includes(find.trim().toLowerCase()))
+    .sort((x, y) => {
+      const px = x.totals.total ? x.totals.completed / x.totals.total : 0
+      const py = y.totals.total ? y.totals.completed / y.totals.total : 0
+      if (sort === 'behind') return px - py || y.totals.overdue - x.totals.overdue
+      if (sort === 'best') return py - px
+      return x.barangay.localeCompare(y.barangay, undefined, { numeric: true })
+    })
+  // how far each document is done across all the barangays shown in the overview
+  const colStats: Record<string, { done: number; total: number }> = {}
+  for (const c of o.categories) {
+    let done = 0, total = 0
+    for (const r of o.rows) { const cell = r.cells[c.key]; if (cell && cell.total) { done += cell.completed; total += cell.total } }
+    colStats[c.key] = { done, total }
+  }
+  const openCell = (r: Row, c: Overview['categories'][number], cell: Cell) => {
+    if (c.other) setOtherOpen({ barangay: r.barangay, label: c.label, id: cell.periods[0]?.record_id ?? null, status: cell.periods[0]?.status ?? 'not_submitted' })
+    else setOpen({ barangay_id: r.barangay_id, barangay: r.barangay, category: c.key, year: o.year })
+  }
   const waiting = (queue.data?.to_verify.length ?? 0) + (queue.data?.ready_to_publish.length ?? 0)
   const kpis: { label: string; value: number; icon: React.ReactNode; tone: Tone; hint?: string }[] = [
     { label: 'Total required', value: s.total, icon: <FileText size={16} />, tone: 'ink' },
@@ -165,97 +181,121 @@ export default function AdminSKCompliancePage() {
               ))}
             </dl>
           </details>
-          <p className="-mt-2 flex items-center gap-1.5 text-xs text-ink-500"><MousePointerClick size={13} /> Click any cell to open that barangay's document, review it, and see its history.</p>
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-bold text-ink-800">{o.rows.length} barangay{o.rows.length === 1 ? '' : 's'} <span className="ml-2 text-xs font-medium text-ink-500">Small bars show each quarter or month</span></p>
-            <label className="flex items-center gap-2 text-xs font-semibold text-ink-600">
-              Sort by
-              <select value={sort} onChange={e => setSort(e.target.value as typeof sort)} className="input w-auto py-1 text-xs">
-                <option value="name">Barangay name</option>
-                <option value="behind">Most behind first</option>
-                <option value="best">Best compliance first</option>
-              </select>
-            </label>
+          {/* Quick filters: one press shows only the cells in that status (it uses the same Status filter as above) */}
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Quick status filter">
+            <span className="text-xs font-bold uppercase tracking-wide text-ink-500">Show</span>
+            {([['', 'All'], ['overdue', 'Overdue'], ['submitted', 'Submitted'], ['under_verification', 'Under review'], ['returned', 'Returned'], ['verified', 'Verified'], ['published', 'Published'], ['not_submitted', 'Not submitted']] as const).map(([k, label]) => (
+              <button key={k || 'all'} type="button" onClick={() => set('status', k)} aria-pressed={f.status === k}
+                className={cn('rounded-full border px-3 py-1.5 text-xs font-bold transition-all',
+                  f.status === k ? 'border-primary-600 bg-primary-600 text-white shadow-md shadow-primary-600/25' : 'border-ink-200 bg-white text-ink-600 hover:-translate-y-0.5 hover:border-primary-300 hover:text-primary-700')}>
+                {label}
+              </button>
+            ))}
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-primary-100 bg-white shadow-sm">
-            <table className="w-full min-w-[1080px] border-separate border-spacing-x-2 border-spacing-y-2 px-2 text-sm">
-              <thead>
-                <tr className="text-left text-xs font-extrabold uppercase tracking-wide">
-                  <th className="sticky left-0 z-10 rounded-xl bg-primary-50 px-4 py-3 text-primary-900">Barangay</th>
-                  {o.categories.map(c => (
-                    <th key={c.key} className="min-w-[200px] whitespace-normal rounded-xl bg-primary-50 px-3 py-3 align-top text-primary-900" title={`${c.label}: ${c.description}`}>
-                      <span className="block">{c.short}</span>
-                      {/* the full name, wrapped inside the column (never cut, never running into the next column) */}
-                      <span className="mt-1 block whitespace-normal break-words text-[10px] font-semibold normal-case leading-snug tracking-normal text-primary-700">{c.label.replace(/ \([A-Z]+\)$/, '')}</span>
-                    </th>
-                  ))}
-                  <th className="rounded-xl bg-primary-50 px-4 py-3 text-right text-primary-900">Compliance</th>
-                </tr>
-              </thead>
-              <tbody>
-                {o.rows.length === 0 && <tr><td colSpan={7} className="px-4 py-10 text-center text-ink-500">No records match these filters.</td></tr>}
-                {[...o.rows].sort((x, y) => {
-                  const px = x.totals.total ? x.totals.completed / x.totals.total : 0
-                  const py = y.totals.total ? y.totals.completed / y.totals.total : 0
-                  if (sort === 'behind') return px - py || y.totals.overdue - x.totals.overdue
-                  if (sort === 'best') return py - px
-                  return x.barangay.localeCompare(y.barangay, undefined, { numeric: true })
-                }).map(r => {
-                  const pct = compliancePercent(r.totals.completed, r.totals.total)
-                  const tile = complianceTile(pct)
-                  return (
-                    <tr key={r.barangay_id}>
-                      <td className="sticky left-0 z-10 rounded-xl bg-white px-4 py-2.5 shadow-[6px_0_8px_-8px_rgba(15,23,42,0.25)]">
-                        <span className="flex items-center gap-2.5 whitespace-nowrap font-extrabold text-ink-900">
-                          <span className={cn('inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl', tile.bg)} title={`${pct}% compliant`}>
-                            <tile.Icon size={15} className={tile.icon} />
-                          </span>
-                          <span>
-                            {r.barangay}
-                            {r.totals.overdue > 0 && <span className="block text-[11px] font-bold text-red-600">{r.totals.overdue} overdue</span>}
-                          </span>
-                        </span>
-                      </td>
+          <section aria-label="Barangay compliance matrix" className="overflow-hidden rounded-3xl border border-primary-100 bg-white shadow-lg shadow-primary-900/5">
+            {/* matrix header */}
+            <div className="relative flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-primary-900 via-primary-800 to-primary-700 px-5 py-4 text-white">
+              <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.08]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
+              <div className="relative">
+                <p className="font-display text-lg font-extrabold leading-tight">{rowsShown.length} of {o.rows.length} barangay{o.rows.length === 1 ? '' : 's'} <span className="text-accent-300">· {o.year}</span></p>
+                <p className="mt-0.5 flex items-center gap-1.5 text-xs text-primary-100"><MousePointerClick size={13} /> Click any cell to open the document, review it, and see its history. Bars show each quarter or month.</p>
+              </div>
+              <div className="relative flex flex-wrap items-center gap-2">
+                <label className="relative">
+                  <span className="sr-only">Find a barangay</span>
+                  <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" />
+                  <input value={find} onChange={e => setFind(e.target.value)} placeholder="Find a barangay" className="w-44 rounded-xl border-0 bg-white py-2 pl-8 pr-3 text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-accent-300" />
+                </label>
+                <label className="flex items-center gap-2 text-xs font-semibold text-primary-100">
+                  Sort by
+                  <select value={sort} onChange={e => setSort(e.target.value as typeof sort)} className="rounded-xl border-0 bg-white py-2 pl-3 pr-8 text-sm font-semibold text-ink-900 focus:outline-none focus:ring-2 focus:ring-accent-300">
+                    <option value="name">Barangay name</option>
+                    <option value="behind">Most behind first</option>
+                    <option value="best">Best compliance first</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            {rowsShown.length === 0 && <p className="px-4 py-12 text-center text-sm text-ink-500">No barangay matches. Change the filters or the search.</p>}
+
+            {/* wide screens: the matrix. The header row and the barangay column stay in view while scrolling. */}
+            {rowsShown.length > 0 && (
+              <div className="no-stack hidden max-h-[72vh] overflow-auto md:block">
+                <table className="no-stack w-full min-w-[1040px] border-separate border-spacing-0 text-sm">
+                  <thead>
+                    <tr>
+                      <th className="sticky left-0 top-0 z-30 min-w-[210px] border-b border-r border-primary-100 bg-primary-50 px-4 py-3 text-left text-[11px] font-extrabold uppercase tracking-wider text-primary-900">Barangay</th>
                       {o.categories.map(c => {
-                        const cell = r.cells[c.key]
-                        if (!cell || cell.total === 0) return <td key={c.key} className="min-w-[200px] p-0"><span className="block rounded-xl bg-ink-100 px-3 py-3 text-xs font-semibold text-ink-400">&mdash;</span></td>
-                        const tone: ComplianceStatus = cell.kind === 'single' ? cell.periods[0].status : groupTone(cell.completed, cell.overdue, cell.total)
+                        const st = colStats[c.key]
+                        const pctCol = st && st.total ? Math.round((st.done / st.total) * 100) : 0
                         return (
-                          <td key={c.key} className="min-w-[200px] p-0 align-middle">
-                            <button type="button" title={`Open ${r.barangay} · ${c.short}`} aria-label={`${r.barangay} ${c.short}`}
-                              onClick={() => c.other ? setOtherOpen({ barangay: r.barangay, label: c.label, id: cell.periods[0]?.record_id ?? null, status: cell.periods[0]?.status ?? 'not_submitted' }) : setOpen({ barangay_id: r.barangay_id, barangay: r.barangay, category: c.key, year: o.year })}
-                              className={cn('group flex h-full w-full items-center justify-between gap-2 rounded-xl border border-l-4 px-3 py-2.5 text-left text-ink-900 transition hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500', SEGMENT_TINT[tone])}>
-                              <span className="min-w-0 flex-1">
-                                {cell.kind === 'single' ? <TileChip status={cell.periods[0].status} /> : (
-                                  <>
-                                    <span className="flex items-baseline gap-1.5 whitespace-nowrap text-xs">
-                                      <span className="text-sm font-bold text-ink-900">{cell.completed}/{cell.total}</span>
-                                      {cell.overdue > 0 && <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700">{cell.overdue} overdue</span>}
-                                    </span>
-                                    <span className="mt-1.5 grid gap-0.5" style={{ gridTemplateColumns: `repeat(${cell.periods.length}, minmax(0, 1fr))` }}>
-                                      {cell.periods.map((p, i) => <span key={i} title={`${p.label}: ${STATUS_META[p.status].label}`} className={cn('h-1.5 rounded-full', STATUS_META[p.status].dot)} />)}
-                                    </span>
-                                  </>
-                                )}
-                              </span>
-                              <ChevronRight size={14} className="shrink-0 text-ink-300 transition group-hover:translate-x-0.5 group-hover:text-primary-600" />
-                            </button>
-                          </td>
+                          <th key={c.key} title={`${c.label}: ${c.description}`} className="sticky top-0 z-20 min-w-[128px] border-b border-primary-100 bg-primary-50 px-2.5 py-2.5 text-left align-top">
+                            <span className="flex items-baseline justify-between gap-2">
+                              <span className="text-xs font-extrabold uppercase tracking-wide text-primary-900">{c.short}</span>
+                              <span className="text-[10px] font-bold tabular-nums text-primary-700">{pctCol}%</span>
+                            </span>
+                            <span className="mt-1 block h-1 overflow-hidden rounded-full bg-white"><span className="block h-full rounded-full bg-emerald-500 transition-all duration-700" style={{ width: `${pctCol}%` }} /></span>
+                            <span className="mt-1 line-clamp-2 text-[10px] font-medium normal-case leading-snug tracking-normal text-primary-700">{c.label.replace(/ \([A-Z]+\)$/, '')}</span>
+                          </th>
                         )
                       })}
-                      <td className="rounded-xl px-4 py-2 text-right">
-                        <span className={cn('text-base font-extrabold tabular-nums', tile.text)}>{pct}%</span>
-                        <span className="ml-auto mt-1 block text-[11px] font-semibold tabular-nums text-ink-600">{r.totals.completed}/{r.totals.total} done</span>
-                        <span className="ml-auto mt-1 block h-1.5 w-24 overflow-hidden rounded-full bg-ink-100"><span className={cn('block h-full rounded-full transition-all', tile.bar)} style={{ width: `${pct}%` }} /></span>
-                      </td>
                     </tr>
+                  </thead>
+                  <tbody>
+                    {rowsShown.map(r => {
+                      return (
+                        <tr key={r.barangay_id} className="group">
+                          <td className="sticky left-0 z-10 border-b border-r border-ink-100 bg-white !px-4 !py-1.5 transition-colors group-hover:bg-primary-50">
+                            <BarangayCell name={r.barangay} overdue={r.totals.overdue} done={r.totals.completed} total={r.totals.total} />
+                          </td>
+                          {o.categories.map(c => {
+                            const cell = r.cells[c.key]
+                            return (
+                              <td key={c.key} className="border-b border-ink-100 !px-1.5 !py-1 transition-colors group-hover:bg-primary-50/60">
+                                {!cell || cell.total === 0
+                                  ? <span className="flex h-9 items-center justify-center rounded-lg bg-ink-50 text-xs text-ink-300" title="Does not apply">n/a</span>
+                                  : <button type="button" title={`Open ${r.barangay} · ${c.short}`} aria-label={`${r.barangay} ${c.short}`} onClick={() => openCell(r, c, cell)}
+                                      className="block w-full rounded-lg text-left transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+                                      <CellChip cell={cell} />
+                                    </button>}
+                              </td>
+                            )
+                          })}
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* phones: one card per barangay, with its documents as a small grid */}
+            {rowsShown.length > 0 && (
+              <ul className="divide-y divide-ink-100 md:hidden">
+                {rowsShown.map(r => {
+                  return (
+                    <li key={r.barangay_id} className="p-3.5">
+                      <BarangayCell name={r.barangay} overdue={r.totals.overdue} done={r.totals.completed} total={r.totals.total} />
+                      <div className="mt-3 grid grid-cols-2 gap-2 min-[480px]:grid-cols-3">
+                        {o.categories.map(c => {
+                          const cell = r.cells[c.key]
+                          if (!cell || cell.total === 0) return null
+                          return (
+                            <button key={c.key} type="button" aria-label={`${r.barangay} ${c.short}`} onClick={() => openCell(r, c, cell)} className="min-w-0 text-left">
+                              <span className="mb-1 block truncate text-[10px] font-extrabold uppercase tracking-wide text-ink-500">{c.short}</span>
+                              <CellChip cell={cell} />
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </li>
                   )
                 })}
-              </tbody>
-            </table>
-          </div>
+              </ul>
+            )}
+          </section>
         </>
       ) : tab === 'setup' ? (
         <SetupPanel barangays={o.barangays} />
@@ -269,6 +309,60 @@ export default function AdminSKCompliancePage() {
 
       {open && <DetailModal {...open} onClose={() => setOpen(null)} />}
       {otherOpen && <OtherCellModal {...otherOpen} onClose={() => setOtherOpen(null)} />}
+    </div>
+  )
+}
+
+/** The short word shown in a matrix cell (the long names are in the legend and the tooltip). */
+const SHORT_LABEL: Record<ComplianceStatus, string> = {
+  not_submitted: 'Not yet', draft: 'Draft', submitted: 'Submitted', under_verification: 'Under review',
+  returned: 'Returned', verified: 'Verified', published: 'Published', overdue: 'Overdue',
+}
+
+/** One cell of the matrix: a quiet dashed box when nothing was sent yet, a coloured chip for everything that needs attention or is done. */
+function CellChip({ cell }: { cell: Cell }) {
+  if (cell.kind === 'single') {
+    const st = cell.periods[0].status
+    const m = STATUS_META[st]
+    if (st === 'not_submitted') {
+      return <span title={m.label} className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-dashed border-ink-200 bg-white px-2 text-[11px] font-semibold text-ink-400"><m.icon size={12} className="shrink-0" /><span className="truncate">{SHORT_LABEL[st]}</span></span>
+    }
+    return (
+      <span title={m.label} className={cn('flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-bold', PILL[st], st === 'overdue' && 'ring-1 ring-red-300')}>
+        <m.icon size={13} className="shrink-0" /><span className="truncate">{SHORT_LABEL[st]}</span>
+      </span>
+    )
+  }
+  const tone = groupTone(cell.completed, cell.overdue, cell.total)
+  const muted = tone === 'not_submitted'
+  return (
+    <span className={cn('flex min-h-9 flex-col justify-center gap-1 rounded-lg border px-2.5 py-1', muted ? 'border-dashed border-ink-200 bg-white' : PILL[tone], tone === 'overdue' && 'ring-1 ring-red-300')}>
+      <span className="flex items-center justify-between gap-1 text-[11px] font-extrabold tabular-nums">
+        <span className={muted ? 'text-ink-400' : undefined}>{cell.completed}/{cell.total}</span>
+        {cell.overdue > 0 && <span className="rounded-full bg-red-600 px-1.5 py-px text-[9px] font-bold leading-none text-white">{cell.overdue} late</span>}
+      </span>
+      <span className="grid gap-0.5" style={{ gridTemplateColumns: `repeat(${cell.periods.length}, minmax(0, 1fr))` }}>
+        {cell.periods.map((p, i) => <span key={i} title={`${p.label}: ${STATUS_META[p.status].label}`} className={cn('h-1 rounded-full', p.status === 'not_submitted' ? 'bg-ink-200' : STATUS_META[p.status].dot)} />)}
+      </span>
+    </span>
+  )
+}
+
+/** The barangay's name with how far it is: a small bar, the percent, and a red tag when something is late. */
+function BarangayCell({ name, overdue, done, total }: { name: string; overdue: number; done: number; total: number }) {
+  const pct = compliancePercent(done, total)
+  const tile = complianceTile(pct)
+  return (
+    <div className="flex items-center gap-3">
+      <span className={cn('inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl', tile.bg)} title={`${pct}% compliant`}><tile.Icon size={15} className={tile.icon} /></span>
+      <div className="min-w-0 flex-1" title={`${done} of ${total} documents done`}>
+        <div className="flex items-center gap-2">
+          <p className="truncate font-extrabold text-ink-900">{name}</p>
+          {overdue > 0 && <span className="shrink-0 rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700">{overdue} overdue</span>}
+          <span className={cn('ml-auto shrink-0 text-xs font-extrabold tabular-nums', tile.text)}>{pct}%</span>
+        </div>
+        <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-ink-100"><span className={cn('block h-full rounded-full transition-all duration-700', tile.bar)} style={{ width: `${pct}%` }} /></span>
+      </div>
     </div>
   )
 }
