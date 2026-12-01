@@ -213,14 +213,14 @@ function DesktopTabBar({ tabs, more, badges = {} }: { tabs: Tab[]; more: Tab[]; 
   const arrowCls = 'flex-shrink-0 z-10 flex items-center justify-center w-7 h-7 rounded-full bg-white border border-ink-200 shadow-sm text-ink-500 hover:text-primary-700 hover:border-primary-300 transition-colors'
 
   return (
-    <div className="hidden md:flex w-full max-w-[1320px] mx-auto items-center gap-1 min-w-0">
+    <div data-tabbar className="hidden md:flex w-full max-w-[1320px] mx-auto items-center gap-1 min-w-0">
       {canScrollLeft && (
         <button onClick={() => scroll('left')} className={arrowCls} aria-label="Scroll nav left">
           <ChevronLeft size={14} />
         </button>
       )}
       {/* the bar is as wide as its tabs, so "More" sits right after the last one; it scrolls only when the window is too narrow */}
-      <nav ref={navRef} className="flex flex-1 items-center justify-evenly gap-0.5 overflow-x-auto no-scrollbar min-w-0">
+      <nav ref={navRef} className="flex flex-1 items-center justify-between gap-0.5 overflow-x-auto no-scrollbar min-w-0">
         {tabs.map(({ label, icon: Icon, to }) => (
           <NavLink
             key={to + label}
@@ -826,6 +826,38 @@ export default function YouthLayout() {
   // but _user is in-memory only, so it's null until this fetch completes).
   const meQuery = useMe()
 
+  // The page below the header is exactly as wide as the tab bar: its left edge is under the first tab (Home) and its right edge under "More".
+  // The bar is measured (it changes with the window), and the numbers go to the page as --page-l / --page-r. On a narrow window the page keeps its normal width.
+  const signedIn = !!auth.user
+  useEffect(() => {
+    if (!signedIn) return
+    const root = document.documentElement
+    let bar: HTMLElement | null = null
+    let ro: ResizeObserver | null = null
+    const apply = () => {
+      const el = document.querySelector<HTMLElement>('[data-tabbar]')
+      if (!el) return
+      const r = el.getBoundingClientRect()
+      const w = root.clientWidth
+      if (window.innerWidth >= 1280 && r.width >= 900) {
+        root.style.setProperty('--page-l', `${Math.round(r.left)}px`)
+        root.style.setProperty('--page-r', `${Math.round(w - r.right)}px`)
+        root.classList.add('page-aligned')
+      } else {
+        root.classList.remove('page-aligned')
+      }
+    }
+    const watch = () => {
+      const el = document.querySelector<HTMLElement>('[data-tabbar]')
+      if (el && el !== bar) { ro?.disconnect(); bar = el; ro = new ResizeObserver(apply); ro.observe(el); ro.observe(root) }
+      apply()
+    }
+    watch()
+    window.addEventListener('resize', watch)
+    const t = window.setTimeout(watch, 400)
+    return () => { window.removeEventListener('resize', watch); window.clearTimeout(t); ro?.disconnect(); root.classList.remove('page-aligned') }
+  }, [signedIn])
+
   // a leader sees how many people wait for their decision, on the tab itself (a hook: it stays above every early return)
   const isLeader = (auth.user as any)?.youth_type === 'youth_org_leader'
   const waiting = useQuery<{ pending_applications?: number }[]>({
@@ -964,7 +996,7 @@ export default function YouthLayout() {
       </main>
 
       <footer className="border-t border-ink-100 bg-white py-4 pb-20 text-xs text-ink-500 md:pb-4">
-        <div className="mx-auto flex max-w-screen-2xl flex-col gap-2 px-4 sm:px-6 lg:px-8 sm:flex-row sm:items-center sm:justify-between">
+        <div className="youth-foot mx-auto flex max-w-screen-2xl flex-col gap-2 px-4 sm:px-6 lg:px-8 sm:flex-row sm:items-center sm:justify-between">
           <span>&copy; City Government of Lucena · Youth Development Office</span>
           <PolicyLinks disclosure linkClassName="inline-block py-2 hover:text-primary-700 md:py-0" />
         </div>

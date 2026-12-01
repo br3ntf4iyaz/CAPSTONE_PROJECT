@@ -352,3 +352,13 @@
   padding-left: 0;
   padding-right: 0;
 }
+
+/* the page of the signed-in portal is as wide as the tab bar (set by YouthLayout): from under "Home" to under "More" */
+html.page-aligned .youth-main,
+html.page-aligned .youth-foot {
+  max-width: none;
+  margin-left: 0;
+  margin-right: 0;
+  padding-left: var(--page-l);
+  padding-right: var(--page-r);
+}
