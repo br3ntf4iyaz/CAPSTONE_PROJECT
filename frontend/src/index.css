@@ -384,3 +384,61 @@
 @media (prefers-reduced-motion: reduce) { .rank-gold { animation: none; } .rank-gold::after { display: none; } }
 /* the admin page area keeps room for its scrollbar, so filtering a list never makes the page jump sideways */
 .admin-main { scrollbar-gutter: stable; }
+
+/* ── admin dialogs and forms: one look for every dialog of the admin portal (the markup is the same everywhere: a dark overlay, a white card, a header row with the title and a close button) ── */
+@keyframes dlg-fade { from { opacity: 0; } }
+@keyframes dlg-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
+.admin-main .fixed.inset-0.z-50[class*='bg-black'] {
+  background: rgba(3, 18, 66, 0.58);
+  backdrop-filter: blur(4px);
+  animation: dlg-fade 0.18s ease-out;
+}
+.admin-main .fixed.inset-0.z-50[class*='bg-black'] > .bg-white {
+  position: relative;
+  border-radius: 1.25rem;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  box-shadow: 0 32px 80px -24px rgba(2, 16, 64, 0.55);
+  animation: dlg-in 0.24s cubic-bezier(0.2, 0.7, 0.2, 1);
+  overscroll-behavior: contain;
+}
+/* the Philippine-flag stripe on top, as on every page banner */
+.admin-main .fixed.inset-0.z-50[class*='bg-black'] > .bg-white::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: linear-gradient(90deg, #0038a8 0 34%, #ce1126 34% 67%, #fcd116 67%);
+}
+.admin-main .fixed.inset-0.z-50[class*='bg-black'] > .bg-white > .flex.items-center.justify-between:first-child {
+  padding-bottom: 0.9rem;
+  margin-bottom: 1.1rem;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+}
+.admin-main .fixed.inset-0.z-50[class*='bg-black'] > .bg-white > .flex.items-center.justify-between:first-child > h2 {
+  font-family: 'Bricolage Grotesque', Manrope, system-ui, sans-serif;
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #002d87;
+}
+.admin-main .fixed.inset-0.z-50[class*='bg-black'] > .bg-white > .flex.items-center.justify-between:first-child > button {
+  border-radius: 9999px;
+  padding: 0.4rem;
+  transition: background-color 0.15s, color 0.15s;
+}
+.admin-main .fixed.inset-0.z-50[class*='bg-black'] > .bg-white > .flex.items-center.justify-between:first-child > button:hover { background: rgba(0, 56, 168, 0.08); }
+@media (prefers-reduced-motion: reduce) {
+  .admin-main .fixed.inset-0.z-50[class*='bg-black'], .admin-main .fixed.inset-0.z-50[class*='bg-black'] > .bg-white { animation: none; }
+}
+/* a long form keeps its buttons in view: the last row of buttons sticks to the bottom of the dialog (only for the usual p-6 dialogs, so nothing is cut) */
+.admin-main .fixed.inset-0.z-50[class*='bg-black'] > .bg-white.p-6 > .flex.justify-end:last-child,
+.admin-main .fixed.inset-0.z-50[class*='bg-black'] > .bg-white.p-6 > form > .flex.justify-end:last-child {
+  position: sticky;
+  bottom: -1.5rem;
+  z-index: 5;
+  margin: 1.25rem -1.5rem -1.5rem;
+  padding: 0.9rem 1.5rem;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(6px);
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+}
