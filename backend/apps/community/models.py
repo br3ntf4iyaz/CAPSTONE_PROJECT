@@ -2,6 +2,8 @@ from django.db import models
 from django.conf import settings
 from django.utils import timezone
 
+from .visibility import VISIBILITY_CHOICES
+
 
 class CommunityPost(models.Model):
     author = models.ForeignKey(
@@ -9,9 +11,17 @@ class CommunityPost(models.Model):
         on_delete=models.CASCADE,
         related_name='community_posts',
     )
-    content = models.TextField(max_length=2000)
+    # a post that only shares another one may have no words of its own (the caption is optional)
+    content = models.TextField(max_length=2000, blank=True)
     image = models.ImageField(upload_to='community_posts/', null=True, blank=True)
     is_pinned = models.BooleanField(default=False)
+    # who may see it (see visibility.py)
+    visibility = models.CharField(max_length=12, choices=VISIBILITY_CHOICES, default='public')
+    # a post that shares another one: the original (kept as None when the original is deleted, and the share then says so)
+    shared_post = models.ForeignKey('self', null=True, blank=True, on_delete=models.SET_NULL, related_name='shares')
+    is_share = models.BooleanField(default=False)
+    # pinned at the top of the writer's own My Space (separate from the pin of LYDO on the whole feed)
+    profile_pinned = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -20,6 +30,17 @@ class CommunityPost(models.Model):
 
     def __str__(self):
         return f"{self.author} — {self.created_at:%Y-%m-%d}"
+
+
+class SavedPost(models.Model):
+    """A post a person saved to read again. Private to that person."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='saved_posts')
+    post = models.ForeignKey(CommunityPost, on_delete=models.CASCADE, related_name='saved_by')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [('user', 'post')]
+        ordering = ['-created_at']
 
 
 class CommunityPostImage(models.Model):

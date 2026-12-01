@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from .models import CommunityPost, CommunityPostImage, CommunityComment
+from .visibility import VISIBILITY_LABELS, can_view
 
 
 def _is_admin(user):
@@ -81,6 +82,35 @@ class CommunityPostImageSerializer(serializers.ModelSerializer):
         return None
 
 
+class SharedPostSerializer(serializers.ModelSerializer):
+    """The original post inside a share: only what a reader needs to see it."""
+    author_name = serializers.SerializerMethodField()
+    author_youth_type = serializers.SerializerMethodField()
+    author_barangay = serializers.SerializerMethodField()
+    author_avatar = serializers.SerializerMethodField()
+    images = CommunityPostImageSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = CommunityPost
+        fields = ['id', 'content', 'images', 'created_at', 'author_name', 'author_youth_type', 'author_barangay', 'author_avatar']
+
+    def get_author_name(self, obj):
+        return obj.author.get_full_name() or obj.author.email
+
+    def get_author_youth_type(self, obj):
+        return getattr(obj.author, 'youth_type', '')
+
+    def get_author_barangay(self, obj):
+        profile = getattr(obj.author, 'profile', None)
+        return getattr(profile, 'barangay', '') if profile else ''
+
+    def get_author_avatar(self, obj):
+        if obj.author.avatar:
+            request = self.context.get('request')
+            return request.build_absolute_uri(obj.author.avatar.url) if request else None
+        return None
+
+
 class CommunityPostSerializer(serializers.ModelSerializer):
     author_name = serializers.SerializerMethodField()
     author_role = serializers.SerializerMethodField()
@@ -94,17 +124,47 @@ class CommunityPostSerializer(serializers.ModelSerializer):
     is_own = serializers.SerializerMethodField()
     my_reaction = serializers.CharField(read_only=True, allow_null=True)
     reaction_summary = serializers.SerializerMethodField()
+    visibility_label = serializers.SerializerMethodField()
+    shared = serializers.SerializerMethodField()
+    share_count = serializers.IntegerField(read_only=True)
+    is_saved = serializers.BooleanField(read_only=True)
+    can_share = serializers.SerializerMethodField()
 
     class Meta:
         model = CommunityPost
         fields = [
             'id', 'content', 'images', 'is_pinned', 'created_at',
+            'visibility', 'visibility_label', 'is_share', 'shared', 'share_count', 'is_saved', 'profile_pinned', 'can_share',
             'author_name', 'author_role', 'author_youth_type',
             'author_barangay', 'author_avatar',
             'like_count', 'is_liked', 'comment_count', 'is_own',
             'my_reaction', 'reaction_summary',
         ]
-        read_only_fields = ['id', 'created_at']
+        read_only_fields = ['id', 'created_at', 'is_share', 'profile_pinned']
+
+    def get_visibility_label(self, obj):
+        return VISIBILITY_LABELS.get(obj.visibility, '')
+
+    def _request_user(self):
+        request = self.context.get('request')
+        return request.user if request else None
+
+    def get_shared(self, obj):
+        """For a share: the original, or a note that it is not available (deleted, or no longer public for this reader)."""
+        if not obj.is_share:
+            return None
+        original = obj.shared_post
+        if original is None or not can_view(self._request_user(), original):
+            return {'available': False}
+        return {'available': True, **SharedPostSerializer(original, context=self.context).data}
+
+    def get_can_share(self, obj):
+        """Only a public post can be shared (a share of a share shares the original)."""
+        user = self._request_user()
+        if not user or not user.is_authenticated:
+            return False
+        root = obj.shared_post if obj.is_share else obj
+        return bool(root) and root.visibility == 'public'
 
     def get_reaction_summary(self, obj):
         counts = {}

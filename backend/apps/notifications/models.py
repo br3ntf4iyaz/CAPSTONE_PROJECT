@@ -14,6 +14,7 @@ class Notification(models.Model):
         ('community_comment', 'Community comment'),
         ('community_reaction', 'Community reaction'),
         ('community_reply', 'Community reply'),
+        ('community_share', 'Community share'),
     ]
 
     user = models.ForeignKey(

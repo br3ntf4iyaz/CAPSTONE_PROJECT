@@ -25,9 +25,24 @@ export interface CommunityComment {
   hidden_label?: string
 }
 
+export type PostVisibility = 'public' | 'sk' | 'org_leaders'
+
+/** The original post inside a share. `available: false` when it was deleted or this reader may not see it any more. */
+export type SharedPost =
+  | { available: false }
+  | { available: true; id: number; content: string; images: CommunityPostImage[]; created_at: string; author_name: string; author_youth_type: string; author_barangay: string; author_avatar: string | null }
+
 export interface CommunityPost {
   id: number
   content: string
+  visibility: PostVisibility
+  visibility_label: string
+  is_share: boolean
+  shared: SharedPost | null
+  share_count: number
+  is_saved: boolean
+  profile_pinned: boolean
+  can_share: boolean
   images: CommunityPostImage[]
   is_pinned: boolean
   created_at: string
@@ -59,9 +74,10 @@ export interface CommunityPostPage {
 }
 
 export const communityApi = {
-  list: (page = 1, barangay?: string): Promise<CommunityPostPage> =>
+  /** scope: 'mine' = my My Space (what I wrote and shared), 'saved' = the posts I saved; none = the whole feed */
+  list: (page = 1, barangay?: string, scope?: 'mine' | 'saved'): Promise<CommunityPostPage> =>
     apiClient
-      .get('/community/posts/', { params: { page, ...(barangay ? { barangay } : {}) } })
+      .get('/community/posts/', { params: { page, ...(barangay ? { barangay } : {}), ...(scope ? { scope } : {}) } })
       .then(r => {
         const d = r.data as any
         return {
@@ -70,7 +86,7 @@ export const communityApi = {
         }
       }),
 
-  create: (data: FormData | { content: string }) =>
+  create: (data: FormData | { content: string; visibility?: PostVisibility }) =>
     apiClient
       .post<CommunityPost>('/community/posts/', data,
         data instanceof FormData ? { headers: { 'Content-Type': undefined } } : undefined,
@@ -96,6 +112,18 @@ export const communityApi = {
 
   get: (id: number) =>
     apiClient.get<CommunityPost>(`/community/posts/${id}/`).then(r => r.data),
+
+  share: (id: number, caption: string, visibility: PostVisibility) =>
+    apiClient.post<CommunityPost>(`/community/posts/${id}/share/`, { content: caption, visibility }).then(r => r.data),
+
+  toggleSave: (id: number) =>
+    apiClient.post<{ is_saved: boolean }>(`/community/posts/${id}/save/`).then(r => r.data),
+
+  pinToMySpace: (id: number) =>
+    apiClient.post<{ profile_pinned: boolean }>(`/community/posts/${id}/pin-profile/`).then(r => r.data),
+
+  setPrivacy: (id: number, visibility: PostVisibility) =>
+    apiClient.post<CommunityPost>(`/community/posts/${id}/privacy/`, { visibility }).then(r => r.data),
 
   pin: (id: number) =>
     apiClient.post<{ is_pinned: boolean }>(`/community/posts/${id}/pin/`).then(r => r.data),

@@ -3,7 +3,8 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from django.db import models
-from .models import CommunityPost, CommunityPostImage, PostReaction, CommunityComment, REACTION_TYPES
+from .models import CommunityPost, CommunityPostImage, PostReaction, CommunityComment, SavedPost, REACTION_TYPES
+from .visibility import VISIBILITY_LABELS, visible_filter, can_view
 from .serializers import CommunityPostSerializer, CommunityCommentSerializer
 from . import notify
 
@@ -61,15 +62,19 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
             post=OuterRef('pk'), user_id=user.pk
         )
         my_reaction = PostReaction.objects.filter(post=OuterRef('pk'), user_id=user.pk).values('reaction_type')[:1]
+        saved_by_me = SavedPost.objects.filter(post=OuterRef('pk'), user_id=user.pk)
         qs = CommunityPost.objects \
-            .select_related('author', 'author__profile') \
-            .prefetch_related('images', 'reactions') \
+            .filter(visible_filter(user)) \
+            .select_related('author', 'author__profile', 'shared_post', 'shared_post__author', 'shared_post__author__profile') \
+            .prefetch_related('images', 'reactions', 'shared_post__images') \
             .annotate(
                 pin_order=models.Case(
                     models.When(is_pinned=True, then=0), default=1,
                     output_field=models.IntegerField(),
                 ),
                 like_count=Count('reactions', distinct=True),
+                share_count=Count('shares', distinct=True),
+                is_saved=Exists(saved_by_me) if user.is_authenticated else Value(False, output_field=BooleanField()),
                 # only comments everybody can see: hidden and emptied ones are not counted
                 comment_count=Count('comments', filter=Q(comments__is_hidden=False, comments__is_deleted=False), distinct=True),
                 my_reaction=Subquery(my_reaction, output_field=CharField()) if user.is_authenticated else Value(None, output_field=CharField()),
@@ -79,13 +84,20 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
         barangay = self.request.query_params.get('barangay')
         if barangay:
             qs = qs.filter(author__profile__barangay=barangay)
-        if self.request.query_params.get('mine') == 'true' and user.is_authenticated:
-            qs = qs.filter(author=user)
+        scope = self.request.query_params.get('scope')
+        if (self.request.query_params.get('mine') == 'true' or scope == 'mine') and user.is_authenticated:
+            # My Space: everything I wrote or shared, what I pinned to my profile first
+            qs = qs.filter(author=user).order_by('-profile_pinned', '-created_at')
+        elif scope == 'saved' and user.is_authenticated:
+            saved_at = SavedPost.objects.filter(post=OuterRef('pk'), user_id=user.pk).values('created_at')[:1]
+            qs = qs.filter(saved_by__user=user).annotate(saved_at=Subquery(saved_at)).order_by('-saved_at')
         return qs
 
     def create(self, request, *args, **kwargs):
         # Validate attachments first so a bad file never leaves a half-created post behind
         self._images = validate_images(request.FILES.getlist('images'))
+        if not (request.data.get('content') or '').strip():
+            return Response({'content': ['This field is required.']}, status=status.HTTP_400_BAD_REQUEST)
         return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
@@ -99,7 +111,7 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
         if post.author_id != request.user.id and role not in ('lgu_admin', 'super_admin'):
             raise PermissionDenied("You can only edit your own posts.")
         content = (request.data.get('content') or '').strip()
-        if not content:
+        if not content and not post.is_share:   # the caption of a share may be empty
             return Response({'detail': 'Content is required.'}, status=status.HTTP_400_BAD_REQUEST)
         if len(content) > MAX_POST_CHARS:
             return Response({'detail': f'Post too long (max {MAX_POST_CHARS} characters).'}, status=status.HTTP_400_BAD_REQUEST)
@@ -234,6 +246,62 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
             post.is_pinned = True
             post.save(update_fields=['is_pinned'])
         return Response({'is_pinned': post.is_pinned})
+
+    @action(detail=True, methods=['post'], url_path='share', permission_classes=[IsVerifiedOrAdmin])
+    def share(self, request, pk=None):
+        """Share a public post on my own page, with an optional caption of my own. It shows in the feed and in my My Space."""
+        post = self.get_object()
+        original = post.shared_post if post.is_share else post     # a share of a share shares the original
+        if original is None or not can_view(request.user, original):
+            return Response({'detail': 'This post is no longer available.'}, status=status.HTTP_400_BAD_REQUEST)
+        if original.visibility != 'public':
+            return Response({'detail': 'Only a public post can be shared.'}, status=status.HTTP_400_BAD_REQUEST)
+        caption = (request.data.get('content') or '').strip()
+        if len(caption) > MAX_POST_CHARS:
+            return Response({'detail': f'Caption too long (max {MAX_POST_CHARS} characters).'}, status=status.HTTP_400_BAD_REQUEST)
+        visibility = request.data.get('visibility') or 'public'
+        if visibility not in VISIBILITY_LABELS:
+            return Response({'detail': 'Choose who can see this.'}, status=status.HTTP_400_BAD_REQUEST)
+        shared = CommunityPost.objects.create(author=request.user, content=caption, visibility=visibility, shared_post=original, is_share=True)
+        notify.notify_share(original, shared, request.user)
+        return Response(self.get_serializer(self.get_queryset().get(pk=shared.pk)).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['post'], url_path='save', permission_classes=[IsVerifiedOrAdmin])
+    def toggle_save(self, request, pk=None):
+        """Save the post to read again (private to me), or take it out of my saved posts."""
+        post = self.get_object()
+        saved, created = SavedPost.objects.get_or_create(user=request.user, post=post)
+        if not created:
+            saved.delete()
+        return Response({'is_saved': created})
+
+    @action(detail=True, methods=['post'], url_path='pin-profile', permission_classes=[IsVerifiedOrAdmin])
+    def pin_profile(self, request, pk=None):
+        """Pin one of my own posts to the top of my My Space (only one at a time)."""
+        post = self.get_object()
+        if post.author_id != request.user.id:
+            raise PermissionDenied("You can only pin your own posts to your My Space.")
+        if post.profile_pinned:
+            post.profile_pinned = False
+            post.save(update_fields=['profile_pinned'])
+        else:
+            CommunityPost.objects.filter(author=request.user, profile_pinned=True).update(profile_pinned=False)
+            post.profile_pinned = True
+            post.save(update_fields=['profile_pinned'])
+        return Response({'profile_pinned': post.profile_pinned})
+
+    @action(detail=True, methods=['post'], url_path='privacy', permission_classes=[IsVerifiedOrAdmin])
+    def privacy(self, request, pk=None):
+        """Choose who can see my post: everyone, only SK officials, or only youth organization leaders."""
+        post = self.get_object()
+        if post.author_id != request.user.id:
+            raise PermissionDenied("You can only change who sees your own posts.")
+        visibility = request.data.get('visibility')
+        if visibility not in VISIBILITY_LABELS:
+            return Response({'detail': 'Choose who can see this.'}, status=status.HTTP_400_BAD_REQUEST)
+        post.visibility = visibility
+        post.save(update_fields=['visibility'])
+        return Response(self.get_serializer(self.get_queryset().get(pk=post.pk)).data)
 
     @action(detail=True, methods=['get', 'post'], url_path='comments', permission_classes=[IsVerifiedOrAdmin])
     def comments(self, request, pk=None):

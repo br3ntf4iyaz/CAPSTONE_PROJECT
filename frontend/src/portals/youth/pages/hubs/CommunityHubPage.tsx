@@ -8,13 +8,14 @@ import {
   Users, Building2, ArrowRight, MapPin, CheckCircle2,
   TrendingUp, Shield, Heart, Pin, ImagePlus, X, MessageSquare,
   ChevronLeft, ChevronRight, Trash2, Trophy, MoreVertical, EyeOff, Eye, CornerDownRight, Flag, Pencil, ShieldAlert,
+  Globe, Share2, Bookmark, BookmarkCheck, Lock, Check,
 } from 'lucide-react'
 import MapLink from '@/components/ui/MapLink'
 import { compliancePercent, complianceTile } from '@/components/ui/ComplianceBadge'
 import apiClient from '@/api/client'
 import { communityApi } from '@/api/community'
 import { LikeButton, ReactionSummary, REACTIONS, REACTION_BY_KEY, type ReactionKey } from '../../components/Reactions'
-import type { CommunityPost, CommunityPostImage, CommunityPostPage, CommunityComment, CommunityReactor } from '@/api/community'
+import type { CommunityPost, CommunityPostImage, CommunityPostPage, CommunityComment, CommunityReactor, PostVisibility, SharedPost } from '@/api/community'
 import { useAuthStore } from '@/store/authStore'
 import ReportDialog from '../../components/ReportDialog'
 import PhotoOrganizer, { type PhotoItem } from '../../components/PhotoOrganizer'
@@ -83,7 +84,10 @@ async function sendReport(postId: number, commentId: number | null, reason: stri
   }
 }
 
-export default function CommunityHubPage() {
+export type FeedScope = 'all' | 'mine' | 'saved'
+
+/** The Community Feed. scope 'all' is the whole feed; 'mine' is the timeline of My Space (what I wrote and shared); 'saved' is what I saved. */
+export function CommunityFeed({ scope = 'all' }: { scope?: FeedScope }) {
   const auth = useAuthStore()
   const queryClient = useQueryClient()
 
@@ -101,10 +105,13 @@ export default function CommunityHubPage() {
   const [reportPostId, setReportPostId] = useState<number | null>(null)
   const composerText = composerWords(auth.user as any)
   const [photosOk, setPhotosOk] = useState(false)   // the person confirmed they may share the photos
+  const [postVisibility, setPostVisibility] = useState<PostVisibility>('public')   // who may see the new post
+  const [shareOf, setShareOf] = useState<CommunityPost | null>(null)
+  const [privacyOf, setPrivacyOf] = useState<CommunityPost | null>(null)
 
   // A notification opens the feed at  /community?post=ID&comment=ID : show and highlight that post
   const [searchParams, setSearchParams] = useSearchParams()
-  const linkedPostId = Number(searchParams.get('post')) || null
+  const linkedPostId = scope === 'all' ? (Number(searchParams.get('post')) || null) : null
   const linkedCommentId = Number(searchParams.get('comment')) || null
 
   const toggleComments = (id: number) => {
@@ -130,25 +137,15 @@ export default function CommunityHubPage() {
   }, [postImages])
   useEffect(() => () => { previews.current.forEach(p => URL.revokeObjectURL(p.url)) }, [])
 
-  const { data: orgs = [] } = useQuery<YouthOrg[]>({
-    queryKey: ['community-hub-orgs'],
-    queryFn: () => apiClient.get('/youth-orgs/').then(r => toArray<YouthOrg>(r.data)).catch(() => []),
-  })
-
-  const { data: barangays = [] } = useQuery<SKBarangay[]>({
-    queryKey: ['community-hub-sk'],
-    queryFn: () => apiClient.get('/sk-requirements/barangays/').then(r => toArray<SKBarangay>(r.data)).catch(() => []),
-  })
-
   const {
     data: postsData,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
   } = useInfiniteQuery<CommunityPostPage>({
-    queryKey: ['community-posts', selectedBarangay],
+    queryKey: ['community-posts', selectedBarangay, scope],
     queryFn: ({ pageParam }) =>
-      communityApi.list(pageParam as number, selectedBarangay ?? undefined),
+      communityApi.list(pageParam as number, selectedBarangay ?? undefined, scope === 'all' ? undefined : scope),
     getNextPageParam: (last, pages) => last.next ? pages.length + 1 : undefined,
     initialPageParam: 1,
     refetchInterval: 10000, // new reactions and comments show up without a manual refresh
@@ -159,7 +156,7 @@ export default function CommunityHubPage() {
   const { data: linkedPost, isError: linkedMissing } = useQuery<CommunityPost>({
     queryKey: ['community-post', linkedPostId],
     queryFn: () => communityApi.get(linkedPostId as number),
-    enabled: !!linkedPostId,
+    enabled: !!linkedPostId && scope === 'all',
     retry: false,
     refetchInterval: 10000,
   })
@@ -216,6 +213,7 @@ export default function CommunityHubPage() {
       setPostContent('')
       setPostImages([])
       setPhotosOk(false)
+      setPostVisibility('public')
     },
     onError: (e) => toast.error(serverMsg(e, 'Failed to post. Try again.')),
   })
@@ -255,9 +253,9 @@ export default function CommunityHubPage() {
   }
 
   const editPostMutation = useMutation({
-    mutationFn: ({ id, content, photos, original }: { id: number; content: string; photos: PhotoItem[]; original: number[] }) => {
-      const sameAsBefore = photos.length === original.length && photos.every((p, i) => p.id === original[i])
-      if (sameAsBefore) return communityApi.update(id, content)   // only the words changed
+    mutationFn: ({ id, content, photos, original, share }: { id: number; content: string; photos: PhotoItem[]; original: number[]; share?: boolean }) => {
+      const sameAsBefore = share || (photos.length === original.length && photos.every((p, i) => p.id === original[i]))
+      if (sameAsBefore) return communityApi.update(id, content)   // only the words changed (the caption of a share has no photos)
       const form = new FormData()
       form.append('content', content)
       let n = 0
@@ -279,6 +277,32 @@ export default function CommunityHubPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['community-posts'] }),
   })
 
+  // save a post to read again (private), pin one of mine to the top of My Space, choose who sees a post, share a post
+  const refreshPosts = () => {
+    queryClient.invalidateQueries({ queryKey: ['community-posts'] })
+    queryClient.invalidateQueries({ queryKey: ['community-post'] })
+  }
+  const saveMutation = useMutation({
+    mutationFn: (id: number) => communityApi.toggleSave(id),
+    onSuccess: d => { refreshPosts(); toast.success(d.is_saved ? 'Saved. You can find it in My Space, under Saved.' : 'Removed from your saved posts.') },
+    onError: e => toast.error(serverMsg(e, 'Could not save the post.')),
+  })
+  const pinProfileMutation = useMutation({
+    mutationFn: (id: number) => communityApi.pinToMySpace(id),
+    onSuccess: d => { refreshPosts(); toast.success(d.profile_pinned ? 'Pinned to the top of your My Space.' : 'Unpinned from your My Space.') },
+    onError: e => toast.error(serverMsg(e, 'Could not pin the post.')),
+  })
+  const privacyMutation = useMutation({
+    mutationFn: ({ id, visibility }: { id: number; visibility: PostVisibility }) => communityApi.setPrivacy(id, visibility),
+    onSuccess: () => { refreshPosts(); setPrivacyOf(null); toast.success('Privacy updated.') },
+    onError: e => toast.error(serverMsg(e, 'Could not change who sees the post.')),
+  })
+  const shareMutation = useMutation({
+    mutationFn: ({ id, caption, visibility }: { id: number; caption: string; visibility: PostVisibility }) => communityApi.share(id, caption, visibility),
+    onSuccess: () => { refreshPosts(); setShareOf(null); toast.success('Shared. It is in your My Space too.') },
+    onError: e => toast.error(serverMsg(e, 'Could not share the post.')),
+  })
+
   const addImages = (files: File[]) => {
     setPostImages(prev => {
       const all = [...prev, ...files]
@@ -296,6 +320,7 @@ export default function CommunityHubPage() {
     if (!postContent.trim() || (postImages.length > 0 && !photosOk)) return
     const fd = new FormData()
     fd.append('content', postContent)
+    fd.append('visibility', postVisibility)
     postImages.forEach(f => fd.append('images', f))
     createPostMutation.mutate(fd)
   }
@@ -307,14 +332,6 @@ export default function CommunityHubPage() {
     setPhotosOk(false)
   }
 
-  const visibleOrgs = orgs.filter(o => o.classification !== 'sk_council')
-  const featuredOrgs = visibleOrgs.filter(o => o.is_compliant).slice(0, 3)
-  const previewOrgs = featuredOrgs.length > 0 ? featuredOrgs : visibleOrgs.slice(0, 3)
-
-  const totalSubmitted = barangays.reduce((s, b) => s + b.submitted_count, 0)
-  const totalReqs = barangays.reduce((s, b) => s + b.submitted_count + b.pending_count + b.overdue_count, 0)
-  const avgCompliance = totalReqs > 0 ? Math.round((totalSubmitted / totalReqs) * 100) : null
-
   const canPost =
     auth.user?.is_email_verified ||
     auth.user?.role === 'lgu_admin' ||
@@ -323,6 +340,390 @@ export default function CommunityHubPage() {
   const isAdmin =
     auth.user?.role === 'lgu_admin' ||
     auth.user?.role === 'super_admin'
+
+  return (
+    <>
+      {/* ── Community Feed ───────────────────────────────────────────────── */}
+      <section className={cn('w-full', scope === 'all' && 'mx-auto max-w-3xl')}>
+        {scope === 'all' && <h2 className="section-title mb-5">Community Feed</h2>}
+        <div className="space-y-4">
+
+          {/* Post creation form */}
+          {canPost && scope !== 'saved' && (
+            <div className="rounded-2xl border border-ink-200 bg-white p-4 shadow-sm">
+              <div className="flex items-center gap-3 cursor-pointer" onClick={() => setShowPostForm(true)}>
+                <Link to="/profile" title="My Space" aria-label="Open My Space" onClick={e => e.stopPropagation()}
+                  className="w-10 h-10 rounded-full bg-primary-100 overflow-hidden flex-shrink-0 flex items-center justify-center text-primary-600 font-semibold hover:ring-2 hover:ring-primary-300 transition">
+                  {auth.user?.avatar_url
+                    ? <img src={auth.user.avatar_url} alt="" className="w-full h-full object-cover" />
+                    : auth.user?.first_name?.[0] ?? '?'}
+                </Link>
+                <div className="flex-1 rounded-full bg-ink-100 px-4 py-2.5 text-sm text-ink-400 transition-colors hover:bg-ink-200/70">
+                  {composerText.prompt}
+                </div>
+                {!showPostForm && (
+                  <button type="button" aria-label="Add photos to a post" title="Add photos"
+                    onClick={e => { e.stopPropagation(); setShowPostForm(true); setTimeout(() => fileInputRef.current?.click(), 60) }}
+                    className="inline-flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full text-emerald-600 transition-colors hover:bg-emerald-50">
+                    <ImagePlus size={20} />
+                  </button>
+                )}
+              </div>
+              {showPostForm && (
+                <div className="mt-3">
+                  <textarea
+                    className="w-full rounded-lg border border-ink-300 px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary-400"
+                    rows={3}
+                    placeholder={composerText.placeholder}
+                    value={postContent}
+                    onChange={e => setPostContent(e.target.value.slice(0, 2000))}
+                    autoFocus
+                  />
+                  <p className={cn(
+                    'text-right text-[11px] mt-0.5',
+                    postContent.length > 1800 ? 'text-alert-600 font-semibold' : 'text-ink-400'
+                  )}>
+                    {postContent.length} / 2000
+                  </p>
+
+                  {/* The chosen photos: remove, add, and change the order (drag, or the arrows) */}
+                  {postImages.length > 0 && (
+                    <PhotoOrganizer
+                      items={postImages.map(f => ({ ...previewOf(f), file: f }))}
+                      max={MAX_PHOTOS}
+                      onChange={next => setPostImages(next.map(it => it.file as File))}
+                      onAdd={addImages}
+                    />
+                  )}
+
+                  {postImages.length > 0 && (
+                    <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                      <input type="checkbox" checked={photosOk} onChange={e => setPhotosOk(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-amber-600" />
+                      <span>
+                        <span className="flex items-center gap-1 font-bold"><ShieldAlert size={13} /> Before you post photos</span>
+                        I took these photos or I have permission to share them, and every person in them agreed to be posted.
+                        Do not post photos of children or of other people without their (or their parent's) permission.
+                      </span>
+                    </label>
+                  )}
+
+                  <div className="flex items-center justify-between mt-2">
+                    <button
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={postImages.length >= MAX_PHOTOS}
+                      className="flex items-center gap-1.5 text-sm text-ink-500 hover:text-primary-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <ImagePlus size={16} />
+                      <span>{postImages.length > 0 ? `${postImages.length} photo${postImages.length === 1 ? '' : 's'}` : 'Add photos'}</span>
+                    </button>
+                    <div className="flex items-center gap-2">
+                      <VisibilitySelect value={postVisibility} onChange={setPostVisibility} />
+                      <button
+                        onClick={handleCancel}
+                        className="text-sm text-ink-500 hover:text-ink-700 px-3 py-1"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={handleSubmit}
+                        disabled={!postContent.trim() || createPostMutation.isPending || (postImages.length > 0 && !photosOk)}
+                        className="bg-primary-600 text-white text-sm px-4 py-1.5 rounded-lg hover:bg-primary-700 disabled:opacity-50"
+                      >
+                        Post
+                      </button>
+                    </div>
+                  </div>
+
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="hidden"
+                    onChange={handleAddImages}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Barangay filter chips */}
+          {scope === 'all' && barangayOptions.length > 0 && (
+            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible sm:pb-0">
+              <button
+                onClick={() => setSelectedBarangay(null)}
+                className={cn(
+                  'flex-shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors',
+                  selectedBarangay === null
+                    ? 'bg-primary-600 text-white border-primary-600'
+                    : 'bg-white text-ink-600 border-ink-300 hover:border-primary-400'
+                )}
+              >
+                All
+              </button>
+              {barangayOptions.map(b => (
+                <button
+                  key={b}
+                  onClick={() => setSelectedBarangay(b === selectedBarangay ? null : b)}
+                  className={cn(
+                    'flex-shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors',
+                    selectedBarangay === b
+                      ? 'bg-primary-600 text-white border-primary-600'
+                      : 'bg-white text-ink-600 border-ink-300 hover:border-primary-400'
+                  )}
+                >
+                  {b}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Posts list */}
+          {posts.map(post => (
+            <div
+              key={post.id}
+              id={'post-' + post.id}
+              className={cn(
+                'bg-white rounded-2xl border p-4 shadow-sm transition-shadow sm:p-5',
+                post.is_pinned ? 'border-amber-300 bg-amber-50/30' : 'border-ink-200',
+                post.id === linkedPostId && 'ring-2 ring-primary-400 border-primary-300 shadow-md',
+              )}
+            >
+              <div className="flex items-start gap-3">
+                {(() => {
+                  const face = post.author_avatar
+                    ? <img src={post.author_avatar} alt="" className="w-full h-full object-cover" />
+                    : <div className="w-full h-full flex items-center justify-center text-primary-600 font-semibold text-sm">{post.author_name[0]}</div>
+                  return post.is_own
+                    ? <Link to="/profile" title="My Space" aria-label="Open My Space" className="w-10 h-10 rounded-full bg-primary-100 overflow-hidden flex-shrink-0 hover:ring-2 hover:ring-primary-300 transition">{face}</Link>
+                    : <div className="w-10 h-10 rounded-full bg-primary-100 overflow-hidden flex-shrink-0">{face}</div>
+                })()}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      {post.author_youth_type === 'sk' ? (
+                        <Link to="/sk-directory" className="font-display text-[15px] font-bold text-ink-900 hover:text-primary-700 transition-colors">
+                          {post.author_name}
+                        </Link>
+                      ) : post.is_own ? (
+                        <Link to="/profile" className="font-display text-[15px] font-bold text-ink-900 hover:text-primary-700 transition-colors">{post.author_name}</Link>
+                      ) : (
+                        <p className="font-display text-[15px] font-bold text-ink-900">{post.author_name}</p>
+                      )}
+                      {post.author_youth_type === 'sk' && <span className="rounded-full bg-primary-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-700">SK Official</span>}
+                      {post.author_youth_type === 'youth_org_leader' && <span className="rounded-full bg-accent-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-800">Org Leader</span>}
+                      </div>
+                      <p className="flex flex-wrap items-center gap-x-1 text-xs text-ink-500">
+                        {post.author_barangay && <span>{post.author_barangay} ·</span>}
+                        <span>{timeAgo(post.created_at)}</span>
+                        <span aria-hidden>·</span>
+                        <VisibilityBadge value={post.visibility} />
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      {post.is_pinned && (
+                        <span className="flex items-center gap-1 text-[10px] font-bold text-amber-600 bg-amber-100 px-2 py-0.5 rounded-full">
+                          <Pin size={9} /> Pinned
+                        </span>
+                      )}
+                      {scope === 'mine' && post.profile_pinned && (
+                        <span className="flex items-center gap-1 text-[10px] font-bold text-primary-700 bg-primary-100 px-2 py-0.5 rounded-full">
+                          <Pin size={9} /> Pinned to my profile
+                        </span>
+                      )}
+                      {auth.user && editingPostId !== post.id && (
+                        <PostMenu
+                          mine={post.is_own}
+                          isAdmin={isAdmin}
+                          pinned={post.is_pinned}
+                          isShare={post.is_share}
+                          saved={post.is_saved}
+                          profilePinned={post.profile_pinned}
+                          onSave={() => saveMutation.mutate(post.id)}
+                          onPinProfile={() => pinProfileMutation.mutate(post.id)}
+                          onPrivacy={() => setPrivacyOf(post)}
+                          onEdit={() => {
+                            releaseEditPhotos(editPhotos)
+                            setEditingPostId(post.id)
+                            setEditContent(post.content)
+                            setEditPhotos(post.images.map(im => ({ key: `e${im.id}`, url: im.url, id: im.id })))
+                          }}
+                          onDelete={() => setPostToDelete(post.id)}
+                          onPin={() => pinMutation.mutate(post.id)}
+                          onReport={() => setReportPostId(post.id)}
+                        />
+                      )}
+                    </div>
+                  </div>
+
+                  {editingPostId === post.id ? (
+                    <div className="mt-2">
+                      <textarea
+                        className="w-full rounded-lg border border-ink-300 px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary-400 focus:border-primary-500"
+                        rows={3}
+                        value={editContent}
+                        onChange={e => setEditContent(e.target.value)}
+                        autoFocus
+                      />
+                      <div className={post.is_share ? 'hidden' : undefined}>
+                      <PhotoOrganizer
+                        items={editPhotos}
+                        max={MAX_PHOTOS}
+                        onChange={setEditPhotos}
+                        onAdd={files => setEditPhotos(prev => {
+                          const added = files.map((f, k) => ({ key: `n${Date.now()}-${k}`, url: URL.createObjectURL(f), file: f }))
+                          const room = Math.max(0, MAX_PHOTOS - prev.length)
+                          if (added.length > room) toast.error(`A post can have up to ${MAX_PHOTOS} photos.`)
+                          added.slice(room).forEach(a => URL.revokeObjectURL(a.url))
+                          return [...prev, ...added.slice(0, room)]
+                        })}
+                      />
+                      </div>
+                      <div className="flex gap-2 mt-3">
+                        <button
+                          onClick={() => editPostMutation.mutate({ id: post.id, content: editContent, photos: editPhotos, original: post.images.map(im => im.id), share: post.is_share })}
+                          disabled={(!editContent.trim() && !post.is_share) || editPostMutation.isPending}
+                          className="bg-primary-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg hover:bg-primary-700 disabled:opacity-50 transition-colors"
+                        >
+                          Save
+                        </button>
+                        <button
+                          onClick={closeEdit}
+                          className="text-xs text-ink-500 hover:text-ink-800 px-3 py-1.5 transition-colors"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <PostContent content={post.content} />
+                  )}
+
+                  {post.is_share && <SharedCard shared={post.shared} />}
+
+                  <PhotoGrid images={post.images} />
+
+                  {/* Reaction summary (opens the list of people) and comment count */}
+                  {(post.like_count > 0 || post.comment_count > 0 || post.share_count > 0) && (
+                    <div className="mt-3 flex items-center justify-between min-h-[20px]">
+                      <ReactionSummary summary={post.reaction_summary ?? []} total={post.like_count} onOpen={() => setReactorsPostId(post.id)} />
+                      <div className="flex items-center gap-3 text-xs text-ink-500">
+                        {post.comment_count > 0 && (
+                          <button onClick={() => toggleComments(post.id)} className="hover:text-primary-700 hover:underline">
+                            {post.comment_count} {post.comment_count === 1 ? 'comment' : 'comments'}
+                          </button>
+                        )}
+                        {post.share_count > 0 && <span>{post.share_count} {post.share_count === 1 ? 'share' : 'shares'}</span>}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Like (hover or long-press for all seven reactions) + Comment */}
+                  <div className="mt-2 pt-2 border-t border-ink-100 flex items-center gap-3">
+                    <LikeButton
+                      value={post.my_reaction}
+                      disabled={!auth.user}
+                      onPick={reaction => { if (auth.user) likeMutation.mutate({ id: post.id, reaction }) }}
+                    />
+                    <button
+                      onClick={() => toggleComments(post.id)}
+                      className={cn(
+                        'flex items-center gap-1.5 text-sm font-semibold rounded-lg px-3 py-1.5 transition-colors hover:bg-primary-50',
+                        openCommentIds.has(post.id) ? 'text-primary-600' : 'text-ink-500 hover:text-primary-600'
+                      )}
+                    >
+                      <MessageSquare size={15} /> Comment
+                    </button>
+                    {post.can_share && auth.user && (
+                      <button
+                        onClick={() => setShareOf(post)}
+                        className="flex items-center gap-1.5 text-sm font-semibold rounded-lg px-3 py-1.5 text-ink-500 transition-colors hover:bg-primary-50 hover:text-primary-600"
+                      >
+                        <Share2 size={15} /> Share
+                      </button>
+                    )}
+                  </div>
+
+                  <CommentsSection postId={post.id} currentUser={auth.user} showList={openCommentIds.has(post.id)} highlightCommentId={post.id === linkedPostId ? linkedCommentId : null} />
+                </div>
+              </div>
+            </div>
+          ))}
+
+          {/* Infinite scroll sentinel */}
+          <div ref={sentinelRef} />
+          {isFetchingNextPage && (
+            <div className="flex justify-center py-4">
+              <div className="w-5 h-5 border-2 border-primary-600 border-t-transparent rounded-full animate-spin" />
+            </div>
+          )}
+
+          {posts.length === 0 && (
+            <p className="text-sm text-ink-400 text-center py-8">
+              {scope === 'saved'
+                ? 'Nothing saved yet. Open the three dots on a post and choose Save post.'
+                : scope === 'mine'
+                  ? 'You have not posted or shared anything yet.'
+                  : selectedBarangay
+                    ? `No posts from ${selectedBarangay} yet.`
+                    : 'No posts yet. Be the first to share something with the community.'}
+            </p>
+          )}
+
+        </div>
+      </section>
+
+      {reactorsPostId !== null && <ReactorsModal postId={reactorsPostId} onClose={() => setReactorsPostId(null)} />}
+
+      {reportPostId !== null && (
+        <ReportDialog kind="post" onClose={() => setReportPostId(null)}
+          onSend={async (reason, details) => { if (await sendReport(reportPostId, null, reason, details)) setReportPostId(null) }} />
+      )}
+
+      {postToDelete !== null && (
+        <ConfirmDeleteDialog
+          id="delete-post"
+          title="Are you sure you want to delete this post?"
+          description="This action cannot be undone. Once deleted, this post will be permanently removed."
+          confirmLabel="Delete Post"
+          pending={deletePostMutation.isPending}
+          onCancel={() => setPostToDelete(null)}
+          onConfirm={() => deletePostMutation.mutate(postToDelete)}
+        />
+      )}
+
+      {shareOf && (
+        <ShareDialog post={shareOf} pending={shareMutation.isPending} onClose={() => setShareOf(null)}
+          onShare={(caption, visibility) => shareMutation.mutate({ id: shareOf.id, caption, visibility })} />
+      )}
+
+      {privacyOf && (
+        <PrivacyDialog current={privacyOf.visibility} pending={privacyMutation.isPending} onClose={() => setPrivacyOf(null)}
+          onSave={visibility => privacyMutation.mutate({ id: privacyOf.id, visibility })} />
+      )}
+    </>
+  )
+}
+
+export default function CommunityHubPage() {
+  const { data: orgs = [] } = useQuery<YouthOrg[]>({
+    queryKey: ['community-hub-orgs'],
+    queryFn: () => apiClient.get('/youth-orgs/').then(r => toArray<YouthOrg>(r.data)).catch(() => []),
+  })
+
+  const { data: barangays = [] } = useQuery<SKBarangay[]>({
+    queryKey: ['community-hub-sk'],
+    queryFn: () => apiClient.get('/sk-requirements/barangays/').then(r => toArray<SKBarangay>(r.data)).catch(() => []),
+  })
+
+  const visibleOrgs = orgs.filter(o => o.classification !== 'sk_council')
+  const featuredOrgs = visibleOrgs.filter(o => o.is_compliant).slice(0, 3)
+  const previewOrgs = featuredOrgs.length > 0 ? featuredOrgs : visibleOrgs.slice(0, 3)
+
+  const totalSubmitted = barangays.reduce((s, b) => s + b.submitted_count, 0)
+  const totalReqs = barangays.reduce((s, b) => s + b.submitted_count + b.pending_count + b.overdue_count, 0)
+  const avgCompliance = totalReqs > 0 ? Math.round((totalSubmitted / totalReqs) * 100) : null
 
   return (
     <div className="space-y-10 pb-12">
@@ -460,322 +861,7 @@ export default function CommunityHubPage() {
         </section>
       )}
 
-      {/* ── Community Feed ───────────────────────────────────────────────── */}
-      <section className="mx-auto w-full max-w-3xl">
-        <h2 className="section-title mb-5">Community Feed</h2>
-        <div className="space-y-4">
-
-          {/* Post creation form */}
-          {canPost && (
-            <div className="rounded-2xl border border-ink-200 bg-white p-4 shadow-sm">
-              <div className="flex items-center gap-3 cursor-pointer" onClick={() => setShowPostForm(true)}>
-                <Link to="/profile" title="My Space" aria-label="Open My Space" onClick={e => e.stopPropagation()}
-                  className="w-10 h-10 rounded-full bg-primary-100 overflow-hidden flex-shrink-0 flex items-center justify-center text-primary-600 font-semibold hover:ring-2 hover:ring-primary-300 transition">
-                  {auth.user?.avatar_url
-                    ? <img src={auth.user.avatar_url} alt="" className="w-full h-full object-cover" />
-                    : auth.user?.first_name?.[0] ?? '?'}
-                </Link>
-                <div className="flex-1 rounded-full bg-ink-100 px-4 py-2.5 text-sm text-ink-400 transition-colors hover:bg-ink-200/70">
-                  {composerText.prompt}
-                </div>
-                {!showPostForm && (
-                  <button type="button" aria-label="Add photos to a post" title="Add photos"
-                    onClick={e => { e.stopPropagation(); setShowPostForm(true); setTimeout(() => fileInputRef.current?.click(), 60) }}
-                    className="inline-flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full text-emerald-600 transition-colors hover:bg-emerald-50">
-                    <ImagePlus size={20} />
-                  </button>
-                )}
-              </div>
-              {showPostForm && (
-                <div className="mt-3">
-                  <textarea
-                    className="w-full rounded-lg border border-ink-300 px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary-400"
-                    rows={3}
-                    placeholder={composerText.placeholder}
-                    value={postContent}
-                    onChange={e => setPostContent(e.target.value.slice(0, 2000))}
-                    autoFocus
-                  />
-                  <p className={cn(
-                    'text-right text-[11px] mt-0.5',
-                    postContent.length > 1800 ? 'text-alert-600 font-semibold' : 'text-ink-400'
-                  )}>
-                    {postContent.length} / 2000
-                  </p>
-
-                  {/* The chosen photos: remove, add, and change the order (drag, or the arrows) */}
-                  {postImages.length > 0 && (
-                    <PhotoOrganizer
-                      items={postImages.map(f => ({ ...previewOf(f), file: f }))}
-                      max={MAX_PHOTOS}
-                      onChange={next => setPostImages(next.map(it => it.file as File))}
-                      onAdd={addImages}
-                    />
-                  )}
-
-                  {postImages.length > 0 && (
-                    <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-                      <input type="checkbox" checked={photosOk} onChange={e => setPhotosOk(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-amber-600" />
-                      <span>
-                        <span className="flex items-center gap-1 font-bold"><ShieldAlert size={13} /> Before you post photos</span>
-                        I took these photos or I have permission to share them, and every person in them agreed to be posted.
-                        Do not post photos of children or of other people without their (or their parent's) permission.
-                      </span>
-                    </label>
-                  )}
-
-                  <div className="flex items-center justify-between mt-2">
-                    <button
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={postImages.length >= MAX_PHOTOS}
-                      className="flex items-center gap-1.5 text-sm text-ink-500 hover:text-primary-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                    >
-                      <ImagePlus size={16} />
-                      <span>{postImages.length > 0 ? `${postImages.length} photo${postImages.length === 1 ? '' : 's'}` : 'Add photos'}</span>
-                    </button>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={handleCancel}
-                        className="text-sm text-ink-500 hover:text-ink-700 px-3 py-1"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        onClick={handleSubmit}
-                        disabled={!postContent.trim() || createPostMutation.isPending || (postImages.length > 0 && !photosOk)}
-                        className="bg-primary-600 text-white text-sm px-4 py-1.5 rounded-lg hover:bg-primary-700 disabled:opacity-50"
-                      >
-                        Post
-                      </button>
-                    </div>
-                  </div>
-
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    className="hidden"
-                    onChange={handleAddImages}
-                  />
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Barangay filter chips */}
-          {barangayOptions.length > 0 && (
-            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible sm:pb-0">
-              <button
-                onClick={() => setSelectedBarangay(null)}
-                className={cn(
-                  'flex-shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors',
-                  selectedBarangay === null
-                    ? 'bg-primary-600 text-white border-primary-600'
-                    : 'bg-white text-ink-600 border-ink-300 hover:border-primary-400'
-                )}
-              >
-                All
-              </button>
-              {barangayOptions.map(b => (
-                <button
-                  key={b}
-                  onClick={() => setSelectedBarangay(b === selectedBarangay ? null : b)}
-                  className={cn(
-                    'flex-shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors',
-                    selectedBarangay === b
-                      ? 'bg-primary-600 text-white border-primary-600'
-                      : 'bg-white text-ink-600 border-ink-300 hover:border-primary-400'
-                  )}
-                >
-                  {b}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Posts list */}
-          {posts.map(post => (
-            <div
-              key={post.id}
-              id={'post-' + post.id}
-              className={cn(
-                'bg-white rounded-2xl border p-4 shadow-sm transition-shadow sm:p-5',
-                post.is_pinned ? 'border-amber-300 bg-amber-50/30' : 'border-ink-200',
-                post.id === linkedPostId && 'ring-2 ring-primary-400 border-primary-300 shadow-md',
-              )}
-            >
-              <div className="flex items-start gap-3">
-                {(() => {
-                  const face = post.author_avatar
-                    ? <img src={post.author_avatar} alt="" className="w-full h-full object-cover" />
-                    : <div className="w-full h-full flex items-center justify-center text-primary-600 font-semibold text-sm">{post.author_name[0]}</div>
-                  return post.is_own
-                    ? <Link to="/profile" title="My Space" aria-label="Open My Space" className="w-10 h-10 rounded-full bg-primary-100 overflow-hidden flex-shrink-0 hover:ring-2 hover:ring-primary-300 transition">{face}</Link>
-                    : <div className="w-10 h-10 rounded-full bg-primary-100 overflow-hidden flex-shrink-0">{face}</div>
-                })()}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      {post.author_youth_type === 'sk' ? (
-                        <Link to="/sk-directory" className="font-display text-[15px] font-bold text-ink-900 hover:text-primary-700 transition-colors">
-                          {post.author_name}
-                        </Link>
-                      ) : post.is_own ? (
-                        <Link to="/profile" className="font-display text-[15px] font-bold text-ink-900 hover:text-primary-700 transition-colors">{post.author_name}</Link>
-                      ) : (
-                        <p className="font-display text-[15px] font-bold text-ink-900">{post.author_name}</p>
-                      )}
-                      {post.author_youth_type === 'sk' && <span className="rounded-full bg-primary-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-700">SK Official</span>}
-                      {post.author_youth_type === 'youth_org_leader' && <span className="rounded-full bg-accent-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-800">Org Leader</span>}
-                      </div>
-                      <p className="text-xs text-ink-500">
-                        {post.author_barangay && `${post.author_barangay} · `}
-                        {timeAgo(post.created_at)}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      {post.is_pinned && (
-                        <span className="flex items-center gap-1 text-[10px] font-bold text-amber-600 bg-amber-100 px-2 py-0.5 rounded-full">
-                          <Pin size={9} /> Pinned
-                        </span>
-                      )}
-                      {auth.user && editingPostId !== post.id && (
-                        <PostMenu
-                          mine={post.is_own}
-                          isAdmin={isAdmin}
-                          pinned={post.is_pinned}
-                          onEdit={() => {
-                            releaseEditPhotos(editPhotos)
-                            setEditingPostId(post.id)
-                            setEditContent(post.content)
-                            setEditPhotos(post.images.map(im => ({ key: `e${im.id}`, url: im.url, id: im.id })))
-                          }}
-                          onDelete={() => setPostToDelete(post.id)}
-                          onPin={() => pinMutation.mutate(post.id)}
-                          onReport={() => setReportPostId(post.id)}
-                        />
-                      )}
-                    </div>
-                  </div>
-
-                  {editingPostId === post.id ? (
-                    <div className="mt-2">
-                      <textarea
-                        className="w-full rounded-lg border border-ink-300 px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary-400 focus:border-primary-500"
-                        rows={3}
-                        value={editContent}
-                        onChange={e => setEditContent(e.target.value)}
-                        autoFocus
-                      />
-                      <PhotoOrganizer
-                        items={editPhotos}
-                        max={MAX_PHOTOS}
-                        onChange={setEditPhotos}
-                        onAdd={files => setEditPhotos(prev => {
-                          const added = files.map((f, k) => ({ key: `n${Date.now()}-${k}`, url: URL.createObjectURL(f), file: f }))
-                          const room = Math.max(0, MAX_PHOTOS - prev.length)
-                          if (added.length > room) toast.error(`A post can have up to ${MAX_PHOTOS} photos.`)
-                          added.slice(room).forEach(a => URL.revokeObjectURL(a.url))
-                          return [...prev, ...added.slice(0, room)]
-                        })}
-                      />
-                      <div className="flex gap-2 mt-3">
-                        <button
-                          onClick={() => editPostMutation.mutate({ id: post.id, content: editContent, photos: editPhotos, original: post.images.map(im => im.id) })}
-                          disabled={!editContent.trim() || editPostMutation.isPending}
-                          className="bg-primary-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg hover:bg-primary-700 disabled:opacity-50 transition-colors"
-                        >
-                          Save
-                        </button>
-                        <button
-                          onClick={closeEdit}
-                          className="text-xs text-ink-500 hover:text-ink-800 px-3 py-1.5 transition-colors"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <PostContent content={post.content} />
-                  )}
-
-                  <PhotoGrid images={post.images} />
-
-                  {/* Reaction summary (opens the list of people) and comment count */}
-                  {(post.like_count > 0 || post.comment_count > 0) && (
-                    <div className="mt-3 flex items-center justify-between min-h-[20px]">
-                      <ReactionSummary summary={post.reaction_summary ?? []} total={post.like_count} onOpen={() => setReactorsPostId(post.id)} />
-                      {post.comment_count > 0 && (
-                        <button onClick={() => toggleComments(post.id)} className="text-xs text-ink-500 hover:text-primary-700 hover:underline">
-                          {post.comment_count} {post.comment_count === 1 ? 'comment' : 'comments'}
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Like (hover or long-press for all seven reactions) + Comment */}
-                  <div className="mt-2 pt-2 border-t border-ink-100 flex items-center gap-3">
-                    <LikeButton
-                      value={post.my_reaction}
-                      disabled={!auth.user}
-                      onPick={reaction => { if (auth.user) likeMutation.mutate({ id: post.id, reaction }) }}
-                    />
-                    <button
-                      onClick={() => toggleComments(post.id)}
-                      className={cn(
-                        'flex items-center gap-1.5 text-sm font-semibold rounded-lg px-3 py-1.5 transition-colors hover:bg-primary-50',
-                        openCommentIds.has(post.id) ? 'text-primary-600' : 'text-ink-500 hover:text-primary-600'
-                      )}
-                    >
-                      <MessageSquare size={15} /> Comment
-                    </button>
-                  </div>
-
-                  <CommentsSection postId={post.id} currentUser={auth.user} showList={openCommentIds.has(post.id)} highlightCommentId={post.id === linkedPostId ? linkedCommentId : null} />
-                </div>
-              </div>
-            </div>
-          ))}
-
-          {/* Infinite scroll sentinel */}
-          <div ref={sentinelRef} />
-          {isFetchingNextPage && (
-            <div className="flex justify-center py-4">
-              <div className="w-5 h-5 border-2 border-primary-600 border-t-transparent rounded-full animate-spin" />
-            </div>
-          )}
-
-          {posts.length === 0 && (
-            <p className="text-sm text-ink-400 text-center py-8">
-              {selectedBarangay
-                ? `No posts from ${selectedBarangay} yet.`
-                : 'No posts yet. Be the first to share something with the community.'}
-            </p>
-          )}
-
-        </div>
-      </section>
-
-      {reactorsPostId !== null && <ReactorsModal postId={reactorsPostId} onClose={() => setReactorsPostId(null)} />}
-
-      {reportPostId !== null && (
-        <ReportDialog kind="post" onClose={() => setReportPostId(null)}
-          onSend={async (reason, details) => { if (await sendReport(reportPostId, null, reason, details)) setReportPostId(null) }} />
-      )}
-
-      {postToDelete !== null && (
-        <ConfirmDeleteDialog
-          id="delete-post"
-          title="Are you sure you want to delete this post?"
-          description="This action cannot be undone. Once deleted, this post will be permanently removed."
-          confirmLabel="Delete Post"
-          pending={deletePostMutation.isPending}
-          onCancel={() => setPostToDelete(null)}
-          onConfirm={() => deletePostMutation.mutate(postToDelete)}
-        />
-      )}
+      <CommunityFeed scope="all" />
 
     </div>
   )
@@ -783,10 +869,43 @@ export default function CommunityHubPage() {
 
 // ── Sub-components ─────────────────────────────────────────────────────────────
 
-/** The options of a post in one menu: Edit and Delete for the writer, Report for everybody else, Pin and Delete for LYDO. */
-function PostMenu({ mine, isAdmin, pinned, onEdit, onDelete, onPin, onReport }: {
-  mine: boolean; isAdmin: boolean; pinned: boolean
-  onEdit: () => void; onDelete: () => void; onPin: () => void; onReport: () => void
+/** Who can see a post: the choices, with what each one means. */
+const VISIBILITY_OPTIONS: { value: PostVisibility; label: string; short: string; hint: string; icon: React.ElementType }[] = [
+  { value: 'public', label: 'Everyone', short: 'Everyone', hint: 'Everyone on the platform, including general youth.', icon: Globe },
+  { value: 'sk', label: 'SK officials only', short: 'SK only', hint: 'Only SK officials (and you) can see it.', icon: Shield },
+  { value: 'org_leaders', label: 'Youth organization leaders only', short: 'Org leaders only', hint: 'Only youth organization leaders (and you) can see it.', icon: Building2 },
+]
+const VISIBILITY_META = Object.fromEntries(VISIBILITY_OPTIONS.map(o => [o.value, o])) as Record<string, (typeof VISIBILITY_OPTIONS)[number]>
+
+/** The small sign next to the time of a post: a globe for everyone, or who it is limited to. */
+function VisibilityBadge({ value }: { value: PostVisibility }) {
+  const m = VISIBILITY_META[value] ?? VISIBILITY_META.public
+  const Icon = m.icon
+  return (
+    <span className="inline-flex items-center gap-1" title={`Who can see this: ${m.label}`}>
+      <Icon size={12} aria-hidden />
+      {value !== 'public' ? <span className="font-semibold text-primary-700">{m.short}</span> : <span className="sr-only">{m.label}</span>}
+    </span>
+  )
+}
+
+/** A compact choice of who may see a new post. */
+function VisibilitySelect({ value, onChange }: { value: PostVisibility; onChange: (v: PostVisibility) => void }) {
+  return (
+    <label className="inline-flex items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-2 py-1 text-xs font-semibold text-ink-600" title="Who can see this post">
+      {(() => { const Icon = (VISIBILITY_META[value] ?? VISIBILITY_META.public).icon; return <Icon size={13} aria-hidden /> })()}
+      <span className="sr-only">Who can see this post</span>
+      <select value={value} onChange={e => onChange(e.target.value as PostVisibility)} className="bg-transparent pr-1 text-xs font-semibold focus:outline-none">
+        {VISIBILITY_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+    </label>
+  )
+}
+
+/** The options of a post in one menu: for everybody Save; for the writer Pin to my profile, Edit, Privacy and Delete; for everybody else Report; for LYDO Pin to the top of the feed and Delete. */
+function PostMenu({ mine, isAdmin, pinned, isShare, saved, profilePinned, onEdit, onDelete, onPin, onReport, onSave, onPinProfile, onPrivacy }: {
+  mine: boolean; isAdmin: boolean; pinned: boolean; isShare: boolean; saved: boolean; profilePinned: boolean
+  onEdit: () => void; onDelete: () => void; onPin: () => void; onReport: () => void; onSave: () => void; onPinProfile: () => void; onPrivacy: () => void
 }) {
   const [at, setAt] = useState<{ top: number; right: number } | null>(null)
   const item = 'w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold hover:bg-primary-50'
@@ -810,11 +929,18 @@ function PostMenu({ mine, isAdmin, pinned, onEdit, onDelete, onPin, onReport }: 
       {at && createPortal(
         <div>
           <div className="fixed inset-0 z-[60]" onMouseDown={() => setAt(null)} />
-          <div role="menu" className="fixed z-[61] min-w-[12rem] rounded-xl border border-ink-100 bg-white py-1 shadow-xl" style={{ top: at.top, right: at.right }}>
+          <div role="menu" className="fixed z-[61] min-w-[13.5rem] rounded-xl border border-ink-100 bg-white py-1 shadow-xl" style={{ top: at.top, right: at.right }}>
             {isAdmin && (
-              <button role="menuitem" onClick={done(onPin)} className={cn(item, 'text-amber-700')}><Pin size={14} /> {pinned ? 'Unpin post' : 'Pin post'}</button>
+              <button role="menuitem" onClick={done(onPin)} className={cn(item, 'text-amber-700')}><Pin size={14} /> {pinned ? 'Unpin from the top of the feed' : 'Pin to the top of the feed'}</button>
             )}
-            {mine && <button role="menuitem" onClick={done(onEdit)} className={cn(item, 'text-ink-700')}><Pencil size={14} /> Edit post</button>}
+            {mine && (
+              <button role="menuitem" onClick={done(onPinProfile)} className={cn(item, 'text-ink-700')}><Pin size={14} /> {profilePinned ? 'Unpin from my profile' : 'Pin to my profile'}</button>
+            )}
+            <button role="menuitem" onClick={done(onSave)} className={cn(item, 'text-ink-700')}>
+              {saved ? <><BookmarkCheck size={14} className="text-primary-600" /> Remove from saved</> : <><Bookmark size={14} /> Save post</>}
+            </button>
+            {mine && <button role="menuitem" onClick={done(onEdit)} className={cn(item, 'text-ink-700')}><Pencil size={14} /> {isShare ? 'Edit caption' : 'Edit post'}</button>}
+            {mine && <button role="menuitem" onClick={done(onPrivacy)} className={cn(item, 'text-ink-700')}><Lock size={14} /> Privacy</button>}
             {!mine && <button role="menuitem" onClick={done(onReport)} className={cn(item, 'text-ink-700')}><Flag size={14} /> Report post</button>}
             {(mine || isAdmin) && <button role="menuitem" onClick={done(onDelete)} className={cn(item, 'text-red-600 hover:bg-red-50')}><Trash2 size={14} /> Delete post</button>}
           </div>
@@ -822,6 +948,134 @@ function PostMenu({ mine, isAdmin, pinned, onEdit, onDelete, onPin, onReport }: 
         document.body,
       )}
     </>
+  )
+}
+
+/** The original post inside a share: its writer, its words and photos. When it is gone, a short note instead. */
+function SharedCard({ shared }: { shared: SharedPost | null }) {
+  if (!shared || !shared.available) {
+    return (
+      <div className="mt-3 rounded-2xl border border-dashed border-ink-200 bg-ink-50 px-4 py-6 text-center text-sm text-ink-500">
+        <Lock size={18} className="mx-auto mb-1.5 text-ink-300" aria-hidden />
+        <p className="font-semibold text-ink-700">This post is not available anymore.</p>
+        <p className="text-xs">It may have been deleted, or the person changed who can see it.</p>
+      </div>
+    )
+  }
+  return (
+    <div className="mt-3 overflow-hidden rounded-2xl border border-ink-200 bg-white">
+      <div className="flex items-center gap-2.5 px-4 pt-3">
+        <span className="h-9 w-9 flex-shrink-0 overflow-hidden rounded-full bg-primary-100">
+          {shared.author_avatar
+            ? <img src={shared.author_avatar} alt="" className="h-full w-full object-cover" />
+            : <span className="flex h-full w-full items-center justify-center text-sm font-semibold text-primary-600">{shared.author_name[0]}</span>}
+        </span>
+        <div className="min-w-0">
+          <p className="flex flex-wrap items-center gap-x-2 font-display text-sm font-bold text-ink-900">
+            {shared.author_name}
+            {shared.author_youth_type === 'sk' && <span className="rounded-full bg-primary-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-700">SK Official</span>}
+            {shared.author_youth_type === 'youth_org_leader' && <span className="rounded-full bg-accent-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-800">Org Leader</span>}
+          </p>
+          <p className="text-xs text-ink-500">{shared.author_barangay && `${shared.author_barangay} · `}{timeAgo(shared.created_at)}</p>
+        </div>
+      </div>
+      <div className="px-4 pb-1"><PostContent content={shared.content} /></div>
+      {shared.images.length > 0 && <div className="px-3 pb-3"><PhotoGrid images={shared.images} /></div>}
+      {shared.images.length === 0 && <div className="pb-3" />}
+    </div>
+  )
+}
+
+/** Share a post: a caption of your own (optional), who may see your share, and a look at what you are sharing. */
+function ShareDialog({ post, pending, onClose, onShare }: {
+  post: CommunityPost; pending: boolean; onClose: () => void; onShare: (caption: string, visibility: PostVisibility) => void
+}) {
+  const [caption, setCaption] = useState('')
+  const [visibility, setVisibility] = useState<PostVisibility>('public')
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !pending) onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [pending, onClose])
+  // a share of a share shares the original
+  const original: SharedPost = post.is_share
+    ? (post.shared ?? { available: false })
+    : { available: true, id: post.id, content: post.content, images: post.images, created_at: post.created_at, author_name: post.author_name, author_youth_type: post.author_youth_type, author_barangay: post.author_barangay, author_avatar: post.author_avatar }
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:px-4" onClick={() => { if (!pending) onClose() }}>
+      <div role="dialog" aria-modal="true" aria-label="Share this post" className="max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:max-w-lg sm:rounded-3xl" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-lg font-bold text-ink-900">Share this post</h2>
+          <button type="button" onClick={onClose} disabled={pending} aria-label="Close" className="rounded-full p-1.5 text-ink-400 hover:bg-ink-100 hover:text-ink-700"><X size={18} /></button>
+        </div>
+        <p className="mt-0.5 text-xs text-ink-500">It will show on your page in the feed, and in your My Space.</p>
+        <textarea
+          value={caption}
+          onChange={e => setCaption(e.target.value.slice(0, 2000))}
+          rows={3}
+          autoFocus
+          placeholder="Say something about this… (optional)"
+          className="mt-3 w-full resize-none rounded-xl border border-ink-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400"
+        />
+        <SharedCard shared={original} />
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <VisibilitySelect value={visibility} onChange={setVisibility} />
+          <div className="flex gap-2">
+            <button type="button" onClick={onClose} disabled={pending} className="btn-secondary">Cancel</button>
+            <button type="button" onClick={() => onShare(caption.trim(), visibility)} disabled={pending || !original.available} className="btn-primary">
+              {pending ? 'Sharing…' : 'Share now'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Choose who may see one of your posts. */
+function PrivacyDialog({ current, pending, onClose, onSave }: {
+  current: PostVisibility; pending: boolean; onClose: () => void; onSave: (v: PostVisibility) => void
+}) {
+  const [value, setValue] = useState<PostVisibility>(current)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !pending) onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [pending, onClose])
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4" onClick={() => { if (!pending) onClose() }}>
+      <div role="dialog" aria-modal="true" aria-label="Who can see this post" className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
+        <h2 className="font-display text-lg font-bold text-ink-900">Who can see this post?</h2>
+        <p className="mt-0.5 text-xs text-ink-500">You and LYDO can always see it.</p>
+        <div role="radiogroup" className="mt-3 space-y-2">
+          {VISIBILITY_OPTIONS.map(o => {
+            const Icon = o.icon
+            const on = value === o.value
+            return (
+              <button
+                key={o.value}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => setValue(o.value)}
+                className={cn('flex w-full items-start gap-3 rounded-2xl border px-3.5 py-3 text-left transition-colors', on ? 'border-primary-500 bg-primary-50' : 'border-ink-200 hover:bg-ink-50')}
+              >
+                <span className={cn('mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full', on ? 'bg-primary-600 text-white' : 'bg-ink-100 text-ink-500')}><Icon size={15} /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold text-ink-900">{o.label}</span>
+                  <span className="block text-xs text-ink-500">{o.hint}</span>
+                </span>
+                {on && <Check size={16} className="mt-1 flex-shrink-0 text-primary-600" />}
+              </button>
+            )
+          })}
+        </div>
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" onClick={onClose} disabled={pending} className="btn-secondary">Cancel</button>
+          <button type="button" onClick={() => onSave(value)} disabled={pending || value === current} className="btn-primary">{pending ? 'Saving…' : 'Save'}</button>
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -881,6 +1135,7 @@ function ConfirmDeleteDialog({
 
 function PostContent({ content }: { content: string }) {
   const [expanded, setExpanded] = useState(false)
+  if (!content.trim()) return null   // a share without a caption of its own
   const LIMIT = 280
   const isLong = content.length > LIMIT || content.split('\n').length > 4
   const shown = expanded || !isLong ? content : content.slice(0, LIMIT)

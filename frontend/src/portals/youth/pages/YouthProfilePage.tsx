@@ -12,6 +12,7 @@ import {
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { communityApi, type CommunityPost } from '@/api/community'
+import { CommunityFeed } from './hubs/CommunityHubPage'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { QueryError } from '@/components/ui/QueryError'
 import { cn, formatDate } from '@/utils'
@@ -234,6 +235,30 @@ function CompletenessBar({ pct }: { pct: number }) {
         />
       </div>
     </div>
+  )
+}
+
+/** The timeline of My Space: my own posts and the posts I shared, with what I pinned first; and, on the other tab, the posts I saved. */
+function MySpaceTimeline() {
+  const [tab, setTab] = useState<'timeline' | 'saved'>('timeline')
+  return (
+    <section className="space-y-4" aria-label="My timeline">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="section-title !mb-0 flex items-center gap-2"><MessageSquare size={16} className="text-primary-700" /> {tab === 'saved' ? 'Saved posts' : 'My timeline'}</h2>
+        <div role="tablist" className="inline-flex rounded-full border border-ink-200 bg-white p-0.5 text-xs font-semibold">
+          {([['timeline', 'Timeline'], ['saved', 'Saved']] as const).map(([k, label]) => (
+            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+              className={cn('rounded-full px-3.5 py-1.5 transition-colors', tab === k ? 'bg-primary-600 text-white' : 'text-ink-600 hover:bg-primary-50')}>{label}</button>
+          ))}
+        </div>
+      </div>
+      <p className="text-xs text-ink-500">
+        {tab === 'saved'
+          ? 'Posts you saved. Only you can see this list.'
+          : 'Everything you posted and shared. Open the three dots on a post to pin it to the top, save it, edit it, or choose who can see it.'}
+      </p>
+      <CommunityFeed key={tab} scope={tab === 'saved' ? 'saved' : 'mine'} />
+    </section>
   )
 }
 
@@ -788,77 +813,9 @@ export default function YouthProfilePage() {
         </div>
       )}
 
-      {/* My Posts */}
-      <div id="my-posts" className="card p-5 border-t-4 border-t-rose-400 scroll-mt-24">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="font-semibold text-gray-800 flex items-center gap-2">
-            <MessageSquare size={16} className="text-primary" /> My Posts
-          </h3>
-          <Link to="/community" className="text-xs font-semibold text-primary-700 hover:text-primary-800 flex items-center gap-1">
-            Go to feed <ArrowRight size={11} />
-          </Link>
-        </div>
-
-        {postsLoading ? (
-          <div className="space-y-3">
-            {[1, 2].map(i => <div key={i} className="skeleton h-16 w-full rounded-xl" />)}
-          </div>
-        ) : myPosts.length === 0 ? (
-          <div className="text-center py-8 text-sm text-gray-400">
-            <MessageSquare size={28} className="mx-auto mb-2 opacity-30" />
-            <p>You haven't posted anything yet.</p>
-            <Link to="/community" className="mt-2 inline-block text-xs font-semibold text-primary-600 hover:underline">
-              Share something in the community →
-            </Link>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {myPosts.map(post => (
-              <div key={post.id} className="border border-ink-100 rounded-xl p-3 group hover:border-ink-200 transition-colors">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-sm text-ink-800 leading-relaxed line-clamp-3 flex-1">{post.content}</p>
-                  <button
-                    onClick={() => deletePost.mutate(post.id)}
-                    disabled={deletePost.isPending}
-                    className="flex-shrink-0 w-7 h-7 rounded-lg flex items-center justify-center text-ink-400 hover:text-red-500 hover:bg-red-50 transition-colors opacity-0 group-hover:opacity-100"
-                    title="Delete post"
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                </div>
-
-                {post.images.length > 0 && (
-                  <div className="mt-2 flex gap-1.5">
-                    {post.images.slice(0, 3).map(img => (
-                      <div key={img.id} className="w-14 h-14 rounded-lg overflow-hidden bg-ink-100 flex-shrink-0">
-                        <img src={img.url} alt="" className="w-full h-full object-cover" />
-                      </div>
-                    ))}
-                    {post.images.length > 3 && (
-                      <div className="w-14 h-14 rounded-lg bg-ink-100 flex items-center justify-center flex-shrink-0">
-                        <span className="text-xs font-semibold text-ink-500">+{post.images.length - 3}</span>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                <div className="mt-2 flex items-center gap-3 text-xs text-ink-400">
-                  <span className="flex items-center gap-1">
-                    <Heart size={11} className={post.is_liked ? 'text-red-400' : ''} />
-                    {post.like_count}
-                  </span>
-                  {post.images.length > 0 && (
-                    <span className="flex items-center gap-1">
-                      <ImageIcon size={11} />
-                      {post.images.length}
-                    </span>
-                  )}
-                  <span className="ml-auto">{formatDate(post.created_at)}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+      {/* My timeline: everything I posted and shared, and the posts I saved */}
+      <div id="my-posts" className="scroll-mt-24">
+        <MySpaceTimeline />
       </div>
 
         </div>

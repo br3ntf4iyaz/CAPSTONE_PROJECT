@@ -14,6 +14,7 @@ from apps.notifications.models import Notification
 COMMENT = 'community_comment'
 REACTION = 'community_reaction'
 REPLY = 'community_reply'
+SHARE = 'community_share'
 
 # how a single reaction reads in a notification: '<name> <verb> your photo.'
 REACTION_VERBS = {
@@ -52,6 +53,18 @@ def post_link(post_id, comment_id=None) -> str:
 def _sticker_preview(comment) -> str:
     from .stickers import label_of
     return f'Sent a sticker: {label_of(comment.sticker)}' if comment.sticker else ''
+
+
+def notify_share(original, share, actor):
+    """Tell the writer of a post that somebody shared it (the link opens the original post, which is public)."""
+    if original.author_id == actor.id:
+        return None
+    caption = (share.content or '').strip()
+    preview = caption if len(caption) <= 100 else caption[:97] + '…'
+    return Notification.objects.create(
+        user_id=original.author_id, actor=actor, title=f'{name_of(actor)} shared your {_noun(original)}.', message=preview,
+        notification_type=SHARE, link=post_link(original.id), post_id=original.id,
+    )
 
 
 def notify_comment(post, comment, actor):
@@ -174,7 +187,7 @@ def reaction_summary(post):
 
 def forget_post(post_id):
     """The post was deleted: drop its notifications so no link is left pointing nowhere."""
-    Notification.objects.filter(post_id=post_id, notification_type__in=[COMMENT, REACTION, REPLY]).delete()
+    Notification.objects.filter(post_id=post_id, notification_type__in=[COMMENT, REACTION, REPLY, SHARE]).delete()
 
 
 def forget_comment(comment_id):
