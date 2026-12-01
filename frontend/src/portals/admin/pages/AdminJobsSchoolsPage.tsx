@@ -294,9 +294,10 @@ export default function AdminJobsSchoolsPage() {
       municipality: s.municipality,
       province: s.province,
       address: s.address,
-      phone: s.phone,
-      email: s.email,
-      website: s.website,
+      // the list does not carry the contacts: they come from the full record, so saving never blanks them
+      phone: full.phone ?? s.phone ?? '',
+      email: full.email ?? s.email ?? '',
+      website: full.website ?? s.website ?? '',
       facebook_url: full.facebook_url ?? s.facebook_url ?? '',
       description: full.description ?? '',
       source_url: full.source_url ?? '',
