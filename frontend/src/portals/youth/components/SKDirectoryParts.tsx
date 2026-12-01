@@ -34,7 +34,7 @@ export const STATUS_LOOK: Record<CouncilStatus, { label: string; chip: string; w
   full:       { label: 'Fully Compliant', chip: 'bg-emerald-100 text-emerald-800 ring-emerald-300', water: '#34d399', water2: '#10b981', card: 'from-emerald-700 via-primary-800 to-primary-900', edge: 'border-l-emerald-400', bar: 'bg-emerald-400', glow: 'hover:shadow-emerald-500/30' },
   overdue:    { label: 'Overdue',         chip: 'bg-red-100 text-red-800 ring-red-300',             water: '#f87171', water2: '#ef4444', card: 'from-primary-600 via-primary-700 to-primary-900', edge: 'border-l-red-500', bar: 'bg-red-500', glow: 'hover:shadow-red-500/30' },
   progress:   { label: 'On Track',        chip: 'bg-amber-100 text-amber-800 ring-amber-300',       water: '#fcd116', water2: '#fbbf24', card: 'from-primary-600 via-primary-700 to-primary-900', edge: 'border-l-accent-400', bar: 'bg-accent-400', glow: 'hover:shadow-amber-400/40' },
-  notstarted: { label: 'Not Started',     chip: 'bg-sky-100 text-sky-800 ring-sky-300',             water: '#7dd3fc', water2: '#38bdf8', card: 'from-primary-600 via-primary-700 to-primary-900', edge: 'border-l-sky-300', bar: 'bg-sky-400', glow: 'hover:shadow-sky-400/30' },
+  notstarted: { label: 'Not Started',     chip: 'bg-primary-50 text-primary-800 ring-primary-200',  water: '#adc3e8', water2: '#7fa1d7', card: 'from-primary-600 via-primary-700 to-primary-900', edge: 'border-l-primary-300', bar: 'bg-primary-300', glow: 'hover:shadow-primary-400/30' },
 }
 
 export function StatusChip({ status, className }: { status: CouncilStatus; className?: string }) {
