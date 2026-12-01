@@ -77,7 +77,7 @@ export default function SKRequirementsPage() {
       <ul className="space-y-3">
         {requirements.map(r => (
           <li key={r.type} className="card p-4 space-y-2.5">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-col items-start gap-2 min-[400px]:flex-row min-[400px]:justify-between min-[400px]:gap-3">
               <div className="min-w-0">
                 <p className="font-semibold text-sm text-ink-900">{r.label}</p>
                 <p className="text-xs text-ink-500 mt-0.5">

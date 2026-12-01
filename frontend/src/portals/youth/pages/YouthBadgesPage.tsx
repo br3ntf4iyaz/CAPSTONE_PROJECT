@@ -303,7 +303,7 @@ export default function YouthBadgesPage() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 min-[400px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
           {visibleBadges.map(badge => (
             <BadgeCard
               key={badge.id}
@@ -402,7 +402,7 @@ function BadgeCard({ badge, earned }: { badge: Badge; earned?: UserBadge }) {
 
 function SkeletonGrid() {
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-1 min-[400px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
       {[0, 1, 2, 3, 4, 5, 6, 7].map(i => (
         <div key={i} className="bg-white rounded-2xl border border-ink-100 p-5 flex flex-col items-center">
           <div className="w-20 h-20 skeleton rounded-full mb-4" />

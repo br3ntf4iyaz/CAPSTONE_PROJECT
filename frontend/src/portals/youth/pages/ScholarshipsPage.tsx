@@ -323,7 +323,7 @@ function ScholarshipCard({
 
   return (
     <div className={cn(
-      'bg-white rounded-2xl border border-l-4 transition-all duration-200 p-5 group relative shadow-sm',
+      'bg-white rounded-2xl border border-l-4 transition-all duration-200 p-4 sm:p-5 group relative shadow-sm',
       passed
         ? 'border-gray-200 border-l-gray-300 opacity-60'
         : 'border-primary-100 border-l-primary-500 hover:border-primary-300 hover:border-l-primary-600 hover:shadow-lg hover:shadow-primary-600/10 hover:-translate-y-0.5',
@@ -331,11 +331,11 @@ function ScholarshipCard({
       soon && !passed && 'ring-1 ring-amber-300',
     )}>
       <button onClick={onClick} className="w-full text-left">
-        <div className="flex items-start gap-4">
-          <div className={cn('flex-shrink-0 w-11 h-11 rounded-xl flex items-center justify-center shadow-md', passed ? 'bg-gray-300' : 'bg-accent-400 shadow-accent-500/40')}>
+        <div className="flex flex-col items-start gap-2 sm:flex-row sm:gap-4">
+          <div className={cn('flex-shrink-0 w-9 h-9 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center shadow-md', passed ? 'bg-gray-300' : 'bg-accent-400 shadow-accent-500/40')}>
             <Award size={20} className={passed ? 'text-white' : 'text-primary-900'} />
           </div>
-          <div className="flex-1 min-w-0 pr-8">
+          <div className="w-full flex-1 min-w-0 sm:pr-8">
             <div className="flex items-start justify-between gap-2 mb-1">
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap mb-0.5">
@@ -359,12 +359,12 @@ function ScholarshipCard({
                   {s.title}
                 </h3>
               </div>
-              <ChevronRight size={16} className="text-gray-300 group-hover:text-primary-400 flex-shrink-0 mt-0.5 transition-colors" />
+              <ChevronRight size={16} className="hidden sm:block text-gray-300 group-hover:text-primary-400 flex-shrink-0 mt-0.5 transition-colors" />
             </div>
             <p className="text-xs font-semibold text-primary-700 mb-1">{s.provider}</p>
             {s.description && <p className="text-xs text-ink-700 mb-2.5 line-clamp-2">{s.description}</p>}
             <div className="flex flex-wrap gap-1.5 text-xs">
-              <span className="flex items-center gap-1 rounded-full border border-green-200 bg-green-50 px-2.5 py-0.5 font-medium text-green-800">
+              <span className="flex max-w-full items-center gap-1 rounded-full border border-green-200 bg-green-50 px-2.5 py-0.5 font-medium text-green-800">
                 <DollarSign size={10} /> {s.amount}
               </span>
               <span className="flex items-center gap-1 rounded-full border border-primary-200 bg-primary-50 px-2.5 py-0.5 font-medium text-primary-800">
@@ -383,7 +383,7 @@ function ScholarshipCard({
         </div>
       </button>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2 pl-[60px]">
+      <div className="mt-3 flex flex-wrap items-center gap-2 pl-0 sm:pl-[60px]">
         <button onClick={onClick} className="btn-secondary btn-sm border-primary-200 text-primary-700 hover:bg-primary-50">View Details</button>
         {applied ? (
           <Link to="/my-applications" className="btn-secondary btn-sm text-emerald-700">Applied · Track</Link>
@@ -480,7 +480,7 @@ export default function ScholarshipsPage() {
       )}
 
       {/* Provider boxes: click one to show only those scholarships, click again to show all */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {([
           { key: 'government', label: 'Government', color: 'text-primary-700', ring: 'border-primary-500 bg-primary-50' },
           { key: 'ngo',        label: 'NGO',        color: 'text-emerald-700', ring: 'border-emerald-500 bg-emerald-50' },
@@ -492,12 +492,12 @@ export default function ScholarshipsPage() {
             onClick={() => setProvider(provider === stat.key ? '' : stat.key)}
             aria-pressed={provider === stat.key}
             className={cn(
-              'rounded-xl border p-4 text-center transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500',
+              'rounded-xl border px-1 py-2 sm:p-4 text-center transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500',
               provider === stat.key ? stat.ring : 'bg-white border-gray-200 hover:border-primary-300 hover:shadow-sm',
             )}
           >
             <p className={cn('text-2xl font-bold', stat.color)}>{scholarships.filter(s => groupOf(s) === stat.key && !isClosed(s)).length}</p>
-            <p className="text-xs text-gray-500 mt-0.5">{stat.label}</p>
+            <p className="text-[11px] sm:text-xs text-gray-500 mt-0.5">{stat.label}</p>
           </button>
         ))}
       </div>

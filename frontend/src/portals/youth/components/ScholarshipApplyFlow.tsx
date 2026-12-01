@@ -419,12 +419,12 @@ function ScholarshipForm({ scholarship: s, onClose }: { scholarship: ApplySchola
       <div className="bg-white w-full sm:max-w-2xl sm:rounded-2xl shadow-2xl flex flex-col max-h-full sm:max-h-[94vh]">
         {/* Header */}
         <div className="shrink-0 overflow-hidden sm:rounded-t-2xl">
-          <div className="relative flex items-start justify-between gap-3 bg-gradient-to-br from-primary-600 to-primary-800 px-5 py-4 text-white">
+          <div className="relative flex items-start justify-between gap-3 bg-gradient-to-br from-primary-600 to-primary-800 px-4 py-3 sm:px-5 sm:py-4 text-white">
             <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
             <div className="relative min-w-0">
               <p className="inline-flex rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-primary-50">Scholarship application</p>
-              <h2 className="mt-1.5 text-lg font-extrabold text-white leading-snug break-words">{s.title}</h2>
-              <p className="text-xs text-primary-100">{s.provider}</p>
+              <h2 className="mt-1 text-base sm:text-lg font-extrabold text-white leading-snug break-words max-sm:line-clamp-2">{s.title}</h2>
+              <p className="text-xs text-primary-100 max-sm:truncate">{s.provider}</p>
             </div>
             <button onClick={onClose} aria-label="Close" className="relative p-1.5 rounded-lg bg-white/15 text-white hover:bg-white/25"><X size={18} /></button>
           </div>

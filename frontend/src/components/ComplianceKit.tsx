@@ -23,7 +23,7 @@ export function KpiCard({ label, value, icon, tone = 'ink', hint }: { label: str
   return (
     <div className="relative overflow-hidden rounded-2xl border border-ink-100 bg-white p-4 pl-5 shadow-sm">
       <span className={cn('absolute inset-y-0 left-0 w-1.5', t.bar)} aria-hidden />
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-col-reverse items-start gap-1.5 min-[400px]:flex-row min-[400px]:justify-between min-[400px]:gap-2">
         <p className="text-[11px] font-bold uppercase leading-tight tracking-wide text-ink-500">{label}</p>
         <span className={cn('inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl', t.chip)}>{icon}</span>
       </div>

@@ -78,7 +78,7 @@ export default function EventRegisterModal({ event, onClose, onSubmit }: {
         <label className="block text-sm font-semibold">Full name <span className="text-red-500">*</span>
           <input className="input mt-1 w-full font-normal" value={name} onChange={e => setName(e.target.value)} placeholder="First name and last name" />
         </label>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 min-[390px]:grid-cols-2">
           <label className="block text-sm font-semibold">Age <span className="text-red-500">*</span>
             <select className="input mt-1 w-full font-normal" value={age} onChange={e => setAge(e.target.value)}>
               <option value="">Select age</option>

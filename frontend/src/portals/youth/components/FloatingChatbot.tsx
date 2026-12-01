@@ -40,6 +40,8 @@ function loadSaved(): { key: string; messages: Message[] } {
 
 function FloatingChatbotInner() {
   const [open, setOpen] = useState(false)
+  // on a lesson page the lesson has its own bar of buttons at the bottom of a phone, so the chat button sits above it
+  const onLesson = useLocation().pathname.includes('/lesson/')
   const [saved] = useState(loadSaved)
   const sessionKey = saved.key
   const [messages, setMessages] = useState<Message[]>(saved.messages)
@@ -230,7 +232,7 @@ function FloatingChatbotInner() {
         aria-label={open ? 'Close assistant' : 'Open AI assistant'}
         aria-expanded={open}
         className={cn(
-          'fixed bottom-[72px] right-4 md:bottom-6 md:right-6 z-50',
+          'fixed right-4 md:bottom-6 md:right-6 z-50', onLesson ? 'bottom-[13rem]' : 'bottom-[72px]',
           'w-14 h-14 rounded-full flex items-center justify-center overflow-hidden',   // the pulsing ring stays inside, so it never widens the page
           'shadow-lg hover:shadow-xl hover:scale-110 active:scale-95',
           'transition-all duration-200',

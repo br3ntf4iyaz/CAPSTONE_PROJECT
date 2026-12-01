@@ -920,7 +920,7 @@ function BarangayCard({
           )}
         </div>
 
-        <h3 className="absolute inset-x-4 bottom-3 pr-24 font-display text-xl font-extrabold leading-tight text-white drop-shadow-md"><MapLink place={b.barangay_name}>{b.barangay_name}</MapLink></h3>
+        <h3 className="absolute inset-x-4 bottom-3 pr-20 sm:pr-24 font-display text-xl font-extrabold leading-tight text-white drop-shadow-md"><MapLink place={b.barangay_name}>{b.barangay_name}</MapLink></h3>
       </div>
       {groupZoom && b.group_photo_url && (
         <div onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>

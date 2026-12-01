@@ -330,10 +330,10 @@ function CertificateCard({ cert, integrity }: { cert: UnifiedCertificate; integr
           <p className="mt-3 text-xs text-ink-500">Awarded to <span className="font-semibold text-ink-800">{cert.recipient}</span></p>
         )}
 
-        <div className="flex gap-2 mt-5">
+        <div className="flex flex-wrap gap-2 mt-5">
           {cert.courseCertId ? (
             <>
-              <Link to={`/certificates/${cert.courseCertId}`} className="btn-primary text-sm flex-1 justify-center">
+              <Link to={`/certificates/${cert.courseCertId}`} className="btn-primary text-sm flex-1 basis-40 justify-center">
                 <Eye size={14} /> View Certificate
               </Link>
               <button
