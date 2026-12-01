@@ -204,7 +204,7 @@ function drawFront(ctx: CanvasRenderingContext2D, f: ReturnType<typeof families>
   ctx.font = `600 14px ${f.sans}`
   ctx.fillText(fit(ctx, d.accountType, maxW), tx, ay + 57)
   if (d.location) {
-    icon(ctx, ICON_MAP_PIN, tx, ay + 64, 12, C.accent300)   // the map pin
+    icon(ctx, ICON_MAP_PIN, tx, ay + 67, 12, C.accent300)   // the map pin, centred on the line of text
     ctx.fillStyle = C.p50
     ctx.font = `600 12px ${f.sans}`
     ctx.fillText(fit(ctx, d.location, maxW - 16), tx + 14, ay + 77)
@@ -237,7 +237,7 @@ function drawFront(ctx: CanvasRenderingContext2D, f: ReturnType<typeof families>
   const vw = (ctx.font = `700 11px ${f.sans}`, ctx.measureText('Verified by LYDO').width)
   ctx.textAlign = 'left'
   // the small shield with a check before "Verified by LYDO"
-  icon(ctx, ICON_SHIELD_CHECK, DESIGN_W - PAD - vw - 19, DESIGN_H - PAD - 29, 14, C.accent300)
+  icon(ctx, ICON_SHIELD_CHECK, DESIGN_W - PAD - vw - 19, DESIGN_H - PAD - 27, 14, C.accent300)
 }
 
 function drawBack(ctx: CanvasRenderingContext2D, f: ReturnType<typeof families>, d: IdFileInput, qr: HTMLImageElement) {
