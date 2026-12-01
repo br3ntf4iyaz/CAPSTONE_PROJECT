@@ -461,13 +461,13 @@ export default function CommunityHubPage() {
       )}
 
       {/* ── Community Feed ───────────────────────────────────────────────── */}
-      <section>
+      <section className="mx-auto w-full max-w-3xl">
         <h2 className="section-title mb-5">Community Feed</h2>
         <div className="space-y-4">
 
           {/* Post creation form */}
           {canPost && (
-            <div className="bg-white rounded-xl border border-ink-200 p-4">
+            <div className="rounded-2xl border border-ink-200 bg-white p-4 shadow-sm">
               <div className="flex items-center gap-3 cursor-pointer" onClick={() => setShowPostForm(true)}>
                 <Link to="/profile" title="My Space" aria-label="Open My Space" onClick={e => e.stopPropagation()}
                   className="w-10 h-10 rounded-full bg-primary-100 overflow-hidden flex-shrink-0 flex items-center justify-center text-primary-600 font-semibold hover:ring-2 hover:ring-primary-300 transition">
@@ -475,9 +475,16 @@ export default function CommunityHubPage() {
                     ? <img src={auth.user.avatar_url} alt="" className="w-full h-full object-cover" />
                     : auth.user?.first_name?.[0] ?? '?'}
                 </Link>
-                <div className="flex-1 rounded-full bg-ink-100 px-4 py-2.5 text-sm text-ink-400">
+                <div className="flex-1 rounded-full bg-ink-100 px-4 py-2.5 text-sm text-ink-400 transition-colors hover:bg-ink-200/70">
                   {composerText.prompt}
                 </div>
+                {!showPostForm && (
+                  <button type="button" aria-label="Add photos to a post" title="Add photos"
+                    onClick={e => { e.stopPropagation(); setShowPostForm(true); setTimeout(() => fileInputRef.current?.click(), 60) }}
+                    className="inline-flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full text-emerald-600 transition-colors hover:bg-emerald-50">
+                    <ImagePlus size={20} />
+                  </button>
+                )}
               </div>
               {showPostForm && (
                 <div className="mt-3">
@@ -558,11 +565,11 @@ export default function CommunityHubPage() {
 
           {/* Barangay filter chips */}
           {barangayOptions.length > 0 && (
-            <div className="flex gap-2 flex-wrap">
+            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible sm:pb-0">
               <button
                 onClick={() => setSelectedBarangay(null)}
                 className={cn(
-                  'px-3 py-1 rounded-full text-xs font-semibold border transition-colors',
+                  'flex-shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors',
                   selectedBarangay === null
                     ? 'bg-primary-600 text-white border-primary-600'
                     : 'bg-white text-ink-600 border-ink-300 hover:border-primary-400'
@@ -575,7 +582,7 @@ export default function CommunityHubPage() {
                   key={b}
                   onClick={() => setSelectedBarangay(b === selectedBarangay ? null : b)}
                   className={cn(
-                    'px-3 py-1 rounded-full text-xs font-semibold border transition-colors',
+                    'flex-shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors',
                     selectedBarangay === b
                       ? 'bg-primary-600 text-white border-primary-600'
                       : 'bg-white text-ink-600 border-ink-300 hover:border-primary-400'
@@ -593,7 +600,7 @@ export default function CommunityHubPage() {
               key={post.id}
               id={'post-' + post.id}
               className={cn(
-                'bg-white rounded-xl border p-4 transition-shadow',
+                'bg-white rounded-2xl border p-4 shadow-sm transition-shadow sm:p-5',
                 post.is_pinned ? 'border-amber-300 bg-amber-50/30' : 'border-ink-200',
                 post.id === linkedPostId && 'ring-2 ring-primary-400 border-primary-300 shadow-md',
               )}
@@ -610,15 +617,19 @@ export default function CommunityHubPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-start justify-between gap-2">
                     <div>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                       {post.author_youth_type === 'sk' ? (
-                        <Link to="/sk-directory" className="font-semibold text-sm text-ink-900 hover:text-primary-700 transition-colors">
+                        <Link to="/sk-directory" className="font-display text-[15px] font-bold text-ink-900 hover:text-primary-700 transition-colors">
                           {post.author_name}
                         </Link>
                       ) : post.is_own ? (
-                        <Link to="/profile" className="font-semibold text-sm text-ink-900 hover:text-primary-700 transition-colors">{post.author_name}</Link>
+                        <Link to="/profile" className="font-display text-[15px] font-bold text-ink-900 hover:text-primary-700 transition-colors">{post.author_name}</Link>
                       ) : (
-                        <p className="font-semibold text-sm text-ink-900">{post.author_name}</p>
+                        <p className="font-display text-[15px] font-bold text-ink-900">{post.author_name}</p>
                       )}
+                      {post.author_youth_type === 'sk' && <span className="rounded-full bg-primary-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-700">SK Official</span>}
+                      {post.author_youth_type === 'youth_org_leader' && <span className="rounded-full bg-accent-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-800">Org Leader</span>}
+                      </div>
                       <p className="text-xs text-ink-500">
                         {post.author_barangay && `${post.author_barangay} · `}
                         {timeAgo(post.created_at)}
@@ -705,7 +716,7 @@ export default function CommunityHubPage() {
                   )}
 
                   {/* Like (hover or long-press for all seven reactions) + Comment */}
-                  <div className="mt-2 pt-2 border-t border-ink-100 flex items-center gap-5">
+                  <div className="mt-2 pt-2 border-t border-ink-100 flex items-center gap-3">
                     <LikeButton
                       value={post.my_reaction}
                       disabled={!auth.user}
@@ -714,7 +725,7 @@ export default function CommunityHubPage() {
                     <button
                       onClick={() => toggleComments(post.id)}
                       className={cn(
-                        'flex items-center gap-1.5 text-xs font-semibold rounded-lg px-1.5 py-1 transition-colors hover:bg-primary-50',
+                        'flex items-center gap-1.5 text-sm font-semibold rounded-lg px-3 py-1.5 transition-colors hover:bg-primary-50',
                         openCommentIds.has(post.id) ? 'text-primary-600' : 'text-ink-500 hover:text-primary-600'
                       )}
                     >
@@ -875,7 +886,7 @@ function PostContent({ content }: { content: string }) {
   const shown = expanded || !isLong ? content : content.slice(0, LIMIT)
   return (
     <div className="mt-2">
-      <p className="text-sm text-ink-700 whitespace-pre-wrap">
+      <p className="text-[15px] leading-relaxed text-ink-800 whitespace-pre-wrap">
         {shown}{!expanded && isLong && '…'}
       </p>
       {isLong && (
@@ -1399,12 +1410,12 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
                 }
               }}
               placeholder={replyTo ? 'Write a reply… (Enter to post)' : 'Write a comment… (Enter to post)'}
-              className="flex-1 rounded-full border border-ink-200 px-3 py-1.5 text-xs focus:outline-none focus:border-primary-400"
+              className="flex-1 rounded-full border border-ink-200 bg-ink-50/60 px-4 py-2 text-sm transition-colors focus:border-primary-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-100"
             />
             <button
               onClick={() => { if (text.trim()) addComment.mutate({ content: text.trim(), parent: replyTo?.id ?? null }) }}
               disabled={!text.trim() || addComment.isPending}
-              className="text-xs font-semibold text-primary-600 hover:text-primary-800 disabled:opacity-40 flex-shrink-0"
+              className="flex-shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold text-primary-600 transition-colors hover:bg-primary-50 hover:text-primary-800 disabled:opacity-40 disabled:hover:bg-transparent"
             >
               Post
             </button>

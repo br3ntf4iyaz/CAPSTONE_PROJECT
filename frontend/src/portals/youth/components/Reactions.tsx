@@ -175,7 +175,7 @@ export function LikeButton({ value, onPick, disabled }: {
           onPick((current?.key ?? 'like') as ReactionKey) // clicking your own reaction again removes it
         }}
         className={cn(
-          'flex items-center gap-1.5 text-xs font-semibold select-none [touch-action:none] [-webkit-touch-callout:none] rounded-lg px-1.5 py-1 -mx-1.5 transition-colors',
+          'flex items-center gap-1.5 text-sm font-semibold select-none [touch-action:none] [-webkit-touch-callout:none] rounded-lg px-3 py-1.5 -mx-1.5 transition-colors',
           current ? current.text : 'text-ink-500 hover:text-primary-600',
           disabled ? 'cursor-default' : 'cursor-pointer hover:bg-primary-50',
         )}
