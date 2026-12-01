@@ -215,11 +215,18 @@ class NotificationViewSet(viewsets.ModelViewSet):
         return [IsAuthenticated()]
 
     def get_queryset(self):
-        return (
+        qs = (
             Notification.objects.filter(user=self.request.user)
             .select_related('actor')
             .order_by('is_read', '-created_at')
         )
+        # optional narrowing, used by the SK Compliance Monitoring page: ?type=sk_compliance&unread=1
+        kind = self.request.query_params.get('type')
+        if kind:
+            qs = qs.filter(notification_type=kind)
+        if self.request.query_params.get('unread') in ('1', 'true'):
+            qs = qs.filter(is_read=False)
+        return qs
 
     # ── Admin: broadcast ──────────────────────────────────────────────────
 
@@ -318,8 +325,20 @@ class NotificationViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'], url_path='unread_count')
     def unread_count(self, request):
-        count = Notification.objects.filter(user=request.user, is_read=False).count()
-        return Response({'count': count})
+        qs = Notification.objects.filter(user=request.user, is_read=False)
+        kind = request.query_params.get('type')
+        if kind:
+            qs = qs.filter(notification_type=kind)
+        return Response({'count': qs.count()})
+
+    @action(detail=False, methods=['post'], url_path='mark_submission_read')
+    def mark_submission_read(self, request):
+        """POST /notifications/mark_submission_read/ {key}: the signed-in person opened that SK submission, so its notification is read."""
+        key = str(request.data.get('key', ''))[:60]
+        if not key:
+            return Response({'detail': 'key is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        n = Notification.objects.filter(user=request.user, submission_key=key, is_read=False).update(is_read=True, read_at=timezone.now())
+        return Response({'updated': n})
 
     @action(detail=False, methods=['post'], url_path='delete_all')
     def delete_all(self, request):

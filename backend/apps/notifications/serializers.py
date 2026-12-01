@@ -28,6 +28,7 @@ class NotificationSerializer(serializers.ModelSerializer):
             'post_id',
             'comment_id',
             'reaction_type',
+            'submission_key',
         ]
         read_only_fields = ['is_read', 'read_at', 'created_at']
 

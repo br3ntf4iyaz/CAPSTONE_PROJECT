@@ -142,8 +142,13 @@ class OverviewView(APIView):
                                                    'status_label': sk.STATUS_LABELS.get(st, st), 'late': False, 'workflow': None,
                                                    'record_id': r['id'], 'history': 0}]}
             units = [r for r in states.get(row['barangay_id'], []) if (not want_cat or r['key'] == want_cat)]
+            # the same rule as the overall percent: a requirement with several periods counts in part (1 of 4 quarters verified is 0.25).
+            # This is what ranks the barangays: its own percent, from its own records, never the number of documents sent.
+            prog = sum(r.get('progress', 0.0) for r in units)
             row['totals'] = {'total': len(units), 'completed': sum(1 for r in units if r['status'] == 'verified'),
-                             'overdue': sum(1 for r in units if r['status'] == 'overdue')}
+                             'overdue': sum(1 for r in units if r['status'] == 'overdue'), 'progress': round(prog, 4)}
+            share = (100 * prog / len(units)) if units else 0
+            row['percent'] = max(1, int(share + 0.5)) if share > 0 else 0
         data['me'] = me
         data['barangays'] = [{'id': b.id, 'name': b.barangay_name} for b in qs.order_by('barangay_name')] if me['role'] == 'admin' \
             else [me['barangay']]
@@ -258,9 +263,7 @@ class RecordCreateView(APIView):
             is_none_declaration=none, title=title or sk.CATEGORY_BY_KEY[category]['short'], description=str(d.get('description', ''))[:3000],
             status='submitted', submitted_by=user, submitted_at=timezone.now())
         _audit(request, 'sk_compliance_submitted', rec, none_declaration=none, resubmission=existing is not None)
-        sk.notify(sk.admin_users(), 'New SK compliance submission',
-                  f'{barangay.barangay_name} submitted {sk.describe(rec)}{" (NONE FOR THE PERIOD)" if none else ""}. It is waiting for verification.',
-                  '/admin/sk-compliance')
+        sk.notify_submission(rec, user)
         return Response(record_data(rec), status=http.HTTP_201_CREATED)
 
 
@@ -354,6 +357,7 @@ class RecordReviewView(APIView):
             return Response({'detail': 'Unknown action.'}, status=http.HTTP_400_BAD_REQUEST)
         rec.save()
         _audit(request, f'sk_compliance_{action}', rec, remarks=bool(remarks))
+        sk.mark_submission_read(request.user, f'rec:{rec.id}')  # reviewing a submission reads its notification
 
         link = '/sk-compliance'
         if action == 'return':

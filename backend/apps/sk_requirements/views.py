@@ -671,12 +671,11 @@ class SKRequirementViewSet(viewsets.ModelViewSet):
             ip_address=get_client_ip(request),
             details={'barangay': barangay.barangay_name, 'requirement': req.requirement_type, 'file': req.file.name, 'replaced': old},
         )
-        from apps.compliance.sk_compliance import admin_users, notify, record_requirement_submission
+        from apps.compliance.sk_compliance import notify_requirement_submission, record_requirement_submission
         if req.requirement_type in MONITORED:
             record_requirement_submission(req, request.user)  # SK Compliance Monitoring: index this exact file for verification
         else:
-            notify(admin_users(), 'New SK document submitted',
-                   f'{barangay.barangay_name} submitted {req.get_requirement_type_display()}. It is waiting for review.', '/admin/sk-compliance?tab=queue')
+            notify_requirement_submission(req, request.user)
         return Response({'id': req.id, 'status': req.status, 'submitted_at': req.submitted_at})
 
     @action(detail=True, methods=['post'], url_path='discard-draft')

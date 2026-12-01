@@ -15,6 +15,7 @@ class Notification(models.Model):
         ('community_reaction', 'Community reaction'),
         ('community_reply', 'Community reply'),
         ('community_share', 'Community share'),
+        ('sk_compliance', 'SK compliance submission'),
     ]
 
     user = models.ForeignKey(
@@ -38,9 +39,13 @@ class Notification(models.Model):
     post_id = models.PositiveIntegerField(null=True, blank=True, db_index=True)
     comment_id = models.PositiveIntegerField(null=True, blank=True)
     reaction_type = models.CharField(max_length=10, blank=True)
+    # An SK compliance submission this notification is about, e.g. 'rec:123' (a compliance record) or 'req:45:1733100000' (an SK requirement
+    # sent at that moment). Together with the person it is UNIQUE, so one submission can never notify the same admin twice, whatever retries happen.
+    submission_key = models.CharField(max_length=60, null=True, blank=True, default=None)
 
     class Meta:
         ordering = ['-created_at']
+        constraints = [models.UniqueConstraint(fields=['user', 'submission_key'], name='uniq_notification_user_submission')]
 
     def __str__(self):
         return f"{self.title} -> {self.user} ({'read' if self.is_read else 'unread'})"

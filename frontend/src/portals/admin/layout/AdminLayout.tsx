@@ -58,6 +58,7 @@ function notifLook(n: { title: string; notification_type?: string }): { icon: Re
   if (/approved|accepted|verified|renewed|completed|resolved/.test(t)) return { icon: CheckCircle2, bg: 'bg-emerald-100', fg: 'text-emerald-700' }
   if (/declined|not approved|rejected|cancelled|canceled|removed|revoked|suspended|failed/.test(t)) return { icon: XCircle, bg: 'bg-red-100', fg: 'text-red-700' }
   if (/reminder|ending|expire|due|waiting|pending|overdue/.test(t)) return { icon: Clock, bg: 'bg-amber-100', fg: 'text-amber-700' }
+  if (n.notification_type === 'sk_compliance') return { icon: FileText, bg: 'bg-rose-100', fg: 'text-rose-700' }
   if (n.notification_type === 'project') return { icon: FileText, bg: 'bg-primary-100', fg: 'text-primary-700' }
   return { icon: Bell, bg: 'bg-primary-100', fg: 'text-primary-700' }
 }
@@ -94,17 +95,17 @@ function AdminNotificationBell() {
 
   const markRead = useMutation({
     mutationFn: (id: number) => apiClient.post(`/notifications/${id}/mark_read/`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-notifications-bell'] }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-notifications-bell'] }); qc.invalidateQueries({ queryKey: ['admin-sk-unread'] }) },
   })
 
   const markAll = useMutation({
     mutationFn: () => apiClient.post('/notifications/mark_all_read/'),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-notifications-bell'] }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-notifications-bell'] }); qc.invalidateQueries({ queryKey: ['admin-sk-unread'] }) },
   })
 
   const deleteAll = useMutation({
     mutationFn: () => apiClient.post('/notifications/delete_all/'),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-notifications-bell'] }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-notifications-bell'] }); qc.invalidateQueries({ queryKey: ['admin-sk-unread'] }) },
   })
   const askDeleteAll = async () => {
     if (await confirmDialog({ title: 'Delete all notifications?', description: 'All your notifications will be permanently removed. This cannot be undone.', confirmLabel: 'Yes, delete all', cancelLabel: 'Keep them', tone: 'danger', icon: 'trash' })) deleteAll.mutate()
@@ -115,7 +116,7 @@ function AdminNotificationBell() {
     mutationFn: (id: number) => apiClient.delete(`/notifications/${id}/`),
     onSuccess: () => {
       setConfirmId(null)
-      qc.invalidateQueries({ queryKey: ['admin-notifications-bell'] })
+      qc.invalidateQueries({ queryKey: ['admin-notifications-bell'] }); qc.invalidateQueries({ queryKey: ['admin-sk-unread'] })
       qc.invalidateQueries({ queryKey: ['admin-notifications'] })
       toast.success('Notification deleted successfully.')
     },
@@ -219,7 +220,7 @@ function AdminNotificationBell() {
                               <span className={cn('flex-shrink-0 w-10 h-10 rounded-full inline-flex items-center justify-center', look.bg)}><Icon size={18} className={look.fg} /></span>
                               <div className="flex-1 min-w-0">
                                 <p className={cn('text-sm leading-snug', n.is_read ? 'font-medium text-gray-700' : 'font-bold text-gray-900')}>{n.title}</p>
-                                <p className="mt-0.5 text-xs leading-5 text-gray-600 line-clamp-2">{n.message}</p>
+                                <p className={cn('mt-0.5 text-xs leading-5 text-gray-600', n.notification_type === 'sk_compliance' ? 'line-clamp-4' : 'line-clamp-2')}>{n.message}</p>
                                 {f && (
                                   <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-primary-50 px-2 py-0.5 text-[10px] font-bold text-primary-700 ring-1 ring-primary-100">
                                     <f.icon size={10} /> {f.label}
@@ -388,22 +389,30 @@ export default function AdminLayout() {
   const notifQ = useAdminNotifs(isAdminUser)
   const unreadByPage: Record<string, number> = {}
   for (const n of notifQ.data ?? []) {
-    if (n.is_read) continue
+    if (n.is_read || n.notification_type === 'sk_compliance') continue
     const f = featureOf(n.link)
     if (f) unreadByPage[f.to] = (unreadByPage[f.to] ?? 0) + 1
   }
+  // SK compliance submissions that were not opened yet: counted by the server from the real notification records (never a fixed number)
+  const skUnreadQ = useQuery<number>({
+    queryKey: ['admin-sk-unread'],
+    enabled: isAdminUser,
+    refetchInterval: 4000,
+    queryFn: () => apiClient.get('/notifications/unread_count/', { params: { type: 'sk_compliance' } }).then(r => Number(r.data?.count ?? 0)).catch(() => 0),
+  })
+  const skUnread = skUnreadQ.data ?? 0
   // When a new notification arrives, the counts of work waiting on the menu are refreshed at once instead of on their own slower timer
   const unreadTotal = (notifQ.data ?? []).filter(n => !n.is_read).length
   const lastUnread = useRef(unreadTotal)
   useEffect(() => {
-    if (unreadTotal > lastUnread.current) qc.invalidateQueries({ queryKey: ['admin-nav-counts'] })
+    if (unreadTotal > lastUnread.current) { qc.invalidateQueries({ queryKey: ['admin-nav-counts'] }); qc.invalidateQueries({ queryKey: ['admin-sk-unread'] }); qc.invalidateQueries({ queryKey: ['sk-compliance-queue'] }); qc.invalidateQueries({ queryKey: ['sk-submissions-unread'] }); qc.invalidateQueries({ queryKey: ['sk-compliance-overview'] }) }
     lastUnread.current = unreadTotal
   }, [unreadTotal, qc])
 
   // Opening a page reads the notifications that were about it
   useEffect(() => {
     if (!isAdminUser || !page) return
-    const mine = (notifQ.data ?? []).filter(n => !n.is_read && featureOf(n.link)?.to === page.to)
+    const mine = (notifQ.data ?? []).filter(n => !n.is_read && n.notification_type !== 'sk_compliance' && featureOf(n.link)?.to === page.to)
     if (!mine.length) return
     Promise.all(mine.map(n => apiClient.post(`/notifications/${n.id}/mark_read/`).catch(() => null)))
       .then(() => qc.invalidateQueries({ queryKey: ['admin-notifications-bell'] }))
@@ -496,10 +505,19 @@ export default function AdminLayout() {
                       <>
                         {isActive && <span aria-hidden className="absolute left-0 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-accent-400" />}
                         <Icon size={18} className={cn('flex-shrink-0 transition-colors', isActive ? 'text-accent-300' : 'text-primary-200/70 group-hover:text-accent-300')} />
-                        {(unreadByPage[to] ?? 0) > 0 && collapsed && (
+                        {((unreadByPage[to] ?? 0) > 0 || (to === '/admin/sk-compliance' && skUnread > 0)) && collapsed && (
                           <span aria-hidden className="absolute right-2 top-1.5 hidden h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-primary-900 lg:block" />
                         )}
                         <span className={cn('truncate flex-1', collapsed && 'lg:hidden')}>{label}</span>
+                        {to === '/admin/sk-compliance' && skUnread > 0 && (
+                          <span
+                            className={cn('inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-extrabold text-white shadow-[0_0_0_2px_rgba(0,20,80,0.9)]', collapsed && 'lg:hidden')}
+                            title={`${skUnread} new SK submission${skUnread === 1 ? '' : 's'} not opened yet`}
+                            aria-label={`${skUnread} new SK submissions`}
+                          >
+                            {skUnread > 99 ? '99+' : skUnread}
+                          </span>
+                        )}
                         {(unreadByPage[to] ?? 0) > 0 && (
                           <span
                             className={cn('inline-flex items-center gap-1 rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white', collapsed && 'lg:hidden')}

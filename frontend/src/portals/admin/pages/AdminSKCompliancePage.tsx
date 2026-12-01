@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, BellRing, CheckCircle2, ChevronRight, Clock, Download, FileCheck2, FileText, Globe2, History, Info, Landmark, MousePointerClick, RotateCcw, Search, ShieldCheck, Trash2, X } from 'lucide-react'
+import { AlertTriangle, BellRing, CheckCircle2, ChevronRight, Clock, Crown, Download, FileCheck2, FileText, Globe2, History, Info, Landmark, Medal, MousePointerClick, RotateCcw, Search, ShieldCheck, Trash2, Trophy, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { cn } from '@/utils'
@@ -18,7 +18,7 @@ import { confirmDialog } from '@/components/ui/ConfirmDialog'
 
 interface Period { label: string; quarter: number | null; month: number | null; deadline: string | null; status: ComplianceStatus; late: boolean; workflow: string | null; record_id: number | null }
 interface Cell { periods: Period[]; kind: 'single' | 'quarterly' | 'monthly'; completed: number; overdue: number; total: number }
-interface Row { barangay_id: number; barangay: string; cells: Record<string, Cell>; totals: { total: number; completed: number; overdue: number } }
+interface Row { barangay_id: number; barangay: string; cells: Record<string, Cell>; totals: { total: number; completed: number; overdue: number; progress: number }; percent: number }
 interface Overview {
   year: number; years: number[]; percent: number; rows: Row[]
   summary: { total: number; completed: number; pending: number; overdue: number; for_verification: number; returned: number; verified: number; published: number; not_submitted: number }
@@ -45,28 +45,218 @@ const PILL: Record<ComplianceStatus, string> = {
   published: 'bg-primary-600 text-white border-primary-700',
   overdue: 'bg-red-100 text-red-800 border-red-200',
 }
+/* ── Leaderboard: the rank of a barangay comes only from its real compliance numbers (verified + published periods out of the periods that apply) ── */
+type Tier = 'champion' | 'silver' | 'bronze' | 'high' | 'low' | 'zero'
+interface RankInfo { rank: number | null; tier: Tier; pct: number; done: number; total: number; progress: number }
+
+/** Rank 1, 2, 3 ... by compliance: the barangay's own percent, which the server counts from its real records with the same rule as the overall percent
+ *  (a requirement is complete when every one of its periods is verified; a part done one, like 1 of 4 quarters, counts in part). Submitted, draft,
+ *  under-review and returned documents add nothing. Equal shares get the same rank (1, 1, 3): never split by name or by the order of the records.
+ *  A barangay with nothing verified is not ranked. The shares are compared before rounding, so 3% and 3% are only equal when they really are. */
+function computeRanks(rows: Row[]): Map<number, RankInfo> {
+  const out = new Map<number, RankInfo>()
+  const items = rows.map(r => ({ id: r.barangay_id, done: r.totals.completed, total: r.totals.total, pct: r.percent ?? 0, progress: r.totals.progress ?? 0, share: r.totals.total ? (r.totals.progress ?? 0) / r.totals.total : 0 }))
+  const ranked = items.filter(i => i.share > 1e-9).sort((a, b) => b.share - a.share)
+  let rank = 0
+  ranked.forEach((it, i) => {
+    const prev = ranked[i - 1]
+    if (!prev || Math.abs(prev.share - it.share) > 1e-9) rank = i + 1
+    const pct = it.pct
+    const tier: Tier = rank === 1 ? 'champion' : rank === 2 ? 'silver' : rank === 3 ? 'bronze' : pct >= 50 ? 'high' : 'low'
+    out.set(it.id, { rank, tier, pct, done: it.done, total: it.total, progress: it.progress })
+  })
+  for (const it of items) if (!out.has(it.id)) out.set(it.id, { rank: null, tier: 'zero', pct: 0, done: it.done, total: it.total, progress: it.progress })
+  return out
+}
+
+const TIER_TEXT: Record<Tier, string> = { champion: 'Champion', silver: 'Top 2', bronze: 'Top 3', high: 'Strong', low: 'Behind', zero: 'Not started' }
+
+function rankLabel(info: RankInfo) {
+  if (info.rank === null) return 'Not ranked yet: no requirement is verified or published (0% compliance)'
+  const head = info.tier === 'champion' ? 'Champion' : info.tier === 'silver' ? 'Top 2' : info.tier === 'bronze' ? 'Top 3' : `Rank ${info.rank}`
+  return `${head}: rank ${info.rank} with ${info.pct}% compliance (${Number(info.progress.toFixed(2))} of ${info.total} requirements verified; a part done requirement counts in part)`
+}
+
+/** The icon of a barangay: a gold crown for the champion, silver and bronze medals, a blue or green number for the next ones, plain grey when nothing is done. */
+function RankBadge({ info, size = 'md' }: { info: RankInfo; size?: 'md' | 'lg' }) {
+  const box = size === 'lg' ? 'h-12 w-12 rounded-2xl' : 'h-8 w-8 rounded-xl'
+  const ic = size === 'lg' ? 22 : 15
+  const label = rankLabel(info)
+  const base = cn('relative inline-flex shrink-0 items-center justify-center font-extrabold tabular-nums', box)
+  if (info.tier === 'champion') return <span role="img" aria-label={label} title={label} className={cn(base, 'rank-gold bg-gradient-to-br from-amber-200 via-yellow-400 to-amber-500 text-amber-950 ring-2 ring-amber-300/80')}><Crown size={ic} strokeWidth={2.4} /></span>
+  if (info.tier === 'silver') return <span role="img" aria-label={label} title={label} className={cn(base, 'bg-gradient-to-br from-slate-100 via-slate-300 to-slate-400 text-slate-700 ring-2 ring-slate-300 shadow-sm')}><Medal size={ic} strokeWidth={2.2} /></span>
+  if (info.tier === 'bronze') return <span role="img" aria-label={label} title={label} className={cn(base, 'bg-gradient-to-br from-orange-200 via-amber-500 to-orange-700 text-white ring-2 ring-orange-300/70 shadow-sm')}><Medal size={ic} strokeWidth={2.2} /></span>
+  if (info.tier === 'high') return <span role="img" aria-label={label} title={label} className={cn(base, 'bg-gradient-to-br from-primary-500 to-emerald-500 text-white text-xs shadow-sm')}>{info.rank}</span>
+  if (info.tier === 'low') return <span role="img" aria-label={label} title={label} className={cn(base, 'bg-primary-50 text-primary-700 text-xs ring-1 ring-primary-100')}>{info.rank}</span>
+  return <span role="img" aria-label={label} title={label} className={cn(base, 'bg-ink-100 text-ink-400')}><FileText size={ic} /></span>
+}
+
+/** A percent that counts to its value (from where it was, not from zero again) and stays still when reduced motion is on. */
+const PCT_SEEN = new Map<string, number>()
+function AnimatedPct({ id, value, className }: { id: string; value: number; className?: string }) {
+  const [shown, setShown] = useState(() => PCT_SEEN.get(id) ?? 0)
+  const from = useRef(shown)
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setShown(value); from.current = value; PCT_SEEN.set(id, value); return }
+    const start = performance.now()
+    const a = from.current
+    let raf = 0
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - start) / 850)
+      const v = Math.round(a + (value - a) * (1 - Math.pow(1 - k, 3)))
+      setShown(v)
+      from.current = v
+      if (k < 1) raf = requestAnimationFrame(tick)
+      else PCT_SEEN.set(id, value)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [value, id])
+  return <span className={cn('inline-block min-w-[3.2ch] text-right tabular-nums', className)}>{shown}%</span>
+}
+
+/** A progress bar that grows to its value and follows the value when it changes. */
+function GrowBar({ id, value, barClass, className }: { id: string; value: number; barClass?: string; className?: string }) {
+  const [w, setW] = useState(() => PCT_SEEN.get(id) ?? 0)
+  useEffect(() => { const r = requestAnimationFrame(() => setW(value)); return () => cancelAnimationFrame(r) }, [value])
+  return <span className={cn('block h-1.5 overflow-hidden rounded-full bg-ink-100', className)}><span className={cn('block h-full rounded-full transition-[width] duration-[900ms] ease-out motion-reduce:transition-none', barClass ?? 'bg-primary-600')} style={{ width: `${w}%` }} /></span>
+}
+
+const PODIUM: Record<'champion' | 'silver' | 'bronze', { card: string; label: string; text: string; bar: string }> = {
+  champion: { card: 'border-amber-300 bg-gradient-to-br from-amber-50 via-white to-yellow-50 shadow-lg shadow-amber-500/20', label: 'bg-amber-400 text-amber-950', text: 'text-amber-700', bar: 'bg-gradient-to-r from-amber-400 to-yellow-500' },
+  silver: { card: 'border-slate-300 bg-gradient-to-br from-slate-50 via-white to-slate-100 shadow-md', label: 'bg-slate-300 text-slate-800', text: 'text-slate-600', bar: 'bg-gradient-to-r from-slate-300 to-slate-500' },
+  bronze: { card: 'border-orange-300 bg-gradient-to-br from-orange-50 via-white to-amber-50 shadow-md', label: 'bg-orange-400 text-white', text: 'text-orange-700', bar: 'bg-gradient-to-r from-orange-300 to-orange-600' },
+}
+
+/** The leaders of the selected year and filters: the same ranks as the matrix, read from the same numbers. */
+function Podium({ rows, ranks, onPick }: { rows: Row[]; ranks: Map<number, RankInfo>; onPick: (name: string) => void }) {
+  const top = rows.map(r => ({ r, info: ranks.get(r.barangay_id)! })).filter(x => x.info && x.info.rank !== null && x.info.rank <= 3)
+    .sort((a, b) => a.info.rank! - b.info.rank! || a.r.barangay.localeCompare(b.r.barangay, undefined, { numeric: true }))
+  const shown = top.slice(0, 6)
+  return (
+    <section aria-label="Barangay leaderboard" className="space-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="flex items-center gap-2 font-display text-lg font-extrabold text-ink-900"><Trophy size={18} className="text-amber-500" /> Barangay leaderboard</h2>
+          <p className="text-xs text-ink-500">Ranked by compliance percent: only verified or published documents count (submitted, draft, under review and returned ones do not). Equal percentages share the same rank.</p>
+        </div>
+      </div>
+      {shown.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-ink-200 bg-white px-4 py-5 text-center text-sm text-ink-500">No barangay has a verified or published document yet for these filters, so nobody is ranked.</p>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {shown.map(({ r, info }) => {
+            const tone = PODIUM[info.tier as 'champion' | 'silver' | 'bronze']
+            return (
+              <button key={r.barangay_id} type="button" onClick={() => onPick(r.barangay)} title={rankLabel(info)}
+                className={cn('group relative overflow-hidden rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500', tone.card)}>
+                <div className="flex items-center gap-3">
+                  <RankBadge info={info} size="lg" />
+                  <div className="min-w-0 flex-1">
+                    <span className={cn('inline-block rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider', tone.label)}>{TIER_TEXT[info.tier]}{info.tier !== 'champion' ? '' : ''}</span>
+                    <p className="mt-1 truncate font-display text-base font-extrabold text-ink-900">{r.barangay}</p>
+                  </div>
+                  <AnimatedPct id={`pod-${r.barangay_id}`} value={info.pct} className={cn('font-display text-3xl font-extrabold', tone.text)} />
+                </div>
+                <GrowBar id={`pod-${r.barangay_id}`} value={info.pct} barClass={tone.bar} className="mt-3 !h-2" />
+                <p className="mt-1.5 text-[11px] font-semibold text-ink-500">{Number(info.progress.toFixed(2))} of {info.total} requirements verified <span className="font-normal">(a part done one counts in part)</span></p>
+              </button>
+            )
+          })}
+        </div>
+      )}
+      {top.length > shown.length && <p className="text-xs text-ink-500">+ {top.length - shown.length} more barangays share these ranks. Search a barangay below to see its rank.</p>}
+    </section>
+  )
+}
+
+/** New submissions that are not opened yet: who sent what, and a button to review each one. */
+function IncomingPanel({ rows, onOpen, onQueue }: { rows: QueueRow[]; onOpen: (r: QueueRow) => void; onQueue: () => void }) {
+  if (rows.length === 0) return null
+  const sorted = [...rows].sort((a, b) => (b.submitted_at ?? '').localeCompare(a.submitted_at ?? ''))
+  return (
+    <section aria-label="New SK submissions" className="overflow-hidden rounded-2xl border border-red-200 bg-white shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-red-100 bg-red-50 px-4 py-2.5">
+        <p className="flex items-center gap-2 text-sm font-extrabold text-red-800"><span className="relative flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-60 motion-reduce:animate-none" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-600" /></span>{rows.length} new SK submission{rows.length === 1 ? '' : 's'} waiting to be opened</p>
+        <button type="button" onClick={onQueue} className="text-xs font-bold text-primary-700 hover:underline">Open the verification queue</button>
+      </div>
+      <ul className="divide-y divide-ink-100">
+        {sorted.slice(0, 5).map(r => (
+          <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold text-ink-900">{r.barangay} · {r.period}</p>
+              <p className="text-xs text-ink-500">Submitted by {r.submitted_by || 'an SK official'} · {r.submitted_at ? new Date(r.submitted_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : ''} · {STATUS_META[r.status]?.label ?? r.status}</p>
+            </div>
+            <button type="button" className="btn-primary btn-sm" onClick={() => onOpen(r)}>Review</button>
+          </li>
+        ))}
+      </ul>
+      {rows.length > 5 && <p className="border-t border-ink-100 px-4 py-2 text-xs text-ink-500">+ {rows.length - 5} more in the verification queue.</p>}
+    </section>
+  )
+}
+
 export default function AdminSKCompliancePage() {
   const [search, setSearch] = useSearchParams()
   const tab = (['monitor', 'queue', 'other', 'office', 'setup'].includes(search.get('tab') ?? '') ? search.get('tab') : 'monitor') as 'monitor' | 'queue' | 'other' | 'office' | 'setup'
   const setTab = (t: 'monitor' | 'queue' | 'other' | 'office' | 'setup') => setSearch(t === 'monitor' ? {} : { tab: t }, { replace: true })
   const [f, setF] = useState({ year: '', barangay: '', category: '', quarter: '', month: '', status: '', publication: '' })
-  const [open, setOpen] = useState<{ barangay_id: number; barangay: string; category: string; year: number } | null>(null)
+  const [open, setOpen] = useState<{ barangay_id: number; barangay: string; category: string; year: number; focusRecord?: number | null } | null>(null)
+  const [highlightOther, setHighlightOther] = useState<number | null>(null)
+  const qc = useQueryClient()
   const [otherOpen, setOtherOpen] = useState<{ barangay: string; label: string; id: number | null; status: ComplianceStatus } | null>(null)
-  const [sort, setSort] = useState<'name' | 'behind' | 'best'>('name')
+  const [sort, setSort] = useState<'name' | 'behind' | 'best' | 'rank'>('name')
   const [find, setFind] = useState('')
   const params = Object.fromEntries(Object.entries(f).filter(([, v]) => v))
   const q = useQuery({
     queryKey: ['sk-compliance-overview', 'admin', params],
     queryFn: () => apiClient.get('/compliance/sk/overview/', { params }).then(r => r.data as Overview),
     placeholderData: prev => prev,
+    refetchInterval: 15_000,
   })
-  const queue = useQuery({ queryKey: ['sk-compliance-queue'], queryFn: () => apiClient.get('/compliance/sk/queue/').then(r => r.data as { to_verify: QueueRow[]; ready_to_publish: QueueRow[] }) })
+  const queue = useQuery({ queryKey: ['sk-compliance-queue'], refetchInterval: 6_000, queryFn: () => apiClient.get('/compliance/sk/queue/').then(r => r.data as { to_verify: QueueRow[]; ready_to_publish: QueueRow[] }) })
+  // the submissions of SK councils that nobody opened yet (the unread notifications), by submission key
+  const unreadQ = useQuery({
+    queryKey: ['sk-submissions-unread'], refetchInterval: 5_000,
+    queryFn: () => apiClient.get('/notifications/', { params: { type: 'sk_compliance', unread: 1, page_size: 200 } }).then(r => {
+      const d = r.data
+      return ((Array.isArray(d) ? d : d.results ?? []) as { submission_key?: string | null }[]).map(n => String(n.submission_key ?? ''))
+    }).catch(() => [] as string[]),
+  })
+  const unreadKeys = new Set(unreadQ.data ?? [])
+  const markSeen = (key: string) => apiClient.post('/notifications/mark_submission_read/', { key }).then(() => {
+    for (const k of ['sk-submissions-unread', 'admin-sk-unread', 'admin-notifications-bell']) qc.invalidateQueries({ queryKey: [k] })
+  }).catch(() => null)
+  // a notification opens its exact submission: /admin/sk-compliance?tab=queue&record=..&barangay=..&category=..&year=.. (or &other=.. for the other documents)
+  useEffect(() => {
+    const d = q.data
+    if (!d) return
+    const record = Number(search.get('record')) || null
+    const barangay = Number(search.get('barangay')) || null
+    const category = search.get('category')
+    const year = Number(search.get('year')) || null
+    const other = Number(search.get('other')) || null
+    if (barangay && category && year) {
+      const b = d.barangays.find(x => x.id === barangay)
+      setOpen({ barangay_id: barangay, barangay: b?.name ?? `Barangay ${barangay}`, category, year, focusRecord: record })
+      if (String(year) !== String(f.year || d.year)) setF(p => ({ ...p, year: String(year) }))
+      if (record) markSeen(`rec:${record}`)
+    } else if (other) {
+      setHighlightOther(other)
+      markSeen(`req:${other}:`)
+    } else return
+    setSearch(prev => { const n = new URLSearchParams(prev); for (const k of ['record', 'barangay', 'category', 'year', 'other']) n.delete(k); return n }, { replace: true })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q.data, search])
+
   const set = (k: keyof typeof f, v: string) => setF(p => ({ ...p, [k]: v }))
 
   if (q.isLoading) return <PageSpinner />
   if (q.isError || !q.data) return <p className="p-6 text-sm text-red-600">Could not load the SK compliance records.</p>
   const o = q.data
   const s = o.summary
+  const ranks = computeRanks(o.rows)
+  const newRows = [...queue.data?.to_verify ?? [], ...queue.data?.ready_to_publish ?? []].filter(r => unreadKeys.has(`rec:${r.id}`))
   const rowsShown = [...o.rows]
     .filter(r => r.barangay.toLowerCase().includes(find.trim().toLowerCase()))
     .sort((x, y) => {
@@ -74,6 +264,7 @@ export default function AdminSKCompliancePage() {
       const py = y.totals.total ? y.totals.completed / y.totals.total : 0
       if (sort === 'behind') return px - py || y.totals.overdue - x.totals.overdue
       if (sort === 'best') return py - px
+      if (sort === 'rank') return (ranks.get(x.barangay_id)?.rank ?? 1e9) - (ranks.get(y.barangay_id)?.rank ?? 1e9) || x.barangay.localeCompare(y.barangay, undefined, { numeric: true })
       return x.barangay.localeCompare(y.barangay, undefined, { numeric: true })
     })
   // how far each document is done across all the barangays shown in the overview
@@ -90,12 +281,12 @@ export default function AdminSKCompliancePage() {
   const waiting = (queue.data?.to_verify.length ?? 0) + (queue.data?.ready_to_publish.length ?? 0)
   const kpis: { label: string; value: number; icon: React.ReactNode; tone: Tone; hint?: string }[] = [
     { label: 'Total required', value: s.total, icon: <FileText size={16} />, tone: 'ink' },
-    { label: 'Completed', value: s.completed, icon: <CheckCircle2 size={16} />, tone: 'green' },
+    { label: 'Completed', value: s.completed, icon: <CheckCircle2 size={16} />, tone: 'green', hint: 'every period verified (verified + published)' },
     { label: 'Drafts in progress', value: s.pending, icon: <Clock size={16} />, tone: 'yellow', hint: 'saved by the SK, not sent yet' },
     { label: 'Overdue', value: s.overdue, icon: <AlertTriangle size={16} />, tone: 'red' },
     { label: 'Submitted for verification', value: s.for_verification, icon: <FileCheck2 size={16} />, tone: 'sky' },
     { label: 'Returned for correction', value: s.returned, icon: <RotateCcw size={16} />, tone: 'orange' },
-    { label: 'Verified', value: s.verified, icon: <ShieldCheck size={16} />, tone: 'green', hint: 'ready to publish' },
+    { label: 'Verified, not yet published', value: s.verified, icon: <ShieldCheck size={16} />, tone: 'teal', hint: 'approved by LYDO · ready to publish' },
     { label: 'Published', value: s.published, icon: <Globe2 size={16} />, tone: 'blue', hint: 'on the public FPDPB' },
   ]
   const tabs = [['monitor', 'Monitoring (10 requirements)'], ['queue', `Verification queue${waiting ? ` (${waiting})` : ''}`], ['setup', 'Deadlines & guidance'], ['other', 'LYDO manual records'], ['office', 'LYDO office documents']] as const
@@ -162,6 +353,7 @@ export default function AdminSKCompliancePage() {
             <div className="mb-2 flex items-center justify-between text-xs font-semibold text-ink-600"><span>Compliance for the selected filters</span><span className="text-primary-700">{o.percent}% · {s.completed} of {s.total} requirements verified · {s.not_submitted} not yet submitted</span></div>
             <div className="h-2.5 overflow-hidden rounded-full bg-ink-100"><div className="h-full rounded-full bg-gradient-to-r from-primary-600 to-emerald-500 transition-all duration-700" style={{ width: `${o.percent}%` }} /></div>
             <div className="mt-3"><StatusLegend /></div>
+            <p className="mt-3 rounded-xl bg-primary-50/60 px-3 py-2 text-[11px] leading-relaxed text-ink-600"><strong className="text-primary-800">How the stages work:</strong> a document is <em>Submitted</em> by the SK, LYDO reviews it (<em>Under verification</em>) and either <em>Returns</em> it for correction or <em>Verifies</em> it, and a verified document can then be <em>Published</em>. Only <strong>Verified and Published</strong> count as <strong>Completed</strong>: a submitted, draft, under-review or returned document does not.</p>
           </div>
 
           <details className="group relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 to-primary-900 text-sm text-white shadow-lg">
@@ -181,6 +373,10 @@ export default function AdminSKCompliancePage() {
               ))}
             </dl>
           </details>
+          <IncomingPanel rows={newRows} onQueue={() => setTab('queue')} onOpen={r => { setOpen({ barangay_id: r.barangay_id, barangay: r.barangay, category: r.category, year: r.year, focusRecord: r.id }); markSeen(`rec:${r.id}`) }} />
+
+          <Podium rows={o.rows} ranks={ranks} onPick={name => { setFind(name); document.getElementById('sk-matrix')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }} />
+
           {/* Quick filters: one press shows only the cells in that status (it uses the same Status filter as above) */}
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Quick status filter">
             <span className="text-xs font-bold uppercase tracking-wide text-ink-500">Show</span>
@@ -193,19 +389,19 @@ export default function AdminSKCompliancePage() {
             ))}
           </div>
 
-          <section aria-label="Barangay compliance matrix" className="overflow-hidden rounded-3xl border border-primary-100 bg-white shadow-lg shadow-primary-900/5">
+          <section id="sk-matrix" aria-label="Barangay compliance matrix" className="overflow-hidden rounded-3xl border border-primary-100 bg-white shadow-lg shadow-primary-900/5">
             {/* matrix header */}
             <div className="relative flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-primary-900 via-primary-800 to-primary-700 px-5 py-4 text-white">
               <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.08]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
-              <div className="relative">
-                <p className="font-display text-lg font-extrabold leading-tight">{rowsShown.length} of {o.rows.length} barangay{o.rows.length === 1 ? '' : 's'} <span className="text-accent-300">· {o.year}</span></p>
+              <div className="relative min-w-0 flex-1 basis-[20rem]">
+                <p className="font-display text-lg font-extrabold leading-tight tabular-nums">{rowsShown.length} of {o.rows.length} barangay{o.rows.length === 1 ? '' : 's'} <span className="text-accent-300">· {o.year}</span></p>
                 <p className="mt-0.5 flex items-center gap-1.5 text-xs text-primary-100"><MousePointerClick size={13} /> Click any cell to open the document, review it, and see its history. Bars show each quarter or month.</p>
               </div>
-              <div className="relative flex flex-wrap items-center gap-2">
-                <label className="relative">
+              <div className="relative flex shrink-0 flex-wrap items-center gap-2">
+                <label className="relative block w-52 shrink-0">
                   <span className="sr-only">Find a barangay</span>
                   <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" />
-                  <input value={find} onChange={e => setFind(e.target.value)} placeholder="Find a barangay" className="w-44 rounded-xl border-0 bg-white py-2 pl-8 pr-3 text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-accent-300" />
+                  <input value={find} onChange={e => setFind(e.target.value)} placeholder="Find a barangay" className="w-full rounded-xl border-0 bg-white py-2 pl-8 pr-3 text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-accent-300" />
                 </label>
                 <label className="flex items-center gap-2 text-xs font-semibold text-primary-100">
                   Sort by
@@ -213,25 +409,27 @@ export default function AdminSKCompliancePage() {
                     <option value="name">Barangay name</option>
                     <option value="behind">Most behind first</option>
                     <option value="best">Best compliance first</option>
+                    <option value="rank">Leaderboard rank</option>
                   </select>
                 </label>
               </div>
             </div>
 
-            {rowsShown.length === 0 && <p className="px-4 py-12 text-center text-sm text-ink-500">No barangay matches. Change the filters or the search.</p>}
-
-            {/* wide screens: the matrix. The header row and the barangay column stay in view while scrolling. */}
-            {rowsShown.length > 0 && (
-              <div className="no-stack hidden max-h-[72vh] overflow-auto md:block">
-                <table className="no-stack w-full min-w-[1040px] border-separate border-spacing-0 text-sm">
+            {/* wide screens: the matrix, always the same height (so typing in the search never makes the page jump). The header row and the barangay column stay in view while scrolling. */}
+            <div className="no-stack hidden h-[72vh] min-h-[26rem] overflow-auto [scrollbar-gutter:stable] md:block">
+              {rowsShown.length === 0 ? (
+                <p className="px-4 py-16 text-center text-sm text-ink-500">No barangay matches. Change the filters or the search.</p>
+              ) : (
+                <table className="no-stack table-fixed border-separate border-spacing-0 text-sm" style={{ width: 270 + o.categories.reduce((n, c) => n + (c.kind === 'single' ? 140 : 180), 0), minWidth: '100%' }}>
+                  <colgroup><col style={{ width: 270 }} />{o.categories.map(c => <col key={c.key} style={{ width: c.kind === 'single' ? 140 : 180 }} />)}</colgroup>
                   <thead>
                     <tr>
-                      <th className="sticky left-0 top-0 z-30 min-w-[210px] border-b border-r border-primary-100 bg-primary-50 px-4 py-3 text-left text-[11px] font-extrabold uppercase tracking-wider text-primary-900">Barangay</th>
+                      <th className="sticky left-0 top-0 z-30 border-b border-r border-primary-100 bg-primary-50 px-4 py-3 text-left text-[11px] font-extrabold uppercase tracking-wider text-primary-900">Barangay</th>
                       {o.categories.map(c => {
                         const st = colStats[c.key]
                         const pctCol = st && st.total ? Math.round((st.done / st.total) * 100) : 0
                         return (
-                          <th key={c.key} title={`${c.label}: ${c.description}`} className="sticky top-0 z-20 min-w-[128px] border-b border-primary-100 bg-primary-50 px-2.5 py-2.5 text-left align-top">
+                          <th key={c.key} title={`${c.label}: ${c.description}`} className="sticky top-0 z-20 border-b border-primary-100 bg-primary-50 px-2.5 py-2.5 text-left align-top">
                             <span className="flex items-baseline justify-between gap-2">
                               <span className="text-xs font-extrabold uppercase tracking-wide text-primary-900">{c.short}</span>
                               <span className="text-[10px] font-bold tabular-nums text-primary-700">{pctCol}%</span>
@@ -248,7 +446,7 @@ export default function AdminSKCompliancePage() {
                       return (
                         <tr key={r.barangay_id} className="group">
                           <td className="sticky left-0 z-10 border-b border-r border-ink-100 bg-white !px-4 !py-1.5 transition-colors group-hover:bg-primary-50">
-                            <BarangayCell name={r.barangay} overdue={r.totals.overdue} done={r.totals.completed} total={r.totals.total} />
+                            <BarangayCell name={r.barangay} info={ranks.get(r.barangay_id)!} overdue={r.totals.overdue} />
                           </td>
                           {o.categories.map(c => {
                             const cell = r.cells[c.key]
@@ -268,16 +466,17 @@ export default function AdminSKCompliancePage() {
                     })}
                   </tbody>
                 </table>
-              </div>
-            )}
+              )}
+            </div>
 
             {/* phones: one card per barangay, with its documents as a small grid */}
+            {rowsShown.length === 0 && <p className="px-4 py-12 text-center text-sm text-ink-500 md:hidden">No barangay matches. Change the filters or the search.</p>}
             {rowsShown.length > 0 && (
-              <ul className="divide-y divide-ink-100 md:hidden">
+              <ul className="min-h-[60vh] divide-y divide-ink-100 md:hidden">
                 {rowsShown.map(r => {
                   return (
                     <li key={r.barangay_id} className="p-3.5">
-                      <BarangayCell name={r.barangay} overdue={r.totals.overdue} done={r.totals.completed} total={r.totals.total} />
+                      <BarangayCell name={r.barangay} info={ranks.get(r.barangay_id)!} overdue={r.totals.overdue} />
                       <div className="mt-3 grid grid-cols-2 gap-2 min-[480px]:grid-cols-3">
                         {o.categories.map(c => {
                           const cell = r.cells[c.key]
@@ -304,7 +503,8 @@ export default function AdminSKCompliancePage() {
       ) : tab === 'office' ? (
         <AdminDisclosurePage embedded />
       ) : (
-        <Queue data={queue.data} loading={queue.isLoading} onOpen={r => setOpen({ barangay_id: r.barangay_id, barangay: r.barangay, category: r.category, year: r.year })} />
+        <Queue data={queue.data} loading={queue.isLoading} unread={unreadKeys} highlightOther={highlightOther}
+          onOpen={r => { setOpen({ barangay_id: r.barangay_id, barangay: r.barangay, category: r.category, year: r.year, focusRecord: r.id }); if (unreadKeys.has(`rec:${r.id}`)) markSeen(`rec:${r.id}`) }} />
       )}
 
       {open && <DetailModal {...open} onClose={() => setOpen(null)} />}
@@ -348,20 +548,22 @@ function CellChip({ cell }: { cell: Cell }) {
   )
 }
 
-/** The barangay's name with how far it is: a small bar, the percent, and a red tag when something is late. */
-function BarangayCell({ name, overdue, done, total }: { name: string; overdue: number; done: number; total: number }) {
-  const pct = compliancePercent(done, total)
-  const tile = complianceTile(pct)
+/** The barangay's rank icon and name with how far it is: a small bar, the percent, and a red tag when something is late. */
+function BarangayCell({ name, info, overdue }: { name: string; info: RankInfo; overdue: number }) {
+  const tone = complianceTile(info.pct)
+  const idKey = `row-${name}`
   return (
     <div className="flex items-center gap-3">
-      <span className={cn('inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl', tile.bg)} title={`${pct}% compliant`}><tile.Icon size={15} className={tile.icon} /></span>
-      <div className="min-w-0 flex-1" title={`${done} of ${total} documents done`}>
-        <div className="flex items-center gap-2">
+      <RankBadge info={info} />
+      <div className="min-w-0 flex-1" title={`${info.done} of ${info.total} requirements done`}>
+        <div className="flex items-center gap-1.5">
           <p className="truncate font-extrabold text-ink-900">{name}</p>
+          {info.rank !== null && info.rank <= 3 && <span className={cn('shrink-0 rounded-full px-1.5 py-px text-[9px] font-extrabold uppercase tracking-wide', info.tier === 'champion' ? 'bg-amber-400 text-amber-950' : info.tier === 'silver' ? 'bg-slate-300 text-slate-800' : 'bg-orange-400 text-white')}>{TIER_TEXT[info.tier]}</span>}
+          {info.rank !== null && info.rank > 3 && <span className="shrink-0 text-[10px] font-bold text-ink-400">#{info.rank}</span>}
           {overdue > 0 && <span className="shrink-0 rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700">{overdue} overdue</span>}
-          <span className={cn('ml-auto shrink-0 text-xs font-extrabold tabular-nums', tile.text)}>{pct}%</span>
+          <AnimatedPct id={idKey} value={info.pct} className={cn('ml-auto shrink-0 text-xs font-extrabold', tone.text)} />
         </div>
-        <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-ink-100"><span className={cn('block h-full rounded-full transition-all duration-700', tile.bar)} style={{ width: `${pct}%` }} /></span>
+        <GrowBar id={idKey} value={info.pct} barClass={tone.bar} className="mt-1" />
       </div>
     </div>
   )
@@ -516,7 +718,7 @@ function SetupPanel({ barangays }: { barangays: { id: number; name: string }[] }
 interface AwaitingDoc { id: number; barangay: string; label: string; submitted_at: string | null; sk_remarks: string; filename: string }
 
 /** The documents SK councils submitted (Annex H, Policies, Minutes, KK Assembly, Linggo ng Kabataan): LYDO opens each one, then approves it or returns it with remarks. */
-function OtherDocsQueue() {
+function OtherDocsQueue({ unread, highlightId }: { unread: Set<string>; highlightId: number | null }) {
   const qc = useQueryClient()
   const [returning, setReturning] = useState<number | null>(null)
   const [remarks, setRemarks] = useState('')
@@ -532,16 +734,17 @@ function OtherDocsQueue() {
     onError: (e: any) => toast.error(String(e?.response?.data?.detail ?? 'Could not save.')),
   })
   const rows = q.data ?? []
+  useEffect(() => { if (highlightId && rows.length) document.getElementById(`other-doc-${highlightId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }, [highlightId, rows.length])
   return (
     <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
       <h2 className="border-b border-gray-100 bg-gray-50 px-5 py-3 text-sm font-semibold text-gray-900">Other documents waiting for review ({rows.length})</h2>
       {rows.length === 0 ? <p className="px-5 py-6 text-sm text-gray-500">No other SK document is waiting for review.</p> : (
         <ul className="divide-y divide-gray-100">
           {rows.map(r => (
-            <li key={r.id} className="space-y-2 px-5 py-3">
+            <li key={r.id} id={`other-doc-${r.id}`} className={cn('space-y-2 px-5 py-3', [...unread].some(k => k.startsWith(`req:${r.id}:`)) && 'bg-red-50/50', highlightId === r.id && 'ring-2 ring-inset ring-primary-400')}>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-gray-900">{r.barangay}: {r.label}</p>
+                  <p className="flex items-center gap-2 text-sm font-semibold text-gray-900">{[...unread].some(k => k.startsWith(`req:${r.id}:`)) && <span className="rounded-full bg-red-600 px-1.5 py-px text-[9px] font-extrabold uppercase tracking-wide text-white">New</span>}{r.barangay}: {r.label}</p>
                   <p className="text-xs text-gray-500">Submitted {fmtDate(r.submitted_at)} · {r.filename}</p>
                   {r.sk_remarks && <p className="mt-1 text-xs text-gray-600"><strong>SK remarks:</strong> {r.sk_remarks}</p>}
                 </div>
@@ -565,16 +768,16 @@ function OtherDocsQueue() {
   )
 }
 
-function Queue({ data, loading, onOpen }: { data?: { to_verify: QueueRow[]; ready_to_publish: QueueRow[] }; loading: boolean; onOpen: (r: QueueRow) => void }) {
+function Queue({ data, loading, onOpen, unread, highlightOther }: { data?: { to_verify: QueueRow[]; ready_to_publish: QueueRow[] }; loading: boolean; onOpen: (r: QueueRow) => void; unread: Set<string>; highlightOther: number | null }) {
   if (loading || !data) return <PageSpinner />
   const Block = ({ title, rows, empty }: { title: string; rows: QueueRow[]; empty: string }) => (
     <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
       <h2 className="border-b border-gray-100 bg-gray-50 px-5 py-3 text-sm font-semibold text-gray-900">{title} ({rows.length})</h2>
       {rows.length === 0 ? <p className="px-5 py-6 text-sm text-gray-500">{empty}</p> : (
         <ul className="divide-y divide-gray-100">
-          {rows.map(r => (
-            <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-              <div className="min-w-0"><p className="text-sm font-semibold text-gray-900">{r.barangay}: {r.period}</p>
+          {[...rows].sort((a, b) => Number(unread.has(`rec:${b.id}`)) - Number(unread.has(`rec:${a.id}`))).map(r => (
+            <li key={r.id} className={cn('flex flex-wrap items-center justify-between gap-3 px-5 py-3', unread.has(`rec:${r.id}`) && 'bg-red-50/50')}>
+              <div className="min-w-0"><p className="flex items-center gap-2 text-sm font-semibold text-gray-900">{unread.has(`rec:${r.id}`) && <span className="rounded-full bg-red-600 px-1.5 py-px text-[9px] font-extrabold uppercase tracking-wide text-white">New</span>}{r.barangay}: {r.period}</p>
                 <p className="text-xs text-gray-500">Submitted {fmtDate(r.submitted_at)} by {r.submitted_by || 'LYDO'} · waiting {r.waiting_days} day{r.waiting_days === 1 ? '' : 's'}{r.is_none_declaration ? ' · NONE FOR THE PERIOD' : ''}</p></div>
               <div className="flex items-center gap-2"><StatusChip status={r.status} /><button type="button" className="btn-primary btn-sm" onClick={() => onOpen(r)}>Review</button></div>
             </li>
@@ -583,7 +786,7 @@ function Queue({ data, loading, onOpen }: { data?: { to_verify: QueueRow[]; read
       )}
     </section>
   )
-  return <div className="space-y-5"><OtherDocsQueue /><Block title="Waiting for verification" rows={data.to_verify} empty="Nothing is waiting for verification." />
+  return <div className="space-y-5"><OtherDocsQueue unread={unread} highlightId={highlightOther} /><Block title="Waiting for verification" rows={data.to_verify} empty="Nothing is waiting for verification." />
     <Block title="Verified and ready to publish" rows={data.ready_to_publish} empty="No verified documents are waiting for publication." /></div>
 }
 
@@ -632,7 +835,7 @@ function MissingReminder({ barangay_id, category, year, slot }: { barangay_id: n
   )
 }
 
-function DetailModal({ barangay_id, barangay, category, year, onClose }: { barangay_id: number; barangay: string; category: string; year: number; onClose: () => void }) {
+function DetailModal({ barangay_id, barangay, category, year, focusRecord, onClose }: { barangay_id: number; barangay: string; category: string; year: number; focusRecord?: number | null; onClose: () => void }) {
   const q = useQuery({
     queryKey: ['sk-compliance-detail', barangay_id, category, year],
     queryFn: () => apiClient.get('/compliance/sk/slots/', { params: { barangay: barangay_id, category, year } }).then(r => r.data as Detail),
@@ -649,7 +852,8 @@ function DetailModal({ barangay_id, barangay, category, year, onClose }: { baran
         {q.isLoading ? <PageSpinner /> : q.isError || !q.data ? <p className="text-sm text-red-600">Could not load.</p> : (
           <ul className="space-y-3">
             {q.data.slots.map((s, i) => (
-              <li key={i} className="rounded-xl border border-gray-200 p-4">
+              <li key={i} ref={el => { if (el && focusRecord && s.current?.id === focusRecord) el.scrollIntoView({ block: 'center' }) }}
+                className={cn('rounded-xl border p-4', focusRecord && s.current?.id === focusRecord ? 'border-primary-400 bg-primary-50/40 ring-2 ring-primary-300' : 'border-gray-200')}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div><p className="font-semibold text-gray-900">{s.label}</p>
                     <p className="text-xs text-gray-500">{s.deadline ? `Deadline ${fmtDate(s.deadline)}` : 'No deadline set'}{s.late ? ' · submitted late' : ''}</p></div>

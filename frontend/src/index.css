@@ -375,3 +375,12 @@
   main .card.p-5 { padding: 0.9rem; }
   main header.flex.items-center.justify-between { flex-wrap: wrap; gap: 0.25rem 0.75rem; }
 }
+
+/* ── SK Compliance leaderboard: the champion's gold badge glows and shines slowly (off for reduced motion) ── */
+.rank-gold { overflow: hidden; animation: rank-glow 3.2s ease-in-out infinite alternate; }
+.rank-gold::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.7) 50%, transparent 70%); transform: translateX(-130%); animation: rank-shine 3.6s ease-in-out infinite; }
+@keyframes rank-glow { from { box-shadow: 0 0 6px rgba(250, 204, 21, 0.35); } to { box-shadow: 0 0 16px rgba(250, 204, 21, 0.75); } }
+@keyframes rank-shine { 0%, 55% { transform: translateX(-130%); } 100% { transform: translateX(130%); } }
+@media (prefers-reduced-motion: reduce) { .rank-gold { animation: none; } .rank-gold::after { display: none; } }
+/* the admin page area keeps room for its scrollbar, so filtering a list never makes the page jump sideways */
+.admin-main { scrollbar-gutter: stable; }

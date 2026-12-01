@@ -140,8 +140,7 @@ def record_requirement_submission(req, user=None):
         barangay=req.barangay, category=req.requirement_type, year=year,
         period_end_year=year + 2 if req.requirement_type == 'cbydp' else None, requirement=req, source_file_name=req.file.name,
         title=req.get_requirement_type_display(), status='submitted', submitted_by=user if getattr(user, 'pk', None) else None, submitted_at=when)
-    notify(admin_users(), 'New SK compliance submission',
-           f'{req.barangay.barangay_name} submitted {describe(rec)}. It is waiting for verification.', '/admin/sk-compliance')
+    notify_submission(rec, user)
     return rec
 
 
@@ -278,6 +277,67 @@ def notify(users, title, message, link, within_days=1):
         create_notification(u, title, message, 'system', link)
         sent += 1
     return sent
+
+
+def period_phrase(record):
+    """' for Q2 2026', ' for July 2026' or ' for 2026'."""
+    if record.quarter:
+        return f' for Q{record.quarter} {record.year}'
+    if record.month:
+        return f' for {MONTH_NAMES[record.month - 1]} {record.year}'
+    return f' for {record.year}'
+
+
+def _stamp(value):
+    value = timezone.localtime(value or timezone.now())
+    return f'{value:%B} {value.day}, {value.year} {value:%I:%M %p}'.replace(' 0', ' ')
+
+
+def _send_submission_notice(key, title, message, link):
+    """One notification for each LYDO administrator, once per submission: the same (admin, submission) pair can never be created twice."""
+    from django.db import IntegrityError, transaction
+    from apps.notifications.models import Notification
+    sent = 0
+    for u in admin_users():
+        if Notification.objects.filter(user=u, submission_key=key).exists():
+            continue
+        try:
+            with transaction.atomic():
+                Notification.objects.create(user=u, title=title, message=message, notification_type='sk_compliance', link=link, submission_key=key)
+            sent += 1
+        except IntegrityError:
+            pass  # another request created it at the same moment
+    return sent
+
+
+def notify_submission(rec, submitter=None):
+    """An SK council sent a compliance document (a SKComplianceRecord): tell every LYDO administrator, with everything needed to open it."""
+    who = (getattr(submitter, 'full_name', '') or '').strip() if getattr(submitter, 'pk', None) else ''
+    if not who and rec.submitted_by_id:
+        who = (rec.submitted_by.full_name or '').strip()
+    label = CATEGORY_BY_KEY[rec.category]['label']
+    none = ' (NONE FOR THE PERIOD)' if rec.is_none_declaration else ''
+    message = (f'{rec.barangay.barangay_name} has submitted its {label}{period_phrase(rec)}{none}. '
+               f'Submitted by: {who or "an SK official"}. Date: {_stamp(rec.submitted_at)}. Status: Submitted.')
+    link = f'/admin/sk-compliance?tab=queue&record={rec.id}&barangay={rec.barangay_id}&category={rec.category}&year={rec.year}'
+    return _send_submission_notice(f'rec:{rec.id}', 'New SK compliance submission', message, link)
+
+
+def notify_requirement_submission(req, submitter=None):
+    """An SK council sent one of the other documents (Annex H, Policies, Minutes...): the same, for an SKRequirement."""
+    who = (getattr(submitter, 'full_name', '') or '').strip() if getattr(submitter, 'pk', None) else ''
+    when = req.submitted_at or timezone.now()
+    year = getattr(req, 'period_year', None)
+    message = (f'{req.barangay.barangay_name} has submitted its {req.get_requirement_type_display()}{f" for {year}" if year else ""}. '
+               f'Submitted by: {who or "an SK official"}. Date: {_stamp(when)}. Status: Submitted.')
+    link = f'/admin/sk-compliance?tab=queue&other={req.id}'
+    return _send_submission_notice(f'req:{req.id}:{int(when.timestamp())}', 'New SK document submitted', message, link)
+
+
+def mark_submission_read(user, key):
+    """Opening a submission reads its notification (it stays in the history)."""
+    from apps.notifications.models import Notification
+    return Notification.objects.filter(user=user, submission_key=key, is_read=False).update(is_read=True, read_at=timezone.now())
 
 
 def describe(record):
