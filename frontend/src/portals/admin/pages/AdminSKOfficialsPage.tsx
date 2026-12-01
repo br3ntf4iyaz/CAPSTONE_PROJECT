@@ -221,6 +221,15 @@ export default function AdminSKOfficialsPage() {
     return barangays.filter(b => !t || b.barangay_name.toLowerCase().includes(t) || (b.sk_chairperson ?? '').toLowerCase().includes(t))
   }, [barangays, search])
 
+  // Enter opens the best match: an exact name first, otherwise the first one in the list. On a phone the editor is below the list, so it scrolls into view.
+  const openBest = () => {
+    const t = search.trim().toLowerCase()
+    const best = shown.find(b => b.barangay_name.toLowerCase() === t) ?? shown[0]
+    if (!best) return
+    setSelectedId(best.id)
+    if (window.matchMedia('(max-width: 1023px)').matches) window.setTimeout(() => document.getElementById('sk-officials-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+  }
+
   const byPosition = (p: string) => (selected?.officials ?? []).filter(o => o.position === p)
   const seatsFilled = selected ? selected.officials.length : 0
   const placeholders = selected ? selected.officials.filter(o => PLACEHOLDER_RE.test(o.name.trim())).length : 0
@@ -240,7 +249,9 @@ export default function AdminSKOfficialsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-[18rem_1fr] gap-5">
         {/* Barangay list */}
         <div className="rounded-2xl border border-gray-100 bg-white p-3 space-y-2 lg:max-h-[75vh] lg:overflow-y-auto">
-          <input className="input text-sm" placeholder="Search barangay or chairperson" value={search} onChange={e => setSearch(e.target.value)} />
+          <input className="input text-sm" placeholder="Search barangay or chairperson" aria-label="Search barangay or chairperson" value={search} onChange={e => setSearch(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); openBest() } }} />
+          {search.trim() && shown.length > 0 && <p className="px-1 text-[11px] text-gray-500">Press <kbd className="rounded border border-gray-300 bg-gray-50 px-1 font-sans text-[10px] font-semibold text-gray-700">Enter</kbd> to open {shown[0].barangay_name}</p>}
           <ul className="space-y-1">
             {shown.map(b => {
               const filled = b.officials.length
@@ -250,7 +261,7 @@ export default function AdminSKOfficialsPage() {
                   <button
                     type="button"
                     onClick={() => setSelectedId(b.id)}
-                    className={cn('w-full text-left rounded-xl px-3 py-2 text-sm transition-colors', b.id === selectedId ? 'bg-primary-600 text-white' : 'hover:bg-gray-50 text-gray-700')}
+                    className={cn('w-full text-left rounded-xl px-3 py-2 text-sm transition-colors', b.id === selectedId ? 'bg-primary-600 text-white' : 'hover:bg-gray-50 text-gray-700', search.trim() && b.id === shown[0]?.id && b.id !== selectedId && 'ring-2 ring-primary-300')}
                   >
                     <span className="font-semibold">{b.barangay_name}</span>
                     <span className={cn('block text-xs', b.id === selectedId ? 'text-primary-100' : 'text-gray-500')}>
@@ -266,7 +277,7 @@ export default function AdminSKOfficialsPage() {
 
         {/* Council editor */}
         {selected && (
-          <div className="space-y-5 min-w-0">
+          <div id="sk-officials-editor" className="space-y-5 min-w-0 scroll-mt-20">
             <div className="rounded-2xl border border-gray-100 bg-white p-4 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-bold text-gray-900 text-lg">{selected.barangay_name}</h2>
