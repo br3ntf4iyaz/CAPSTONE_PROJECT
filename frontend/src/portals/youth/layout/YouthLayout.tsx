@@ -848,7 +848,7 @@ export default function YouthLayout() {
 
       {/* ── Top Navbar ────────────────────────────────────────────────── */}
       <header className="sticky top-0 z-50 bg-white border-b border-ink-100 backdrop-blur-md bg-white/95">
-        <div className="max-w-screen-2xl mx-auto px-4">
+        <div className="w-full px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16 gap-3">
 
             {/* Brand */}
