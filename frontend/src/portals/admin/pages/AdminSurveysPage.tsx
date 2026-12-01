@@ -404,15 +404,15 @@ export default function AdminSurveysPage() {
       {/* Summary stats */}
       {surveys.length > 0 && (
         <div className="grid grid-cols-3 gap-3">
-          <div className="card p-4 text-center">
+          <div className="card px-1.5 py-3 text-center sm:p-4">
             <p className="text-2xl font-bold text-gray-800">{surveys.length}</p>
             <p className="text-xs text-gray-500 mt-0.5">Total Surveys</p>
           </div>
-          <div className="card p-4 text-center">
+          <div className="card px-1.5 py-3 text-center sm:p-4">
             <p className="text-2xl font-bold text-primary">{surveys.reduce((a, s) => a + (s.response_count ?? 0), 0)}</p>
             <p className="text-xs text-gray-500 mt-0.5">Total Responses</p>
           </div>
-          <div className="card p-4 text-center">
+          <div className="card px-1.5 py-3 text-center sm:p-4">
             <p className="text-2xl font-bold text-green-600">{surveys.filter(s => s.is_active).length}</p>
             <p className="text-xs text-gray-500 mt-0.5">Active Surveys</p>
           </div>
@@ -432,14 +432,14 @@ export default function AdminSurveysPage() {
           {surveys.map(s => (
             <div key={s.id} className="card p-0 overflow-hidden">
               {/* Survey row */}
-              <div className="p-4 flex items-center gap-4">
+              <div className="p-4 flex flex-wrap items-center gap-3 sm:flex-nowrap sm:gap-4">
                 <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
                   <ClipboardList size={18} className="text-primary" />
                 </div>
 
-                <div className="flex-1 min-w-0">
+                <div className="min-w-0 flex-1 basis-[calc(100%-3.5rem)] sm:basis-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="font-semibold text-gray-800 text-sm truncate">{s.title}</h3>
+                    <h3 className="font-semibold text-gray-800 text-sm sm:truncate">{s.title}</h3>
                     <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${s.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
                       {s.is_active ? 'Active' : 'Closed'}
                     </span>
@@ -456,7 +456,7 @@ export default function AdminSurveysPage() {
 
                 <button
                   onClick={() => setOpenAnalytics(openAnalytics === s.id ? null : s.id)}
-                  className={`btn-sm flex items-center gap-1.5 text-xs flex-shrink-0 transition-colors ${openAnalytics === s.id ? 'btn-primary' : 'btn-secondary'}`}
+                  className={`btn-sm flex items-center justify-center gap-1.5 text-xs flex-shrink-0 max-sm:w-full transition-colors ${openAnalytics === s.id ? 'btn-primary' : 'btn-secondary'}`}
                 >
                   <BarChart2 size={13} />
                   Analytics

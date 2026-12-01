@@ -228,6 +228,16 @@ function Applications({ scope, onOpen, rejectedOnly }: { scope: Scope; onOpen: (
         <input type="date" className="input" aria-label="From date" value={f.date_from} onChange={e => set({ date_from: e.target.value })} />
         <input type="date" className="input" aria-label="To date" value={f.date_to} onChange={e => set({ date_to: e.target.value })} />
       </div>
+      {/* On a phone the column headings are hidden (each row is a card), so sorting is offered here instead */}
+      <div className="flex items-center gap-2 text-xs font-semibold text-ink-600 md:hidden">
+        <label htmlFor="reg-sort" className="shrink-0">Sort by</label>
+        <select id="reg-sort" className="input min-w-0 flex-1" value={f.ordering.replace('-', '')} onChange={e => set({ ordering: (f.ordering.startsWith('-') ? '-' : '') + e.target.value })}>
+          {[['submitted_at', 'Date applied'], ['name', 'Organization'], ['reference_number', 'Reference'], ['org_kind', 'Type'], ['advocacy', 'Advocacy'], ['app_status', 'Status']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+        <button type="button" className="btn-secondary btn-sm shrink-0" onClick={() => set({ ordering: f.ordering.startsWith('-') ? f.ordering.slice(1) : `-${f.ordering}` })} aria-label={f.ordering.startsWith('-') ? 'Sorted high to low, tap to reverse' : 'Sorted low to high, tap to reverse'}>
+          {f.ordering.startsWith('-') ? '↓ Z-A' : '↑ A-Z'}
+        </button>
+      </div>
       <div className="overflow-x-auto rounded-2xl border border-ink-100 bg-white">
         <table className="w-full min-w-[920px] text-sm">
           <thead className="border-b border-ink-100 bg-ink-50"><tr><Th k="reference_number">Reference</Th><Th k="name">Organization</Th><th className="whitespace-nowrap p-2.5 text-center text-[11px] font-bold uppercase text-ink-500">Applicant</th><Th k="org_kind">Type</Th><Th>Affiliation</Th><Th k="advocacy">Advocacy</Th><Th>Members</Th><Th k="submitted_at">Applied</Th><Th k="app_status">Status</Th><Th>Action</Th></tr></thead>

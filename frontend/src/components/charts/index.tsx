@@ -83,7 +83,7 @@ export function ChartCard({ title, note, total, children, className }: { title: 
   return (
     <section className={cn('relative overflow-hidden rounded-2xl border border-ink-100 bg-white p-5 shadow-sm dark:bg-slate-800', className)}>
       <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary-700 via-primary-500 to-accent-400" />
-      <div className="mb-4 flex items-start justify-between gap-3">
+      <div className="mb-4 flex flex-col items-start gap-2 min-[400px]:flex-row min-[400px]:justify-between min-[400px]:gap-3">
         <div className="min-w-0">
           <h3 className="font-display text-lg font-bold leading-tight text-ink-900 dark:text-white">{title}</h3>
           {note && <p className="mt-0.5 text-xs text-ink-500">{note}</p>}
