@@ -197,8 +197,8 @@ export function YourCouncilCard({ b, rank, ranked, total, isSK, onViewProfile, o
 
         {/* The picture of the council fills the right side; without one, the requirements of the SK council */}
         {b.group_photo_url ? (
-          <button type="button" onClick={onViewProfile} aria-label="Open the SK officials" className="group hidden w-72 shrink-0 overflow-hidden rounded-3xl bg-primary-950/60 shadow-xl ring-1 ring-white/20 transition hover:ring-accent-300/60 lg:block xl:w-80">
-            <img src={b.group_photo_url} alt={`${b.barangay_name} SK council`} className="h-52 w-full object-contain transition-transform duration-500 group-hover:scale-[1.03]" />
+          <button type="button" onClick={onViewProfile} aria-label="Open the SK officials" className="group hidden w-72 shrink-0 self-center overflow-hidden rounded-3xl shadow-xl shadow-black/30 lg:block xl:w-80">
+            <img src={b.group_photo_url} alt={`${b.barangay_name} SK council`} className="block h-auto w-full transition-transform duration-500 group-hover:scale-[1.03]" />
           </button>
         ) : isSK && (mine.data?.requirements?.length ?? 0) > 0 ? (
           <ul className="hidden w-72 shrink-0 space-y-1.5 rounded-3xl bg-white/10 p-4 text-xs backdrop-blur lg:block">
