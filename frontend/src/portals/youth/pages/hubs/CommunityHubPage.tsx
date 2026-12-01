@@ -17,6 +17,7 @@ import { useAuthStore } from '@/store/authStore'
 import ReportDialog from '../../components/ReportDialog'
 import PhotoOrganizer, { type PhotoItem } from '../../components/PhotoOrganizer'
 import { cn, toArray, timeAgo } from '@/utils'
+import { accentOf } from '../../orgAccent'
 
 interface YouthOrg {
   id: number
@@ -25,6 +26,7 @@ interface YouthOrg {
   barangay: string
   is_compliant: boolean
   logo_url: string | null
+  accent?: string
 }
 
 interface SKBarangay {
@@ -1409,10 +1411,12 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
 }
 
 function OrgPreviewCard({ org }: { org: YouthOrg }) {
+  // the same colour as the card of this organization in the directory
+  const look = accentOf(org)
   return (
     <Link
       to="/organizations"
-      className="group bg-white rounded-2xl border border-l-4 border-primary-100 border-l-primary-500 shadow-sm hover:border-primary-300 hover:shadow-lg hover:shadow-primary-600/10 hover:-translate-y-0.5 p-4 flex flex-col gap-3 transition-all"
+      className={cn('group rounded-2xl border border-l-4 shadow-sm hover:shadow-lg hover:-translate-y-0.5 p-4 flex flex-col gap-3 transition-all', look.card)}
     >
       <div className="flex items-start gap-3">
         {org.logo_url ? (
@@ -1422,12 +1426,12 @@ function OrgPreviewCard({ org }: { org: YouthOrg }) {
             className="w-11 h-11 rounded-xl object-cover flex-shrink-0 border-2 border-primary-100 bg-white shadow-sm"
           />
         ) : (
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 shadow-md shadow-primary-600/30 flex items-center justify-center flex-shrink-0">
+          <div className={cn('w-11 h-11 rounded-xl bg-gradient-to-br shadow-md flex items-center justify-center flex-shrink-0', look.tile)}>
             <Building2 size={20} className="text-white" />
           </div>
         )}
         <div className="flex-1 min-w-0">
-          <p className="font-bold text-sm text-primary-900 leading-snug line-clamp-2 group-hover:text-primary-700 transition-colors">
+          <p className={cn('font-bold text-sm leading-snug line-clamp-2 transition-colors', look.name)}>
             {org.name}
           </p>
           {org.is_compliant && (
