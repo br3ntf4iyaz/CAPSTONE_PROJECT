@@ -299,8 +299,8 @@ export function DeadlinesPanel({ enabled }: { enabled: boolean }) {
 export type Chip = 'all' | CouncilStatus
 export type SortKey = 'compliance' | 'name' | 'help'
 
-export function FilterBar({ search, onSearch, chip, onChip, counts, sort, onSort }: {
-  search: string; onSearch: (v: string) => void; chip: Chip; onChip: (c: Chip) => void; counts: Record<Chip, number>; sort: SortKey; onSort: (s: SortKey) => void
+export function FilterBar({ search, onSearch, onEnter, hint, chip, onChip, counts, sort, onSort }: {
+  search: string; onSearch: (v: string) => void; onEnter?: () => void; hint?: string; chip: Chip; onChip: (c: Chip) => void; counts: Record<Chip, number>; sort: SortKey; onSort: (s: SortKey) => void
 }) {
   const chips: [Chip, string][] = [['all', 'All'], ['full', 'Fully compliant'], ['progress', 'In progress'], ['overdue', 'Overdue'], ['notstarted', 'Not started']]
   return (
@@ -308,7 +308,9 @@ export function FilterBar({ search, onSearch, chip, onChip, counts, sort, onSort
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-[14rem] flex-1">
           <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-500" />
-          <input type="text" placeholder="Search by barangay or chairperson…" value={search} onChange={e => onSearch(e.target.value)} className="input w-full rounded-2xl pl-10" />
+          <input type="text" placeholder="Search by barangay or chairperson…" aria-label="Search by barangay or chairperson" value={search} onChange={e => onSearch(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter' && onEnter) { e.preventDefault(); onEnter() } }} className="input w-full rounded-2xl pl-10" />
+          {hint && <p className="mt-1 pl-1 text-[11px] text-ink-500">Press <kbd className="rounded border border-ink-200 bg-ink-50 px-1 font-sans text-[10px] font-semibold text-ink-700">Enter</kbd> to open {hint}</p>}
         </div>
         <label className="flex items-center gap-2 text-xs font-semibold text-ink-600">Sort by
           <select value={sort} onChange={e => onSort(e.target.value as SortKey)} className="input w-auto py-2 text-sm">

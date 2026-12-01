@@ -1085,7 +1085,9 @@ export default function SKDirectoryPage() {
         <div className="flex-1 min-w-0 space-y-5">
           {!isLoading && barangays.length > 0 && !isFiltering && <Podium top={top3} onOpen={setProfileBarangay} />}
 
-          <FilterBar search={search} onSearch={v => { setSearch(v); setShowAll(false) }} chip={chip} onChip={c => { setChip(c); setShowAll(false) }} counts={counts} sort={sort} onSort={setSort} />
+          <FilterBar search={search} onSearch={v => { setSearch(v); setShowAll(false) }} chip={chip}
+            hint={q && pool[0] ? pool[0].barangay_name : undefined}
+            onEnter={() => { const best = pool.find(b => b.barangay_name.trim().toLowerCase() === q) ?? pool[0]; if (best) setProfileBarangay(best) }} onChip={c => { setChip(c); setShowAll(false) }} counts={counts} sort={sort} onSort={setSort} />
 
           <p className="text-sm font-semibold text-primary-900">
             {isLoading ? 'Loading…' : `${pool.length} barangay${pool.length !== 1 ? 's' : ''}${q ? ` matching "${search}"` : ''}`}
