@@ -263,9 +263,9 @@ class OrgSubmissionSerializer(serializers.ModelSerializer):
             'registration_category', 'barangay', 'description',
             'contact_person', 'contact_email', 'contact_phone',
             'status', 'admin_notes', 'created_at', 'requirements', 'officers', 'pending_applications',
-            'org_kind', 'app_status', 'is_demo', 'my_position', 'my_position_custom', 'officers_input', 'accepting_members', 'application_mode', 'external_apply_url', 'acronym',
+            'org_kind', 'app_status', 'is_demo', 'accent', 'my_position', 'my_position_custom', 'officers_input', 'accepting_members', 'application_mode', 'external_apply_url', 'acronym',
         ]
-        read_only_fields = ['status', 'admin_notes', 'created_at', 'accepting_members', 'application_mode', 'external_apply_url', 'acronym', 'org_kind', 'app_status', 'is_demo']
+        read_only_fields = ['status', 'admin_notes', 'created_at', 'accepting_members', 'application_mode', 'external_apply_url', 'acronym', 'org_kind', 'app_status', 'is_demo', 'accent']
 
     def get_officers(self, obj):
         return off.officers_for(obj, self.context.get('request'), True)

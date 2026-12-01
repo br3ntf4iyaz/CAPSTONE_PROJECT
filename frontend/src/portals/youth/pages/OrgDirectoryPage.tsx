@@ -83,6 +83,7 @@ interface MySubmission {
   org_kind?: string
   app_status?: string
   is_demo?: boolean
+  accent?: string
 }
 
 interface OrgRequirementItem {
@@ -588,12 +589,12 @@ function MySubmissions({ onManage }: { onManage: (id: number) => void }) {
         const cfg = STATUS_CONFIG[s.status] ?? STATUS_CONFIG.pending
         const Icon = cfg.icon
         const waiting = s.pending_applications ?? 0
+        const look = accentOf({ accent: s.accent, classification: s.classification })   // the colour of this organization, the same as in the list below
         return (
-          <div key={s.id} className="relative overflow-hidden rounded-3xl border border-primary-200 bg-gradient-to-br from-primary-50 via-white to-white p-5 shadow-md shadow-primary-900/5">
-            <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b from-primary-600 to-accent-400" />
+          <div key={s.id} className={cn('relative overflow-hidden rounded-3xl border border-l-[6px] p-5 shadow-md', look.card)}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-display text-lg font-bold leading-snug text-ink-900">{s.name}</p>
+                <p className={cn('font-display text-lg font-bold leading-snug', look.name.split(' ')[0])}>{s.name}</p>
                 <p className="mt-0.5 text-xs font-medium text-ink-500">{s.barangay} · {CLASS_LABELS[s.classification]}</p>
               </div>
               <div className="flex items-center gap-2">
@@ -622,7 +623,7 @@ function MySubmissions({ onManage }: { onManage: (id: number) => void }) {
               </Link>
             )}
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              {s.org_kind && <Link to="/yorp-registration" className="btn-primary btn-sm">Registration status</Link>}
+              {s.org_kind && <Link to="/yorp-registration" className={cn('inline-flex items-center rounded-xl px-3 py-1.5 text-sm font-semibold text-white shadow-sm transition', look.button.split(' ').filter(c => !c.startsWith('group-')).join(' '), 'hover:brightness-110')}>Registration status</Link>}
               {s.status !== 'rejected' && <button type="button" onClick={() => onManage(s.id)} className="btn-secondary btn-sm">Manage Organization</button>}
               {s.status === 'approved' && (
                 <Link to="/member-applications" className="btn-secondary btn-sm">
