@@ -18,9 +18,8 @@ export default function YouthPublicLayout() {
   const navItemClass = ({ isActive }: { isActive: boolean }) =>
     cn(
       'relative font-semibold text-[15px] px-4 min-h-[44px] inline-flex items-center transition-colors rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400',
-      isActive
-        ? 'text-primary-700'
-        : 'text-ink-600 hover:text-primary-700 hover:bg-primary-50',
+      'hover:bg-primary-600 hover:text-white hover:shadow-md hover:shadow-primary-600/25',
+      isActive ? 'text-primary-700' : 'text-ink-600',
     )
 
   return (
