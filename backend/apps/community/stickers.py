@@ -8,6 +8,11 @@ STICKERS = {
     'laban': 'Laban!', 'tara': 'Tara na!', 'padayon': 'Padayon!', 'go_sk': 'Go SK!',
     'puso': 'Puso!', 'haha': 'Haha!', 'wow': 'Wow!', 'okay': 'Okay!',
     'ingat': 'Ingat!', 'kumusta': 'Kumusta!', 'chami': 'Chami na!', 'sayang': 'Sayang!',
+    # second batch
+    'bayanihan': 'Bayanihan!', 'pasayahan': 'Pasayahan!', 'kabataan': 'Kabataan!', 'proud': 'Proud!',
+    'idea': 'Idea!', 'aral': 'Aral muna!', 'ayos': 'Ayos!', 'hala': 'Hala!',
+    'kilig': 'Kilig!', 'antok': 'Antok na!', 'init': 'Ang init!', 'ulan': 'Umuulan!',
+    'saludo': 'Saludo!', 'bumoto': 'Bumoto!', 'balita': 'Balita!', 'game': 'Game na!',
 }
 
 

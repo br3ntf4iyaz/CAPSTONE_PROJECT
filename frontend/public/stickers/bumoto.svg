@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Bumoto!">
+<defs><filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0b1220" flood-opacity=".28"/></filter></defs>
+<g filter="url(#s)">
+<circle cx="100" cy="88" r="80" fill="#fff"/>
+<rect x="26" y="146" width="148" height="38" rx="19" fill="#fff"/>
+</g>
+<circle cx="100" cy="88" r="73" fill="#0ea5e9"/>
+<g transform="translate(100 76) scale(.9) translate(-100 -86)"><rect x="84" y="50" width="34" height="46" rx="3" fill="#fff" transform="rotate(-8 100 74)"/><path d="M92 74 l7 7 l13 -16" fill="none" stroke="#10b981" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" transform="rotate(-8 100 74)"/><rect x="56" y="92" width="88" height="40" rx="5" fill="#0b2a6f" stroke="#fff" stroke-width="3"/><rect x="82" y="98" width="36" height="6" rx="3" fill="#fcd116"/></g>
+<rect x="31" y="151" width="138" height="28" rx="14" fill="#0b2a6f"/>
+<text x="100" y="171" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="20" fill="#fff">Bumoto!</text>
+</svg>

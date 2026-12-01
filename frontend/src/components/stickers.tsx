@@ -2,13 +2,25 @@ import { useEffect, useRef, useState } from 'react'
 import { Smile } from 'lucide-react'
 import { cn } from '@/utils'
 
+/** The sections of the pack, shown as headings in the picker. */
+const GROUP_OF: Record<string, string> = {
+  mabuhay: 'Pagbati at pasasalamat', galing: 'Pagbati at pasasalamat', salamat: 'Pagbati at pasasalamat', congrats: 'Pagbati at pasasalamat', proud: 'Pagbati at pasasalamat', saludo: 'Pagbati at pasasalamat', kumusta: 'Pagbati at pasasalamat', ingat: 'Pagbati at pasasalamat',
+  laban: 'Kabataan at SK', tara: 'Kabataan at SK', padayon: 'Kabataan at SK', go_sk: 'Kabataan at SK', kabataan: 'Kabataan at SK', bayanihan: 'Kabataan at SK', bumoto: 'Kabataan at SK', balita: 'Kabataan at SK', pasayahan: 'Kabataan at SK', chami: 'Kabataan at SK', aral: 'Kabataan at SK', idea: 'Kabataan at SK', game: 'Kabataan at SK',
+}
+
 /** The LYDO sticker pack. The keys are the same as in the server (backend/apps/community/stickers.py); the pictures are in public/stickers. */
-export const STICKERS: { key: string; label: string }[] = [
+export const STICKERS: { key: string; label: string; group: string }[] = ([
   { key: 'mabuhay', label: 'Mabuhay!' }, { key: 'galing', label: 'Ang galing!' }, { key: 'salamat', label: 'Salamat!' }, { key: 'congrats', label: 'Congrats!' },
   { key: 'laban', label: 'Laban!' }, { key: 'tara', label: 'Tara na!' }, { key: 'padayon', label: 'Padayon!' }, { key: 'go_sk', label: 'Go SK!' },
   { key: 'puso', label: 'Puso!' }, { key: 'haha', label: 'Haha!' }, { key: 'wow', label: 'Wow!' }, { key: 'okay', label: 'Okay!' },
   { key: 'ingat', label: 'Ingat!' }, { key: 'kumusta', label: 'Kumusta!' }, { key: 'chami', label: 'Chami na!' }, { key: 'sayang', label: 'Sayang!' },
-]
+  { key: 'bayanihan', label: 'Bayanihan!' }, { key: 'pasayahan', label: 'Pasayahan!' }, { key: 'kabataan', label: 'Kabataan!' }, { key: 'proud', label: 'Proud!' },
+  { key: 'idea', label: 'Idea!' }, { key: 'aral', label: 'Aral muna!' }, { key: 'ayos', label: 'Ayos!' }, { key: 'hala', label: 'Hala!' },
+  { key: 'kilig', label: 'Kilig!' }, { key: 'antok', label: 'Antok na!' }, { key: 'init', label: 'Ang init!' }, { key: 'ulan', label: 'Umuulan!' },
+  { key: 'saludo', label: 'Saludo!' }, { key: 'bumoto', label: 'Bumoto!' }, { key: 'balita', label: 'Balita!' }, { key: 'game', label: 'Game na!' },
+] as { key: string; label: string }[]).map(s => ({ ...s, group: GROUP_OF[s.key] ?? 'Reaksyon' }))
+
+const GROUPS = ['Pagbati at pasasalamat', 'Kabataan at SK', 'Reaksyon']
 
 export const stickerSrc = (key: string) => `/stickers/${key}.svg`
 
@@ -49,19 +61,25 @@ export function StickerPicker({ onPick, disabled }: { onPick: (key: string) => v
       </button>
       {open && (
         <div role="dialog" aria-label="Stickers" className={cn('absolute left-0 z-30 w-[18.5rem] max-w-[calc(100vw-2rem)] rounded-2xl border border-ink-100 bg-white p-2.5 shadow-2xl', below ? 'top-full mt-2' : 'bottom-full mb-2')}>
-          <p className="px-1 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-500">LYDO stickers</p>
-          <div className="grid max-h-64 grid-cols-4 gap-1 overflow-y-auto">
-            {STICKERS.map(s => (
-              <button
-                key={s.key}
-                type="button"
-                onClick={() => { setOpen(false); onPick(s.key) }}
-                title={s.label}
-                aria-label={`Send the sticker ${s.label}`}
-                className="rounded-xl p-0.5 transition hover:scale-105 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-              >
-                <img src={stickerSrc(s.key)} alt="" loading="lazy" draggable={false} className="h-14 w-14" />
-              </button>
+          <div className="max-h-72 overflow-y-auto pr-0.5">
+            {GROUPS.map(g => (
+              <div key={g}>
+                <p className="sticky top-0 z-10 bg-white/95 px-1 py-1 text-[10px] font-bold uppercase tracking-wider text-ink-500 backdrop-blur">{g}</p>
+                <div className="grid grid-cols-4 gap-1">
+                  {STICKERS.filter(s => s.group === g).map(s => (
+                    <button
+                      key={s.key}
+                      type="button"
+                      onClick={() => { setOpen(false); onPick(s.key) }}
+                      title={s.label}
+                      aria-label={`Send the sticker ${s.label}`}
+                      className="rounded-xl p-0.5 transition hover:scale-105 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                    >
+                      <img src={stickerSrc(s.key)} alt="" loading="lazy" draggable={false} className="h-14 w-14" />
+                    </button>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         </div>

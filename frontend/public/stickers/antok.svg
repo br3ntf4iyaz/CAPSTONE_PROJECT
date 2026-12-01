@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Antok na!">
+<defs><filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0b1220" flood-opacity=".28"/></filter></defs>
+<g filter="url(#s)">
+<circle cx="100" cy="88" r="80" fill="#fff"/>
+<rect x="26" y="146" width="148" height="38" rx="19" fill="#fff"/>
+</g>
+<circle cx="100" cy="88" r="73" fill="#0b2a6f"/>
+<g transform="translate(100 76) scale(.9) translate(-100 -86)"><circle cx="100" cy="86" r="46" fill="#fcd34d" stroke="#b45309" stroke-width="3"/><path d="M72 86 q8 7 16 0 M112 86 q8 7 16 0" fill="none" stroke="#7c2d12" stroke-width="5" stroke-linecap="round"/><ellipse cx="100" cy="110" rx="7" ry="5" fill="#7c2d12"/><text x="138" y="52" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="24" fill="#fff">Z</text><text x="152" y="38" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="16" fill="#fff" opacity=".85">z</text></g>
+<rect x="31" y="151" width="138" height="28" rx="14" fill="#6366f1"/>
+<text x="100" y="171" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="20" fill="#fff">Antok na!</text>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Umuulan!">
+<defs><filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0b1220" flood-opacity=".28"/></filter></defs>
+<g filter="url(#s)">
+<circle cx="100" cy="88" r="80" fill="#fff"/>
+<rect x="26" y="146" width="148" height="38" rx="19" fill="#fff"/>
+</g>
+<circle cx="100" cy="88" r="73" fill="#0369a1"/>
+<g transform="translate(100 76) scale(.9) translate(-100 -86)"><path d="M66 92 a18 18 0 0 1 6 -34 a28 28 0 0 1 54 6 a17 17 0 0 1 4 28 z" fill="#fff"/><path d="M78 104 q7 11 0 16 q-7 -5 0 -16 M102 110 q7 11 0 16 q-7 -5 0 -16 M126 104 q7 11 0 16 q-7 -5 0 -16" fill="#7dd3fc"/></g>
+<rect x="31" y="151" width="138" height="28" rx="14" fill="#0b2a6f"/>
+<text x="100" y="171" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="20" fill="#fff">Umuulan!</text>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Game na!">
+<defs><filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0b1220" flood-opacity=".28"/></filter></defs>
+<g filter="url(#s)">
+<circle cx="100" cy="88" r="80" fill="#fff"/>
+<rect x="26" y="146" width="148" height="38" rx="19" fill="#fff"/>
+</g>
+<circle cx="100" cy="88" r="73" fill="#7c3aed"/>
+<g transform="translate(100 76) scale(.9) translate(-100 -86)"><polygon points="92,122 100,146 108,122" fill="#f97316"/><polygon points="95,122 100,138 105,122" fill="#fcd116"/><polygon points="86,106 68,130 88,122" fill="#ce1126"/><polygon points="114,106 132,130 112,122" fill="#ce1126"/><path d="M100 38 C124 56 124 98 114 124 H86 C76 98 76 56 100 38 Z" fill="#fff" stroke="#e2e8f0" stroke-width="2"/><circle cx="100" cy="74" r="10" fill="#0ea5e9" stroke="#0b2a6f" stroke-width="3"/></g>
+<rect x="31" y="151" width="138" height="28" rx="14" fill="#fcd116"/>
+<text x="100" y="171" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="20" fill="#0b2a6f">Game na!</text>
+</svg>

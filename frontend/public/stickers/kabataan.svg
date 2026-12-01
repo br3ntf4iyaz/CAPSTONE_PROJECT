@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Kabataan!">
+<defs><filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0b1220" flood-opacity=".28"/></filter></defs>
+<g filter="url(#s)">
+<circle cx="100" cy="88" r="80" fill="#fff"/>
+<rect x="26" y="146" width="148" height="38" rx="19" fill="#fff"/>
+</g>
+<circle cx="100" cy="88" r="73" fill="#0b2a6f"/>
+<g transform="translate(100 76) scale(.9) translate(-100 -86)"><g transform="translate(0 -12)"><circle cx="64" cy="76" r="11" fill="#fcd116"/><path d="M46 120 a18 18 0 0 1 36 0 z" fill="#fcd116"/><circle cx="136" cy="76" r="11" fill="#ce1126"/><path d="M118 120 a18 18 0 0 1 36 0 z" fill="#ce1126"/><circle cx="100" cy="64" r="13" fill="#fff"/><path d="M80 120 a20 20 0 0 1 40 0 z" fill="#fff"/></g></g>
+<rect x="31" y="151" width="138" height="28" rx="14" fill="#fcd116"/>
+<text x="100" y="171" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="20" fill="#0b2a6f">Kabataan!</text>
+</svg>

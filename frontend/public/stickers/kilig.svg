@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Kilig!">
+<defs><filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0b1220" flood-opacity=".28"/></filter></defs>
+<g filter="url(#s)">
+<circle cx="100" cy="88" r="80" fill="#fff"/>
+<rect x="26" y="146" width="148" height="38" rx="19" fill="#fff"/>
+</g>
+<circle cx="100" cy="88" r="73" fill="#fce7f3"/>
+<g transform="translate(100 76) scale(.9) translate(-100 -86)"><circle cx="100" cy="86" r="46" fill="#fcd34d" stroke="#b45309" stroke-width="3"/><path transform="translate(82 84) scale(0.9)" d="M0 10 C-18 -4 -12 -18 0 -9 C12 -18 18 -4 0 10 Z" fill="#e11d48"/><path transform="translate(118 84) scale(0.9)" d="M0 10 C-18 -4 -12 -18 0 -9 C12 -18 18 -4 0 10 Z" fill="#e11d48"/><path d="M80 104 q20 22 40 0" fill="none" stroke="#7c2d12" stroke-width="5" stroke-linecap="round"/><circle cx="68" cy="100" r="6" fill="#fb7185" opacity=".6"/><circle cx="132" cy="100" r="6" fill="#fb7185" opacity=".6"/></g>
+<rect x="31" y="151" width="138" height="28" rx="14" fill="#db2777"/>
+<text x="100" y="171" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="20" fill="#fff">Kilig!</text>
+</svg>
