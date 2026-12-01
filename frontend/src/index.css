@@ -306,13 +306,6 @@
   a:where([class*='text-xs'])::after { content: ''; position: absolute; inset: -0.6rem 0; }
 }
 
-/* ── very large screens (and a browser zoomed out): the root text size grows smoothly with the screen width, and every page width that is
-   set in rem grows with it, so the content spreads out as the page is zoomed out instead of staying a small island in the middle. ── */
-@media (min-width: 1800px) {
-  html { font-size: clamp(16px, calc(16px + (100vw - 1800px) * 0.0065), 48px); }
-  .max-w-screen-2xl { max-width: 96rem; }
-}
-
 /* ── dialogs: a dialog taller than the screen (a phone on its side, a small window) scrolls instead of being cut at the top and bottom ── */
 .fixed.inset-0.items-center.justify-center { align-items: safe center; overflow-y: auto; overscroll-behavior: contain; }
 [role='dialog'], [role='alertdialog'] { max-width: 100%; }
