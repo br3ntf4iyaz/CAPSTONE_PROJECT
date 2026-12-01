@@ -137,7 +137,8 @@ export function YourCouncilCard({ b, rank, ranked, total, isSK, onViewProfile, o
   const pct = pctOf(b)
   const status = statusOf(b)
   const mine = useMyChecklist(isSK)
-  const open = (mine.data?.requirements ?? []).filter(r => r.status !== 'verified' && r.monitored !== false)
+  // every requirement that LYDO has not verified yet counts (monitored or not), so this agrees with "x of 10 verified"
+  const open = (mine.data?.requirements ?? []).filter(r => r.status !== 'verified')
   const next = [...open].filter(r => r.due_date).sort((a, c) => (a.due_date! < c.due_date! ? -1 : 1))[0]
   const left = isSK ? open.length : b.pending_count + b.overdue_count
   const all = b.submitted_count + b.pending_count + b.overdue_count
