@@ -1,3 +1,4 @@
+import { ShuffleGrid } from '@/components/ui/ShuffleGrid'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -716,14 +717,18 @@ export default function YouthDashboardPage() {
       {/* ── Quick links — 6 hubs ─────────────────────────────────────────── */}
       <section>
         <h2 className="section-title mb-4">Explore</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
-          <QuickLink to="/programs"      icon={FolderOpen}   label="Programs"      tone="blue" />
-          <QuickLink to="/events"        icon={CalendarDays} label="Events"        tone="indigo" />
-          <QuickLink to="/community"     icon={Users}        label="Community"     tone="green" />
-          <QuickLink to="/opportunities" icon={Briefcase}    label="Opportunities" tone="rose" />
-          <QuickLink to="/library"       icon={BookOpen}     label="Resources"     tone="amber" />
-          <QuickLink to="/badges"        icon={Award}        label="Badges"        tone="teal" />
-        </div>
+        {/* the six tiles swap places every few seconds; they stand still under the pointer, on focus, and after a tap */}
+        <ShuffleGrid
+          className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3"
+          items={[
+            { key: 'programs',      node: <QuickLink to="/programs"      icon={FolderOpen}   label="Programs"      tone="blue" /> },
+            { key: 'events',        node: <QuickLink to="/events"        icon={CalendarDays} label="Events"        tone="indigo" /> },
+            { key: 'community',     node: <QuickLink to="/community"     icon={Users}        label="Community"     tone="green" /> },
+            { key: 'opportunities', node: <QuickLink to="/opportunities" icon={Briefcase}    label="Opportunities" tone="rose" /> },
+            { key: 'resources',     node: <QuickLink to="/library"       icon={BookOpen}     label="Resources"     tone="amber" /> },
+            { key: 'badges',        node: <QuickLink to="/badges"        icon={Award}        label="Badges"        tone="teal" /> },
+          ]}
+        />
       </section>
     </div>
   )
