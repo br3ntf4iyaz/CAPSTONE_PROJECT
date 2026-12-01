@@ -61,17 +61,17 @@ class ReactionTests(APITestCase):
             Notification.objects.all().delete()
             PostReaction.objects.all().delete()
             self.react(self.b, kind)
-            n = Notification.objects.get(user=self.a)
+            n = Notification.objects.exclude(notification_type='badge').get(user=self.a)
             self.assertEqual(n.title, text)
             self.assertEqual(n.reaction_type, kind)
 
     def test_changing_reaction_does_not_add_a_notification_or_unread(self):
         self.react(self.b, 'love')
-        n = Notification.objects.get(user=self.a)
+        n = Notification.objects.exclude(notification_type='badge').get(user=self.a)
         n.is_read = True
         n.save()
         self.react(self.b, 'sad')
-        self.assertEqual(Notification.objects.filter(user=self.a).count(), 1)
+        self.assertEqual(Notification.objects.filter(user=self.a).exclude(notification_type='badge').count(), 1)
         n.refresh_from_db()
         self.assertTrue(n.is_read)
         self.assertEqual(n.title, 'Bob T reacted with Sad to your post.')
@@ -120,7 +120,7 @@ class CommentManagementTests(APITestCase):
     def test_reply_to_the_post_owners_comment_gives_one_notification(self):
         first = self.say(self.owner, 'mine').data['id']
         self.say(self.b, 'reply', parent=first)
-        self.assertEqual(Notification.objects.filter(user=self.owner).count(), 1)
+        self.assertEqual(Notification.objects.filter(user=self.owner).exclude(notification_type='badge').count(), 1)
 
     # delete
     def test_author_deletes_only_their_comment(self):

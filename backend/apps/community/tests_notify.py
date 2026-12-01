@@ -24,7 +24,7 @@ class CommunityNotificationTests(APITestCase):
         return self.client
 
     def notes(self, kind=None):
-        qs = Notification.objects.filter(user=self.a)
+        qs = Notification.objects.filter(user=self.a).exclude(notification_type='badge')   # a badge earned with a first post is not a community notification
         return qs.filter(notification_type=kind) if kind else qs
 
     # A / comments
