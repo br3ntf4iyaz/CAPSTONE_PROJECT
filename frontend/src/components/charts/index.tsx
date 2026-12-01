@@ -58,13 +58,13 @@ export function KpiCard({ label, value, icon: Icon, tone = 'blue', hint, onClick
       type={onClick ? 'button' : undefined}
       onClick={onClick}
       className={cn(
-        'group relative overflow-hidden rounded-2xl border border-ink-100 bg-white p-5 text-left shadow-sm transition-all dark:bg-slate-800',
+        'group relative overflow-hidden rounded-2xl border border-ink-100 bg-white p-4 text-left shadow-sm transition-all dark:bg-slate-800 sm:p-5',
         onClick && 'cursor-pointer hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400',
       )}
     >
       <span aria-hidden className={cn('absolute inset-x-0 top-0 h-1', t.bar)} />
       <span aria-hidden className={cn('pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full blur-2xl transition-opacity group-hover:opacity-100', t.glow)} />
-      <div className="relative flex items-center gap-4">
+      <div className="relative flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4">   {/* on a phone the icon sits above the words, so a word is never broken in two */}
         <span className={cn('grid h-12 w-12 flex-shrink-0 place-items-center rounded-2xl bg-gradient-to-br text-white shadow-lg ring-4', t.grad, t.ring)}>
           <Icon size={22} strokeWidth={2.2} />
         </span>

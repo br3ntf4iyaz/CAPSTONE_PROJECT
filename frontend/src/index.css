@@ -319,3 +319,15 @@
 /* ── dialogs: a dialog taller than the screen (a phone on its side, a small window) scrolls instead of being cut at the top and bottom ── */
 .fixed.inset-0.items-center.justify-center { align-items: safe center; overflow-y: auto; overscroll-behavior: contain; }
 [role='dialog'], [role='alertdialog'] { max-width: 100%; }
+
+/* ── small phones (about 320 to 400 px): big banner cards use less padding, so the words and numbers inside have room ── */
+@media (max-width: 399px) {
+  .rounded-3xl.p-8, .rounded-3xl.p-7, .rounded-3xl.p-6 { padding: 1.15rem; }
+}
+
+/* ── phones: a title in a list is allowed two lines instead of being cut to "Livelihoo…" ── */
+@media (max-width: 479px) {
+  main :is(p, h2, h3, h4).truncate {
+    white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; text-overflow: clip;
+  }
+}
