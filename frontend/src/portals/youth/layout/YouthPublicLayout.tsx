@@ -51,13 +51,20 @@ export default function YouthPublicLayout() {
             </div>
 
             {/* Desktop nav */}
-            <nav className="hidden md:flex items-center gap-1">
-              <NavLink to="/" end className={navItemClass}>Home</NavLink>
-              <NavLink to="/community" className={navItemClass}>Community</NavLink>
-              <NavLink to="/opportunities" className={navItemClass}>Opportunities</NavLink>
-              <NavLink to="/events" className={navItemClass}>Events</NavLink>
-              <NavLink to="/resources" className={navItemClass}>Resources</NavLink>
-              <NavLink to="/participate" className={navItemClass}>Participate</NavLink>
+            {/* On a normal screen the six links sit together in the middle. As the screen gets wider (the browser zoomed out) the gap between the
+                two groups grows with the width: the first three drift toward the logo and the last three toward Sign in. Zooming in brings them back. */}
+            <nav className="hidden min-w-0 flex-1 items-center justify-center md:flex">
+              <div className="flex shrink-0 items-center gap-1">
+                <NavLink to="/" end className={navItemClass}>Home</NavLink>
+                <NavLink to="/community" className={navItemClass}>Community</NavLink>
+                <NavLink to="/opportunities" className={navItemClass}>Opportunities</NavLink>
+              </div>
+              <div aria-hidden className="min-w-0 shrink" style={{ flex: '0 1 max(0px, calc((100vw - 1600px) * 1.4))' }} />
+              <div className="flex shrink-0 items-center gap-1">
+                <NavLink to="/events" className={navItemClass}>Events</NavLink>
+                <NavLink to="/resources" className={navItemClass}>Resources</NavLink>
+                <NavLink to="/participate" className={navItemClass}>Participate</NavLink>
+              </div>
             </nav>
 
             {/* Right side */}
