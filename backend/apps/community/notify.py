@@ -49,11 +49,16 @@ def post_link(post_id, comment_id=None) -> str:
     return f'/community?post={post_id}' + (f'&comment={comment_id}' if comment_id else '')
 
 
+def _sticker_preview(comment) -> str:
+    from .stickers import label_of
+    return f'Sent a sticker: {label_of(comment.sticker)}' if comment.sticker else ''
+
+
 def notify_comment(post, comment, actor):
     """One notification per comment, to the post owner. Skips the owner's own comments."""
     if post.author_id == actor.id:
         return None
-    preview = comment.content.strip()
+    preview = comment.content.strip() or _sticker_preview(comment)
     preview = preview if len(preview) <= 100 else preview[:97] + '…'
     # a repeated request (double click, retry) must not produce a second identical notification
     recent = Notification.objects.filter(
@@ -78,7 +83,7 @@ def notify_reply(post, comment, parent, actor):
     """Tell the author of the comment that was answered. Not for replying to yourself."""
     if parent.author_id == actor.id:
         return None
-    preview = comment.content.strip()
+    preview = comment.content.strip() or _sticker_preview(comment)
     preview = preview if len(preview) <= 100 else preview[:97] + '…'
     recent = Notification.objects.filter(
         user_id=parent.author_id, notification_type=REPLY, actor=actor, post_id=post.id,

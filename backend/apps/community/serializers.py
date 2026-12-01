@@ -15,12 +15,17 @@ class CommunityCommentSerializer(serializers.ModelSerializer):
     can_delete = serializers.SerializerMethodField()
     can_hide = serializers.SerializerMethodField()
     hidden_label = serializers.SerializerMethodField()
+    sticker_label = serializers.SerializerMethodField()
 
     class Meta:
         model = CommunityComment
-        fields = ['id', 'content', 'author_name', 'author_avatar', 'author_account_type', 'is_own', 'created_at',
+        fields = ['id', 'content', 'sticker', 'sticker_label', 'author_name', 'author_avatar', 'author_account_type', 'is_own', 'created_at',
                   'parent_id', 'is_hidden', 'is_deleted', 'can_delete', 'can_hide', 'hidden_label']
         read_only_fields = ['id', 'created_at']
+
+    def get_sticker_label(self, obj):
+        from .stickers import label_of
+        return label_of(obj.sticker)
 
     def get_author_account_type(self, obj):
         from .notify import account_type

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Haha!">
+<defs><filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0b1220" flood-opacity=".28"/></filter></defs>
+<g filter="url(#s)">
+<circle cx="100" cy="88" r="80" fill="#fff"/>
+<rect x="26" y="146" width="148" height="38" rx="19" fill="#fff"/>
+</g>
+<circle cx="100" cy="88" r="73" fill="#fef3c7"/>
+<g transform="translate(100 76) scale(.9) translate(-100 -86)"><circle cx="100" cy="86" r="46" fill="#fcd34d" stroke="#b45309" stroke-width="3"/><path d="M78 80 q8 -10 16 0 M106 80 q8 -10 16 0" fill="none" stroke="#7c2d12" stroke-width="5" stroke-linecap="round"/><path d="M76 98 q24 30 48 0 z" fill="#7c2d12"/><path d="M88 110 q12 8 24 0 q-12 -4 -24 0z" fill="#fb7185"/><path d="M64 96 q-6 8 0 14 q6 -6 0 -14 M136 96 q6 8 0 14 q-6 -6 0 -14" fill="#38bdf8"/></g>
+<rect x="31" y="151" width="138" height="28" rx="14" fill="#0b2a6f"/>
+<text x="100" y="171" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="20" fill="#fff">Haha!</text>
+</svg>

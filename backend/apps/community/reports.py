@@ -52,7 +52,7 @@ def make_report(request, *, post, comment=None):
                 reporter=request.user, post=None if comment else post, comment=comment,
                 reason=reason, details=details, target_kind='comment' if comment else 'post',
                 target_author=notify.name_of(author),
-                target_excerpt=_excerpt(target.content) if target.content else ('(photo)' if not comment else ''),
+                target_excerpt=_excerpt(target.content) if target.content else ('(sticker)' if comment and target.sticker else '(photo)' if not comment else ''),
             )
     except IntegrityError:
         return Response({'detail': 'You already reported this. LYDO will look at it.'}, status=status.HTTP_409_CONFLICT)
@@ -91,7 +91,7 @@ class ReportSerializer(serializers.ModelSerializer):
 
     def get_content(self, o):
         if o.comment_id:
-            return o.comment.content
+            return o.comment.content or (f'[Sticker: {o.comment.sticker}]' if o.comment.sticker else '')
         return o.post.content if o.post_id else ''
 
     def get_images(self, o):

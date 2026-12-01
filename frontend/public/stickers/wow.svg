@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Wow!">
+<defs><filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0b1220" flood-opacity=".28"/></filter></defs>
+<g filter="url(#s)">
+<circle cx="100" cy="88" r="80" fill="#fff"/>
+<rect x="26" y="146" width="148" height="38" rx="19" fill="#fff"/>
+</g>
+<circle cx="100" cy="88" r="73" fill="#e0f2fe"/>
+<g transform="translate(100 76) scale(.9) translate(-100 -86)"><circle cx="100" cy="86" r="46" fill="#fcd34d" stroke="#b45309" stroke-width="3"/><circle cx="84" cy="80" r="8" fill="#fff"/><circle cx="116" cy="80" r="8" fill="#fff"/><circle cx="84" cy="81" r="4" fill="#1f2937"/><circle cx="116" cy="81" r="4" fill="#1f2937"/><path d="M72 64 q12 -10 24 -2 M104 62 q12 -8 24 2" fill="none" stroke="#7c2d12" stroke-width="4" stroke-linecap="round"/><ellipse cx="100" cy="108" rx="9" ry="12" fill="#7c2d12"/></g>
+<rect x="31" y="151" width="138" height="28" rx="14" fill="#10b981"/>
+<text x="100" y="171" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="20" fill="#fff">Wow!</text>
+</svg>

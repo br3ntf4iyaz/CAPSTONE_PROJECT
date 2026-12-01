@@ -248,7 +248,14 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
         if not request.user.is_authenticated:
             raise PermissionDenied("Authentication required.")
         content = (request.data.get('content') or '').strip()
-        if not content:
+        sticker = (request.data.get('sticker') or '').strip()
+        if sticker:
+            # a sticker is one of the pack and is sent on its own, without text
+            from .stickers import STICKERS
+            if sticker not in STICKERS:
+                return Response({'detail': 'That sticker does not exist.'}, status=status.HTTP_400_BAD_REQUEST)
+            content = ''
+        elif not content:
             return Response({'detail': 'Content is required.'}, status=status.HTTP_400_BAD_REQUEST)
         if len(content) > 1000:
             return Response({'detail': 'Comment too long (max 1000 characters).'}, status=status.HTTP_400_BAD_REQUEST)
@@ -258,7 +265,7 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
             parent = post.comments.filter(pk=parent_id, is_deleted=False, is_hidden=False).first()
             if parent is None:
                 return Response({'detail': 'The comment you are replying to is no longer available.'}, status=status.HTTP_400_BAD_REQUEST)
-        comment = CommunityComment.objects.create(post=post, author=request.user, content=content, parent=parent)
+        comment = CommunityComment.objects.create(post=post, author=request.user, content=content, sticker=sticker, parent=parent)
         if parent is not None:
             notify.notify_reply(post, comment, parent, request.user)
             # the post owner still hears about it, unless they are the one being answered

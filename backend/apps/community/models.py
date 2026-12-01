@@ -62,7 +62,9 @@ class CommunityComment(models.Model):
     author = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE
     )
-    content = models.TextField(max_length=1000)
+    content = models.TextField(max_length=1000, blank=True)
+    # A sticker from the LYDO pack (see stickers.py), stored by its key. A sticker comment has no text.
+    sticker = models.CharField(max_length=30, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     # A reply points at the comment it answers
     parent = models.ForeignKey('self', null=True, blank=True, on_delete=models.CASCADE, related_name='replies')

@@ -9,6 +9,9 @@ export interface CommunityPostImage {
 export interface CommunityComment {
   id: number
   content: string
+  /** a sticker of the LYDO pack, instead of text */
+  sticker?: string
+  sticker_label?: string
   author_name: string
   author_avatar: string | null
   is_own: boolean
@@ -100,8 +103,8 @@ export const communityApi = {
   listComments: (postId: number) =>
     apiClient.get<CommunityComment[]>(`/community/posts/${postId}/comments/`).then(r => r.data),
 
-  createComment: (postId: number, content: string, parent?: number | null) =>
-    apiClient.post<CommunityComment>(`/community/posts/${postId}/comments/`, { content, ...(parent ? { parent } : {}) }).then(r => r.data),
+  createComment: (postId: number, content: string, parent?: number | null, sticker?: string) =>
+    apiClient.post<CommunityComment>(`/community/posts/${postId}/comments/`, { content, ...(sticker ? { sticker } : {}), ...(parent ? { parent } : {}) }).then(r => r.data),
 
   hideComment: (postId: number, commentId: number) =>
     apiClient.post<CommunityComment>(`/community/posts/${postId}/comments/${commentId}/hide/`).then(r => r.data),

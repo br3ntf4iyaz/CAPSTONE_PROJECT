@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Padayon!">
+<defs><filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0b1220" flood-opacity=".28"/></filter></defs>
+<g filter="url(#s)">
+<circle cx="100" cy="88" r="80" fill="#fff"/>
+<rect x="26" y="146" width="148" height="38" rx="19" fill="#fff"/>
+</g>
+<circle cx="100" cy="88" r="73" fill="#0b2a6f"/>
+<g transform="translate(100 76) scale(.9) translate(-100 -86)"><polygon points="52,126 100,62 148,126" fill="#fff"/><polygon points="100,62 86,82 100,78 114,84" fill="#bfdbfe"/><line x1="100" y1="62" x2="100" y2="40" stroke="#fff" stroke-width="4" stroke-linecap="round"/><polygon points="100,40 124,47 100,55" fill="#fcd116"/></g>
+<rect x="31" y="151" width="138" height="28" rx="14" fill="#10b981"/>
+<text x="100" y="171" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="20" fill="#fff">Padayon!</text>
+</svg>

@@ -1,3 +1,4 @@
+import { StickerImage, StickerPicker } from '@/components/stickers'
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { createPortal } from 'react-dom'
@@ -1186,7 +1187,7 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
   }
 
   const addComment = useMutation({
-    mutationFn: ({ content, parent }: { content: string; parent: number | null }) => communityApi.createComment(postId, content, parent),
+    mutationFn: ({ content, parent, sticker }: { content: string; parent: number | null; sticker?: string }) => communityApi.createComment(postId, content, parent, sticker),
     onSuccess: () => { refresh(); setText(''); setReplyTo(null) },
     onError: (e) => toast.error(serverMsg(e, 'Could not post comment.')),
   })
@@ -1238,7 +1239,7 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
       })()}
       <div className="flex-1 min-w-0">
         <div className="flex items-start gap-1">
-          <div className={cn('rounded-2xl px-3 py-2 min-w-0', c.is_hidden ? 'bg-amber-50 border border-dashed border-amber-300' : 'bg-ink-50')}>
+          <div className={cn('rounded-2xl px-3 py-2 min-w-0', c.is_hidden ? 'bg-amber-50 border border-dashed border-amber-300' : c.sticker && !c.is_deleted ? 'bg-transparent pl-0' : 'bg-ink-50')}>
             <p className="text-xs font-semibold text-ink-800 flex flex-wrap items-center gap-1.5">
               {c.is_own ? <Link to="/profile" className="hover:text-primary-700">{c.author_name}</Link> : c.author_name}
               {c.author_account_type && c.author_account_type !== 'General Youth' && (
@@ -1247,7 +1248,9 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
             </p>
             {c.is_deleted
               ? <p className="text-xs italic text-ink-400 mt-0.5">This comment was deleted.</p>
-              : <p className="text-xs text-ink-700 mt-0.5 whitespace-pre-wrap">{c.content}</p>}
+              : c.sticker
+                ? <StickerImage stickerKey={c.sticker} label={c.sticker_label} className="mt-1 h-24 w-24" />
+                : <p className="text-xs text-ink-700 mt-0.5 whitespace-pre-wrap">{c.content}</p>}
             {c.is_hidden && (
               <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700"><EyeOff size={10} /> {c.hidden_label || 'Hidden by post owner'}</p>
             )}
@@ -1384,6 +1387,7 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
             <div className="w-7 h-7 rounded-full bg-primary-100 flex-shrink-0 flex items-center justify-center text-primary-600 font-semibold text-[10px]">
               {currentUser.first_name?.[0] ?? '?'}
             </div>
+            <StickerPicker disabled={addComment.isPending} onPick={key => addComment.mutate({ content: '', parent: replyTo?.id ?? null, sticker: key })} />
             <input
               type="text"
               value={text}

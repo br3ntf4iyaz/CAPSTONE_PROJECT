@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Okay!">
+<defs><filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0b1220" flood-opacity=".28"/></filter></defs>
+<g filter="url(#s)">
+<circle cx="100" cy="88" r="80" fill="#fff"/>
+<rect x="26" y="146" width="148" height="38" rx="19" fill="#fff"/>
+</g>
+<circle cx="100" cy="88" r="73" fill="#10b981"/>
+<g transform="translate(100 76) scale(.9) translate(-100 -86)"><rect x="56" y="84" width="22" height="44" rx="5" fill="#0b2a6f"/><path d="M84 90 L106 54 C116 52 122 60 120 70 L116 84 H138 C148 84 150 94 145 100 L141 110 C144 118 138 126 128 126 H84 Z" fill="#fcd34d" stroke="#b45309" stroke-width="3" stroke-linejoin="round"/></g>
+<rect x="31" y="151" width="138" height="28" rx="14" fill="#0b2a6f"/>
+<text x="100" y="171" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="20" fill="#fff">Okay!</text>
+</svg>
