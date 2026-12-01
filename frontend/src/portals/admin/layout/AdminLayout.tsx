@@ -7,12 +7,12 @@ import {
   LayoutDashboard, FolderOpen, Users, ClipboardCheck, BarChart3,
   CalendarDays, BookOpen, ClipboardList, GraduationCap, UserCog, Library,
   Briefcase, Bell, Shield, LogOut, ChevronLeft, ChevronRight, Menu,
-  Newspaper, FileText, CheckCheck, X, History, UserCheck, LifeBuoy, Landmark, Scale, MoreVertical, Trash2, Flag,
+  Newspaper, FileText, CheckCheck, X, CheckCircle2, XCircle, Clock, History, UserCheck, LifeBuoy, Landmark, Scale, MoreVertical, Trash2, Flag,
 } from 'lucide-react'
 import { useAuthStore, authStore } from '@/store/authStore'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useMe } from '@/hooks/useAuth'
-import { cn, formatDate } from '@/utils'
+import { cn, timeAgo } from '@/utils'
 import apiClient from '@/api/client'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { LydoLogo } from '@/components/ui/LydoLogo'
@@ -49,6 +49,16 @@ function featureOf(link?: string) {
     }
   }
   return best
+}
+
+/** An icon and colour for a notification, from what it says (approved, declined, waiting...) and what kind it is. */
+function notifLook(n: { title: string; notification_type?: string }): { icon: React.ElementType; bg: string; fg: string } {
+  const t = n.title.toLowerCase()
+  if (/approved|accepted|verified|renewed|completed|resolved/.test(t)) return { icon: CheckCircle2, bg: 'bg-emerald-100', fg: 'text-emerald-700' }
+  if (/declined|not approved|rejected|cancelled|canceled|removed|revoked|suspended|failed/.test(t)) return { icon: XCircle, bg: 'bg-red-100', fg: 'text-red-700' }
+  if (/reminder|ending|expire|due|waiting|pending|overdue/.test(t)) return { icon: Clock, bg: 'bg-amber-100', fg: 'text-amber-700' }
+  if (n.notification_type === 'project') return { icon: FileText, bg: 'bg-primary-100', fg: 'text-primary-700' }
+  return { icon: Bell, bg: 'bg-primary-100', fg: 'text-primary-700' }
 }
 
 /** The admin's notifications: the bell and the menu read the same list, so they always agree. */
@@ -120,7 +130,7 @@ function AdminNotificationBell() {
   }, [])
 
   return (
-    <div ref={ref} className="sm:relative">
+    <div ref={ref} className="lg:relative">
       <button
         onClick={() => setOpen(v => !v)}
         className="relative p-2 rounded-lg text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors"
@@ -135,94 +145,95 @@ function AdminNotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute inset-x-3 top-full mt-2 sm:inset-x-auto sm:right-0 sm:w-80 bg-white rounded-xl shadow-2xl border border-gray-200 z-50 overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-            <span className="font-semibold text-sm text-gray-800">Notifications</span>
-            <div className="flex items-center gap-2">
-              {unreadCount > 0 && (
-                <button
-                  onClick={() => markAll.mutate()}
-                  className="text-xs text-primary-600 hover:text-primary-700 font-medium flex items-center gap-1"
-                >
-                  <CheckCheck size={12} /> Mark all read
-                </button>
-              )}
-              {notifications.length > 0 && (
-                <button onClick={askDeleteAll} disabled={deleteAll.isPending} className="text-xs text-red-600 hover:text-red-700 font-medium flex items-center gap-1 disabled:opacity-50">
-                  <Trash2 size={12} /> Delete all
-                </button>
-              )}
-              <button onClick={() => setOpen(false)}>
-                <X size={15} className="text-gray-400 hover:text-gray-600" />
-              </button>
-            </div>
+        <div className="fixed inset-x-3 top-20 lg:absolute lg:inset-x-auto lg:right-0 lg:top-full lg:mt-2 lg:w-[26rem] bg-white rounded-2xl shadow-2xl border border-gray-100 z-50 overflow-hidden">
+          {/* Header */}
+          <div className="flex items-center justify-between px-4 py-3.5 border-b border-gray-100 bg-gradient-to-r from-primary-50/70 to-white">
+            <p className="font-display font-bold text-base text-gray-900 flex items-center gap-2">
+              Notifications
+              {unreadCount > 0 && <span className="rounded-full bg-primary-600 px-2 py-0.5 text-[11px] font-bold text-white">{unreadCount} new</span>}
+            </p>
+            <button onClick={() => setOpen(false)} aria-label="Close notifications" className="rounded-full p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><X size={16} /></button>
           </div>
 
-          <div className="max-h-[60vh] sm:max-h-80 overflow-y-auto divide-y divide-gray-50">
+          {/* What can be done with all of them at once */}
+          {notifications.length > 0 && (
+            <div className="flex items-center justify-between gap-3 border-b border-gray-100 bg-gray-50/60 px-4 py-2">
+              <button onClick={() => markAll.mutate()} disabled={unreadCount === 0 || markAll.isPending} className="flex items-center gap-1.5 text-xs font-semibold text-primary-700 hover:text-primary-900 disabled:cursor-default disabled:text-gray-300">
+                <CheckCheck size={14} /> Mark all as read
+              </button>
+              <button onClick={askDeleteAll} disabled={deleteAll.isPending} className="flex items-center gap-1.5 text-xs font-semibold text-red-600 hover:text-red-800 disabled:opacity-50">
+                <Trash2 size={14} /> Delete all
+              </button>
+            </div>
+          )}
+
+          <div className="max-h-[65vh] sm:max-h-[28rem] overflow-y-auto">
             {notifications.length === 0 ? (
-              <div className="px-4 py-8 text-center text-gray-400 text-sm">
-                <Bell size={28} className="mx-auto mb-2 opacity-30" />
-                No notifications
+              <div className="p-8 text-center">
+                <Bell size={28} className="mx-auto mb-2 text-gray-300" />
+                <p className="text-sm font-semibold text-gray-700">No notifications yet.</p>
+                <p className="text-xs text-gray-400 mt-1">You&apos;re all caught up! New notifications will appear here.</p>
               </div>
             ) : (
-              notifications.map(n => (
-                <div
-                  key={n.id}
-                  onClick={() => {
-                    if (!n.is_read) markRead.mutate(n.id)
-                    if (n.link) { setOpen(false); navigate(n.link) }
-                  }}
-                  className={cn(
-                    'group relative px-4 py-3 pr-11 cursor-pointer hover:bg-gray-50 transition-colors',
-                    !n.is_read && 'bg-blue-50/50'
-                  )}
-                >
-                  <button
-                    type="button"
-                    aria-label="Notification options"
-                    aria-haspopup="menu"
-                    onClick={e => {
-                      e.stopPropagation()
-                      if (menu?.id === n.id) { setMenu(null); return }
-                      const r = e.currentTarget.getBoundingClientRect()
-                      setMenu({ id: n.id, top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) })
-                    }}
-                    className={cn(
-                      'absolute top-2.5 right-2 inline-flex h-7 w-7 items-center justify-center rounded-full text-gray-500 transition-all hover:bg-gray-200 hover:text-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400',
-                      'sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100',
-                      menu?.id === n.id && 'sm:opacity-100 bg-gray-200 text-gray-800',
-                    )}
-                  >
-                    <MoreVertical size={16} />
-                  </button>
-                  <div className="flex items-start gap-2.5">
-                    <div className={cn(
-                      'w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5',
-                      n.notification_type === 'project' ? 'bg-primary-100' : 'bg-gray-100'
-                    )}>
-                      {n.notification_type === 'project'
-                        ? <FileText size={13} className="text-primary-600" />
-                        : <Bell size={13} className="text-gray-500" />}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className={cn('text-sm leading-snug truncate', !n.is_read ? 'font-semibold text-gray-900' : 'text-gray-700')}>
-                        {n.title}
-                      </p>
-                      <p className="text-xs text-gray-500 line-clamp-2 mt-0.5">{n.message}</p>
-                      {(() => {
+              (['New', 'Earlier'] as const).map(group => {
+                const rows = notifications.filter(n => (group === 'New' ? !n.is_read : n.is_read))
+                if (rows.length === 0) return null
+                return (
+                  <div key={group}>
+                    <p className="sticky top-0 z-10 bg-gray-50/95 px-4 py-1.5 text-[10px] font-bold uppercase tracking-wider text-gray-500 backdrop-blur">{group}{group === 'New' ? ` · ${rows.length}` : ''}</p>
+                    <div className="divide-y divide-gray-50">
+                      {rows.map(n => {
+                        const look = notifLook(n)
+                        const Icon = look.icon
                         const f = featureOf(n.link)
-                        return f ? (
-                          <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-primary-50 px-2 py-0.5 text-[10px] font-bold text-primary-700">
-                            <f.icon size={10} /> {f.label}
-                          </span>
-                        ) : null
-                      })()}
-                      <p className="text-[10px] text-gray-400 mt-1">{formatDate(n.created_at)}</p>
+                        return (
+                          <div
+                            key={n.id}
+                            onClick={() => {
+                              if (!n.is_read) markRead.mutate(n.id)
+                              if (n.link) { setOpen(false); navigate(n.link) }
+                            }}
+                            className={cn('group relative pl-4 pr-11 py-3 transition-colors hover:bg-primary-50', !n.is_read && 'bg-primary-50/60', n.link && 'cursor-pointer')}
+                          >
+                            {!n.is_read && <span className="absolute inset-y-0 left-0 w-1 bg-primary-500" aria-hidden />}
+                            <button
+                              type="button"
+                              aria-label="Notification options"
+                              aria-haspopup="menu"
+                              onClick={e => {
+                                e.stopPropagation()
+                                if (menu?.id === n.id) { setMenu(null); return }
+                                const r = e.currentTarget.getBoundingClientRect()
+                                setMenu({ id: n.id, top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) })
+                              }}
+                              className={cn(
+                                'absolute top-3 right-2 inline-flex h-7 w-7 items-center justify-center rounded-full text-gray-500 transition-all hover:bg-primary-100 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400',
+                                'sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100',
+                                menu?.id === n.id && 'sm:opacity-100 bg-primary-100 text-primary-700',
+                              )}
+                            >
+                              <MoreVertical size={16} />
+                            </button>
+                            <div className="flex items-start gap-3">
+                              <span className={cn('flex-shrink-0 w-10 h-10 rounded-full inline-flex items-center justify-center', look.bg)}><Icon size={18} className={look.fg} /></span>
+                              <div className="flex-1 min-w-0">
+                                <p className={cn('text-sm leading-snug', n.is_read ? 'font-medium text-gray-700' : 'font-bold text-gray-900')}>{n.title}</p>
+                                <p className="mt-0.5 text-xs leading-5 text-gray-600 line-clamp-2">{n.message}</p>
+                                {f && (
+                                  <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-primary-50 px-2 py-0.5 text-[10px] font-bold text-primary-700 ring-1 ring-primary-100">
+                                    <f.icon size={10} /> {f.label}
+                                  </span>
+                                )}
+                                <p className={cn('mt-1 text-[11px] font-semibold', n.is_read ? 'text-gray-400' : 'text-primary-600')}>{timeAgo(n.created_at)}</p>
+                              </div>
+                            </div>
+                          </div>
+                        )
+                      })}
                     </div>
-                    {!n.is_read && <span className="w-2 h-2 rounded-full bg-primary-500 flex-shrink-0 mt-1.5" />}
                   </div>
-                </div>
-              ))
+                )
+              })
             )}
           </div>
 
