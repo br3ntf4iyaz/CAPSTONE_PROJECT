@@ -1,3 +1,5 @@
+import AdminHero from '@/components/ui/AdminHero'
+import { GraduationCap as HeroIcon } from 'lucide-react'
 import { useState, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -242,10 +244,7 @@ export default function AdminLMSPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="page-title">Learning &amp; Recognition</h1>
-        <p className="page-subtitle">Manage courses, digital badges, and issued certificates</p>
-      </div>
+      <AdminHero eyebrow="Learning and opportunities" title="Learning & Recognition" description="Manage courses, digital badges, and issued certificates" icon={HeroIcon} />
 
       {/* Tabs */}
       <div className="flex gap-0 border-b border-gray-200 overflow-x-auto no-scrollbar" role="tablist">

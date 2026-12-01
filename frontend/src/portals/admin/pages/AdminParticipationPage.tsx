@@ -1,3 +1,4 @@
+import AdminHero from '@/components/ui/AdminHero'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { UserCheck, Search, Trash2, X } from 'lucide-react'
@@ -108,10 +109,7 @@ export default function AdminParticipationPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="page-title flex items-center gap-2"><UserCheck size={22} className="text-primary-700" /> Youth Participation</h1>
-        <p className="page-subtitle">Record attendance at barangay council meetings, events, and other youth activities.</p>
-      </div>
+      <AdminHero eyebrow="Youth and community" title="Youth Participation" description="Record attendance at barangay council meetings, events, and other youth activities." icon={UserCheck} />
 
       {/* New record */}
       <form

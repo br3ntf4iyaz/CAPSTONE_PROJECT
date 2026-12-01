@@ -1,3 +1,4 @@
+import AdminHero from '@/components/ui/AdminHero'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Library, Plus, Eye, EyeOff, Trash2, X, Upload, Download, Pencil } from 'lucide-react'
@@ -154,15 +155,8 @@ export default function AdminLibraryPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="page-title">Library Management</h1>
-          <p className="page-subtitle">{filtered.length} of {resources.length} resources</p>
-        </div>
-        <button onClick={() => setShowModal(true)} className="btn-primary btn-sm">
-          <Plus size={15} /> Add Resource
-        </button>
-      </div>
+      <AdminHero eyebrow="Programs and content" title="Library Management" description={`${filtered.length} of ${resources.length} resources`} icon={Library}
+        actions={<button onClick={() => setShowModal(true)} className="btn-accent btn-sm"><Plus size={15} /> Add Resource</button>} />
 
       {/* Filters */}
       <div className="flex items-center gap-3 flex-wrap">

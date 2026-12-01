@@ -1,3 +1,4 @@
+import AdminHero from '@/components/ui/AdminHero'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Camera, Plus, Save, Trash2, User as UserIcon, Users, AlertTriangle, ImageOff, Facebook } from 'lucide-react'
@@ -236,13 +237,7 @@ export default function AdminSKOfficialsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-3">
-        <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-primary-600 text-white"><Users size={20} /></span>
-        <div>
-          <h1 className="text-xl font-bold text-gray-900">SK Officials</h1>
-          <p className="text-xs text-gray-500">Names and pictures of each barangay's SK council. Changes appear in the public SK Directory right away.</p>
-        </div>
-      </div>
+      <AdminHero eyebrow="Youth and community" title="SK Officials" description="Names and pictures of each barangay's SK council. Changes appear in the public SK Directory right away." icon={Users} />
 
       {isLoading && <p className="text-sm text-gray-500">Loading...</p>}
 

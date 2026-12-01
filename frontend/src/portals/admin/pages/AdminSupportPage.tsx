@@ -1,3 +1,4 @@
+import AdminHero from '@/components/ui/AdminHero'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { LifeBuoy, Save } from 'lucide-react'
@@ -62,10 +63,7 @@ export default function AdminSupportPage() {
   })
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-3">
-        <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-primary-600 text-white"><LifeBuoy size={20} /></span>
-        <h1 className="text-xl font-bold text-gray-900">Support Inbox</h1>
-      </div>
+      <AdminHero eyebrow="To review" title="Support Inbox" description="Questions and problems sent by users. Open a ticket to read it and reply." icon={LifeBuoy} />
       <div className="flex flex-wrap gap-2">
         {STATUSES.map(s => (
           <button

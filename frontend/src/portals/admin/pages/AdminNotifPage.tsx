@@ -1,3 +1,4 @@
+import AdminHero from '@/components/ui/AdminHero'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -140,10 +141,7 @@ export default function AdminNotifPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="page-title">Notifications</h1>
-        <p className="page-subtitle">Monitor submission activity and broadcast messages to users</p>
-      </div>
+      <AdminHero eyebrow="Programs and content" title="Notifications" description="Monitor submission activity and broadcast messages to users" icon={Bell} />
 
       {/* Tab switcher */}
       <div className="flex gap-1 bg-gray-100 p-1 rounded-xl w-fit">

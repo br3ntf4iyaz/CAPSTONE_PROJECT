@@ -1,3 +1,5 @@
+import AdminHero from '@/components/ui/AdminHero'
+import { Star as HeroIcon } from 'lucide-react'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
@@ -633,12 +635,7 @@ export default function AdminFeaturedPage() {
   return (
     <div>
       {/* Page header */}
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Featured Content</h1>
-        <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">
-          Manage what appears on the youth portal&apos;s home page
-        </p>
-      </div>
+      <AdminHero className="mb-6" eyebrow="Programs and content" title="Featured Content" description="Manage what appears on the youth portal's home page" icon={HeroIcon} />
 
       {/* Tabs */}
       <div className="flex gap-1 mb-6 bg-gray-100 dark:bg-gray-800 rounded-xl p-1 w-fit">

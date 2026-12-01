@@ -1,3 +1,4 @@
+import AdminHero from '@/components/ui/AdminHero'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Pencil, Trash2, X, FolderOpen } from 'lucide-react'
@@ -466,15 +467,8 @@ export default function AdminProgramsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-start justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="page-title">Programs</h1>
-          <p className="page-subtitle">Create and manage youth programs published on the portal</p>
-        </div>
-        <button onClick={openCreate} className="btn-primary flex items-center gap-2">
-          <Plus size={15} /> New Program
-        </button>
-      </div>
+      <AdminHero eyebrow="Programs and content" title="Programs" description="Create and manage youth programs published on the portal" icon={FolderOpen}
+        actions={<button onClick={openCreate} className="btn-accent btn-sm"><Plus size={15} /> New Program</button>} />
 
       <div className="table-wrap">
         {programs.length === 0 ? (

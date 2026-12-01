@@ -1,3 +1,5 @@
+import AdminHero from '@/components/ui/AdminHero'
+import { ClipboardList as HeroIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
@@ -391,15 +393,8 @@ export default function AdminSurveysPage() {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="page-title">Surveys</h1>
-          <p className="page-subtitle">Create quantitative surveys and view response analytics.</p>
-        </div>
-        <button onClick={() => setShowCreate(true)} className="btn-primary btn-sm">
-          <Plus size={15} /> Create Survey
-        </button>
-      </div>
+      <AdminHero eyebrow="Programs and content" title="Surveys" description="Create quantitative surveys and view response analytics." icon={HeroIcon}
+        actions={<button onClick={() => setShowCreate(true)} className="btn-accent btn-sm"><Plus size={15} /> Create Survey</button>} />
 
       {/* Summary stats */}
       {surveys.length > 0 && (

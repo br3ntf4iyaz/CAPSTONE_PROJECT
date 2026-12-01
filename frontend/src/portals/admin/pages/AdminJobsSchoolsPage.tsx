@@ -1,3 +1,5 @@
+import AdminHero from '@/components/ui/AdminHero'
+import { Briefcase as HeroIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -424,14 +426,12 @@ export default function AdminJobsSchoolsPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="page-title">Jobs, Scholarships &amp; Schools</h1>
-        <p className="page-subtitle">
+      <AdminHero eyebrow="Learning and opportunities" title="Jobs, Scholarships & Schools" icon={HeroIcon}
+        description={<>
           Add and edit what young people can apply for: job listings, scholarships and the school directory. When someone applies, it appears under{' '}
-          <Link to="/admin/applications" className="font-semibold text-primary-700 hover:underline">Applications</Link>{' '}
-          (<Link to="/admin/applications?tab=scholarships" className="font-semibold text-primary-700 hover:underline">scholarship applications</Link>).
-        </p>
-      </div>
+          <Link to="/admin/applications" className="font-semibold text-accent-300 underline-offset-2 hover:underline">Applications</Link>{' '}
+          (<Link to="/admin/applications?tab=scholarships" className="font-semibold text-accent-300 underline-offset-2 hover:underline">scholarship applications</Link>).
+        </>} />
 
       {/* Tabs */}
       <div className="flex gap-0 border-b border-gray-200 overflow-x-auto no-scrollbar" role="tablist">

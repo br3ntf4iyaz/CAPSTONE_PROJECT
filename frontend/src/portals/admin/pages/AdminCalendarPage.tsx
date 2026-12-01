@@ -1,3 +1,5 @@
+import AdminHero from '@/components/ui/AdminHero'
+import { CalendarDays as HeroIcon } from 'lucide-react'
 import { useEffect, useState, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -439,15 +441,8 @@ export default function AdminCalendarPage() {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="page-title">Calendar &amp; Events</h1>
-          <p className="page-subtitle">{events.length} total · {featuredCount} featured</p>
-        </div>
-        <button onClick={openCreate} className="btn-primary btn-sm">
-          <Plus size={15} /> Create Event
-        </button>
-      </div>
+      <AdminHero eyebrow="Programs and content" title="Calendar & Events" description={`${events.length} total · ${featuredCount} featured`} icon={HeroIcon}
+        actions={<button onClick={openCreate} className="btn-accent btn-sm"><Plus size={15} /> Create Event</button>} />
 
       {/* Registrations waiting for LYDO: shown here, so they never have to be searched for */}
       {(() => {

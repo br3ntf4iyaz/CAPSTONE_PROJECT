@@ -1,3 +1,5 @@
+import AdminHero from '@/components/ui/AdminHero'
+import { ClipboardCheck as HeroIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
@@ -385,18 +387,8 @@ export default function AdminProjectsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-start justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="page-title">Project Monitoring</h1>
-          <p className="page-subtitle">Review submitted activity and program reports from SK and youth organizations</p>
-        </div>
-        <button
-          onClick={() => exportCSV(submissions)}
-          className="btn-secondary btn-sm flex items-center gap-1.5"
-        >
-          <Download size={14} /> Export CSV
-        </button>
-      </div>
+      <AdminHero eyebrow="Programs and content" title="Project Monitoring" description="Review submitted activity and program reports from SK and youth organizations" icon={HeroIcon}
+        actions={<button onClick={() => exportCSV(submissions)} className="btn-on-dark btn-sm"><Download size={14} /> Export CSV</button>} />
 
       {/* Sub-tabs */}
       <div className="flex gap-1 flex-wrap">

@@ -1,3 +1,5 @@
+import AdminHero from '@/components/ui/AdminHero'
+import { BarChart3 as HeroIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -183,22 +185,13 @@ export default function AdminReportsPage() {
   return (
     <div className="space-y-6 print:space-y-4">
       {/* Header */}
-      <div className="flex items-start justify-between gap-4 print:hidden">
-        <div>
-          <h1 className="page-title">Reports</h1>
-          <p className="page-subtitle">Generate descriptive summaries of program submissions by period.</p>
-        </div>
-        {report && (
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <button onClick={handleReportCSV} className="btn-secondary btn-sm flex items-center gap-1.5">
-              <Download size={14} /> Download CSV
-            </button>
-            <button onClick={handlePrint} className="btn-secondary btn-sm flex items-center gap-1.5">
-              <Download size={14} /> Print / Export
-            </button>
-          </div>
-        )}
-      </div>
+      <AdminHero eyebrow="Insights" title="Reports" description="Generate descriptive summaries of program submissions by period." icon={HeroIcon}
+        actions={report ? (
+          <>
+            <button onClick={handleReportCSV} className="btn-on-dark btn-sm"><Download size={14} /> Download CSV</button>
+            <button onClick={handlePrint} className="btn-accent btn-sm"><Download size={14} /> Print / Export</button>
+          </>
+        ) : undefined} />
 
       {/* Filters */}
       <div className="card p-5 space-y-4 print:hidden">

@@ -1,3 +1,4 @@
+import AdminHero from '@/components/ui/AdminHero'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { History, Search, Filter, User, Globe, ChevronLeft, ChevronRight, ShieldCheck } from 'lucide-react'
@@ -167,18 +168,8 @@ export default function AdminAuditLogPage() {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="page-title flex items-center gap-2">
-            <History size={22} className="text-gray-500" />
-            Audit Log
-          </h1>
-          <p className="page-subtitle">All admin-relevant actions recorded by the system</p>
-        </div>
-        {totalCount > 0 && (
-          <span className="text-sm text-gray-500 font-medium">{totalCount.toLocaleString()} total entries</span>
-        )}
-      </div>
+      <AdminHero eyebrow="System" title="Audit Log" description="All admin-relevant actions recorded by the system" icon={History}
+        actions={totalCount > 0 ? <span className="rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm">{totalCount.toLocaleString()} total entries</span> : undefined} />
 
       <LedgerIntegrityPanel />
 
