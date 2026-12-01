@@ -159,7 +159,7 @@ export default function ProgramsPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
           <h1 className="page-title">Programs &amp; Projects</h1>
           <p className="page-subtitle">Browse SK and Youth Organization programs across Lucena City</p>
@@ -173,7 +173,7 @@ export default function ProgramsPage() {
 
       {/* Filters */}
       <div className="card p-4 mb-6">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 min-[1700px]:grid-cols-4 gap-3">
           <div className="relative lg:col-span-2">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-500" />
             <input
@@ -193,13 +193,13 @@ export default function ProgramsPage() {
             {SUBMITTER_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
         </div>
-        <div className="mt-3 flex items-center gap-3">
-          <label htmlFor="barangay-filter" className="label mb-0">Barangay:</label>
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <label htmlFor="barangay-filter" className="label mb-0 shrink-0 whitespace-nowrap">Barangay:</label>
           <input
             id="barangay-filter"
             value={barangay}
             onChange={e => setBarangay(e.target.value)}
-            className="input max-w-xs"
+            className="input min-w-0 flex-1 basis-40 sm:max-w-xs sm:flex-none"
             placeholder="Filter by barangay..."
           />
           {hasFilters && (

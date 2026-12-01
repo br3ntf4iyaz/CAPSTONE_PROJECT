@@ -368,3 +368,10 @@
     padding-right: max(calc(var(--ypad) + var(--yside)), calc((100% - 1320px) / 2));
   }
 }
+
+/* ── small phones: cards use less padding, and a card header (title on the left, link or button on the right) wraps instead of squeezing the title ── */
+@media (max-width: 479px) {
+  main .card.p-6 { padding: 1rem; }
+  main .card.p-5 { padding: 0.9rem; }
+  main header.flex.items-center.justify-between { flex-wrap: wrap; gap: 0.25rem 0.75rem; }
+}

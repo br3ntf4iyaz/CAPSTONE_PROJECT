@@ -53,9 +53,9 @@ function PollCard({ poll }: { poll: Poll }) {
 
   return (
     <div className="card p-6 space-y-4 border-t-4 border-t-violet-400">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <span className="inline-flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600 ring-1 ring-violet-100"><BarChart3 size={18} /></span>
-        <h3 className="font-semibold text-ink-900 text-base leading-snug flex-1">{poll.question}</h3>
+        <h3 className="font-semibold text-ink-900 text-base leading-snug flex-1 basis-[12rem] min-w-0 [overflow-wrap:anywhere]">{poll.question}</h3>
         <div className="flex flex-col items-end gap-1 flex-shrink-0">
           {timeLeft && (
             <span className={cn(

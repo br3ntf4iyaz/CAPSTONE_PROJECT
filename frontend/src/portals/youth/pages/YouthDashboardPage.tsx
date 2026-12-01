@@ -320,7 +320,7 @@ export default function YouthDashboardPage() {
       </section>
 
       {/* ── Two columns on wide screens: what to do on the left, news and activity on the right ── */}
-      <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_21rem] min-[1700px]:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="min-w-0 space-y-8">
         {/* ── Continue Learning ────────────────────────────────────────────── */}
         {inProgressCourses.length > 0 && (
@@ -614,12 +614,12 @@ export default function YouthDashboardPage() {
         <aside className="min-w-0 space-y-8">
         {/* Announcements */}
         <section className="card p-6 border-t-4 border-t-amber-400">
-          <header className="flex items-center justify-between mb-5">
+          <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-5">
             <div className="flex items-center gap-2.5">
               <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-accent-100">
                 <img src="/images/icons/announcements.png" alt="" className="w-full h-full object-contain scale-100" />
               </span>
-              <h2 className="section-title !mb-0">Announcements</h2>
+              <h2 className="section-title !mb-0 whitespace-nowrap">Announcements</h2>
             </div>
             <Link to="/news" className="text-xs font-semibold text-primary-700 hover:text-primary-800 flex items-center gap-1">
               See all <ArrowRight size={12} />
@@ -752,12 +752,12 @@ function QuickLink({ to, icon: Icon, label, tone }: { to: string; icon: any; lab
   return (
     <Link
       to={to}
-      className={cn('group border rounded-2xl px-3.5 py-3 flex items-center gap-3 shadow-md transition-all hover:-translate-y-0.5 hover:shadow-lg', t.box)}
+      className={cn('group border rounded-2xl px-3.5 py-3 flex items-center gap-3 shadow-md transition-all hover:-translate-y-0.5 hover:shadow-lg max-[399px]:flex-col max-[399px]:items-start max-[399px]:gap-2', t.box)}
     >
       <span className={cn('inline-flex items-center justify-center w-9 h-9 flex-shrink-0 rounded-xl shadow-sm transition-transform group-hover:scale-110', t.icon)}>
         <Icon size={20} />
       </span>
-      <span className={cn('min-w-0 truncate font-bold text-sm leading-tight', t.label)}>{label}</span>
+      <span className={cn('min-w-0 max-w-full truncate font-bold text-sm leading-tight max-[399px]:overflow-visible max-[399px]:whitespace-normal', t.label)}>{label}</span>
     </Link>
   )
 }

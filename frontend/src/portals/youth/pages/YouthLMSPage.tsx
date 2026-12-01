@@ -84,7 +84,7 @@ export default function YouthLMSPage() {
               Self-paced learning built for Lucena youth. Earn certificates and badges as you progress.
             </p>
           </div>
-          <div className="flex gap-3 flex-shrink-0">
+          <div className="flex flex-wrap gap-3 lg:flex-shrink-0">
             <Link to="/badges" className="btn-on-dark text-sm">
               <Award size={16} /> My badges
             </Link>

@@ -344,8 +344,8 @@ export default function YouthCalendarPage() {
                   </div>
                 )}
 
-                <div className="p-6">
-                  <div className="flex items-start justify-between gap-4">
+                <div className="p-4 sm:p-6">
+                  <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                     <CalendarIcon date={new Date(event.start_datetime)} className={cn('hidden sm:flex', isPast && 'grayscale opacity-60')} />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap mb-2">

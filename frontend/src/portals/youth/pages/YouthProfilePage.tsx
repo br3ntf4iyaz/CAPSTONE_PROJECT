@@ -839,7 +839,7 @@ export default function YouthProfilePage() {
             {checklist.map(item => {
               const content = (
                 <span className={cn(
-                  'flex items-center gap-2.5 text-sm py-1 rounded-lg transition-colors',
+                  'flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-sm py-1 rounded-lg transition-colors',
                   item.done ? 'text-ink-400 line-through' : 'text-ink-700',
                   !item.done && (item.action || (item as any).href) && 'hover:text-primary-700 cursor-pointer',
                 )}>
