@@ -12,11 +12,13 @@ Rules:
     python manage.py apply_verified_school_info
 """
 import datetime
+import re
+from urllib.parse import quote
 
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
-from apps.schools.models import Program, School, SchoolProgram
+from apps.schools.models import Program, School, SchoolOffering, SchoolProgram
 
 CHECKED = datetime.date(2026, 12, 1)
 DLL_PAGE = 'https://dll.edu.ph/departments'
@@ -60,6 +62,28 @@ SCHOOLS = [
          note='On the checking date the Maryhill website showed a maintenance page and no program list. Programs not added.'),
 ]
 
+# TESDA qualifications read in the official TESDA registry of institutions with registered programs (tesda.gov.ph/Tvi), searched by the
+# institution name with the location "Lucena" on the checking date. "MTP-" (mobile training) duplicates of a course are not listed again.
+# (phrase that finds the school here, the name searched in the registry, [qualifications])
+TESDA = [
+    ('Dalubhasaan ng Lungsod ng Lucena', 'Dalubhasaan', ['Bread and Pastry Production NC II', 'Food and Beverage Services NC II', 'Massage Therapy NC II', 'Cookery NC II']),
+    ('Lucena Technological Institute', 'Lucena Technological', ['Shielded Metal Arc Welding (SMAW) NC I', 'Shielded Metal Arc Welding (SMAW) NC II', 'Shielded Metal Arc Welding (SMAW) NC III']),
+    ('Profes-Skills', 'Profes', ['Events Hosting Level II', 'Hilot (Wellness Massage) NC II', 'Events Management Services NC III']),
+    ('St. Michael TVET', 'Michael', ['Electronic Products Assembly and Servicing NC II', 'Bookkeeping NC III']),
+    ('Augustine School of Nursing', 'Augustine', ['Caregiving NC II']),
+    ('Calayan', 'Calayan', ['Cookery NC II', 'Caregiving NC II', 'Health Care Services NC II', 'Food and Beverage Services NC II']),
+    ('St. Anne College', 'Anne College', ['Bread and Pastry Production NC II', 'Cookery NC II', 'Food and Beverage Services NC II', 'Caregiving NC II']),
+    ('Sacred Heart College', 'Sacred Heart', ['Bookkeeping NC III']),
+    ('Ark Technological', 'Ark Tech', ['Computer Systems Servicing NC II', 'Food and Beverage Services NC II']),
+    ('Hyong Yang', 'Hyong', ['Bookkeeping NC III', 'Events Management Services NC III', 'Computer Systems Servicing NC II', 'Food and Beverage Services NC II', 'Visual Graphic Design NC III']),
+    ('BWEST', 'BWEST', ['Cookery NC II', 'Housekeeping NC II', 'Bread and Pastry Production NC II']),
+    ('Alpha Centauri', 'Alpha Centauri', ['Caregiving (Elderly) NC II', 'Caregiving (Clients with Special Needs) NC II', 'Barangay Health Services NC II']),
+    ('Community Technological College', 'Community Tech', ['Bread and Pastry Production NC II', 'Cookery NC II']),
+    ('Digitech', 'Digital Communication', ['Computer Systems Servicing NC II', 'Trainers Methodology Level I', 'Driving NC II', 'Shielded Metal Arc Welding (SMAW) NC I',
+                                           'Shielded Metal Arc Welding (SMAW) NC II', 'Bookkeeping NC III']),
+]
+LEVEL = re.compile(r'^(.*?)\s+(NC\s?[IV]+|Level\s+[IV]+)$')
+
 
 class Command(BaseCommand):
     help = 'Add the school information that was read on official pages (programs, links), and mark the schools nothing could be verified for.'
@@ -92,6 +116,38 @@ class Command(BaseCommand):
                     sp.save()
                 added += int(created)
             self.stdout.write(f"{school.name}: {len(item['programs'])} programs ({added} new), status {item['status']}")
+
+        # TESDA qualifications from the official registry
+        for phrase, search, courses in TESDA:
+            school = School.objects.filter(name__icontains=phrase, is_active=True).order_by('id').first()
+            if not school:
+                self.stdout.write(self.style.WARNING(f'not found: {phrase}'))
+                continue
+            url = f'https://tesda.gov.ph/Tvi/Result?SearchCourse=&SearchIns={quote(search)}&SearchLoc=Lucena'
+            new = 0
+            # the levels of one qualification (SMAW NC I, II, III) are one entry: "NC I, NC II, NC III"
+            grouped = {}
+            for full in courses:
+                m = LEVEL.match(full)
+                name, code = (m.group(1), m.group(2)) if m else (full, '')
+                grouped.setdefault(name, []).append(code)
+            for name, codes in grouped.items():
+                code = ', '.join(c for c in codes if c)
+                off, created = SchoolOffering.objects.get_or_create(
+                    school=school, kind='tesda', name=name,
+                    defaults={'code': code, 'verification_status': 'verified', 'source_url': url, 'source_note': 'TESDA registry of institutions with registered programs', 'verified_at': now})
+                if not created and (off.verification_status != 'verified' or (code and off.code != code)):
+                    off.verification_status, off.source_url, off.verified_at = 'verified', url, now
+                    off.code = code or off.code
+                    off.save()
+                new += int(created)
+            if not school.tesda_provider:
+                school.tesda_provider = True
+            if school.info_status in ('pending', 'unavailable'):
+                school.info_status = 'partial'
+            school.last_verified_at = now
+            school.save()
+            self.stdout.write(f'{school.name}: {len(courses)} TESDA qualifications ({new} new)')
 
         # nothing verifiable and no official link: mark it for the administrator (students do not see the status)
         n = 0
