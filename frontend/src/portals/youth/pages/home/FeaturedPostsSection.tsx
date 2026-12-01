@@ -8,7 +8,7 @@ export function FeaturedPostsSection({ posts, isLoading }: { posts: FeaturedPost
   // ── Featured Posts ────────────────────────────────────────────
   return (
     <section className="bg-paper-50 border-y border-ink-100 py-20 sm:py-24 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto">
+      <div className="max-w-[76rem] mx-auto">
 
         {/* Header */}
         <header className="mb-10">

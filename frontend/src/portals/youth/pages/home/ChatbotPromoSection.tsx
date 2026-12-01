@@ -6,7 +6,7 @@ export function ChatbotPromoSection({ gated }: { gated: (dest: string) => () => 
   // ── AI Chatbot ───────────────────────────────────────────────────
   return (
     <section className="bg-paper-50 py-20 sm:py-24 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto">
+      <div className="max-w-[76rem] mx-auto">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
           {/* Left: copy */}
           <div>

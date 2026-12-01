@@ -6,7 +6,7 @@ export function SurveysSection({ surveys, isLoading, gated }: { surveys?: Public
   // ── Surveys ──────────────────────────────────────────────────────
   return (
     <section id="participate" className="bg-white border-y border-ink-100 py-20 sm:py-24 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto">
+      <div className="max-w-[76rem] mx-auto">
         <header className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-10">
           <div>
             <p className="eyebrow mb-3">Participate</p>

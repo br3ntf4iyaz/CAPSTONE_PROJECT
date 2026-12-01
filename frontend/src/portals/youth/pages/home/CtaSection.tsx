@@ -5,7 +5,7 @@ export function CtaSection() {
   // ── CTA ────────────────────────────────────────────────────────
   return (
     <section className="px-4 sm:px-6 lg:px-8 pb-20">
-      <div className="max-w-7xl mx-auto relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-600 to-primary-800 text-white p-10 sm:p-14">
+      <div className="max-w-[76rem] mx-auto relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-600 to-primary-800 text-white p-10 sm:p-14">
         <div aria-hidden className="absolute -bottom-16 -right-16 w-72 h-72 rounded-full bg-accent-400/20 blur-2xl pointer-events-none" />
         <div aria-hidden className="absolute -top-12 -left-12 w-56 h-56 rounded-full bg-alert-400/15 blur-2xl pointer-events-none" />
 
