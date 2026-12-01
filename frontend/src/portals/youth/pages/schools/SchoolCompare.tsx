@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { Fragment, useMemo } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { X, GraduationCap, Check, Minus, ExternalLink } from 'lucide-react'
 import MapLink from '@/components/ui/MapLink'
@@ -23,6 +23,8 @@ interface DetailProgram {
   tuition_per_year?: string | null
 }
 
+interface DetailOffering { id: number; name: string; code?: string }
+
 interface SchoolDetail extends CompareItem {
   address?: string
   municipality?: string
@@ -31,6 +33,8 @@ interface SchoolDetail extends CompareItem {
   email?: string
   website?: string
   programs?: DetailProgram[]
+  strands?: DetailOffering[]
+  tesda_programs?: DetailOffering[]
 }
 
 const peso = (n: number) => `₱${n.toLocaleString('en-PH', { maximumFractionDigits: 0 })}`
@@ -97,30 +101,40 @@ export function CompareSheet({ items, onClose }: { items: CompareItem[]; onClose
   const failed = results.some(r => r.isError)
   const schools: SchoolDetail[] = results.map((r, i) => r.data ?? { ...items[i] })
 
-  // Programs offered by every school come first; the rest are marked per school.
-  const programRows = useMemo(() => {
-    const byName = new Map<string, { name: string; type: string; offeredBy: Set<number> }>()
-    schools.forEach(s =>
-      (s.programs ?? []).forEach(p => {
-        const key = p.program.name.trim().toLowerCase()
-        const row = byName.get(key) ?? { name: p.program.name, type: p.program.program_type, offeredBy: new Set<number>() }
+  // What every school offers comes first; the rest are marked per school. Three kinds are kept apart: college courses, Senior High strands, TESDA qualifications.
+  const sections = useMemo(() => {
+    const build = (pick: (s: SchoolDetail) => { name: string }[]) => {
+      const byName = new Map<string, { name: string; offeredBy: Set<number> }>()
+      schools.forEach(s => pick(s).forEach(p => {
+        const key = p.name.trim().toLowerCase()
+        const row = byName.get(key) ?? { name: p.name, offeredBy: new Set<number>() }
         row.offeredBy.add(s.id)
         byName.set(key, row)
-      }),
-    )
-    const rows = [...byName.values()]
-    const inAll = (r: { offeredBy: Set<number> }) => r.offeredBy.size === schools.length
-    return {
-      common: rows.filter(inAll).sort((a, b) => a.name.localeCompare(b.name)),
-      others: rows.filter(r => !inAll(r)).sort((a, b) => a.name.localeCompare(b.name)),
+      }))
+      const rows = [...byName.values()]
+      const inAll = (r: { offeredBy: Set<number> }) => r.offeredBy.size === schools.length
+      return [
+        ...rows.filter(inAll).sort((a, b) => a.name.localeCompare(b.name)).map(r => ({ ...r, all: true })),
+        ...rows.filter(r => !inAll(r)).sort((a, b) => a.name.localeCompare(b.name)).map(r => ({ ...r, all: false })),
+      ]
     }
+    return [
+      { title: 'Courses and programs', empty: 'No courses listed yet for these schools.', rows: build(s => (s.programs ?? []).map(p => ({ name: p.program.name }))) },
+      { title: 'Senior High School strands', empty: '', rows: build(s => (s.strands ?? []).map(o => ({ name: o.code ? `${o.name} (${o.code})` : o.name }))) },
+      { title: 'TESDA qualifications', empty: '', rows: build(s => (s.tesda_programs ?? []).map(o => ({ name: o.code ? `${o.name} (${o.code})` : o.name }))) },
+    ]
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [results.map(r => r.dataUpdatedAt).join(','), items.length])
+  // a section is shown only when some school has something in it
+  const shown = sections.filter(x => x.rows.length > 0)
+  const none = sections.every(x => x.rows.length === 0)
 
   const rowsSpec: { label: string; cell: (s: SchoolDetail) => React.ReactNode }[] = [
     { label: 'Type', cell: s => TYPE_LABELS[s.school_type] ?? s.school_type },
     { label: 'Location', cell: s => { const where = [s.address, s.municipality, s.province].filter(Boolean).join(', '); return where ? <MapLink place={`${s.name} ${where}`} area="">{where}</MapLink> : '—' } },
-    { label: 'Programs offered', cell: s => `${s.programs?.length ?? 0}` },
+    { label: 'Courses', cell: s => `${s.programs?.length ?? 0}` },
+    { label: 'SHS strands', cell: s => `${s.strands?.length ?? 0}` },
+    { label: 'TESDA qualifications', cell: s => `${s.tesda_programs?.length ?? 0}` },
     { label: 'Tuition', cell: s => tuitionRange(s.programs) },
     {
       label: 'Scholarships',
@@ -203,30 +217,34 @@ export function CompareSheet({ items, onClose }: { items: CompareItem[]; onClose
                   </tr>
                 ))}
 
-                <tr>
-                  <th scope="row" colSpan={schools.length + 1} className="sticky left-0 text-left bg-gray-50 text-xs font-bold uppercase tracking-wider text-gray-500 px-3 py-2">
-                    Courses and programs
-                  </th>
-                </tr>
-                {programRows.common.length === 0 && programRows.others.length === 0 && (
+                {none && (
                   <tr>
-                    <td colSpan={schools.length + 1} className="px-3 py-4 text-gray-400 text-sm">No programs listed yet for these schools.</td>
+                    <td colSpan={schools.length + 1} className="px-3 py-4 text-gray-400 text-sm">No courses, strands or qualifications are listed yet for these schools. Open each school to visit its official website or Facebook page.</td>
                   </tr>
                 )}
-                {[...programRows.common.map(r => ({ ...r, all: true })), ...programRows.others.map(r => ({ ...r, all: false }))].map(r => (
-                  <tr key={r.name}>
-                    <th scope="row" className="sticky left-0 z-10 bg-white text-left align-top text-xs font-medium text-gray-700 px-3 py-2.5 border-b border-gray-100">
-                      {r.name}
-                      {r.all && <span className="block text-[10px] font-semibold text-emerald-600">At all schools</span>}
-                    </th>
-                    {schools.map(s => (
-                      <td key={s.id} className={cn('px-3 py-2.5 border-b border-gray-100', colMin)}>
-                        {r.offeredBy.has(s.id)
-                          ? <span className="inline-flex items-center gap-1 text-emerald-700"><Check size={14} /> Offered</span>
-                          : <span className="inline-flex items-center gap-1 text-gray-300"><Minus size={14} /> Not offered</span>}
-                      </td>
+                {shown.map(sec => (
+                  <Fragment key={sec.title}>
+                    <tr>
+                      <th scope="row" colSpan={schools.length + 1} className="sticky left-0 text-left bg-gray-50 text-xs font-bold uppercase tracking-wider text-gray-500 px-3 py-2">
+                        {sec.title}
+                      </th>
+                    </tr>
+                    {sec.rows.map(r => (
+                      <tr key={r.name}>
+                        <th scope="row" className="sticky left-0 z-10 bg-white text-left align-top text-xs font-medium text-gray-700 px-3 py-2.5 border-b border-gray-100">
+                          {r.name}
+                          {r.all && <span className="block text-[10px] font-semibold text-emerald-600">At all schools</span>}
+                        </th>
+                        {schools.map(s => (
+                          <td key={s.id} className={cn('px-3 py-2.5 border-b border-gray-100', colMin)}>
+                            {r.offeredBy.has(s.id)
+                              ? <span className="inline-flex items-center gap-1 text-emerald-700"><Check size={14} /> Offered</span>
+                              : <span className="inline-flex items-center gap-1 text-gray-300"><Minus size={14} /> Not offered</span>}
+                          </td>
+                        ))}
+                      </tr>
                     ))}
-                  </tr>
+                  </Fragment>
                 ))}
               </tbody>
             </table>
