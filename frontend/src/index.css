@@ -344,3 +344,11 @@
   .rv-in .grid > :not(.reveal) { animation: none; }
   .hl-draw, .hero-glow { animation: none; }
 }
+
+/* ── signed-in pages: every page fills the same width, from the left edge of the Home boxes to the right edge of the header (logo to avatar),
+   instead of each page choosing its own narrower centred column. Forms narrower than 42rem keep their own width. ── */
+.youth-main > :is([class*='max-w-3xl'], [class*='max-w-4xl'], [class*='max-w-5xl'], [class*='max-w-6xl'], [class*='max-w-7xl'], [class*='max-w-screen']) {
+  max-width: none;
+  padding-left: 0;
+  padding-right: 0;
+}

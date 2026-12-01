@@ -958,13 +958,13 @@ export default function YouthLayout() {
       )}
 
       {/* ── Page content ──────────────────────────────────────────────── */}
-      <main className="flex-1 max-w-screen-2xl w-full mx-auto px-4 py-6 pb-20 md:pb-6">
+      <main className="youth-main flex-1 max-w-screen-2xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-20 md:pb-6">
         <Outlet />
         <ConfirmDialogHost />
       </main>
 
       <footer className="border-t border-ink-100 bg-white py-4 pb-20 text-xs text-ink-500 md:pb-4">
-        <div className="mx-auto flex max-w-screen-2xl flex-col gap-2 px-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mx-auto flex max-w-screen-2xl flex-col gap-2 px-4 sm:px-6 lg:px-8 sm:flex-row sm:items-center sm:justify-between">
           <span>&copy; City Government of Lucena · Youth Development Office</span>
           <PolicyLinks disclosure linkClassName="inline-block py-2 hover:text-primary-700 md:py-0" />
         </div>
