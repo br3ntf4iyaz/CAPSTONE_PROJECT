@@ -144,12 +144,12 @@ export function HeroSection({ isAuthenticated, stats }: { isAuthenticated: boole
         </div>
       </div>
 
-      <a href="#how-it-works" aria-label="Scroll down" className="absolute bottom-10 left-1/2 hidden -translate-x-1/2 text-white/60 transition-colors hover:text-accent-300 sm:block">
+      <a href="#how-it-works" aria-label="Scroll down" className="absolute bottom-8 left-1/2 z-10 hidden -translate-x-1/2 rounded-full p-2.5 text-white/70 transition-colors hover:bg-white/10 hover:text-accent-300 sm:block">
         <ChevronDown size={26} className="animate-bounce" />
       </a>
 
       {/* Bottom curve */}
-      <svg className="absolute bottom-0 left-0 right-0 w-full text-paper-50" viewBox="0 0 1440 60" fill="currentColor" preserveAspectRatio="none" aria-hidden>
+      <svg className="pointer-events-none absolute bottom-0 left-0 right-0 w-full text-paper-50" viewBox="0 0 1440 60" fill="currentColor" preserveAspectRatio="none" aria-hidden>
         <path d="M0,60 L0,30 Q360,0 720,30 T1440,30 L1440,60 Z" />
       </svg>
     </section>
