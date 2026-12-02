@@ -529,31 +529,55 @@
 .admin-main input[type='file']::file-selector-button:hover { background: #dfe8ff; }
 
 /* ══ the header of the youth portal (signed in and visitors) ══
-   Deep LYDO navy with a soft light behind it, gold for where you are. The gold pill glides between tabs (see NavGlider). */
-.lyd-header {
-  background: linear-gradient(100deg, #00164f 0%, #002477 45%, #0038a8 78%, #00287f 100%);
-  box-shadow: 0 10px 30px -18px rgba(0, 18, 70, 0.75);
-  transition: box-shadow 0.3s, backdrop-filter 0.3s;
+   A floating bar of deep LYDO navy: a light follows the pointer, the colours of the flag run along its lower edge, and it pulls itself
+   in when the page is scrolled. Gold marks where you are and glides between tabs (see NavGlider).
+   No transform or backdrop filter stays on the bar, so menus that use the whole screen keep working. */
+.lyd-header { padding: 0.6rem 0.75rem 0; pointer-events: none; }
+.lyd-header > * { pointer-events: auto; }
+.lyd-bar {
+  position: relative; border-radius: 1.35rem;
+  background: linear-gradient(110deg, #000f3d 0%, #001f6b 42%, #0038a8 76%, #001c63 100%);
+  box-shadow: 0 18px 40px -22px rgba(0, 18, 70, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px rgba(150, 185, 255, 0.16);
+  transition: box-shadow 0.3s, border-radius 0.3s;
+  animation: lyd-drop 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
-.lyd-header.is-scrolled { box-shadow: 0 16px 36px -16px rgba(0, 18, 70, 0.85); }
-/* a thin gold light along the bottom edge */
-.lyd-header::after {
-  content: ''; position: absolute; inset: auto 0 0 0; height: 1px; pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgba(252, 209, 22, 0.65) 30%, rgba(255, 255, 255, 0.35) 50%, rgba(252, 209, 22, 0.65) 70%, transparent);
+@keyframes lyd-drop { from { opacity: 0; transform: translateY(-14px); } }
+.lyd-header.is-scrolled .lyd-bar { box-shadow: 0 22px 44px -18px rgba(0, 18, 70, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 0 0 1px rgba(252, 209, 22, 0.28); }
+/* side space: bar margin + inner space = the page's own side space, so the tabs stay exactly over the content */
+.lyd-inner { padding-inline: 0.25rem; }
+@media (min-width: 640px) { .lyd-inner { padding-inline: 0.75rem; } }
+@media (min-width: 1024px) { .lyd-inner { padding-inline: 1.25rem; } }
+html .lyd-row { height: 4rem; transition: height 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+html .lyd-header.is-scrolled .lyd-row { height: 3.4rem; }
+/* the flag of the Philippines along the lower edge, flowing slowly */
+.lyd-bar::after {
+  content: ''; position: absolute; left: 1.5rem; right: 1.5rem; bottom: -1px; height: 2px; border-radius: 9999px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, #4d8dff 14%, #ce1126 32%, #fcd116 50%, #ce1126 68%, #4d8dff 86%, transparent);
+  background-size: 200% 100%; animation: lyd-flow 12s linear infinite;
 }
-/* two slow, faint lights and a fine dot pattern, clipped to the bar (the menus themselves are not clipped) */
-.lyd-aura { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+@keyframes lyd-flow { from { background-position: 0% 0; } to { background-position: -200% 0; } }
+/* faint lights and a fine dot pattern, clipped to the bar (the menus themselves are not clipped) */
+.lyd-aura { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
 .lyd-aura::before {
-  content: ''; position: absolute; inset: -60% -20%;
-  background: radial-gradient(18rem 9rem at 22% 50%, rgba(90, 160, 255, 0.28), transparent 70%), radial-gradient(22rem 10rem at 76% 50%, rgba(252, 209, 22, 0.16), transparent 70%);
-  animation: lyd-drift 16s ease-in-out infinite alternate;
+  content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity 0.35s;
+  background: radial-gradient(15rem 8rem at var(--mx, 50%) var(--my, 50%), rgba(150, 195, 255, 0.34), rgba(252, 209, 22, 0.08) 45%, transparent 72%);
 }
-.lyd-aura::after { content: ''; position: absolute; inset: 0; opacity: 0.07; background-image: radial-gradient(circle, #fff 1px, transparent 1px); background-size: 18px 18px; }
-@keyframes lyd-drift { from { transform: translateX(-6%); } to { transform: translateX(6%); } }
-/* a gleam that passes over the flag stripe now and then */
-.lyd-flag { position: relative; overflow: hidden; }
-.lyd-flag::after { content: ''; position: absolute; top: 0; bottom: 0; width: 18%; left: -20%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent); animation: lyd-gleam 7s ease-in-out infinite; }
-@keyframes lyd-gleam { 0%, 55% { left: -20%; } 85%, 100% { left: 110%; } }
+.lyd-bar:hover .lyd-aura::before { opacity: 1; }
+.lyd-aura::after {
+  content: ''; position: absolute; inset: 0; opacity: 0.09; background-image: radial-gradient(circle, #fff 1px, transparent 1px); background-size: 18px 18px;
+  -webkit-mask-image: linear-gradient(90deg, #000, transparent 30%, transparent 70%, #000); mask-image: linear-gradient(90deg, #000, transparent 30%, transparent 70%, #000);
+}
+/* the tabs arrive one after another */
+.lyd-header nav > a, .lyd-header nav > div > .lyd-tab { animation: lyd-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.lyd-header nav > a:nth-of-type(1) { animation-delay: 0.08s; } .lyd-header nav > a:nth-of-type(2) { animation-delay: 0.12s; }
+.lyd-header nav > a:nth-of-type(3) { animation-delay: 0.16s; } .lyd-header nav > a:nth-of-type(4) { animation-delay: 0.2s; }
+.lyd-header nav > a:nth-of-type(5) { animation-delay: 0.24s; } .lyd-header nav > a:nth-of-type(6) { animation-delay: 0.28s; }
+.lyd-header nav > a:nth-of-type(n+7), .lyd-header nav > div > .lyd-tab { animation-delay: 0.32s; }
+@keyframes lyd-rise { from { opacity: 0; translate: 0 8px; } }
+/* on the landing page the bar floats over the photo */
+.lyd-under { margin-top: -4.6rem; }
+/* ...so the words of the hero start a little lower, clear of the bar */
+html .lyd-under section:first-of-type > .max-w-7xl { padding-top: 8.5rem; }
 
 .lyd-word { color: #fff; text-shadow: 0 1px 12px rgba(120, 175, 255, 0.45); }
 .lyd-header img[alt='LYDO'] { border-radius: 9999px; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.92), 0 0 18px rgba(252, 209, 22, 0.35); transition: box-shadow 0.3s, transform 0.3s; }
@@ -598,9 +622,9 @@
 .lyd-cta:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .lyd-aura::before, .lyd-flag::after { animation: none; }
-  .lyd-flag::after { display: none; }
+  .lyd-bar, .lyd-bar::after, .lyd-header nav > a, .lyd-header nav > div > .lyd-tab { animation: none; }
+  html .lyd-row { transition: none; }
   .lyd-glider.is-ready .lyd-pill, .lyd-tab > svg, .lyd-cta, .lyd-cta::after { transition: none; }
 }
-@media print { .lyd-header { background: #002477; box-shadow: none; } }
+@media print { .lyd-bar { background: #002477; box-shadow: none; } }
 

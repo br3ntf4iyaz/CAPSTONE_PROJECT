@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 
 interface Box { x: number; y: number; w: number; h: number }
 
@@ -71,3 +71,24 @@ export default function NavGlider() {
     </span>
   )
 }
+
+/** A soft light under the pointer: put on the header bar as onMouseMove (the CSS reads --mx and --my). */
+export function spotlight(e: ReactMouseEvent<HTMLElement>) {
+  const r = e.currentTarget.getBoundingClientRect()
+  e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`)
+  e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`)
+}
+
+/** True once the page has been scrolled a little: the header then pulls itself in. */
+export function useScrolled(after = 12) {
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => {
+    // two different thresholds, so the shrinking of the header can never make it flicker back and forth
+    const check = () => setScrolled(was => (was ? window.scrollY > 2 : window.scrollY > after))
+    check()
+    window.addEventListener('scroll', check, { passive: true })
+    return () => window.removeEventListener('scroll', check)
+  }, [after])
+  return scrolled
+}
+

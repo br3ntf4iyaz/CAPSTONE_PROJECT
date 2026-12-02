@@ -20,7 +20,7 @@ import { cn, timeAgo } from '@/utils'
 import { useStackedTables } from '@/hooks/useStackedTables'
 import FloatingChatbot from '../components/FloatingChatbot'
 import PolicyLinks from '@/components/PolicyLinks'
-import NavGlider from '@/components/ui/NavGlider'
+import NavGlider, { spotlight, useScrolled } from '@/components/ui/NavGlider'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { ConfirmDialogHost, confirmDialog } from '@/components/ui/ConfirmDialog'
 
@@ -817,6 +817,7 @@ const DISCOVERY_PATHS = [
 // ── Main Layout ────────────────────────────────────────────────────────────────
 export default function YouthLayout() {
   useStackedTables()
+  const scrolled = useScrolled()
   const auth = useAuthStore()
   const location = useLocation()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -858,14 +859,13 @@ export default function YouthLayout() {
 
   return (
     <div className="min-h-screen bg-paper-50 flex flex-col">
-      {/* PH flag accent stripe */}
-      <div className="ph-stripe lyd-flag h-1 w-full" />
 
       {/* ── Top Navbar ────────────────────────────────────────────────── */}
-      <header className="lyd-header sticky top-0 z-50">
+      <header className={cn('lyd-header sticky top-0 z-50', scrolled && 'is-scrolled')}>
+        <div className="lyd-bar" onMouseMove={spotlight}>
         <span aria-hidden className="lyd-aura" />
-        <div className="relative w-full px-4 sm:px-6 lg:px-8">
-          <div className="youth-head-row flex items-center justify-between h-16 gap-3">
+        <div className="lyd-inner relative w-full">
+          <div className="youth-head-row lyd-row flex items-center justify-between gap-3">
 
             {/* Brand */}
             <div className="flex items-center gap-2.5 flex-shrink-0">
@@ -902,6 +902,7 @@ export default function YouthLayout() {
               </button>
             </div>
           </div>
+        </div>
         </div>
       </header>
 

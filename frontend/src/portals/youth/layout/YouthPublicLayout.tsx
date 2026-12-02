@@ -10,7 +10,7 @@ import { useAuthStore } from '@/store/authStore'
 import { useMe } from '@/hooks/useAuth'
 import FloatingChatbot from '../components/FloatingChatbot'
 import PolicyLinks from '@/components/PolicyLinks'
-import NavGlider from '@/components/ui/NavGlider'
+import NavGlider, { spotlight } from '@/components/ui/NavGlider'
 import { ConfirmDialogHost } from '@/components/ui/ConfirmDialog'
 
 // The same places, in the same order, as the bar a signed-in person sees. Looking around is free; doing something asks to sign in.
@@ -66,6 +66,7 @@ function PublicMore() {
 }
 
 export default function YouthPublicLayout({ contained = false }: { contained?: boolean }) {
+  const { pathname } = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const [progress, setProgress] = useState(0)
@@ -74,7 +75,7 @@ export default function YouthPublicLayout({ contained = false }: { contained?: b
     const update = () => {
       raf = 0
       const max = document.documentElement.scrollHeight - window.innerHeight
-      setScrolled(window.scrollY > 8)
+      setScrolled(was => (was ? window.scrollY > 2 : window.scrollY > 12))   // two thresholds: the shrinking bar can never flicker
       setProgress(max > 0 ? Math.min(100, (window.scrollY / max) * 100) : 0)
     }
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(update) }
@@ -90,14 +91,13 @@ export default function YouthPublicLayout({ contained = false }: { contained?: b
 
   return (
     <div className="min-h-screen flex flex-col bg-paper-50">
-      {/* PH flag accent stripe &mdash; pinned to top */}
-      <div className="ph-stripe lyd-flag h-1 w-full" />
 
       {/* ── Header ──────────────────────────────────────────────────── */}
       <header className={cn('lyd-header sticky top-0 z-50', scrolled && 'is-scrolled')}>
+        <div className="lyd-bar" onMouseMove={spotlight}>
         <span aria-hidden className="lyd-aura" />
-        <div className="relative w-full px-4 sm:px-6 lg:px-8">
-          <div className="pub-head-row flex items-center justify-between h-16 gap-4">
+        <div className="lyd-inner relative w-full">
+          <div className="pub-head-row lyd-row flex items-center justify-between gap-4">
 
             {/* Brand */}
             <div className="flex items-center gap-2.5 flex-shrink-0 px-1">
@@ -175,11 +175,12 @@ export default function YouthPublicLayout({ contained = false }: { contained?: b
         </div>
 
         {/* reading progress */}
-        <div aria-hidden className="absolute bottom-0 left-0 z-10 h-[3px] bg-gradient-to-r from-accent-500 via-accent-300 to-white transition-[width] duration-150 ease-out" style={{ width: `${progress}%`, opacity: progress > 0.5 ? 1 : 0 }} />
+        <div aria-hidden className="absolute bottom-0 left-5 z-10 h-[3px] max-w-[calc(100%-2.5rem)] rounded-full bg-gradient-to-r from-accent-500 via-accent-300 to-white transition-[width] duration-150 ease-out" style={{ width: `${progress}%`, opacity: progress > 0.5 ? 1 : 0 }} />
+        </div>
 
         {/* Mobile dropdown */}
         {mobileOpen && (
-          <div id="mobile-menu" className="lg:hidden max-h-[calc(100vh-4.5rem)] overflow-y-auto border-t border-ink-100 bg-white px-4 py-3 space-y-1">
+          <div id="mobile-menu" className="lg:hidden mx-2 mt-2 max-h-[calc(100vh-6.5rem)] overflow-y-auto rounded-2xl border border-ink-100 bg-white px-4 py-3 shadow-xl space-y-1">
             {[...MAIN_LINKS, ...MORE_LINKS].map(({ label, icon: Icon, to }) => (
               <NavLink key={to} to={to} end={to === '/'} onClick={() => setMobileOpen(false)}
                 className={({ isActive }) => cn('flex min-h-[44px] items-center gap-3 rounded-lg px-3 font-semibold', isActive ? 'bg-primary-50 text-primary-700' : 'text-ink-700 hover:bg-primary-50 hover:text-primary-700')}>
@@ -210,7 +211,7 @@ export default function YouthPublicLayout({ contained = false }: { contained?: b
       </header>
 
       {/* Page content */}
-      <main className={cn('flex-1', contained && 'mx-auto w-full max-w-[80rem] px-4 py-6 sm:px-6 lg:px-8')}>
+      <main className={cn('flex-1', pathname === '/' && 'lyd-under', contained && 'mx-auto w-full max-w-[80rem] px-4 py-6 sm:px-6 lg:px-8')}>
         <Outlet />
       </main>
       <ConfirmDialogHost />
