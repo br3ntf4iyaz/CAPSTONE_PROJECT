@@ -273,7 +273,7 @@ function FloatingChatbotInner() {
         </button>
         {!open && (
           <span aria-hidden className="lyd-chat-label hidden whitespace-nowrap rounded-full bg-primary-900 px-3.5 py-2 text-xs font-bold text-white shadow-lg md:block">
-            Magtanong sa LYDO
+            Ask the LYDO Assistant
           </span>
         )}
       </div>
