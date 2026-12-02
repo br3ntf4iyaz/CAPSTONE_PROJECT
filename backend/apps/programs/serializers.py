@@ -76,6 +76,7 @@ class ProgramListSerializer(serializers.ModelSerializer):
         fields = [
             'id',
             'title',
+            'description',
             'category',
             'category_display',
             'status',
@@ -156,6 +157,15 @@ class ProgramDetailSerializer(serializers.ModelSerializer):
             'updated_at',
         ]
         read_only_fields = ['submitted_by', 'created_at', 'updated_at']
+
+    def to_representation(self, obj):
+        """Anyone may read a published program, but who submitted it (and their email) is for LYDO only."""
+        data = super().to_representation(obj)
+        user = getattr(self.context.get('request'), 'user', None)
+        if not (user and user.is_authenticated and getattr(user, 'role', '') in ('lgu_admin', 'super_admin')):
+            data.pop('submitted_by', None)
+            data.pop('submitted_by_email', None)
+        return data
 
     def get_thumbnail_url(self, obj):
         request = self.context.get('request')

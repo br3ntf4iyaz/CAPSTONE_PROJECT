@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom'
+import ProgramDetailDialog from '../components/ProgramDetailDialog'
 import { useQuery } from '@tanstack/react-query'
 import { Search, FolderOpen, Users, MapPin, Clock, Star } from 'lucide-react'
 import MapLink from '@/components/ui/MapLink'
@@ -27,11 +28,11 @@ import TopicCover from '@/components/ui/TopicCover'
 interface Program {
   id: number
   title: string
-  description: string
+  description?: string
   category: string
   status: string
-  thumbnail?: string
-  participants_count?: number
+  thumbnail_url?: string | null
+  total_participants?: number
   is_featured: boolean
   start_date?: string
   end_date?: string
@@ -42,18 +43,19 @@ interface Program {
   contact_phone?: string
 }
 
+// the categories the records really use (apps/programs/models.py CATEGORY_CHOICES)
 const CATEGORIES = [
   { value: '', label: 'All Categories' },
-  { value: 'livelihood', label: 'Livelihood' },
+  { value: 'active_citizenship', label: 'Active Citizenship' },
+  { value: 'agriculture', label: 'Agriculture' },
+  { value: 'economic', label: 'Economic Environment' },
   { value: 'education', label: 'Education' },
-  { value: 'health', label: 'Health' },
   { value: 'environment', label: 'Environment' },
-  { value: 'sports', label: 'Sports' },
-  { value: 'arts', label: 'Arts & Culture' },
+  { value: 'global_mobility', label: 'Global Mobility' },
   { value: 'governance', label: 'Governance' },
-  { value: 'peace', label: 'Peace & Order' },
-  { value: 'tech', label: 'Technology' },
-  { value: 'other', label: 'Other' },
+  { value: 'health', label: 'Health' },
+  { value: 'peace_building', label: 'Peace Building and Security' },
+  { value: 'social_inclusion', label: 'Social Inclusion and Equity' },
 ]
 
 const STATUSES = [
@@ -61,6 +63,7 @@ const STATUSES = [
   { value: 'upcoming', label: 'Upcoming' },
   { value: 'ongoing', label: 'Ongoing' },
   { value: 'completed', label: 'Completed' },
+  { value: 'cancelled', label: 'Cancelled' },
 ]
 
 const SUBMITTER_TYPES = [
@@ -69,34 +72,65 @@ const SUBMITTER_TYPES = [
   { value: 'youth_org', label: 'Youth Organization' },
 ]
 
-function FeaturedProgramCard({ prog }: { prog: Program }) {
+const TYPE_LABEL: Record<string, string> = { sk: 'SK', youth_org: 'Youth Org' }
+
+/** What a card can do: open the program, or narrow the list to one of its tags. */
+interface CardActions {
+  onOpen: (id: number) => void
+  onCategory: (value: string) => void
+  onStatus: (value: string) => void
+  onType: (value: string) => void
+}
+
+/** A tag that filters the list. It sits above the card's own click area. */
+function Tag({ className, label, title, onClick }: { className: string; label: string; title: string; onClick: () => void }) {
   return (
-    <div className="group bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col">
+    <button type="button" title={title} onClick={onClick}
+      className={cn('relative z-10 cursor-pointer transition hover:brightness-95 hover:ring-2 hover:ring-primary-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500', className)}>
+      {label}
+    </button>
+  )
+}
+
+/** The title is the card's button; its click area is stretched over the whole card. */
+function OpenTitle({ prog, onOpen, className }: { prog: Program; onOpen: (id: number) => void; className: string }) {
+  return (
+    <h3 className={className}>
+      <button type="button" onClick={() => onOpen(prog.id)}
+        className="text-left after:absolute after:inset-0 after:z-[1] after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-primary-500">
+        <span className="line-clamp-2">{prog.title}</span>
+      </button>
+    </h3>
+  )
+}
+
+function FeaturedProgramCard({ prog, onOpen, onCategory, onStatus, onType }: { prog: Program } & CardActions) {
+  return (
+    <div className="group relative cursor-pointer bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col">
+      {/* the whole card opens the program; the tags and the map link sit above this button */}
+      <button type="button" onClick={() => onOpen(prog.id)} aria-label={`Open ${prog.title}`} className="absolute inset-0 z-[1] rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500" />
       {/* Image block */}
       <div className="relative w-full overflow-hidden flex-shrink-0" style={{ aspectRatio: '4/3' }}>
-        <TopicCover image={prog.thumbnail} title={prog.title} category={prog.category} alt={prog.title} labelClass="left-3 top-3" />
+        <TopicCover image={prog.thumbnail_url ?? undefined} title={prog.title} category={prog.category} alt={prog.title} labelClass="left-3 top-3" />
 
         {/* Scrim */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
 
-        {/* Status badge — top right */}
-        <span className={cn('absolute top-3 right-3 badge text-[10px]', getStatusColor(prog.status))}>
-          {prog.status}
-        </span>
-
-        {/* Title overlay */}
         <h3 className="absolute bottom-3 left-3 right-3 text-white font-bold text-sm leading-snug line-clamp-2 drop-shadow-md">
           {prog.title}
         </h3>
+        {/* Status badge — top right */}
+        <span className="absolute top-3 right-3 z-10">
+          <Tag className={cn('badge text-[10px] capitalize', getStatusColor(prog.status))} label={prog.status} title={`Show ${prog.status} programs`} onClick={() => onStatus(prog.status)} />
+        </span>
       </div>
-
       {/* Body */}
       <div className="p-4 flex-1 flex flex-col">
         {/* Category + type badges */}
         <div className="flex flex-wrap gap-1.5 mb-2">
-          <span className="badge-blue text-[10px] capitalize">{prog.category.replace('_', ' ')}</span>
+          <Tag className="badge-blue text-[10px] capitalize" label={prog.category.replace('_', ' ')} title="Show this category" onClick={() => onCategory(prog.category)} />
           {prog.submitter_type && (
-            <span className="badge-gray text-[10px]">{prog.submitter_type.toUpperCase()}</span>
+            <Tag className="badge-gray text-[10px]" label={TYPE_LABEL[prog.submitter_type] ?? prog.submitter_type} title="Show programs of this type" onClick={() => onType(prog.submitter_type!)} />
           )}
         </div>
 
@@ -106,13 +140,13 @@ function FeaturedProgramCard({ prog }: { prog: Program }) {
 
         {/* Meta row */}
         <div className="mt-3 pt-3 border-t border-ink-100 flex flex-wrap gap-3 text-[11px] text-ink-500">
-          {prog.participants_count !== undefined && (
+          {!!prog.total_participants && (
             <span className="flex items-center gap-1">
-              <Users size={10} /> {prog.participants_count} participants
+              <Users size={10} /> {prog.total_participants} participants
             </span>
           )}
           {prog.barangay && (
-            <span className="flex items-center gap-1">
+            <span className="relative z-10 flex items-center gap-1">
               <MapPin size={10} /> <MapLink place={prog.barangay} />
             </span>
           )}
@@ -135,6 +169,21 @@ export default function ProgramsPage() {
   const [status, setStatus] = useState('')
   const [barangay, setBarangay] = useState('')
   const [submitterType, setSubmitterType] = useState('')
+  // the open program is in the address, so Back closes it and the link can be shared
+  const [query, setQuery] = useSearchParams()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const openId = Number(query.get('program')) || null
+  const actions: CardActions = {
+    onOpen: id => setQuery(prev => { const next = new URLSearchParams(prev); next.set('program', String(id)); return next }, { state: { opened: true } }),
+    onCategory: value => { setCategory(value); window.scrollTo({ top: 0, behavior: 'smooth' }) },
+    onStatus: value => { setStatus(value); window.scrollTo({ top: 0, behavior: 'smooth' }) },
+    onType: value => { setSubmitterType(value); window.scrollTo({ top: 0, behavior: 'smooth' }) },
+  }
+  const closeProgram = () => {
+    if ((location.state as { opened?: boolean } | null)?.opened) navigate(-1)
+    else setQuery(prev => { const next = new URLSearchParams(prev); next.delete('program'); return next }, { replace: true })
+  }
 
   const params = new URLSearchParams()
   if (category) params.set('category', category)
@@ -235,7 +284,7 @@ export default function ProgramsPage() {
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                 {featured.map(prog => (
-                  <FeaturedProgramCard key={prog.id} prog={prog} />
+                  <FeaturedProgramCard key={prog.id} prog={prog} {...actions} />
                 ))}
               </div>
             </section>
@@ -253,23 +302,23 @@ export default function ProgramsPage() {
                 {rest.map(prog => (
                   <div
                     key={prog.id}
-                    className="card overflow-hidden hover:shadow-md transition-shadow"
+                    className="card relative cursor-pointer overflow-hidden transition-all hover:-translate-y-0.5 hover:shadow-lg"
                   >
                     <div className="relative w-full h-40 overflow-hidden bg-paper-100">
-                      <TopicCover image={prog.thumbnail} title={prog.title} category={prog.category} alt={prog.title} labelClass="left-3 bottom-3" />
+                      <TopicCover image={prog.thumbnail_url ?? undefined} title={prog.title} category={prog.category} alt={prog.title} labelClass="left-3 bottom-3" />
                     </div>
                     <div className="p-4">
                       <div className="flex flex-wrap items-center gap-1.5 mb-2">
-                        <span className="badge-blue capitalize">{prog.category.replace('_', ' ')}</span>
-                        <span className={cn('badge', getStatusColor(prog.status))}>{prog.status}</span>
+                        <Tag className="badge-blue capitalize" label={prog.category.replace('_', ' ')} title="Show this category" onClick={() => actions.onCategory(prog.category)} />
+                        <Tag className={cn('badge capitalize', getStatusColor(prog.status))} label={prog.status} title={`Show ${prog.status} programs`} onClick={() => actions.onStatus(prog.status)} />
                         {prog.submitter_type && (
-                          <span className="badge-gray">{prog.submitter_type.toUpperCase()}</span>
+                          <Tag className="badge-gray" label={TYPE_LABEL[prog.submitter_type] ?? prog.submitter_type} title="Show programs of this type" onClick={() => actions.onType(prog.submitter_type!)} />
                         )}
                       </div>
-                      <h3 className="font-semibold text-ink-900 mb-1.5 line-clamp-2">{prog.title}</h3>
+                      <OpenTitle prog={prog} onOpen={actions.onOpen} className="mb-1.5 font-semibold text-ink-900" />
                       <p className="text-sm text-ink-500 line-clamp-3 mb-3">{prog.description}</p>
                       {(prog.contact_person || prog.contact_email || prog.contact_phone) && (
-                        <div className="mt-4 rounded-lg bg-indigo-50 border border-indigo-100 p-4">
+                        <div className="relative z-10 mt-4 rounded-lg bg-indigo-50 border border-indigo-100 p-4">
                           <p className="text-xs font-semibold text-indigo-600 uppercase tracking-wide mb-2">Direct Contact</p>
                           {prog.contact_person && (
                             <p className="text-sm text-gray-700 flex items-center gap-2">
@@ -291,13 +340,13 @@ export default function ProgramsPage() {
                         </div>
                       )}
                       <div className="flex flex-wrap gap-3 text-xs text-ink-500">
-                        {prog.participants_count !== undefined && (
+                        {!!prog.total_participants && (
                           <span className="flex items-center gap-1">
-                            <Users size={12} /> {prog.participants_count} participants
+                            <Users size={12} /> {prog.total_participants} participants
                           </span>
                         )}
                         {prog.barangay && (
-                          <span className="flex items-center gap-1">
+                          <span className="relative z-10 flex items-center gap-1">
                             <MapPin size={12} /> <MapLink place={prog.barangay} />
                           </span>
                         )}
@@ -317,6 +366,8 @@ export default function ProgramsPage() {
 
         </div>
       )}
+
+      {openId && <ProgramDetailDialog key={openId} id={openId} onClose={closeProgram} />}
     </div>
   )
 }
