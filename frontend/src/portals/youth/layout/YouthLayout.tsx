@@ -184,7 +184,7 @@ function VerifyBadge() {
   ) : (
     <Link to="/verify-identity" title="Verify your ID to apply and join events" aria-label="Verify your ID"
       className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-2.5 text-xs font-bold text-amber-800 sm:py-1.5 transition-colors hover:bg-amber-100">
-      <ShieldAlert size={15} /> <span className="hidden min-[1700px]:inline">Verify ID</span>
+      <ShieldAlert size={15} /> <span className="sr-only">Verify ID</span>
     </Link>
   )
 }
