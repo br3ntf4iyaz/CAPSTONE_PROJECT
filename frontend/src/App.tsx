@@ -99,6 +99,7 @@ const AdminVerificationPage   = lazy(() => import('@/portals/admin/pages/AdminVe
 const AdminAuditLogPage       = lazy(() => import('@/portals/admin/pages/AdminAuditLogPage'))
 const AdminCommunityReportsPage = lazy(() => import('@/portals/admin/pages/AdminCommunityReportsPage'))
 const AdminFeedbackPage    = lazy(() => import('@/portals/admin/pages/AdminFeedbackPage'))
+const AdminPollsPage       = lazy(() => import('@/portals/admin/pages/AdminPollsPage'))
 const AdminCommunityPage = lazy(() => import('@/portals/admin/pages/AdminCommunityPage'))
 const AdminMySpacePage = lazy(() => import('@/portals/admin/pages/AdminMySpacePage'))
 const AdminParticipationPage  = lazy(() => import('@/portals/admin/pages/AdminParticipationPage'))
@@ -270,6 +271,7 @@ export default function App() {
         <Route path="/admin/lms"                          element={<Wrap><AdminLMSPage /></Wrap>} />
         <Route path="/admin/lms/courses/:courseId/builder" element={<Wrap><AdminCourseBuilderPage /></Wrap>} />
         <Route path="/admin/surveys"         element={<Wrap><AdminSurveysPage /></Wrap>} />
+        <Route path="/admin/polls"           element={<Wrap><AdminPollsPage /></Wrap>} />
         <Route path="/admin/users"           element={<Wrap><AdminUsersPage /></Wrap>} />
         <Route path="/admin/library"         element={<Wrap><AdminLibraryPage /></Wrap>} />
         <Route path="/admin/jobs-schools"    element={<Wrap><AdminJobsSchoolsPage /></Wrap>} />

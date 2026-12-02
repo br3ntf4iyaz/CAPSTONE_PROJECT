@@ -9,7 +9,7 @@ import {
   CalendarDays, BookOpen, ClipboardList, GraduationCap, UserCog, Library,
   Briefcase, Bell, Shield, LogOut, ChevronLeft, ChevronRight, Menu,
   Newspaper, FileText, CheckCheck, X, CheckCircle2, XCircle, Clock, History, UserCheck, LifeBuoy, Landmark, Scale, MoreVertical, Trash2, Flag,
-  ChevronDown, MessagesSquare, MessageSquare, UserRound, CreditCard, Database,
+  ChevronDown, MessagesSquare, MessageSquare, UserRound, CreditCard, Database, Vote,
 } from 'lucide-react'
 import { useAuthStore, authStore } from '@/store/authStore'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -322,6 +322,7 @@ const NAV_GROUPS = [
     { label: 'Featured Posts', icon: Newspaper, to: '/admin/featured' },
     { label: 'Library', icon: Library, to: '/admin/library' },
     { label: 'Surveys', icon: ClipboardList, to: '/admin/surveys' },
+    { label: 'Polls', icon: Vote, to: '/admin/polls' },
     { label: 'Notifications', icon: Bell, to: '/admin/notifications' },
   ] },
   { title: 'Learning and opportunities', items: [
