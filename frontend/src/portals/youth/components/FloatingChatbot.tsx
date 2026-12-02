@@ -41,6 +41,38 @@ function loadSaved(): { key: string; messages: Message[] } {
   return { key: `chatbot_${Math.random().toString(36).slice(2)}`, messages: [GREETING] }
 }
 
+/**
+ * Scrolling over the chat moves the conversation only. At its top or bottom (and over the head or the box where one types) the
+ * movement stops there instead of carrying on to the page behind.
+ */
+function useScrollStaysInside(win: React.RefObject<HTMLDivElement | null>, list: React.RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const box = win.current
+    if (!box) return
+    const listCanMove = (target: EventTarget | null, down: number) => {
+      const el = list.current
+      if (!el || !(target instanceof Node) || !el.contains(target)) return false
+      return down < 0 ? el.scrollTop > 0 : el.scrollTop + el.clientHeight < el.scrollHeight - 1
+    }
+    const wheel = (e: WheelEvent) => {
+      if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return   // zooming, or moving sideways inside a wide line
+      if (!listCanMove(e.target, e.deltaY)) e.preventDefault()
+    }
+    let lastY = 0
+    const start = (e: TouchEvent) => { lastY = e.touches[0].clientY }
+    const move = (e: TouchEvent) => {
+      if (e.touches.length > 1) return
+      const down = lastY - e.touches[0].clientY
+      lastY = e.touches[0].clientY
+      if (down !== 0 && !listCanMove(e.target, down) && e.cancelable) e.preventDefault()
+    }
+    box.addEventListener('wheel', wheel, { passive: false })
+    box.addEventListener('touchstart', start, { passive: true })
+    box.addEventListener('touchmove', move, { passive: false })
+    return () => { box.removeEventListener('wheel', wheel); box.removeEventListener('touchstart', start); box.removeEventListener('touchmove', move) }
+  }, [win, list])
+}
+
 function FloatingChatbotInner() {
   const [open, setOpen] = useState(false)
   // on a lesson page the lesson has its own bar of buttons at the bottom of a phone, so the chat button sits above it
@@ -50,12 +82,15 @@ function FloatingChatbotInner() {
   const [messages, setMessages] = useState<Message[]>(saved.messages)
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
-  const messagesEndRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const windowRef = useRef<HTMLDivElement>(null)
+  useScrollStaysInside(windowRef, listRef)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages, open])
+    // only the list itself moves; scrollIntoView could drag the page with it
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' })
+  }, [messages, loading, open])
 
   useEffect(() => {
     try {
@@ -112,6 +147,7 @@ function FloatingChatbotInner() {
     <>
       {/* ── Chat Window ─────────────────────────────────────────────────── */}
       <div
+        ref={windowRef}
         className={cn(
           onLesson ? 'bottom-[17.5rem]' : 'bottom-[8.75rem]',   // on a phone it ends above the button, so the send button is never covered
           'fixed right-4 md:bottom-24 md:right-6 z-50',
@@ -146,7 +182,7 @@ function FloatingChatbotInner() {
         </div>
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto bg-paper-50 px-3 py-3 space-y-3">
+        <div ref={listRef} className="flex-1 overflow-y-auto overscroll-contain bg-paper-50 px-3 py-3 space-y-3">
           {messages.map((msg, i) => (
             <div key={i} className={cn('flex gap-2 items-end', msg.role === 'user' ? 'flex-row-reverse' : 'flex-row')}>
               {/* Assistant avatar */}
@@ -194,7 +230,6 @@ function FloatingChatbotInner() {
               </div>
             </div>
           )}
-          <div ref={messagesEndRef} />
         </div>
 
         {/* Input */}

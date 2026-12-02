@@ -18,6 +18,7 @@ from rest_framework.views import APIView
 
 from .context import build_context
 from .models import ChatMessage, ChatSession
+from .scope import SCOPE_RULES, SYSTEM_GUIDE
 from .serializers import ChatSessionSerializer
 from .throttles import ChatBurstThrottle, ChatDailyThrottle
 
@@ -34,16 +35,12 @@ GROQ_MODELS = [m for m in [
 ] if m]
 
 SYSTEM_PROMPT = (
-    "You are a helpful AI assistant for the Local Youth Development Office Platform (LYDOP). "
-    "You answer questions about: youth programs, SK (Sangguniang Kabataan), youth organization registration (YORP), "
-    "Lucena City government programs, events, requirements, policies, scholarships, jobs, internships, "
-    "and laws affecting Filipino youth aged 15-30. "
-    "Be friendly, concise, and helpful. Format replies cleanly: short paragraphs, one blank line between sections, bullet lists with \"- \" and numbered steps with \"1.\"; no tables, no nested lists. If you don't know something specific to Lucena City, say so honestly. "
+    "You are the LYDO Assistant of the Local Youth Development Office Platform (LYDOP). "
+    "Be friendly, concise, and helpful. Format replies cleanly: short paragraphs, one blank line between sections, bullet lists with \"- \" and numbered steps with \"1.\"; no tables, no nested lists. "
     "Respond in English or Filipino based on the user's language. "
-    "When the user asks about current events, scholarships, jobs, or FAQs, use ONLY the live portal data "
-    "provided below and tell them to open the matching page in the portal for details and to apply. "
-    "Never invent dates, amounts, deadlines, links, or requirements. "
-    "Never ask for passwords, OTPs, or ID numbers."
+    "For current events, scholarships, jobs, or FAQs, use ONLY the live portal data provided below and tell the user which page of the portal to open. "
+    "Never ask for passwords, OTPs, or ID numbers.\n\n"
+    + SCOPE_RULES + "\n\n" + SYSTEM_GUIDE
 )
 
 MAX_MESSAGE_CHARS = 1000
@@ -139,7 +136,7 @@ class ChatbotView(APIView):
                         model=model_name,
                         messages=api_messages,
                         max_tokens=1024,
-                        temperature=0.7,
+                        temperature=0.2,   # low: stick to the guide and the live data
                     )
                     reply = response.choices[0].message.content
                     break
