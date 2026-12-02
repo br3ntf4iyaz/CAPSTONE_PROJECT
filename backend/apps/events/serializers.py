@@ -213,6 +213,8 @@ class PollSerializer(serializers.ModelSerializer):
     created_by = serializers.HiddenField(default=serializers.CurrentUserDefault())
     # the texts of the choices, given once when the poll is made
     choices = serializers.ListField(child=serializers.CharField(max_length=200), write_only=True, required=False)
+    # editing a closed poll: every choice it should have, as {id, text}; a new choice has no id
+    edited_options = serializers.ListField(child=serializers.DictField(), write_only=True, required=False)
     user_vote = serializers.SerializerMethodField()
     total_votes = serializers.SerializerMethodField()
 
@@ -228,6 +230,7 @@ class PollSerializer(serializers.ModelSerializer):
             'ends_at',
             'options',
             'choices',
+            'edited_options',
             'user_vote',
             'total_votes',
         ]
@@ -249,13 +252,31 @@ class PollSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Write the question.')
         return value
 
-    def validate_choices(self, value):
-        texts = [t for t in (sanitize(v).strip() for v in value) if t]
+    @staticmethod
+    def _checked(texts):
         if not 2 <= len(texts) <= 10:
             raise serializers.ValidationError('A poll needs 2 to 10 choices.')
         if len({t.casefold() for t in texts}) != len(texts):
             raise serializers.ValidationError('Two choices are the same.')
         return texts
+
+    def validate_choices(self, value):
+        return self._checked([t for t in (sanitize(v).strip() for v in value) if t])
+
+    def validate_edited_options(self, value):
+        rows = []
+        for item in value:
+            text = sanitize(str(item.get('text') or '')).strip()
+            pk = item.get('id')
+            if pk is not None and (isinstance(pk, bool) or not isinstance(pk, int)):
+                raise serializers.ValidationError('A choice has a wrong id.')
+            if not text:
+                raise serializers.ValidationError('A choice is empty.')
+            if len(text) > 200:
+                raise serializers.ValidationError('A choice is longer than 200 characters.')
+            rows.append((pk, text))
+        self._checked([text for _, text in rows])
+        return rows
 
     def validate_ends_at(self, value):
         if value and value <= timezone.now():
@@ -263,10 +284,23 @@ class PollSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
-        if self.instance is None and 'choices' not in attrs:
-            raise serializers.ValidationError({'choices': 'A poll needs 2 to 10 choices.'})
-        if self.instance is not None and 'choices' in attrs:
-            raise serializers.ValidationError({'choices': 'The choices of a poll cannot be changed, because people vote on them.'})
+        if self.instance is None:
+            if 'choices' not in attrs:
+                raise serializers.ValidationError({'choices': 'A poll needs 2 to 10 choices.'})
+            attrs.pop('edited_options', None)
+            return attrs
+        if 'choices' in attrs:
+            raise serializers.ValidationError({'choices': 'Send edited_options to change the choices of a poll.'})
+        if self.instance.is_active and {'question', 'ends_at', 'edited_options', 'event'} & set(attrs):
+            raise serializers.ValidationError({'detail': 'Close the poll before editing it.'})
+        if 'edited_options' in attrs:
+            current = {o.pk: o for o in PollOption.objects.filter(poll=self.instance)}
+            kept = [pk for pk, _ in attrs['edited_options'] if pk is not None]
+            if len(set(kept)) != len(kept) or not set(kept) <= set(current):
+                raise serializers.ValidationError({'edited_options': 'A choice does not belong to this poll.'})
+            for pk, option in current.items():
+                if pk not in kept and option.responses.exists():
+                    raise serializers.ValidationError({'edited_options': f'"{option.text}" already has votes, so it cannot be removed.'})
         return attrs
 
     def create(self, validated_data):
@@ -274,6 +308,19 @@ class PollSerializer(serializers.ModelSerializer):
         with transaction.atomic():
             poll = super().create(validated_data)
             PollOption.objects.bulk_create([PollOption(poll=poll, text=t, order=i) for i, t in enumerate(texts)])
+        return poll
+
+    def update(self, instance, validated_data):
+        rows = validated_data.pop('edited_options', None)
+        with transaction.atomic():
+            poll = super().update(instance, validated_data)
+            if rows is not None:
+                PollOption.objects.filter(poll=poll).exclude(pk__in=[pk for pk, _ in rows if pk is not None]).delete()
+                for order, (pk, text) in enumerate(rows):
+                    if pk is None:
+                        PollOption.objects.create(poll=poll, text=text, order=order)
+                    else:
+                        PollOption.objects.filter(poll=poll, pk=pk).update(text=text, order=order)
         return poll
 
 
