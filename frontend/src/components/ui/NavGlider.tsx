@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 interface Box { x: number; y: number; w: number; h: number }
 
-// a tab marked data-quiet (Home on the landing page) shows where you are with an underline instead of the gold pill
+// a tab marked data-quiet (Home on the first arrival, before anything is pressed) gets no gold pill
 const ACTIVE = '.lyd-tab[aria-current="page"]:not([data-quiet]), .lyd-tab.is-active:not([data-quiet])'
 
 /**
@@ -57,7 +57,7 @@ export default function NavGlider() {
     const sizes = new ResizeObserver(later)
     sizes.observe(box)
     const changes = new MutationObserver(later)
-    changes.observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'aria-current'] })
+    changes.observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'aria-current', 'data-quiet'] })
     box.addEventListener('mouseover', over)
     box.addEventListener('mouseleave', out)
     box.addEventListener('scroll', later, true)

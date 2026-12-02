@@ -569,9 +569,9 @@
 .lyd-tab:focus-visible { outline: 2px solid #fcd116; outline-offset: 2px; }
 .lyd-tab.is-active, .lyd-tab[aria-current='page'] { color: #001a5e; }
 .lyd-tab.is-active:hover, .lyd-tab[aria-current='page']:hover { color: #001a5e; }
-/* where you are, said quietly: white words and a short gold line */
-.lyd-tab[data-quiet].is-active, .lyd-tab[data-quiet][aria-current='page'], .lyd-tab[data-quiet].is-active:hover, .lyd-tab[data-quiet][aria-current='page']:hover { color: #fff; }
-.lyd-tab[data-quiet].is-active::after { content: ''; position: absolute; left: 50%; bottom: 5px; width: 1.25rem; height: 3px; margin-left: -0.625rem; border-radius: 9999px; background: #fcd116; }
+/* not yet pressed: it looks like every other tab */
+.lyd-tab[data-quiet].is-active, .lyd-tab[data-quiet][aria-current='page'] { color: rgba(255, 255, 255, 0.84); }
+.lyd-tab[data-quiet].is-active:hover, .lyd-tab[data-quiet][aria-current='page']:hover { color: #fff; }
 /* links of the public footer */
 .lyd-foot-link { display: inline-flex; align-items: center; min-height: 36px; font-size: 0.875rem; font-weight: 500; color: #dbe6ff; transition: color 0.2s, transform 0.2s; }
 .lyd-foot-link:hover { color: #ffe367; transform: translateX(3px); }

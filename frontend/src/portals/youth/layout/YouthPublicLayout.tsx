@@ -69,7 +69,9 @@ function PublicMore() {
 export default function YouthPublicLayout({ contained = false }: { contained?: boolean }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
-  const { pathname } = useLocation()
+  const { pathname, key } = useLocation()
+  // just arrived and nothing pressed yet (the router calls that first entry 'default'): Home is not gold until the person presses it
+  const justArrived = key === 'default'
   useEffect(() => {
     let raf = 0
     const update = () => {
@@ -117,9 +119,9 @@ export default function YouthPublicLayout({ contained = false }: { contained?: b
                 from the left edge to the right edge of the page content, while the logo and Sign in stay at the edges (see .pub-head-row). */}
             <nav aria-label="Main" className="relative hidden min-w-0 flex-1 items-center justify-center gap-0.5 lg:flex min-[1280px]:w-full min-[1280px]:max-w-[76rem] min-[1280px]:justify-between min-[1280px]:justify-self-center">
               <NavGlider />
-              {/* Home is where everyone lands, so it is only underlined; the gold pill is for a place the person went to */}
+              {/* the gold pill is for a place the person pressed their way to, so Home stays plain on the first arrival */}
               {MAIN_LINKS.map(({ label, icon: Icon, to }) => (
-                <NavLink key={to} to={to} end={to === '/'} data-quiet={to === '/' ? '' : undefined} className={navItemClass(inSection(to, pathname))}>
+                <NavLink key={to} to={to} end={to === '/'} data-quiet={to === '/' && justArrived ? '' : undefined} className={navItemClass(inSection(to, pathname))}>
                   <Icon size={16} className="hidden min-[1440px]:block" aria-hidden /> {label}
                 </NavLink>
               ))}
