@@ -508,7 +508,7 @@ const SECTIONS: { key: Section; label: string }[] = [
   { key: 'review', label: '1. Proposal Review' },
   { key: 'implementation', label: '2. Implementation' },
   { key: 'accomplishment', label: '3. Accomplishment Review' },
-  { key: 'reports', label: 'Other Reports' },
+  { key: 'reports', label: 'Policy & Unplanned Reports' },
   { key: 'statistics', label: 'Statistics' },
 ]
 

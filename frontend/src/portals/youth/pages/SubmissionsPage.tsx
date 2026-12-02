@@ -259,7 +259,7 @@ export default function SubmissionsPage() {
       </div>
 
       <div role="tablist" aria-label="What to show" className="inline-flex rounded-xl bg-paper-100 p-1">
-        {([['proposals', `PPA Proposals (${proposals.length})`], ['reports', `Accomplishment & Policy Reports (${reports.length})`]] as const).map(([key, label]) => (
+        {([['proposals', `My PPAs (${proposals.length})`], ['reports', `Policy & Unplanned Activity Reports (${reports.length})`]] as const).map(([key, label]) => (
           <button key={key} role="tab" aria-selected={view === key} onClick={() => { setActiveTab('all'); setQuery(key === 'reports' ? { view: 'reports' } : {}, { replace: true }) }}
             className={cn('rounded-lg px-3 py-2 text-xs font-bold sm:text-sm', view === key ? 'bg-white text-primary-700 shadow-sm' : 'text-ink-600')}>{label}</button>
         ))}
@@ -317,7 +317,7 @@ export default function SubmissionsPage() {
             {filtered.length === 0 ? (
               <div className="card p-12 text-center text-ink-400">
                 <FileText size={36} className="mx-auto mb-3 opacity-30" />
-                <p className="font-medium text-ink-600">{inView.length ? 'Nothing matches this filter' : view === 'proposals' ? 'No PPA proposals yet' : 'No reports yet'}</p>
+                <p className="font-medium text-ink-600">{inView.length ? 'Nothing matches this filter' : view === 'proposals' ? 'No PPAs yet' : 'No reports yet'}</p>
                 <p className="text-sm mt-1">
                   {inView.length ? 'Try another filter.' : view === 'proposals' ? 'Press "New PPA Proposal" to plan your first activity.' : 'Press "New Report" to report a policy or an unplanned activity.'}
                 </p>
