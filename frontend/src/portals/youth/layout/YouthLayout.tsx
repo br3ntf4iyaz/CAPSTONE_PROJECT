@@ -806,6 +806,7 @@ function MobileAccountLinks({ user, onNavigate }: { user: NonNullable<ReturnType
 // clicking these from the public nav get the public layout; logged-in users
 // clicking from the tab bar get the full auth layout (tab bar + notifications).
 const DISCOVERY_PATHS = [
+  '/news', '/news-feed',
   '/community', '/opportunities', '/events',
   '/resources', '/participate',
   '/learn', '/help',  // what they offer can be seen; opening a course, a badge or a ticket needs an account
@@ -841,7 +842,8 @@ export default function YouthLayout() {
     const isDiscovery = DISCOVERY_PATHS.some(
       p => location.pathname === p || location.pathname.startsWith(p + '/')
     )
-    if (isDiscovery) return <YouthPublicLayout contained />
+    // the news pages set their own width; the other public pages are given one by the layout
+    if (isDiscovery) return <YouthPublicLayout contained={!/^\/news(-feed)?(\/|$)/.test(location.pathname)} />
     const next = encodeURIComponent(location.pathname + location.search)
     return <Navigate to={`/login?next=${next}`} replace />
   }

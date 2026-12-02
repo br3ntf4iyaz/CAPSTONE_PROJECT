@@ -173,10 +173,6 @@ export default function App() {
       {/* ── Youth Portal &mdash; public pages (no auth) ─────────────────────── */}
       <Route element={<YouthPublicLayout />}>
         <Route path="/"           element={<YouthHomePage />} />
-        <Route path="/news/:id"   element={<NewsDetailPage />} />
-        {/* /news is the public alias — logged-in users use /news-feed inside the auth layout */}
-        <Route path="/news"              element={<NewsPage />} />
-        <Route path="/news-feed/:id"     element={<ProgramNewsDetailPage />} />
         {/* What LYDO staff see when they scan a person's verification QR: no sign-in */}
         <Route path="/verified/:token"   element={<VerifiedCheckPage />} />
         {/* Survey detail — publicly viewable, submit requires login */}
@@ -201,7 +197,11 @@ export default function App() {
       {/* ── Youth Portal &mdash; authenticated (all show tab nav) ───────────── */}
       <Route element={<YouthLayout />}>
         <Route path="/dashboard"        element={<Wrap><YouthDashboardPage /></Wrap>} />
+        {/* News is read by anyone: a visitor gets the public header, a signed-in person keeps their own (see DISCOVERY_PATHS) */}
+        <Route path="/news"             element={<Wrap><NewsPage /></Wrap>} />
+        <Route path="/news/:id"         element={<Wrap><NewsDetailPage /></Wrap>} />
         <Route path="/news-feed"        element={<Wrap><NewsPage /></Wrap>} />
+        <Route path="/news-feed/:id"    element={<Wrap><ProgramNewsDetailPage /></Wrap>} />
 
         {/* Hub pages (Rick's 9-section nav) */}
         <Route path="/learn"            element={<Wrap><LearnHubPage /></Wrap>} />
