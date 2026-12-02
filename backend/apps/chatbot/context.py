@@ -124,6 +124,9 @@ def _school_facts(question=''):
         f'{len(college)} offer college; {len(shs)} offer Senior High School; {len(tesda)} give TESDA / technical-vocational training. '
         f'The School Finder also lists {len(active) - len(here)} schools outside Lucena City. Some schools offer more than one level.',
     ]
+    for title, rows in (('College', college), ('Senior High School', shs), ('TESDA / tech-voc', tesda)):
+        counts = ', '.join(f'{sum(1 for s in rows if s["school_type"] == key)} {name}' for key, name in kinds.items())
+        lines.append(f'{title} by type of school: {counts}.')
     # only the list that was asked about goes in (the model has a small budget); with no level named, the colleges
     asked = {
         'college': bool(re.search(r'college|kolehiyo|kolehio|university|unibersidad', question, re.I)),

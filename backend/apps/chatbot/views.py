@@ -17,6 +17,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .context import build_context
+from .direct import school_answer
 from .models import ChatMessage, ChatSession
 from .scope import SCOPE_RULES, SYSTEM_GUIDE
 from .serializers import ChatSessionSerializer
@@ -25,25 +26,27 @@ from .throttles import ChatBurstThrottle, ChatDailyThrottle
 logger = logging.getLogger(__name__)
 
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
-# GROQ_MODEL in .env is tried first, then the defaults below.
-GROQ_MODELS = [m for m in [
+# GROQ_MODEL in .env is tried first, then the defaults below. (The llama-3.1-8b and llama-3.3-70b models were retired by Groq
+# in August 2026; the gpt-oss models are its named replacements.)
+GROQ_MODELS = list(dict.fromkeys(m for m in [
     os.getenv("GROQ_MODEL", ""),
-    "llama-3.1-8b-instant",
-    "llama-3.3-70b-versatile",
-    "openai/gpt-oss-20b",
     "openai/gpt-oss-120b",
-] if m]
+    "openai/gpt-oss-20b",
+] if m))
 
 SYSTEM_PROMPT = (
     "You are the LYDO Assistant of the Local Youth Development Office Platform (LYDOP). "
     "Be friendly, concise, and helpful. Format replies cleanly: short paragraphs, one blank line between sections, bullet lists with \"- \" and numbered steps with \"1.\"; no tables, no nested lists. "
     "Respond in English or Filipino based on the user's language. "
     "For current events, scholarships, jobs, or FAQs, use ONLY the live portal data provided below and tell the user which page of the portal to open. "
+    "Use numbers and lists exactly as the data gives them; never estimate or recount differently from one answer to the next. "
+    "If the user questions or corrects an earlier answer, check it against the data; if you were wrong, say so plainly and give the right one. "
     "Never ask for passwords, OTPs, or ID numbers.\n\n"
     + SCOPE_RULES + "\n\n" + SYSTEM_GUIDE
 )
 
 MAX_MESSAGE_CHARS = 1000
+MAX_HISTORY_CHARS = 900   # an earlier long reply is cut down so that it does not use up the model's budget
 
 
 class ChatbotView(APIView):
@@ -94,6 +97,19 @@ class ChatbotView(APIView):
         # Persist the incoming user message
         ChatMessage.objects.create(session=session, role='user', content=message_text)
 
+        recent_messages = list(session.messages.order_by('created_at'))[-10:]
+        asked = [m.content for m in recent_messages if m.role == 'user']
+
+        # Counts and lists of schools are written by the system, so they are always the same and always right
+        try:
+            exact = school_answer(message_text, asked[:-1])
+        except Exception:  # noqa: BLE001 - the model can still answer
+            logger.exception('exact school answer failed')
+            exact = None
+        if exact:
+            ChatMessage.objects.create(session=session, role='assistant', content=exact)
+            return Response({'reply': exact, 'session_key': session_key}, status=status.HTTP_200_OK)
+
         # Check API key
         api_key = os.getenv('GROQ_API_KEY', '')
         if not api_key:
@@ -101,17 +117,14 @@ class ChatbotView(APIView):
             ChatMessage.objects.create(session=session, role='assistant', content=reply)
             return Response({'reply': reply, 'session_key': session_key}, status=status.HTTP_200_OK)
 
-        # Build message history (last 10 messages)
-        recent_messages = list(session.messages.order_by('created_at'))[-10:]
         # the earlier questions too, so a follow-up such as "and the public ones?" still carries what it is about
-        asked = [m.content for m in recent_messages if m.role == 'user']
         live_data = build_context(message_text, earlier=' '.join(asked[-3:-1])[-600:])
         system_content = SYSTEM_PROMPT
         if live_data:
             system_content += '\n\nLIVE PORTAL DATA (as of now):\n' + live_data
         api_messages = [
             {'role': 'system', 'content': system_content},
-            *[{'role': msg.role, 'content': msg.content} for msg in recent_messages],
+            *[{'role': msg.role, 'content': msg.content[:MAX_HISTORY_CHARS]} for msg in recent_messages],
         ]
 
         # Call Groq API (OpenAI-compatible)
@@ -137,10 +150,14 @@ class ChatbotView(APIView):
                     response = client.chat.completions.create(
                         model=model_name,
                         messages=api_messages,
-                        max_tokens=1024,
+                        max_tokens=1500,   # the gpt-oss models think first, and that counts too
+                        extra_body={'reasoning_effort': 'low'} if 'gpt-oss' in model_name else None,
                         temperature=0.2,   # low: stick to the guide and the live data
                     )
-                    reply = response.choices[0].message.content
+                    reply = (response.choices[0].message.content or '').strip() or None
+                    if reply is None:   # nothing came back (all of it went into thinking): ask the next model
+                        last_exc = RuntimeError(f'empty reply from {model_name}')
+                        continue
                     break
                 except Exception as exc:  # noqa: BLE001
                     if getattr(exc, 'status_code', None) in (400, 403, 404, 413, 429):   # 413/429: this model's budget is used up, another has its own

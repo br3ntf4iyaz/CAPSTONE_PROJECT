@@ -113,3 +113,44 @@ class AssistantKnowsTheFlowsTests(APITestCase):
         long = 'paano mag register apply join organization sk compliance submit event course community law corruption leadership scholarship job'
         self.assertLess(len(self.build(long)), 9000)
 
+
+class SchoolCountsAreExactTests(APITestCase):
+    def setUp(self):
+        from apps.schools.models import School
+        base = dict(address='x', province='Quezon', region='IV-A', municipality='Lucena City', offers_college=True)
+        for name, kind in (('Ana College', 'private'), ('Bea College', 'private'), ('Cora Institute', 'technical_vocational'),
+                           ('City College', 'public'), ('State U', 'state_university')):
+            School.objects.create(name=name, school_type=kind, **base)
+
+    def ask(self, message, key='s1'):
+        with mock.patch.dict('os.environ', {'GROQ_API_KEY': ''}):
+            return self.client.post('/api/chatbot/', {'message': message, 'session_key': key}, format='json').data['reply']
+
+    def test_the_conversation_that_went_wrong(self):
+        first = self.ask('ilang college school private ang meron dito sa lucena?')
+        self.assertIn('**2** ang private', first)
+        self.assertIn('**5** lahat', first)
+        self.assertIn('**3** (2 + 1)', first)
+        listed = self.ask('pwede mo bang ilist dito yung mga school na yun')
+        for name in ('Ana College', 'Bea College', 'Cora Institute'):
+            self.assertIn(name, listed)
+        self.assertNotIn('City College', listed)
+        for doubt in ('sabi mo kanina 22 lang, pero bakit ngayon ay 23?', 'so, ilan ang totoong school college private dito sa lucena, 22 or 23?'):
+            reply = self.ask(doubt)
+            self.assertIn('Pasensya na', reply, doubt)
+            self.assertIn('**5** lahat', reply, doubt)
+            self.assertIn('**3** (2 + 1)', reply, doubt)
+
+    def test_public_and_english(self):
+        reply = self.ask('how many public colleges are there in lucena?', key='s2')
+        self.assertIn('There are **2** public schools offering college', reply)
+        listed = self.ask('list them', key='s3')   # nothing before it: not about schools
+        self.assertNotIn('Ana College', listed)
+
+    def test_anything_more_specific_is_left_to_the_model(self):
+        from .direct import school_answer
+        for question in ('anong school ang may nursing course?', 'ilang college sa tayabas?', 'paano mag enroll sa college?',
+                         'ilan ang upcoming events?', 'anong requirements ng scholarship sa college?', 'hello'):
+            self.assertIsNone(school_answer(question), question)
+        self.assertIsNone(school_answer('paano mag register?', ['ilang college sa lucena?']))
+
