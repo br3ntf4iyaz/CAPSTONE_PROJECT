@@ -12,6 +12,7 @@ from . import notify
 ALLOWED_IMAGE_TYPES = {'JPEG', 'PNG', 'WEBP', 'GIF'}
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_POST_CHARS = 2000
+MAX_TAGS = 20
 MAX_IMAGES = 50   # no everyday limit for a person, only a safety net so one post cannot fill the disk of the server
 
 
@@ -73,6 +74,13 @@ def _audit(request, action_name, post=None, comment=None):
     )
 
 
+def taggable_people(user):
+    """Who can be tagged: other active members whose identity is verified. LYDO admins are not members to tag."""
+    from django.contrib.auth import get_user_model
+    return (get_user_model().objects.filter(is_active=True, role='youth', id_verification__status='approved')
+            .exclude(pk=user.pk))
+
+
 class CommunityPostViewSet(viewsets.ModelViewSet):
     serializer_class = CommunityPostSerializer
     permission_classes = [IsVerifiedOrAdmin]
@@ -90,7 +98,7 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
         qs = CommunityPost.objects \
             .filter(visible_filter(user)) \
             .select_related('author', 'author__profile', 'shared_post', 'shared_post__author', 'shared_post__author__profile') \
-            .prefetch_related('images', 'reactions', 'shared_post__images') \
+            .prefetch_related('images', 'reactions', 'tagged', 'shared_post__images') \
             .annotate(
                 pin_order=models.Case(
                     models.When(is_pinned=True, then=0), default=1,
@@ -298,9 +306,51 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
         visibility = request.data.get('visibility') or 'public'
         if visibility not in VISIBILITY_LABELS:
             return Response({'detail': 'Choose who can see this.'}, status=status.HTTP_400_BAD_REQUEST)
+        tagged, error = self._read_tags(request, visibility)
+        if error:
+            return error
         shared = CommunityPost.objects.create(author=request.user, content=caption, visibility=visibility, shared_post=original, is_share=True)
         notify.notify_share(original, shared, request.user)
+        if tagged:
+            shared.tagged.set(tagged)
+            for person in tagged:
+                notify.notify_tag(shared, person, request.user)
         return Response(self.get_serializer(self.get_queryset().get(pk=shared.pk)).data, status=status.HTTP_201_CREATED)
+
+    def _read_tags(self, request, visibility):
+        """The people to tag, checked on the server: (list, None) or (None, the error to answer)."""
+        raw = request.data.get('tagged') or []
+        bad = lambda msg: (None, Response({'detail': msg}, status=status.HTTP_400_BAD_REQUEST))
+        if not isinstance(raw, list) or not all(isinstance(i, int) for i in raw):
+            return bad('Choose who to tag from the list.')
+        ids = set(raw)
+        if not ids:
+            return [], None
+        require_verified_to_interact(request.user)
+        if len(ids) > MAX_TAGS:
+            return bad(f'You can tag up to {MAX_TAGS} people.')
+        people = list(taggable_people(request.user).filter(pk__in=ids))
+        if len(people) != len(ids):
+            return bad('Only verified members can be tagged.')
+        needed = {'sk': 'sk', 'org_leaders': 'youth_org_leader'}.get(visibility)
+        if needed and any(p.youth_type != needed for p in people):
+            return bad('Somebody you tagged cannot see this audience. Choose Public, or remove them.')
+        return people, None
+
+    @action(detail=False, methods=['get'], url_path='taggable', permission_classes=[permissions.IsAuthenticated])
+    def taggable(self, request):
+        """Find verified members to tag, by name (at least two letters). Only name, photo and account type are returned."""
+        require_verified_to_interact(request.user)
+        words = (request.query_params.get('q') or '').split()
+        if len(''.join(words)) < 2:
+            return Response([])
+        qs = taggable_people(request.user)
+        for word in words[:4]:
+            qs = qs.filter(models.Q(first_name__icontains=word) | models.Q(last_name__icontains=word))
+        return Response([{
+            'id': u.id, 'name': notify.name_of(u), 'account_type': notify.account_type(u),
+            'avatar': request.build_absolute_uri(u.avatar.url) if u.avatar else None,
+        } for u in qs.order_by('first_name', 'last_name')[:10]])
 
     @action(detail=True, methods=['post'], url_path='save', permission_classes=[IsVerifiedOrAdmin])
     def toggle_save(self, request, pk=None):

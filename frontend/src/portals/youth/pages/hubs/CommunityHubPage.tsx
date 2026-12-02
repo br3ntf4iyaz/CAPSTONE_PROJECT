@@ -1,6 +1,7 @@
 import { StickerImage, StickerPicker, SendIcon } from '@/components/stickers'
 import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import { requireSignIn } from '@/utils/requireSignIn'
+import ShareDialog from '../../components/ShareDialog'
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { createPortal } from 'react-dom'
@@ -323,7 +324,7 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
     onError: e => toast.error(serverMsg(e, 'Could not change who sees the post.')),
   })
   const shareMutation = useMutation({
-    mutationFn: ({ id, caption, visibility }: { id: number; caption: string; visibility: PostVisibility }) => communityApi.share(id, caption, visibility),
+    mutationFn: ({ id, caption, visibility, tagged }: { id: number; caption: string; visibility: PostVisibility; tagged: number[] }) => communityApi.share(id, caption, visibility, tagged),
     onSuccess: () => { refreshPosts(); setShareOf(null); toast.success('Shared to your My Space timeline.') },
     onError: e => toast.error(serverMsg(e, 'Could not share the post.')),
   })
@@ -531,6 +532,13 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                       <Link to={profilePath(post.author_id, post.is_own, isAdmin)} className="font-display text-[15px] font-bold text-ink-900 hover:text-primary-700 transition-colors">
                         {post.author_name}
                       </Link>
+                      {!!post.tagged?.length && (
+                        <span className="text-sm text-ink-500">
+                          with {post.tagged.map((t, i) => (
+                            <span key={t.id}>{i > 0 && ', '}<Link to={profilePath(t.id, false, isAdmin)} className="font-semibold text-ink-800 hover:text-primary-700">{t.name}</Link></span>
+                          ))}
+                        </span>
+                      )}
                       {post.author_account_type === 'SK Official' && <span className="rounded-full bg-primary-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-700">SK Official</span>}
                       {post.author_account_type === 'Youth Organization Leader' && <span className="rounded-full bg-accent-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-800">Org Leader</span>}
                       {post.author_account_type === 'LYDO Admin' && <span className="rounded-full bg-primary-700 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-300">LYDO Admin</span>}
@@ -722,7 +730,7 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
 
       {shareOf && (
         <ShareDialog post={shareOf} pending={shareMutation.isPending} onClose={() => setShareOf(null)}
-          onShare={(caption, visibility) => shareMutation.mutate({ id: shareOf.id, caption, visibility })} />
+          onShare={(caption, visibility, tagged) => shareMutation.mutate({ id: shareOf.id, caption, visibility, tagged })} />
       )}
 
       {privacyOf && (
@@ -1010,52 +1018,6 @@ function SharedCard({ shared }: { shared: SharedPost | null }) {
       <div className="px-4 pb-1"><PostContent content={shared.content} /></div>
       {shared.images.length > 0 && <div className="px-3 pb-3"><PhotoGrid images={shared.images} /></div>}
       {shared.images.length === 0 && <div className="pb-3" />}
-    </div>
-  )
-}
-
-/** Share a post: a caption of your own (optional), who may see your share, and a look at what you are sharing. */
-function ShareDialog({ post, pending, onClose, onShare }: {
-  post: CommunityPost; pending: boolean; onClose: () => void; onShare: (caption: string, visibility: PostVisibility) => void
-}) {
-  const [caption, setCaption] = useState('')
-  const [visibility, setVisibility] = useState<PostVisibility>('public')
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !pending) onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [pending, onClose])
-  // a share of a share shares the original
-  const original: SharedPost = post.is_share
-    ? (post.shared ?? { available: false })
-    : { available: true, id: post.id, content: post.content, images: post.images, created_at: post.created_at, author_name: post.author_name, author_youth_type: post.author_youth_type, author_barangay: post.author_barangay, author_avatar: post.author_avatar }
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:px-4" onClick={() => { if (!pending) onClose() }}>
-      <div role="dialog" aria-modal="true" aria-label="Share this post" className="max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:max-w-lg sm:rounded-3xl" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-bold text-ink-900">Share this post</h2>
-          <button type="button" onClick={onClose} disabled={pending} aria-label="Close" className="rounded-full p-1.5 text-ink-400 hover:bg-ink-100 hover:text-ink-700"><X size={18} /></button>
-        </div>
-        <p className="mt-0.5 text-xs text-ink-500">It goes to your My Space timeline, where people who open your page can see it. It is not added to the Community Feed.</p>
-        <textarea
-          value={caption}
-          onChange={e => setCaption(e.target.value.slice(0, 2000))}
-          rows={3}
-          autoFocus
-          placeholder="Say something about this… (optional)"
-          className="mt-3 w-full resize-none rounded-xl border border-ink-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400"
-        />
-        <SharedCard shared={original} />
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <VisibilitySelect value={visibility} onChange={setVisibility} />
-          <div className="flex gap-2">
-            <button type="button" onClick={onClose} disabled={pending} className="btn-secondary">Cancel</button>
-            <button type="button" onClick={() => onShare(caption.trim(), visibility)} disabled={pending || !original.available} className="btn-primary">
-              {pending ? 'Sharing…' : 'Share now'}
-            </button>
-          </div>
-        </div>
-      </div>
     </div>
   )
 }

@@ -15,6 +15,7 @@ COMMENT = 'community_comment'
 REACTION = 'community_reaction'
 REPLY = 'community_reply'
 SHARE = 'community_share'
+TAG = 'community_tag'
 
 # how a single reaction reads in a notification: '<name> <verb> your photo.'
 REACTION_VERBS = {
@@ -75,6 +76,14 @@ def notify_share(original, share, actor):
     return Notification.objects.create(
         user_id=original.author_id, actor=actor, title=f'{name_of(actor)} shared your {_noun(original)}.', message=preview,
         notification_type=SHARE, link=post_link(original.id, admin=is_admin(original.author)), post_id=original.id,
+    )
+
+
+def notify_tag(post, person, actor):
+    """Tell somebody they were tagged. The link opens the post they were tagged in."""
+    return Notification.objects.create(
+        user=person, actor=actor, title=f'{name_of(actor)} tagged you in a post.', message=_preview(post.content),
+        notification_type=TAG, link=post_link(post.id), post_id=post.id,
     )
 
 
@@ -203,7 +212,7 @@ def reaction_summary(post):
 
 def forget_post(post_id):
     """The post was deleted: drop its notifications so no link is left pointing nowhere."""
-    Notification.objects.filter(post_id=post_id, notification_type__in=[COMMENT, REACTION, REPLY, SHARE]).delete()
+    Notification.objects.filter(post_id=post_id, notification_type__in=[COMMENT, REACTION, REPLY, SHARE, TAG]).delete()
 
 
 def forget_comment(comment_id):

@@ -133,6 +133,7 @@ class CommunityPostSerializer(serializers.ModelSerializer):
     share_count = serializers.IntegerField(read_only=True)
     is_saved = serializers.BooleanField(read_only=True)
     can_share = serializers.SerializerMethodField()
+    tagged = serializers.SerializerMethodField()
 
     class Meta:
         model = CommunityPost
@@ -142,9 +143,12 @@ class CommunityPostSerializer(serializers.ModelSerializer):
             'author_id', 'author_account_type', 'author_name', 'author_role', 'author_youth_type',
             'author_barangay', 'author_avatar',
             'like_count', 'is_liked', 'comment_count', 'is_own',
-            'my_reaction', 'reaction_summary',
+            'my_reaction', 'reaction_summary', 'tagged',
         ]
         read_only_fields = ['id', 'created_at', 'is_share', 'profile_pinned']
+
+    def get_tagged(self, obj):
+        return [{'id': u.id, 'name': u.get_full_name() or 'LYDOP member'} for u in obj.tagged.all()]
 
     def get_visibility_label(self, obj):
         return VISIBILITY_LABELS.get(obj.visibility, '')

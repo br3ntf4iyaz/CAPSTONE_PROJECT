@@ -15,6 +15,7 @@ class Notification(models.Model):
         ('community_reaction', 'Community reaction'),
         ('community_reply', 'Community reply'),
         ('community_share', 'Community share'),
+        ('community_tag', 'Community tag'),
         ('sk_compliance', 'SK compliance submission'),
     ]
 

@@ -20,6 +20,8 @@ class CommunityPost(models.Model):
     # a post that shares another one: the original (kept as None when the original is deleted, and the share then says so)
     shared_post = models.ForeignKey('self', null=True, blank=True, on_delete=models.SET_NULL, related_name='shares')
     is_share = models.BooleanField(default=False)
+    # verified members the writer tagged when sharing (never LYDO admins); each of them is told once
+    tagged = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name='tagged_posts')
     # pinned at the top of the writer's own My Space (separate from the pin of LYDO on the whole feed)
     profile_pinned = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)

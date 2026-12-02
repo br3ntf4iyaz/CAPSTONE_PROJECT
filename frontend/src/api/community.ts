@@ -47,6 +47,7 @@ export interface CommunityPost {
   images: CommunityPostImage[]
   is_pinned: boolean
   created_at: string
+  tagged?: { id: number; name: string }[]
   author_id?: number
   author_account_type?: string
   author_name: string
@@ -60,6 +61,13 @@ export interface CommunityPost {
   reaction_summary?: { type: string; count: number }[]
   comment_count: number
   is_own: boolean
+}
+
+export interface TaggablePerson {
+  id: number
+  name: string
+  avatar: string | null
+  account_type: string
 }
 
 export interface CommunityReactor {
@@ -116,8 +124,12 @@ export const communityApi = {
   get: (id: number) =>
     apiClient.get<CommunityPost>(`/community/posts/${id}/`).then(r => r.data),
 
-  share: (id: number, caption: string, visibility: PostVisibility) =>
-    apiClient.post<CommunityPost>(`/community/posts/${id}/share/`, { content: caption, visibility }).then(r => r.data),
+  share: (id: number, caption: string, visibility: PostVisibility, tagged: number[] = []) =>
+    apiClient.post<CommunityPost>(`/community/posts/${id}/share/`, { content: caption, visibility, tagged }).then(r => r.data),
+
+  /** Verified members that can be tagged, found by name. */
+  taggable: (q: string) =>
+    apiClient.get<TaggablePerson[]>('/community/posts/taggable/', { params: { q } }).then(r => r.data),
 
   toggleSave: (id: number) =>
     apiClient.post<{ is_saved: boolean }>(`/community/posts/${id}/save/`).then(r => r.data),
