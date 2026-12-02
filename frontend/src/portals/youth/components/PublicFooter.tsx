@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, MapPin } from 'lucide-react'
 import { LydoLogo } from '@/components/ui/LydoLogo'
 import { mapsUrl } from '@/components/ui/MapLink'
-import { OFFICE } from '../pages/hubs/officeInfo'
+import { COPYRIGHT_YEAR, OFFICE } from '../pages/hubs/officeInfo'
 import PolicyLinks from '@/components/PolicyLinks'
 
 interface FooterLink { label: string; to: string }
@@ -81,7 +81,7 @@ export default function PublicFooter({ links }: { links: FooterLink[] }) {
               to="/login"
               className="group mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/20 px-5 text-sm font-bold text-white transition-colors hover:border-accent-300 hover:text-accent-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-300"
             >
-              Staff portal login
+              Youth Portal sign in
               <ArrowRight size={15} aria-hidden className="transition-transform group-hover:translate-x-0.5" />
             </Link>
           </section>
@@ -90,7 +90,7 @@ export default function PublicFooter({ links }: { links: FooterLink[] }) {
         {/* bottom line; on a laptop it stops short of the chat button */}
         <div className="mt-10 flex flex-col items-center gap-4 border-t border-white/10 pt-6 text-center text-xs text-primary-100/70 lg:flex-row lg:justify-between lg:pr-20 lg:text-left min-[1560px]:pr-0">
           <div className="flex flex-col items-center gap-2 lg:items-start">
-            <p>&copy; 2025 City Government of Lucena · Youth Development Office</p>
+            <p>&copy; {COPYRIGHT_YEAR} City Government of Lucena · Youth Development Office</p>
             <PolicyLinks disclosure className="justify-center gap-x-5 text-primary-100/85 lg:justify-start" linkClassName="py-1 transition-colors hover:text-accent-300" />
           </div>
           <div aria-hidden className="flex items-center gap-2">

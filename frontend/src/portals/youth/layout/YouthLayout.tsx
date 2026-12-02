@@ -22,6 +22,7 @@ import FloatingChatbot from '../components/FloatingChatbot'
 import PolicyLinks from '@/components/PolicyLinks'
 import NavGlider from '@/components/ui/NavGlider'
 import { inSection } from '@/components/ui/navSection'
+import { COPYRIGHT_YEAR } from '../pages/hubs/officeInfo'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { ConfirmDialogHost, confirmDialog } from '@/components/ui/ConfirmDialog'
 
@@ -961,7 +962,7 @@ export default function YouthLayout() {
 
       <footer className="border-t border-ink-100 bg-white py-4 pb-20 text-xs text-ink-500 md:pb-4">
         <div className="youth-foot mx-auto flex max-w-screen-2xl flex-col gap-2 px-4 sm:px-6 lg:px-8 sm:flex-row sm:items-center sm:justify-between">
-          <span>&copy; City Government of Lucena · Youth Development Office</span>
+          <span>&copy; {COPYRIGHT_YEAR} City Government of Lucena · Youth Development Office</span>
           <PolicyLinks disclosure linkClassName="inline-block py-2 hover:text-primary-700 md:py-0" />
         </div>
       </footer>

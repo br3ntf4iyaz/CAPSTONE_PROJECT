@@ -13,3 +13,6 @@ export const OFFICE = {
   phone: '',         // the office telephone number
   facebookUrl: '',   // the full link of the official LYDO Facebook page
 }
+
+// the year in the footers: LYDO starts using the system in 2026, and it moves on by itself after that
+export const COPYRIGHT_YEAR = Math.max(2026, new Date().getFullYear())
