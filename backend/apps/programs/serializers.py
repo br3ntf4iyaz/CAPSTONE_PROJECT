@@ -496,6 +496,12 @@ class SubmissionCreateSerializer(serializers.ModelSerializer):
             'status',
             'organization',
             'responsible',
+            # what actually happened, for a report of an activity done without an approved proposal
+            'actual_start_date',
+            'actual_end_date',
+            'actual_activities',
+            'actual_beneficiaries',
+            'outcomes_narrative',
         ]
         read_only_fields = ['status']
         extra_kwargs = {'submitter_type': {'required': False}}
@@ -526,6 +532,20 @@ class SubmissionCreateSerializer(serializers.ModelSerializer):
 
     def validate_responsible(self, value):
         return sanitize(value)
+
+    def validate_actual_activities(self, value):
+        return sanitize(value)
+
+    def validate_actual_beneficiaries(self, value):
+        return sanitize(value)
+
+    def validate_outcomes_narrative(self, value):
+        return sanitize(value)
+
+    def validate_actual_disbursement(self, value):
+        if value is not None and value < 0:
+            raise serializers.ValidationError('The amount spent cannot be negative.')
+        return value
 
     def validate_expected_result(self, value):
         return sanitize(value)

@@ -11,7 +11,7 @@ import { submissionsApi, type Submission } from '@/api/submissions'
 import { cn } from '@/utils'
 import { useAuthStore } from '@/store/authStore'
 import { PageSpinner } from '@/components/ui/Spinner'
-import { Facts, schedule, submitterName } from '../../ppa/shared'
+import { Facts, peso, problem, schedule, submitterName } from '../../ppa/shared'
 
 const CATEGORY_CHOICES = [
   { value: 'social_inclusion', label: 'Social Inclusion and Equity' },
@@ -46,6 +46,12 @@ interface WizardData {
   period_of_implementation: string
   estimated_budget: string
   actual_disbursement: string
+  location: string
+  actual_start_date: string
+  actual_end_date: string
+  actual_activities: string
+  actual_beneficiaries: string
+  outcomes_narrative: string
   male_participants: number
   female_participants: number
   lgbtq_participants: number
@@ -69,6 +75,32 @@ type DetailsFormValues = {
   period_of_implementation: string
   estimated_budget: string
   actual_disbursement: string
+  location: string
+  actual_start_date: string
+  actual_end_date: string
+  actual_activities: string
+  actual_beneficiaries: string
+  outcomes_narrative: string
+}
+
+interface Evidence { kind: 'completion_photo' | 'attendance' | 'completion_document'; file: File }
+
+const EVIDENCE_KINDS: { kind: Evidence['kind']; label: string; accept: string }[] = [
+  { kind: 'completion_photo', label: 'Photographs', accept: '.jpg,.jpeg,.png,.webp' },
+  { kind: 'attendance', label: 'Attendance sheet', accept: '.pdf,.doc,.docx,.jpg,.jpeg,.png' },
+  { kind: 'completion_document', label: 'Other documents', accept: '.pdf,.doc,.docx,.jpg,.jpeg,.png' },
+]
+
+const Group = ({ title }: { title: string }) => <h3 className="border-b border-ink-100 pb-1.5 text-xs font-bold uppercase tracking-[0.14em] text-primary-700">{title}</h3>
+
+function Field({ label, required, error, hint, children }: { label: string; required?: boolean; error?: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <label className="label">{label}{required && <span className="text-red-600"> *</span>}</label>
+      {children}
+      {error ? <p className="error-msg">{error}</p> : hint ? <p className="mt-1 text-xs text-ink-500">{hint}</p> : null}
+    </div>
+  )
 }
 
 // ── Summary card shown at the top of step 2 ──────────────────────────────────
@@ -125,98 +157,22 @@ function SubmitSummary({ data, existingAttachments }: {
     )
   }
 
-  // PPA summary
+  // activity report summary
+  const total = data.male_participants + data.female_participants + data.lgbtq_participants + data.prefer_not_say_participants
   return (
-    <div className="bg-ink-50/60 rounded-xl border border-ink-100 p-4 space-y-3">
-      <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide">Summary</p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
-        <div>
-          <p className="text-xs text-ink-400">Title</p>
-          <p className="font-medium text-ink-800 leading-snug">{data.title || '—'}</p>
-        </div>
-        <div>
-          <p className="text-xs text-ink-400">Center of Participation</p>
-          <p className="font-medium text-ink-800">{catLabel || '—'}</p>
-        </div>
-        {data.abyip_reference_code && (
-          <div>
-            <p className="text-xs text-ink-400">ABYIP Reference Code</p>
-            <p className="font-medium text-ink-800">{data.abyip_reference_code}</p>
-          </div>
-        )}
-        {data.period_of_implementation && (
-          <div>
-            <p className="text-xs text-ink-400">Period of Implementation</p>
-            <p className="font-medium text-ink-800">{data.period_of_implementation}</p>
-          </div>
-        )}
-        {data.estimated_budget && (
-          <div>
-            <p className="text-xs text-ink-400">Budget Alloted</p>
-            <p className="font-medium text-ink-800">₱{data.estimated_budget}</p>
-          </div>
-        )}
-        {data.actual_disbursement && (
-          <div>
-            <p className="text-xs text-ink-400">Actual Disbursement</p>
-            <p className="font-medium text-ink-800">₱{data.actual_disbursement}</p>
-          </div>
-        )}
-        {data.expected_result && (
-          <div className="col-span-full">
-            <p className="text-xs text-ink-400">Expected Result</p>
-            <p className="font-medium text-ink-800 leading-snug">{data.expected_result}</p>
-          </div>
-        )}
-        {data.performance_indicator && (
-          <div className="col-span-full">
-            <p className="text-xs text-ink-400">Performance Indicator</p>
-            <p className="font-medium text-ink-800 leading-snug">{data.performance_indicator}</p>
-          </div>
-        )}
-        {data.objectives && (
-          <div className="col-span-full">
-            <p className="text-xs text-ink-400">Objective Description</p>
-            <p className="font-medium text-ink-800 leading-snug">{data.objectives}</p>
-          </div>
-        )}
-        <div>
-          <p className="text-xs text-ink-400">Submitted by</p>
-          <p className="font-medium text-ink-800">
-            {data.submitter_type === 'sk' ? 'SK (Sangguniang Kabataan)' : 'Youth Organization'}
-          </p>
-        </div>
-      </div>
-      {(data.male_participants > 0 || data.female_participants > 0 || data.lgbtq_participants > 0 || data.prefer_not_say_participants > 0) && (
-        <div className="pt-2 border-t border-ink-100">
-          <p className="text-xs text-ink-400 mb-1">Participants</p>
-          <div className="flex flex-wrap gap-3 text-sm">
-            {data.male_participants > 0 && (
-              <span className="text-ink-700">Male: <strong>{data.male_participants}</strong></span>
-            )}
-            {data.female_participants > 0 && (
-              <span className="text-ink-700">Female: <strong>{data.female_participants}</strong></span>
-            )}
-            {data.lgbtq_participants > 0 && (
-              <span className="text-ink-700">LGBT+: <strong>{data.lgbtq_participants}</strong></span>
-            )}
-            {data.prefer_not_say_participants > 0 && (
-              <span className="text-ink-700">Prefer not to say: <strong>{data.prefer_not_say_participants}</strong></span>
-            )}
-          </div>
-        </div>
-      )}
+    <div className="space-y-3 rounded-xl border border-ink-100 bg-ink-50/60 p-4">
+      <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">Summary</p>
+      <Facts items={[
+        ['Title', data.title], ['Center of Participation', catLabel], ['ABYIP Reference Code', data.abyip_reference_code],
+        ['Date conducted', schedule({ start_date: data.actual_start_date, end_date: data.actual_end_date })], ['Venue', data.location],
+        ['Participants', `${total} (male ${data.male_participants}, female ${data.female_participants}, LGBT+ ${data.lgbtq_participants}, prefer not to say ${data.prefer_not_say_participants})`],
+        ['Budget Allotted', data.estimated_budget ? peso(data.estimated_budget) : ''], ['Actual Disbursement', peso(data.actual_disbursement)],
+        ['Objectives', data.objectives], ['Actual activities conducted', data.actual_activities], ['Who benefited', data.actual_beneficiaries],
+        ['Results and accomplishments', data.outcomes_narrative], ['Performance indicator', data.performance_indicator],
+        ['Submitted by', data.submitter_type === 'sk' ? 'SK (Sangguniang Kabataan)' : 'Youth Organization'],
+      ]} />
       {existingAttachments && existingAttachments.length > 0 && (
-        <div className="pt-2 border-t border-ink-100">
-          <p className="text-xs text-ink-400 mb-1">Already attached</p>
-          <div className="flex flex-wrap gap-1.5">
-            {existingAttachments.map(a => (
-              <span key={a.id} className="inline-flex items-center gap-1 text-[11px] bg-white border border-ink-100 rounded-md px-2 py-0.5 text-ink-600">
-                <Paperclip size={10} /> {a.label || a.kind.replace(/_/g, ' ')}
-              </span>
-            ))}
-          </div>
-        </div>
+        <p className="border-t border-ink-100 pt-2 text-xs text-ink-500">Already attached: {existingAttachments.map(a => a.label || a.kind).join(', ')}</p>
       )}
     </div>
   )
@@ -279,6 +235,12 @@ export default function SubmissionWizardPage() {
     period_of_implementation: '',
     estimated_budget: '',
     actual_disbursement: '',
+    location: '',
+    actual_start_date: '',
+    actual_end_date: '',
+    actual_activities: '',
+    actual_beneficiaries: '',
+    outcomes_narrative: '',
     male_participants: 0,
     female_participants: 0,
     lgbtq_participants: 0,
@@ -312,6 +274,12 @@ export default function SubmissionWizardPage() {
       period_of_implementation: wizardData.current.period_of_implementation,
       estimated_budget: wizardData.current.estimated_budget,
       actual_disbursement: wizardData.current.actual_disbursement,
+      location: wizardData.current.location,
+      actual_start_date: wizardData.current.actual_start_date,
+      actual_end_date: wizardData.current.actual_end_date,
+      actual_activities: wizardData.current.actual_activities,
+      actual_beneficiaries: wizardData.current.actual_beneficiaries,
+      outcomes_narrative: wizardData.current.outcomes_narrative,
     },
   })
 
@@ -334,6 +302,12 @@ export default function SubmissionWizardPage() {
     wizardData.current.period_of_implementation = s.period_of_implementation ?? ''
     wizardData.current.estimated_budget         = s.estimated_budget ?? ''
     wizardData.current.actual_disbursement      = s.actual_disbursement ?? ''
+    wizardData.current.location = s.location ?? ''
+    wizardData.current.actual_start_date = s.actual_start_date ?? ''
+    wizardData.current.actual_end_date = s.actual_end_date ?? ''
+    wizardData.current.actual_activities = s.actual_activities ?? ''
+    wizardData.current.actual_beneficiaries = s.actual_beneficiaries ?? ''
+    wizardData.current.outcomes_narrative = s.outcomes_narrative ?? ''
     wizardData.current.male_participants        = s.male_participants ?? 0
     wizardData.current.female_participants      = s.female_participants ?? 0
     wizardData.current.lgbtq_participants       = s.lgbtq_participants ?? 0
@@ -360,6 +334,12 @@ export default function SubmissionWizardPage() {
       period_of_implementation: wizardData.current.period_of_implementation,
       estimated_budget: wizardData.current.estimated_budget,
       actual_disbursement: wizardData.current.actual_disbursement,
+      location: wizardData.current.location,
+      actual_start_date: wizardData.current.actual_start_date,
+      actual_end_date: wizardData.current.actual_end_date,
+      actual_activities: wizardData.current.actual_activities,
+      actual_beneficiaries: wizardData.current.actual_beneficiaries,
+      outcomes_narrative: wizardData.current.outcomes_narrative,
     })
   }, [existingSubmission])
 
@@ -367,6 +347,7 @@ export default function SubmissionWizardPage() {
   const [mainFile, setMainFile] = useState<File | null>(null)
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null)
   const [supportingFiles, setSupportingFiles] = useState<File[]>([])
+  const [evidence, setEvidence] = useState<Evidence[]>([])
 
   // Participant total — kept in state so changes in uncontrolled inputs re-render the display
   const [participantTotal, setParticipantTotal] = useState(
@@ -409,6 +390,10 @@ export default function SubmissionWizardPage() {
     fd.append('female_participants', String(d.female_participants))
     fd.append('lgbtq_participants', String(d.lgbtq_participants))
     fd.append('prefer_not_say_participants', String(d.prefer_not_say_participants))
+    if (d.submission_type === 'ppa') {
+      for (const k of ['location', 'actual_activities', 'actual_beneficiaries', 'outcomes_narrative'] as const) fd.append(k, d[k])
+      for (const k of ['actual_start_date', 'actual_end_date'] as const) if (d[k]) fd.append(k, d[k])
+    }
     if (mainFile) fd.append('file', mainFile)
     if (thumbnailFile) fd.append('thumbnail', thumbnailFile)
     return fd
@@ -421,6 +406,15 @@ export default function SubmissionWizardPage() {
       fd.append('kind', 'supporting')
       fd.append('label', file.name)
       await submissionsApi.addAttachment(id, fd)
+      setSupportingFiles(list => list.filter(f => f !== file))   // sent: a second try must not add it again
+    }
+    for (const item of evidence) {
+      const fd = new FormData()
+      fd.append('file', item.file)
+      fd.append('kind', item.kind)
+      fd.append('label', item.file.name.slice(0, 200))
+      await submissionsApi.addAttachment(id, fd)
+      setEvidence(list => list.filter(e => e !== item))
     }
   }
 
@@ -436,7 +430,7 @@ export default function SubmissionWizardPage() {
         sub = await submissionsApi.create(fd)
         setSubmissionId(sub.id)
       }
-      if (supportingFiles.length > 0) {
+      if (supportingFiles.length || evidence.length) {
         await uploadSupportingFiles(sub.id)
       }
       return sub
@@ -447,7 +441,7 @@ export default function SubmissionWizardPage() {
       toast.success('Draft saved!', { position: 'top-center' })
       navigate('/submissions')
     },
-    onError: () => toast.error('Failed to save draft. Please try again.', { position: 'top-center' }),
+    onError: err => toast.error(problem(err, 'Failed to save draft. Please try again.'), { position: 'top-center' }),
   })
 
   const submitForReviewMutation = useMutation({
@@ -461,7 +455,7 @@ export default function SubmissionWizardPage() {
         id = created.id
         setSubmissionId(id)
       }
-      if (supportingFiles.length > 0) {
+      if (supportingFiles.length || evidence.length) {
         await uploadSupportingFiles(id!)
       }
       return submissionsApi.submitForReview(id!)
@@ -472,7 +466,7 @@ export default function SubmissionWizardPage() {
       toast.success('Accomplishment report submitted!', { position: 'top-center' })
       navigate('/submissions')
     },
-    onError: () => toast.error('Failed to submit. Please try again.', { position: 'top-center' }),
+    onError: err => toast.error(problem(err, 'Failed to submit. Please try again.'), { position: 'top-center' }),
   })
 
   // ── Step navigation ───────────────────────────────────────────────────────
@@ -487,9 +481,10 @@ export default function SubmissionWizardPage() {
       const valid = await detailsForm.trigger(
         subType === 'policy'
           ? ['title', 'policy_type', 'policy_date_passed', 'description']
-          : ['title', 'category', 'expected_result', 'performance_indicator', 'objectives']
+          : ['title', 'category', 'objectives', 'actual_start_date', 'location', 'actual_activities', 'actual_beneficiaries', 'outcomes_narrative', 'actual_disbursement']
       )
       if (!valid) return
+      if (subType === 'ppa' && participantTotal === 0) { toast.error('Enter the number of participants.', { position: 'top-center' }); return }
       const data = detailsForm.getValues()
       Object.assign(wizardData.current, data)
     }
@@ -705,66 +700,70 @@ export default function SubmissionWizardPage() {
               </div>
             )}
 
-            {/* STEP 1 — PPA Details */}
+            {/* STEP 1 — an activity that was done without an approved proposal */}
             {step === 1 && subType === 'ppa' && (
               <div className="space-y-4">
-                <h2 className="text-base font-semibold text-ink-800">Step 2: PPA Details</h2>
+                <h2 className="text-base font-semibold text-ink-800">Step 2: Activity Details</h2>
+                <p className="text-sm text-ink-500">Tell LYDO what was actually done. For an activity you have not done yet, send a PPA proposal instead.</p>
 
-                <div>
-                  <label className="label">Title *</label>
-                  <input {...detailsForm.register('title', { required: 'Title is required' })} className="input" placeholder="e.g. Barangay Youth Leadership Summit 2026" maxLength={300} />
-                  {detailsForm.formState.errors.title && <p className="error-msg">{detailsForm.formState.errors.title.message}</p>}
+                <Group title="The activity" />
+                <Field label="Title" required error={detailsForm.formState.errors.title?.message}>
+                  <input {...detailsForm.register('title', { required: 'Title is required' })} className="input" placeholder="e.g. Barangay Relief Operation" maxLength={300} />
+                </Field>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Center of Participation" required error={detailsForm.formState.errors.category?.message}>
+                    <select {...detailsForm.register('category', { required: 'Center of Participation is required' })} className="input">
+                      <option value="">Select…</option>
+                      {CATEGORY_CHOICES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                    </select>
+                  </Field>
+                  <Field label="ABYIP Reference Code" hint="Optional">
+                    <input {...detailsForm.register('abyip_reference_code')} className="input" placeholder="e.g. ABYIP-2026-001" />
+                  </Field>
+                </div>
+                <Field label="Objectives" required error={detailsForm.formState.errors.objectives?.message}>
+                  <textarea {...detailsForm.register('objectives', { required: 'Objectives are required' })} className="input min-h-[80px]" placeholder="What was the activity meant to achieve?" />
+                </Field>
+
+                <Group title="When and where" />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Date conducted" required error={detailsForm.formState.errors.actual_start_date?.message}>
+                    <input type="date" max={new Date().toLocaleDateString('en-CA')} {...detailsForm.register('actual_start_date', { required: 'Date conducted is required' })} className="input" />
+                  </Field>
+                  <Field label="End date" hint="Only if it ran for more than one day">
+                    <input type="date" max={new Date().toLocaleDateString('en-CA')} {...detailsForm.register('actual_end_date')} className="input" />
+                  </Field>
+                </div>
+                <Field label="Venue" required error={detailsForm.formState.errors.location?.message}>
+                  <input {...detailsForm.register('location', { required: 'Venue is required' })} className="input" maxLength={200} placeholder="Where was it held?" />
+                </Field>
+
+                <Group title="What was accomplished" />
+                <Field label="Actual activities conducted" required error={detailsForm.formState.errors.actual_activities?.message}>
+                  <textarea {...detailsForm.register('actual_activities', { required: 'This is required' })} className="input min-h-[90px]" placeholder="What took place?" />
+                </Field>
+                <Field label="Who benefited" required error={detailsForm.formState.errors.actual_beneficiaries?.message}>
+                  <textarea {...detailsForm.register('actual_beneficiaries', { required: 'This is required' })} className="input min-h-[70px]" placeholder="e.g. 50 families of Purok 3" />
+                </Field>
+                <Field label="Results and accomplishments" required error={detailsForm.formState.errors.outcomes_narrative?.message}>
+                  <textarea {...detailsForm.register('outcomes_narrative', { required: 'This is required' })} className="input min-h-[90px]" placeholder="What came out of it?" />
+                </Field>
+                <Field label="Performance indicator" hint="Optional: how success was measured">
+                  <textarea {...detailsForm.register('performance_indicator')} className="input min-h-[60px]" />
+                </Field>
+
+                <Group title="Budget and participants" />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Budget Allotted (₱)" hint="Optional if none was set">
+                    <input type="number" min={0} step="0.01" {...detailsForm.register('estimated_budget')} className="input" placeholder="0.00" />
+                  </Field>
+                  <Field label="Actual Disbursement (₱)" required error={detailsForm.formState.errors.actual_disbursement?.message} hint="Enter 0 if nothing was spent">
+                    <input type="number" min={0} step="0.01" {...detailsForm.register('actual_disbursement', { required: 'Enter the amount spent (0 if none)' })} className="input" placeholder="0.00" />
+                  </Field>
                 </div>
 
                 <div>
-                  <label className="label">Center of Participation *</label>
-                  <select {...detailsForm.register('category', { required: 'Center of Participation is required' })} className="input">
-                    <option value="">Select…</option>
-                    {CATEGORY_CHOICES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
-                  </select>
-                  {detailsForm.formState.errors.category && <p className="error-msg">{detailsForm.formState.errors.category.message}</p>}
-                </div>
-
-                <div>
-                  <label className="label">ABYIP Reference Code</label>
-                  <input {...detailsForm.register('abyip_reference_code')} className="input" placeholder="e.g. ABYIP-2026-001" />
-                </div>
-
-                <div>
-                  <label className="label">Expected Result *</label>
-                  <textarea {...detailsForm.register('expected_result', { required: 'Expected result is required' })} className="input min-h-[80px]" placeholder="What outcomes are expected from this PPA?" />
-                  {detailsForm.formState.errors.expected_result && <p className="error-msg">{detailsForm.formState.errors.expected_result.message}</p>}
-                </div>
-
-                <div>
-                  <label className="label">Performance Indicator *</label>
-                  <textarea {...detailsForm.register('performance_indicator', { required: 'Performance indicator is required' })} className="input min-h-[80px]" placeholder="How will success be measured?" />
-                  {detailsForm.formState.errors.performance_indicator && <p className="error-msg">{detailsForm.formState.errors.performance_indicator.message}</p>}
-                </div>
-
-                <div>
-                  <label className="label">Objective Description *</label>
-                  <textarea {...detailsForm.register('objectives', { required: 'Objective is required' })} className="input min-h-[80px]" placeholder="Describe the objectives of this PPA." />
-                  {detailsForm.formState.errors.objectives && <p className="error-msg">{detailsForm.formState.errors.objectives.message}</p>}
-                </div>
-
-                <div>
-                  <label className="label">Period of Implementation</label>
-                  <input {...detailsForm.register('period_of_implementation')} className="input" placeholder="e.g. January–March 2026 or Q1 2026" />
-                </div>
-
-                <div>
-                  <label className="label">Budget Alloted (₱)</label>
-                  <input type="number" min={0} step="0.01" {...detailsForm.register('estimated_budget')} className="input" placeholder="0.00" />
-                </div>
-
-                <div>
-                  <label className="label">Actual Disbursement (₱)</label>
-                  <input type="number" min={0} step="0.01" {...detailsForm.register('actual_disbursement')} className="input" placeholder="0.00" />
-                </div>
-
-                <div>
-                  <label className="label">Participants</label>
+                  <label className="label">Participants *</label>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="text-xs text-ink-500 mb-1 block">Male</label>
@@ -837,7 +836,8 @@ export default function SubmissionWizardPage() {
                 <div>
                   <label className="label">
                     Monitoring Report
-                    {!existingSubmission?.file && <span className="text-red-500 ml-0.5">*</span>}
+                    {!existingSubmission?.file && subType === 'policy' && <span className="text-red-500 ml-0.5">*</span>}
+                    {subType === 'ppa' && <span className="ml-2 text-xs font-normal text-ink-400">attach this or at least one file below</span>}
                     {existingSubmission?.file && (
                       <span className="ml-2 text-xs text-ink-400 font-normal">
                         already uploaded — upload a new one to replace it
@@ -884,8 +884,28 @@ export default function SubmissionWizardPage() {
                   )}
                 </div>
 
+                {subType === 'ppa' && (
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    {EVIDENCE_KINDS.map(k => (
+                      <div key={k.kind} className="rounded-xl border border-ink-100 p-3">
+                        <label className="label" htmlFor={`ev-${k.kind}`}>{k.label}</label>
+                        <input id={`ev-${k.kind}`} type="file" multiple accept={k.accept} className="w-full text-xs"
+                          onChange={e => { const files = Array.from(e.target.files ?? []); setEvidence(list => [...list, ...files.map(file => ({ kind: k.kind, file }))]); e.target.value = '' }} />
+                        <ul className="mt-2 space-y-1">
+                          {evidence.filter(e => e.kind === k.kind).map((e, i) => (
+                            <li key={`${e.file.name}-${i}`} className="flex items-center gap-1.5 text-xs text-ink-700">
+                              <span className="min-w-0 flex-1 truncate">{e.file.name}</span>
+                              <button type="button" aria-label={`Remove ${e.file.name}`} onClick={() => setEvidence(list => list.filter(x => x !== e))} className="text-ink-400 hover:text-red-600"><X size={12} /></button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 {/* Supporting documents */}
-                <div>
+                <div className={subType === 'ppa' ? 'hidden' : ''}>
                   <label className="label">Supporting Documents (optional — photos, certificates, etc.)</label>
                   <input
                     type="file"
@@ -968,9 +988,14 @@ export default function SubmissionWizardPage() {
                       toast.error('Category is required')
                       return
                     }
-                    // Require main file only if no file was previously uploaded
-                    if (!mainFile && !existingSubmission?.file) {
+                    // a policy needs its document; an activity report needs at least one file of any of these kinds
+                    const attached = mainFile || existingSubmission?.file
+                    if (wizardData.current.submission_type === 'policy' && !attached) {
                       toast.error('Please attach the Monitoring Report before submitting')
+                      return
+                    }
+                    if (!attached && !evidence.length && !supportingFiles.length && !existingSubmission?.attachments?.length) {
+                      toast.error('Attach at least one file: monitoring report, photograph, attendance sheet or document')
                       return
                     }
                     submitForReviewMutation.mutate()

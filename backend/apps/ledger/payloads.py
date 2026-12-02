@@ -92,7 +92,13 @@ def ppa_submission(sub) -> dict:
         f'{a.kind}:{file_sha256(a.stored)}'
         for a in sub.attachments.filter(kind__in=('main_proposal', 'supporting'))
     )
+    # what a report of an activity says happened; added only when filled in, so older fingerprints stay as they were
+    happened = {}
+    if sub.submission_type == 'ppa' and sub.actual_activities:
+        happened = {'actual_start_date': _iso(sub.actual_start_date), 'actual_end_date': _iso(sub.actual_end_date),
+                    'actual_activities': sub.actual_activities, 'actual_beneficiaries': sub.actual_beneficiaries}
     return {
+        **happened,
         'submission_type': sub.submission_type, 'submitter_type': sub.submitter_type,
         'submitted_by_id': sub.submitted_by_id, 'organization_id': sub.organization_id,
         'program_id': sub.program_id, 'title': sub.title, 'description': sub.description,

@@ -209,7 +209,21 @@ class PPAWorkflowTests(APITestCase):
     def test_unplanned_reports_and_policies_keep_working(self):
         base = {'title': 'Surprise cleanup', 'category': 'environment', 'description': 'done last week', 'submission_type': 'ppa'}
         pk = self.call(self.sk, 'post', '/api/programs/submissions/', base, expect=201).data['id']
-        self.call(self.sk, 'post', self.url(pk, 'submit'), {}, expect=200)
+        # an activity report says when, where, what was done, who benefited, what came of it, how many and how much, with a file
+        missing = self.call(self.sk, 'post', self.url(pk, 'submit'), {}, expect=400).data['detail']
+        for label in ('Date conducted', 'Venue', 'Actual activities', 'Results', 'participants', 'At least one file'):
+            self.assertIn(label, missing)
+        tomorrow = (timezone.localdate() + dt.timedelta(days=1)).isoformat()
+        done = {'objectives': 'Clean the creek', 'actual_start_date': tomorrow, 'location': 'Creek', 'actual_activities': 'Cleanup',
+                'actual_beneficiaries': 'Residents', 'outcomes_narrative': 'Cleared', 'male_participants': 4, 'female_participants': 6, 'actual_disbursement': '500'}
+        self.call(self.sk, 'patch', self.url(pk), done, expect=200)
+        self.upload(pk, self.sk, 'completion_photo', 'p.pdf', PDF, 'application/pdf', expect=400)   # a photograph is a picture
+        self.upload(pk, self.sk, 'attendance', 'a.pdf', PDF, 'application/pdf')
+        self.assertIn('future', self.call(self.sk, 'post', self.url(pk, 'submit'), {}, expect=400).data['detail'])
+        today = timezone.localdate().isoformat()
+        self.call(self.sk, 'patch', self.url(pk), {'actual_start_date': today}, expect=200)
+        sent = self.call(self.sk, 'post', self.url(pk, 'submit'), {}, expect=200).data
+        self.assertEqual((sent['start_date'], sent['actual_participants'], sent['actual_activities']), (today, 10, 'Cleanup'))
         record = self.get(pk)
         self.assertEqual((record['status'], record['implementation_status'], record['registry_program']), ('pending', '', None))
         self.assertEqual(self.call(self.admin, 'post', self.url(pk, 'approve'), {}, expect=200).data['status_display'], 'Acknowledged')

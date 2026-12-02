@@ -30,6 +30,7 @@ import toast from 'react-hot-toast'
 import { submissionsApi, type Submission, type SubmissionStatus } from '@/api/submissions'
 import { authStore } from '@/store/authStore'
 import ProposalView from '../components/ProposalView'
+import { ActivityDone } from '../../ppa/shared'
 import { openPrivateFile } from '@/components/ui/SecureImage'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { formatDate, formatDateTime, cn } from '@/utils'
@@ -91,6 +92,12 @@ const STATUS_TIMELINE_INDEX: Partial<Record<SubmissionStatus, number>> = {
   completed: 4,
   rejected: 0,
 }
+
+const ACTIVITY_STEPS: TimelineStep[] = [
+  { key: 'pending', label: 'Submitted', icon: <Send size={16} />, timestampKey: 'submitted_at' },
+  { key: 'approved', label: 'Acknowledged', icon: <CheckCircle2 size={16} />, timestampKey: 'approved_at' },
+  { key: 'completed', label: 'Verified', icon: <Trophy size={16} />, timestampKey: 'completed_at' },
+]
 
 // ── Completion modal ───────────────────────────────────────────────────────────
 
@@ -340,7 +347,12 @@ export default function SubmissionDetailPage() {
     return <ProposalView sub={submission} userId={authStore.user?.id} refresh={() => qc.invalidateQueries({ queryKey: ['submission', id] })} />
   }
 
-  const timelineIdx = STATUS_TIMELINE_INDEX[submission.status] ?? -1
+  // a report of an activity already done: LYDO acknowledges and verifies it; there is nothing to "start"
+  const isActivity = submission.submission_type === 'ppa' && !!submission.actual_activities
+  const steps = isActivity ? ACTIVITY_STEPS : TIMELINE_STEPS
+  const timelineIdx = isActivity
+    ? ({ draft: -1, completed: 2, approved: 1 } as Record<string, number>)[submission.status] ?? 0
+    : STATUS_TIMELINE_INDEX[submission.status] ?? -1
   const isRejected = submission.status === 'rejected'
   const isEditable = submission.status === 'draft' || submission.status === 'revision_requested'
 
@@ -358,7 +370,7 @@ export default function SubmissionDetailPage() {
               {STATUS_ICON[submission.status]}
               {submission.status_display}
             </span>
-            <IntegrityBadge result={contentIntegrity?.result} intactLabel="Proposal unchanged" />
+            <IntegrityBadge result={contentIntegrity?.result} intactLabel={isActivity ? 'Report unchanged' : 'Proposal unchanged'} />
           </div>
         </div>
       </div>
@@ -394,7 +406,7 @@ export default function SubmissionDetailPage() {
       <div className="card p-5">
         <h3 className="text-sm font-semibold text-ink-700 mb-4">Project Status</h3>
         <div className="flex items-start gap-0">
-          {TIMELINE_STEPS.map((step, idx) => {
+          {steps.map((step, idx) => {
             const isReached = !isRejected && idx <= timelineIdx
             const isCurrent = !isRejected && idx === timelineIdx
             const ts = step.timestampKey ? (submission as any)[step.timestampKey] : null
@@ -427,7 +439,7 @@ export default function SubmissionDetailPage() {
                     <p className="text-[9px] text-ink-400 text-center">{formatDate(ts)}</p>
                   )}
                 </div>
-                {idx < TIMELINE_STEPS.length - 1 && (
+                {idx < steps.length - 1 && (
                   <div
                     className={cn('h-0.5 flex-1 mt-4 transition-all', isReached && !isCurrent ? 'bg-primary-600' : 'bg-gray-200')}
                   />
@@ -538,8 +550,10 @@ export default function SubmissionDetailPage() {
             </div>
           )}
 
+          {isActivity && <ActivityDone sub={submission} withFiles={false} />}
+
           {/* Completion report data */}
-          {(submission.actual_participants !== null || submission.outcomes_narrative) && (
+          {!isActivity && (submission.actual_participants !== null || submission.outcomes_narrative) && (
             <div className="card p-5 space-y-3">
               <h3 className="text-sm font-semibold text-ink-700">Completion Report</h3>
               {submission.actual_participants !== null && (
@@ -784,7 +798,14 @@ export default function SubmissionDetailPage() {
               </>
             )}
 
-            {submission.status === 'approved' && (
+            {submission.status === 'approved' && isActivity && (
+              <div className="rounded-lg border border-green-100 bg-green-50 p-3">
+                <p className="mb-1 text-xs font-semibold text-green-700">Acknowledged by LYDO</p>
+                <p className="text-xs text-green-600">Your report was received. LYDO will verify it and mark it completed.</p>
+              </div>
+            )}
+
+            {submission.status === 'approved' && !isActivity && (
               <>
                 <div className="p-3 bg-green-50 rounded-lg border border-green-100">
                   <p className="text-xs text-green-700 font-semibold mb-1">Approved!</p>

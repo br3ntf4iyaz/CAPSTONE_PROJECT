@@ -149,6 +149,28 @@ def _text(data, key, label, limit=5000):
     return value[:limit]
 
 
+# ── a report of an activity done without an approved proposal ─────────────────
+
+ACTIVITY_REQUIRED = (('title', 'Title'), ('category', 'Center of Participation'), ('objectives', 'Objectives'), ('actual_start_date', 'Date conducted'),
+                     ('location', 'Venue'), ('actual_activities', 'Actual activities conducted'), ('actual_beneficiaries', 'Who benefited'),
+                     ('outcomes_narrative', 'Results and accomplishments'), ('actual_disbursement', 'Actual disbursement'))
+
+
+def ready_activity_report(sub):
+    """Checks the report is complete before it goes to LYDO, and fills in what follows from it."""
+    missing = [label for name, label in ACTIVITY_REQUIRED if getattr(sub, name) in (None, '')]
+    total = sum(getattr(sub, k) or 0 for k in ('male_participants', 'female_participants', 'lgbtq_participants', 'prefer_not_say_participants'))
+    if not total:
+        missing.append('Number of participants')
+    if not (sub.file or sub.attachments.exists()):
+        missing.append('At least one file (monitoring report, photograph, attendance sheet or document)')
+    _need(not missing, 'Fill in before submitting: ' + ', '.join(missing) + '.')
+    end = sub.actual_end_date or sub.actual_start_date
+    _need(sub.actual_start_date <= timezone.localdate(), 'The date conducted cannot be in the future. For an activity still to be done, send a PPA proposal.')
+    _need(end >= sub.actual_start_date, 'The end date is before the start date.')
+    sub.start_date, sub.end_date, sub.actual_participants = sub.actual_start_date, end, total
+
+
 # ── the proposal ─────────────────────────────────────────────────────────────
 
 REQUIRED = (('title', 'PPA title'), ('category', 'Category'), ('description', 'Description'), ('objectives', 'Objectives'),

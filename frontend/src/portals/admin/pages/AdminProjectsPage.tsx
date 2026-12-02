@@ -13,6 +13,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { formatDate, formatDateTime, cn } from '@/utils'
 import { useSearchParams } from 'react-router-dom'
 import PpaReviewDialog from '../components/PpaReviewDialog'
+import { ActivityDone } from '../../ppa/shared'
 import PpaStage, { PpaStatistics, SummaryCards, useProposals } from '../components/PpaMonitoring'
 
 // ── Status helpers ─────────────────────────────────────────────────────────────
@@ -133,7 +134,7 @@ function ReviewModal({ submission, onClose, onAction }: ReviewModalProps) {
             <div><span className="font-medium text-ink-500">Planned Participants:</span> {submission.expected_participants}</div>
           )}
           {submission.estimated_budget && (
-            <div><span className="font-medium text-ink-500">Budget Used:</span> ₱{Number(submission.estimated_budget).toLocaleString()}</div>
+            <div><span className="font-medium text-ink-500">Budget:</span> ₱{Number(submission.estimated_budget).toLocaleString()}</div>
           )}
         </div>
 
@@ -146,10 +147,12 @@ function ReviewModal({ submission, onClose, onAction }: ReviewModalProps) {
 
         {submission.objectives && (
           <div>
-            <p className="text-xs font-semibold text-ink-500 uppercase mb-1">Outcomes / Objectives Achieved</p>
+            <p className="text-xs font-semibold text-ink-500 uppercase mb-1">Objectives</p>
             <p className="text-sm text-ink-700 line-clamp-4">{submission.objectives}</p>
           </div>
         )}
+
+        {detail?.submission_type === 'ppa' && detail.actual_activities && <ActivityDone sub={detail} />}
 
         {submission.target_beneficiaries && (
           <div>
@@ -174,7 +177,7 @@ function ReviewModal({ submission, onClose, onAction }: ReviewModalProps) {
         )}
 
         {/* ── Completion report section ─────────────────────────────────── */}
-        {isCompletionView && (
+        {isCompletionView && !detail?.actual_activities && (
           <div className={cn(
             'rounded-xl border p-4 space-y-3',
             canComplete ? 'bg-purple-50 border-purple-200' : 'bg-emerald-50 border-emerald-200',

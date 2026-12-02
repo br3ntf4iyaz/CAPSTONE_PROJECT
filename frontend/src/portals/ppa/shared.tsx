@@ -183,3 +183,22 @@ export function History({ sub }: { sub: Submission }) {
     </ol>
   )
 }
+
+/** What a report of an activity (done without an approved proposal) says happened, with its photographs and attendance. */
+export function ActivityDone({ sub, withFiles = true }: { sub: Submission; withFiles?: boolean }) {
+  const files = (sub.attachments ?? []).filter(a => ['completion_photo', 'attendance', 'completion_document'].includes(a.kind))
+  return (
+    <div className="card space-y-4 p-5">
+      <h3 className="text-sm font-semibold text-ink-700">What was accomplished</h3>
+      <Facts items={[
+        ['Date conducted', schedule({ start_date: sub.actual_start_date, end_date: sub.actual_end_date })], ['Venue', sub.location],
+        ['Participants', `${sub.actual_participants ?? 0} (male ${sub.male_participants ?? 0}, female ${sub.female_participants ?? 0}, LGBT+ ${sub.lgbtq_participants ?? 0}, prefer not to say ${sub.prefer_not_say_participants ?? 0})`],
+        ['Budget allotted', peso(sub.estimated_budget)], ['Actual disbursement', peso(sub.actual_disbursement)],
+        ['Actual activities conducted', sub.actual_activities], ['Who benefited', sub.actual_beneficiaries], ['Results and accomplishments', sub.outcomes_narrative],
+        ['Performance indicator', sub.performance_indicator],
+      ]} />
+      {withFiles && files.length > 0 && <Files sub={sub} kinds={['completion_photo', 'attendance', 'completion_document']} onChange={() => {}} />}
+    </div>
+  )
+}
+

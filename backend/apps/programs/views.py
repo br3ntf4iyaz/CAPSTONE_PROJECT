@@ -288,9 +288,10 @@ class ProgramSubmissionViewSet(viewsets.ModelViewSet):
                 {'detail': 'Only draft or revision_requested submissions can be submitted.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        from django.utils import timezone
+        if submission.submission_type == 'ppa':
+            ppa.ready_activity_report(submission)
         submission.status = 'pending'
-        submission.save(update_fields=['status'])
+        submission.save(update_fields=['status', 'start_date', 'end_date', 'actual_participants', 'updated_at'])
         SubmissionReviewLog.objects.create(
             submission=submission,
             action='submitted',
