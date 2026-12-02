@@ -244,7 +244,7 @@ function ApprovedPpaPicker() {
           <button type="button" className="btn-primary btn-sm mt-3" onClick={() => navigate(`/submissions/${pick.id}`)}>Continue to its accomplishment report</button>
         </div>
       )}
-      <p className="text-xs text-ink-600">Was the activity done <strong>without</strong> an approved proposal? Press <strong>Next</strong> below to record it as an <strong>unplanned or legacy activity</strong>. LYDO reviews it, and it is not counted as an approved proposal.</p>
+      <p className="text-xs text-ink-600">Was the activity done <strong>without</strong> an approved proposal? Press <strong>Next</strong> below to record it as <strong>another activity</strong> (without a proposal). LYDO reviews it, and it is not counted as an approved proposal.</p>
     </div>
   )
 }

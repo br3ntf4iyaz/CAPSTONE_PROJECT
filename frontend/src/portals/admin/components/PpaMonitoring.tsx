@@ -209,7 +209,7 @@ export function PpaStatistics({ onOpen }: { onOpen: (id: number) => void }) {
           {data.years.map(y => <option key={y} value={y}>{y}</option>)}
         </select>
         <button type="button" className="btn-secondary btn-sm" onClick={exportAll}><Download size={14} /> Export summary</button>
-        <span className="text-xs text-ink-500">Counted from the records now. Drafts are not included. Unplanned activity reports: {data.cards.unplanned_reports}.</span>
+        <span className="text-xs text-ink-500">Counted from the records now. Drafts are not included. Other activity reports (without a proposal): {data.cards.unplanned_reports}.</span>
       </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <Bars title="PPAs per barangay (SK)" rows={data.by_barangay} />

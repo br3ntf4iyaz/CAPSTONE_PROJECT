@@ -396,7 +396,7 @@ function ReportsSection() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-ink-500">Policies, and activities reported without an approved proposal (unplanned or legacy). They are not counted as approved proposals.</p>
+        <p className="text-sm text-ink-500">Policies, and activities done without an approved proposal. They are not counted as approved proposals.</p>
         <button onClick={() => exportCSV(submissions)} className="btn-secondary btn-sm"><Download size={14} /> Export CSV</button>
       </div>
 
@@ -463,7 +463,7 @@ function ReportsSection() {
                     <span className="badge badge-gray text-xs">
                       {sub.submitter_type === 'sk' ? 'SK' : 'Youth Org'}
                     </span>
-                    <span className="mt-1 block text-[10px] text-ink-500">{sub.submission_type === 'policy' ? 'Policy' : 'Unplanned activity'}</span>
+                    <span className="mt-1 block text-[10px] text-ink-500">{sub.submission_type === 'policy' ? 'Policy' : 'Other activity'}</span>
                   </td>
                   <td className="text-sm">{sub.category_display || '—'}</td>
                   <td className="text-sm text-ink-500">{sub.start_date ? formatDate(sub.start_date) : '—'}</td>
@@ -508,7 +508,7 @@ const SECTIONS: { key: Section; label: string }[] = [
   { key: 'review', label: '1. Proposal Review' },
   { key: 'implementation', label: '2. Implementation' },
   { key: 'accomplishment', label: '3. Accomplishment Review' },
-  { key: 'reports', label: 'Policy & Unplanned Reports' },
+  { key: 'reports', label: 'Policy & Other Activity Reports' },
   { key: 'statistics', label: 'Statistics' },
 ]
 
