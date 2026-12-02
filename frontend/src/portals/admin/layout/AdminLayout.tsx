@@ -437,8 +437,10 @@ export default function AdminLayout() {
     queryFn: async () => {
       const list = (url: string, params?: Record<string, string>) =>
         apiClient.get(url, { params }).then(r => (Array.isArray(r.data) ? r.data : r.data.results ?? []) as { status: string }[]).catch(() => [])
-      const [apps, ver, tix] = await Promise.all([
-        list('/applications/'), list('/verification/admin/'), list('/support/tickets/', { status: 'open' }),
+      const [apps, ver, openTickets] = await Promise.all([
+        list('/applications/'), list('/verification/admin/'),
+        // the server's total, not the length of the first page
+        apiClient.get('/support/tickets/', { params: { status: 'open' } }).then(r => Number(r.data?.count ?? 0)).catch(() => 0),
       ])
       const sch = await list('/applications/scholarship/')
       // organization applications that really wait for LYDO (a draft that was not sent yet does not count)
@@ -454,7 +456,7 @@ export default function AdminLayout() {
         '/admin/verification': ver.filter(v => v.status === 'pending' || v.status === 'reviewing').length,
         // LYDO only verifies organizations; the members of an organization are decided by its own leader
         '/admin/yorp': orgWaiting,
-        '/admin/support': tix.filter(t => t.status === 'open').length,
+        '/admin/support': openTickets,
         '/admin/community-reports': reports,
       }
     },

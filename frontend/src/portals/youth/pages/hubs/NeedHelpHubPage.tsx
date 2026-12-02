@@ -1,28 +1,25 @@
 ﻿import { useQuery } from '@tanstack/react-query'
 import { MessageCircle, LifeBuoy } from 'lucide-react'
 import apiClient from '@/api/client'
-import { toArray } from '@/utils'
 import HubShell, { type HubItem } from './_HubShell'
 import NeedHelpExtras from './NeedHelpExtras'
 
-interface TicketRow { id: number; status: string; admin_response: string }
+interface TicketSummary { total: number; open: number; replied: number }
 
 /** Two ways to get help: the AI assistant (the one at the bottom right) and the Help Center, which also holds the person's tickets. */
 export default function NeedHelpHubPage() {
   const tickets = useQuery({
-    queryKey: ['my-tickets'],
-    queryFn: () => apiClient.get('/support/tickets/').then(r => toArray<TicketRow>(r.data)),
+    queryKey: ['my-tickets', 'summary'],
+    queryFn: () => apiClient.get<TicketSummary>('/support/tickets/my-summary/').then(r => r.data),
     staleTime: 0,
   })
-  const rows = tickets.data ?? []
-  const open = rows.filter(t => t.status === 'open' || t.status === 'in_progress').length
-  const replied = rows.filter(t => (t.admin_response ?? '').trim() !== '').length
+  const { total = 0, open = 0, replied = 0 } = tickets.data ?? {}
 
   const ticketText = tickets.isLoading
     ? 'See your support tickets and the replies of LYDO.'
-    : rows.length === 0
+    : total === 0
       ? 'You have no tickets yet. When you open one, you can follow its progress and read the reply of LYDO here.'
-      : `${open} open and ${replied} with a reply from LYDO, out of ${rows.length} ticket${rows.length === 1 ? '' : 's'}.`
+      : `${open} open and ${replied} with a reply from LYDO, out of ${total} ticket${total === 1 ? '' : 's'}.`
 
   const items: HubItem[] = [
     {
@@ -35,7 +32,7 @@ export default function NeedHelpHubPage() {
     },
     {
       title: 'Help Center and tickets',
-      description: `Read the frequently asked questions, open a support ticket and follow the reply of LYDO.${rows.length > 0 ? ` ${ticketText}` : ''}`,
+      description: `Read the frequently asked questions, open a support ticket and follow the reply of LYDO.${total > 0 ? ` ${ticketText}` : ''}`,
       icon: LifeBuoy,
       to: '/help-center',
       accent: 'neutral',

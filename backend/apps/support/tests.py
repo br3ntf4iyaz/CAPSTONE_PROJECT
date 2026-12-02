@@ -96,6 +96,18 @@ class TicketDeletionTests(APITestCase):
         self.client.force_authenticate(self.ana)
         self.assertEqual(self.client.get('/api/auth/admin/audit-logs/').status_code, 403)
 
+    def test_my_summary_counts_all_own_tickets_beyond_one_page(self):
+        for i in range(25):
+            self.ticket(self.ana, f'More {i}')
+        SupportTicket.objects.filter(pk=self.a1.pk).update(status='resolved', admin_response='Done')
+        SupportTicket.objects.filter(pk=self.a2.pk).update(status='in_progress', admin_response='  \n ')
+        self.client.force_authenticate(self.ana)
+        self.assertEqual(self.client.get(f'{URL}my-summary/').data, {'total': 27, 'open': 26, 'replied': 1})
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.client.get(f'{URL}my-summary/').data, {'total': 0, 'open': 0, 'replied': 0})
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(f'{URL}my-summary/').status_code, 401)
+
     def test_reply_and_status_still_work(self):
         self.client.force_authenticate(self.admin)
         r = self.client.patch(f'{URL}{self.a1.pk}/', {'status': 'resolved', 'admin_response': 'Fixed'}, format='json')

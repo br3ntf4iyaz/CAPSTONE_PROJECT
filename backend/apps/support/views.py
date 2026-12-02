@@ -95,6 +95,16 @@ class SupportTicketViewSet(viewsets.ModelViewSet):
             _log_admin_deletion(self.request, instance, 'Individual Delete')
         instance.delete()
 
+    @action(detail=False, methods=['get'], url_path='my-summary')
+    def my_summary(self, request):
+        """Counts over all of the signed-in person's own concerns, not only the first page of the list."""
+        mine = SupportTicket.objects.filter(user=request.user)
+        return Response({
+            'total': mine.count(),
+            'open': mine.filter(status__in=('open', 'in_progress')).count(),
+            'replied': mine.exclude(admin_response__regex=r'^\s*$').count(),
+        })
+
     @action(detail=False, methods=['post'], url_path='delete-mine')
     def delete_mine(self, request):
         """Deletes every concern of the signed-in person, and only theirs (the request body is ignored)."""

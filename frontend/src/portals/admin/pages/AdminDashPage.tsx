@@ -154,7 +154,8 @@ export default function AdminDashPage() {
   const ticketsQ = useQuery({
     queryKey: ['admin-tickets', 'open-count'],
     queryFn: () =>
-      apiClient.get('/support/tickets/', { params: { status: 'open' } }).then(r => toArray<{ status: string }>(r.data)).catch(() => [] as { status: string }[]),
+      // the server's total, not the length of the first page
+      apiClient.get('/support/tickets/', { params: { status: 'open' } }).then(r => Number(r.data?.count ?? 0)).catch(() => 0),
   })
   const skQ = useQuery({
     queryKey: ['admin-sk-barangays'],
@@ -185,7 +186,7 @@ export default function AdminDashPage() {
   const overdueSkCount  = skBarangays.filter(b => b.overdue_count > 0).length
   const pendingOrgs     = orgs.filter(o => (o as any).is_approved === false).length
   const pendingApps     = (applicationsQ.data ?? []).filter(a => a.status === 'submitted' || a.status === 'under_review').length
-  const openTickets     = (ticketsQ.data ?? []).filter(t => t.status === 'open').length
+  const openTickets     = ticketsQ.data ?? 0
 
   const totalWorkItems = pendingSubs.length + pendingVerifs.length + overdueSkCount + pendingOrgs + pendingApps + openTickets
 
