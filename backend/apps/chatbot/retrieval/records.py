@@ -327,7 +327,7 @@ def organizations(q, text, user):
             lines.append(f'- {say(q, "Tungkol", "About")}: {plain(o.description, 300)}')
         public = [x for x in o.officers.all() if x.position in off.PUBLIC_POSITIONS]
         for x in public:
-            lines.append(f'- {plain(x.custom_title or x.get_position_display())}: {plain(x.name)}')
+            lines.append(f'- {plain(off.position_label(x))}: {plain(x.name)}')
         if not public:
             lines.append('- ' + say(q, 'Wala pang nakalistang opisyal.', 'No officers listed yet.'))
         lines.append(f'- {say(q, "Tumatanggap ng miyembro", "Accepting members")}: {say(q, "oo" if o.accepting_members else "hindi", "yes" if o.accepting_members else "no")}')

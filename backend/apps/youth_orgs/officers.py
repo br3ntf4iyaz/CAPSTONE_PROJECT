@@ -25,6 +25,13 @@ PUBLIC_POSITIONS = {'president', 'vice_president', 'vp_internal', 'vp_external',
 MAX_OFFICERS = 20
 
 
+def position_label(officer):
+    """The title to show. `position` has no model choices, so there is no get_position_display()."""
+    if officer.position == 'other' and officer.custom_title:
+        return officer.custom_title
+    return POSITION_LABEL.get(officer.position, officer.position)
+
+
 def clean_officers(rows, sanitize):
     """Check a submitted list of officers. Returns [{position, custom_title, name, is_me}] or raises a readable error."""
     if rows in (None, ''):

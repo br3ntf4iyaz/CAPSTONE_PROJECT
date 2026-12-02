@@ -109,6 +109,24 @@ class AcceptanceTests(Base):
         self.assertEqual(self.titles('source=events&year=2025'), ['Old Fair'])
         self.assertEqual(self.titles('source=events&date_from=2027-01-01&date_to=2027-12-31'), ['New Fair'])
 
+    def test_organizations_with_officers_can_be_read(self):
+        from apps.youth_orgs.models import OrgOfficer, YouthOrganization
+
+        org = YouthOrganization.objects.create(name='Talim Circle', status='approved', is_active=True, barangay='Cotta')
+        OrgOfficer.objects.create(organization=org, position='president', name='Pia Cruz', user=self.leader)
+        OrgOfficer.objects.create(organization=org, position='treasurer', name='Tess Uy')
+        IDVerification.objects.create(user=self.leader, status='approved', id_type='national_id')
+        found = self.get('/api/knowledge/search/?source=organizations')['results']
+        self.assertEqual(found[0]['content']['public_officers'], [{'position': 'President', 'name': 'Pia Cruz'}])
+        leaders = self.get('/api/knowledge/search/?source=org_leaders', self.admin)['results']
+        self.assertEqual(leaders[0]['content']['positions'], ['President, Talim Circle'])
+        self.client.force_authenticate(None)
+        cache.clear()
+        reply = self.client.post('/api/chatbot/', {'message': 'Tell me about the youth organization Talim Circle'}, format='json')
+        self.assertEqual(reply.status_code, 200, getattr(reply, 'data', None))
+        self.assertIn('President: Pia Cruz', str(reply.data))
+        self.assertNotIn('Tess Uy', str(reply.data))
+
     def test_a_start_date_is_never_assumed(self):
         term = SKOfficialTerm.objects.get(name='Alma Reyes')
         self.assertIsNone(term.start_date)

@@ -219,9 +219,9 @@ class Organizations(Source):
         return YouthOrganization.objects.filter(is_active=True, status='approved', is_demo=False).prefetch_related('officers')
 
     def make(self, o, user):
-        from apps.youth_orgs.officers import PUBLIC_POSITIONS
+        from apps.youth_orgs.officers import PUBLIC_POSITIONS, position_label
 
-        officers = [{'position': x.custom_title or x.get_position_display(), 'name': x.name} for x in o.officers.all() if x.position in PUBLIC_POSITIONS]
+        officers = [{'position': position_label(x), 'name': x.name} for x in o.officers.all() if x.position in PUBLIC_POSITIONS]
         return self.record(o, user, title=o.name, description=text_of(o.description), barangay=o.barangay, category=o.get_classification_display() if o.classification else '',
                            content={'public_officers': officers, 'accepting_members': o.accepting_members, 'facebook': o.facebook_url},
                            verification_status='verified', status='approved', effective_to=o.registration_valid_until, date_basis='posted',
@@ -243,8 +243,9 @@ class OrganizationLeaders(Source):
 
     def make(self, u, user):
         from apps.youth_orgs.models import OrgOfficer
+        from apps.youth_orgs.officers import position_label
 
-        held = [f'{x.custom_title or x.get_position_display()}, {x.organization.name}' for x in OrgOfficer.objects.filter(user=u).select_related('organization')]
+        held = [f'{position_label(x)}, {x.organization.name}' for x in OrgOfficer.objects.filter(user=u).select_related('organization')]
         return Record(id=str(u.pk), source=self.key, source_label=self.label, reference=f'{self.model}:{u.pk}', access=self.access,
                       title=f'{u.first_name} {u.last_name}'.strip() or f'Account {u.pk}', description='; '.join(held), content={'positions': held},
                       verification_status='verified', status='verified', created_at=getattr(u, 'date_joined', None), date_basis='posted', url=self.page)
