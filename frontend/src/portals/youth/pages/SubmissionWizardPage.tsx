@@ -228,7 +228,7 @@ function PpaSourcePicker({ source, onSource }: { source: PpaSource; onSource: (s
               <button type="button" className="btn-primary btn-sm mt-3" onClick={() => navigate(`/submissions/${pick.id}`)}>Continue to its accomplishment report</button>
             </div>
           )}
-          <p className="text-xs text-ink-600">LYDO receives this under <strong>Accomplishment Review (Approved PPAs)</strong>, together with the approved proposal.</p>
+          {ready.length > 0 && <p className="text-xs text-ink-600">LYDO receives this under <strong>Accomplishment Review (Approved PPAs)</strong>, together with the approved proposal.</p>}
         </div>
       )}
       {source === 'none' && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Press <strong>Next</strong> to fill in the report. LYDO receives it under <strong>Activities Without Proposal</strong>, and it is not counted as an approved PPA.</p>}
