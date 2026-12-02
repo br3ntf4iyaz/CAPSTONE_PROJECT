@@ -68,14 +68,11 @@ function PublicMore() {
 export default function YouthPublicLayout({ contained = false }: { contained?: boolean }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
-  const [progress, setProgress] = useState(0)
   useEffect(() => {
     let raf = 0
     const update = () => {
       raf = 0
-      const max = document.documentElement.scrollHeight - window.innerHeight
       setScrolled(window.scrollY > 8)
-      setProgress(max > 0 ? Math.min(100, (window.scrollY / max) * 100) : 0)
     }
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(update) }
     update()
@@ -170,9 +167,6 @@ export default function YouthPublicLayout({ contained = false }: { contained?: b
             </div>
           </div>
         </div>
-
-        {/* reading progress */}
-        <div aria-hidden className="absolute -bottom-[3px] left-0 z-10 h-[3px] bg-gradient-to-r from-accent-500 via-accent-400 to-accent-300 transition-[width] duration-150 ease-out" style={{ width: `${progress}%`, opacity: progress > 0.5 ? 1 : 0 }} />
 
         {/* Mobile dropdown */}
         {mobileOpen && (
