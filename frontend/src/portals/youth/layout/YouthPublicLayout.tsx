@@ -1,14 +1,74 @@
 ﻿import { useEffect, useState } from 'react'
-import { Outlet, NavLink, Link } from 'react-router-dom'
-import { Menu, X, LayoutDashboard } from 'lucide-react'
+import { Outlet, NavLink, Link, useLocation } from 'react-router-dom'
+import {
+  Menu, X, LayoutDashboard, Home, Newspaper, BookOpen, CalendarDays, Briefcase, Users, Library, HandHeart,
+  MessageSquareWarning, ChevronDown,
+} from 'lucide-react'
 import { LydoLogo, ViewableLogo } from '@/components/ui/LydoLogo'
 import { cn } from '@/utils'
 import { useAuthStore } from '@/store/authStore'
 import { useMe } from '@/hooks/useAuth'
 import FloatingChatbot from '../components/FloatingChatbot'
 import PolicyLinks from '@/components/PolicyLinks'
+import { ConfirmDialogHost } from '@/components/ui/ConfirmDialog'
 
-export default function YouthPublicLayout() {
+// The same places, in the same order, as the bar a signed-in person sees. Looking around is free; doing something asks to sign in.
+const MAIN_LINKS = [
+  { label: 'Home', icon: Home, to: '/' },
+  { label: 'News', icon: Newspaper, to: '/news' },
+  { label: 'Learn', icon: BookOpen, to: '/learn' },
+  { label: 'Events', icon: CalendarDays, to: '/events' },
+  { label: 'Opportunities', icon: Briefcase, to: '/opportunities' },
+  { label: 'Community', icon: Users, to: '/community' },
+]
+const MORE_LINKS = [
+  { label: 'Resources', icon: Library, to: '/resources' },
+  { label: 'Participate', icon: HandHeart, to: '/participate' },
+  { label: 'Need Help?', icon: MessageSquareWarning, to: '/help' },
+]
+
+const navItemClass = ({ isActive }: { isActive: boolean }) =>
+  cn(
+    'relative inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-sm font-semibold transition-colors 2xl:px-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400',
+    isActive ? 'bg-primary-600 text-white' : 'text-ink-600 hover:bg-primary-600 hover:text-white hover:shadow-md hover:shadow-primary-600/25',
+  )
+
+/** The less used places, in one menu. The button shows the name of the page when the person is on one of them. */
+function PublicMore() {
+  const [open, setOpen] = useState(false)
+  const { pathname } = useLocation()
+  const current = MORE_LINKS.find(l => pathname === l.to || pathname.startsWith(l.to + '/'))
+  useEffect(() => { setOpen(false) }, [pathname])
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+  return (
+    <div className="relative">
+      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)}
+        className={cn(navItemClass({ isActive: !!current }), !current && open && 'bg-primary-50 text-primary-700')}>
+        {current ? current.label : 'More'} <ChevronDown size={14} className={cn('transition-transform', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-[60]" onMouseDown={() => setOpen(false)} aria-hidden />
+          <div role="menu" className="absolute right-0 top-full z-[61] mt-2 w-56 rounded-2xl border border-ink-100 bg-white py-1.5 shadow-xl">
+            {MORE_LINKS.map(({ label, icon: Icon, to }) => (
+              <NavLink key={to} to={to} role="menuitem" onClick={() => setOpen(false)}
+                className={({ isActive }) => cn('flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold transition-colors', isActive ? 'bg-primary-50 text-primary-700' : 'text-ink-700 hover:bg-primary-50 hover:text-primary-700')}>
+                <Icon size={16} /> {label}
+              </NavLink>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+export default function YouthPublicLayout({ contained = false }: { contained?: boolean }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const [progress, setProgress] = useState(0)
@@ -30,13 +90,6 @@ export default function YouthPublicLayout() {
   // Re-hydrate user on refresh so the auth-aware nav works correctly
   useMe()
   const isLoggedIn = auth.isAuthenticated && !!auth.user
-
-  const navItemClass = ({ isActive }: { isActive: boolean }) =>
-    cn(
-      'relative font-semibold text-[15px] px-4 min-h-[44px] inline-flex items-center transition-colors rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400',
-      'hover:bg-primary-600 hover:text-white hover:shadow-md hover:shadow-primary-600/25',
-      isActive ? 'text-primary-700' : 'text-ink-600',
-    )
 
   return (
     <div className="min-h-screen flex flex-col bg-paper-50">
@@ -66,15 +119,15 @@ export default function YouthPublicLayout() {
             </div>
 
             {/* Desktop nav */}
-            {/* The six links stay in the middle of the window, over the content below. On a wide window (or zoomed out) they run exactly
+            {/* The links stay in the middle of the window, over the content below. On a wide window (or zoomed out) they run exactly
                 from the left edge to the right edge of the page content, while the logo and Sign in stay at the edges (see .pub-head-row). */}
-            <nav className="hidden min-w-0 flex-1 items-center justify-center gap-1 md:flex min-[1280px]:w-full min-[1280px]:max-w-[76rem] min-[1280px]:justify-between min-[1280px]:justify-self-center">
-              <NavLink to="/" end className={navItemClass}>Home</NavLink>
-              <NavLink to="/community" className={navItemClass}>Community</NavLink>
-              <NavLink to="/opportunities" className={navItemClass}>Opportunities</NavLink>
-              <NavLink to="/events" className={navItemClass}>Events</NavLink>
-              <NavLink to="/resources" className={navItemClass}>Resources</NavLink>
-              <NavLink to="/participate" className={navItemClass}>Participate</NavLink>
+            <nav aria-label="Main" className="hidden min-w-0 flex-1 items-center justify-center gap-0.5 lg:flex min-[1280px]:w-full min-[1280px]:max-w-[76rem] min-[1280px]:justify-between min-[1280px]:justify-self-center">
+              {MAIN_LINKS.map(({ label, icon: Icon, to }) => (
+                <NavLink key={to} to={to} end={to === '/'} className={navItemClass}>
+                  <Icon size={16} className="hidden min-[1440px]:block" aria-hidden /> {label}
+                </NavLink>
+              ))}
+              <PublicMore />
             </nav>
 
             {/* Right side */}
@@ -110,7 +163,7 @@ export default function YouthPublicLayout() {
 
               {/* Mobile hamburger */}
               <button
-                className="md:hidden p-2.5 rounded-lg text-ink-700 hover:text-primary-700 hover:bg-primary-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                className="lg:hidden p-2.5 rounded-lg text-ink-700 hover:text-primary-700 hover:bg-primary-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
                 onClick={() => setMobileOpen(!mobileOpen)}
                 aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
                 aria-expanded={mobileOpen}
@@ -127,31 +180,13 @@ export default function YouthPublicLayout() {
 
         {/* Mobile dropdown */}
         {mobileOpen && (
-          <div id="mobile-menu" className="md:hidden border-t border-ink-100 bg-white px-4 py-3 space-y-1">
-            <NavLink to="/" end onClick={() => setMobileOpen(false)}
-              className={({ isActive }) => cn('flex items-center min-h-[44px] px-3 rounded-lg font-semibold', isActive ? 'text-primary-700 bg-primary-50' : 'text-ink-700 hover:text-primary-700 hover:bg-primary-50')}>
-              Home
-            </NavLink>
-            <NavLink to="/community" onClick={() => setMobileOpen(false)}
-              className={({ isActive }) => cn('flex items-center min-h-[44px] px-3 rounded-lg font-semibold', isActive ? 'text-primary-700 bg-primary-50' : 'text-ink-700 hover:text-primary-700 hover:bg-primary-50')}>
-              Community
-            </NavLink>
-            <NavLink to="/opportunities" onClick={() => setMobileOpen(false)}
-              className={({ isActive }) => cn('flex items-center min-h-[44px] px-3 rounded-lg font-semibold', isActive ? 'text-primary-700 bg-primary-50' : 'text-ink-700 hover:text-primary-700 hover:bg-primary-50')}>
-              Opportunities
-            </NavLink>
-            <NavLink to="/events" onClick={() => setMobileOpen(false)}
-              className={({ isActive }) => cn('flex items-center min-h-[44px] px-3 rounded-lg font-semibold', isActive ? 'text-primary-700 bg-primary-50' : 'text-ink-700 hover:text-primary-700 hover:bg-primary-50')}>
-              Events
-            </NavLink>
-            <NavLink to="/resources" onClick={() => setMobileOpen(false)}
-              className={({ isActive }) => cn('flex items-center min-h-[44px] px-3 rounded-lg font-semibold', isActive ? 'text-primary-700 bg-primary-50' : 'text-ink-700 hover:text-primary-700 hover:bg-primary-50')}>
-              Resources
-            </NavLink>
-            <NavLink to="/participate" onClick={() => setMobileOpen(false)}
-              className={({ isActive }) => cn('flex items-center min-h-[44px] px-3 rounded-lg font-semibold', isActive ? 'text-primary-700 bg-primary-50' : 'text-ink-700 hover:text-primary-700 hover:bg-primary-50')}>
-              Participate
-            </NavLink>
+          <div id="mobile-menu" className="lg:hidden max-h-[calc(100vh-4.5rem)] overflow-y-auto border-t border-ink-100 bg-white px-4 py-3 space-y-1">
+            {[...MAIN_LINKS, ...MORE_LINKS].map(({ label, icon: Icon, to }) => (
+              <NavLink key={to} to={to} end={to === '/'} onClick={() => setMobileOpen(false)}
+                className={({ isActive }) => cn('flex min-h-[44px] items-center gap-3 rounded-lg px-3 font-semibold', isActive ? 'bg-primary-50 text-primary-700' : 'text-ink-700 hover:bg-primary-50 hover:text-primary-700')}>
+                <Icon size={18} /> {label}
+              </NavLink>
+            ))}
             <div className="pt-2 border-t border-ink-100 mt-2">
               {isLoggedIn ? (
                 <Link to="/dashboard" onClick={() => setMobileOpen(false)}
@@ -176,9 +211,10 @@ export default function YouthPublicLayout() {
       </header>
 
       {/* Page content */}
-      <main className="flex-1">
+      <main className={cn('flex-1', contained && 'mx-auto w-full max-w-[80rem] px-4 py-6 sm:px-6 lg:px-8')}>
         <Outlet />
       </main>
+      <ConfirmDialogHost />
 
       <FloatingChatbot />
 
@@ -202,12 +238,9 @@ export default function YouthPublicLayout() {
                 Explore
               </p>
               <ul className="space-y-2.5 text-sm">
-                <li><Link to="/" className="text-primary-100 hover:text-white transition-colors">Home</Link></li>
-                <li><Link to="/community" className="text-primary-100 hover:text-white transition-colors">Community</Link></li>
-                <li><Link to="/opportunities" className="text-primary-100 hover:text-white transition-colors">Opportunities</Link></li>
-                <li><Link to="/events" className="text-primary-100 hover:text-white transition-colors">Events</Link></li>
-                <li><Link to="/resources" className="text-primary-100 hover:text-white transition-colors">Resources</Link></li>
-                <li><Link to="/participate" className="text-primary-100 hover:text-white transition-colors">Participate</Link></li>
+                {[...MAIN_LINKS, ...MORE_LINKS].map(l => (
+                  <li key={l.to}><Link to={l.to} className="text-primary-100 hover:text-white transition-colors">{l.label}</Link></li>
+                ))}
               </ul>
             </div>
 

@@ -810,6 +810,7 @@ function MobileAccountLinks({ user, onNavigate }: { user: NonNullable<ReturnType
 const DISCOVERY_PATHS = [
   '/community', '/opportunities', '/events',
   '/resources', '/participate',
+  '/learn', '/help',  // what they offer can be seen; opening a course, a badge or a ticket needs an account
   '/programs', '/sk-directory', '/sk-feedback', '/sk-inbox',
   '/schools',  // the school list is public; the courses of each school need an account
   '/organizations',  // browsing youth organizations is public; applying to join needs an account
@@ -842,7 +843,7 @@ export default function YouthLayout() {
     const isDiscovery = DISCOVERY_PATHS.some(
       p => location.pathname === p || location.pathname.startsWith(p + '/')
     )
-    if (isDiscovery) return <YouthPublicLayout />
+    if (isDiscovery) return <YouthPublicLayout contained />
     const next = encodeURIComponent(location.pathname + location.search)
     return <Navigate to={`/login?next=${next}`} replace />
   }

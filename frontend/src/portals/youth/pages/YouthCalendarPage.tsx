@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { requireSignIn } from '@/utils/requireSignIn'
+import { useAuthStore, authStore } from '@/store/authStore'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, MapPin, Users, ExternalLink, ShieldCheck, Lock, UserMinus, Download, Hash, CheckCircle2, ChevronDown } from 'lucide-react'
 import MapLink from '@/components/ui/MapLink'
@@ -118,8 +120,10 @@ export default function YouthCalendarPage() {
 
   const { data: verification } = useQuery<{ is_verified: boolean }>({
     queryKey: ['verification-status'],
+    enabled: authStore.isAuthenticated,
     queryFn: () => apiClient.get('/verification/').then(r => r.data),
   })
+  const signedIn = useAuthStore().isAuthenticated
 
   const isVerified = verification?.is_verified ?? false
 
@@ -219,8 +223,19 @@ export default function YouthCalendarPage() {
         </div>
       </header>
 
+      {/* A visitor can read every event; registering needs an account */}
+      {!signedIn && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-primary-200 bg-primary-50 p-4">
+          <Lock size={18} className="flex-shrink-0 text-primary-600" />
+          <p className="min-w-0 flex-1 basis-48 text-sm text-primary-900">
+            <span className="font-semibold">Sign in to join</span> — anyone can browse the events; registering needs an account with a verified ID.
+          </p>
+          <Link to="/login?next=%2Fevents" className="btn-primary btn-sm flex-shrink-0">Sign in</Link>
+        </div>
+      )}
+
       {/* Verification banner */}
-      {!isVerified && (
+      {signedIn && !isVerified && (
         <div className="flex flex-wrap items-center gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200">
           <Lock size={18} className="text-amber-600 flex-shrink-0" />
           <p className="min-w-0 flex-1 basis-48 text-sm text-amber-800">
@@ -473,6 +488,10 @@ export default function YouthCalendarPage() {
                         <span className="text-xs text-ink-400 font-medium px-3 py-1.5 bg-gray-100 rounded-lg">
                           Event Ended
                         </span>
+                      ) : !signedIn ? (
+                        <button type="button" onClick={e => { e.stopPropagation(); requireSignIn('register for events', '/events') }} className="btn-primary btn-sm">
+                          Sign in to Register
+                        </button>
                       ) : !isVerified ? (
                         <Link
                           to="/verify-identity"
@@ -632,6 +651,8 @@ export default function YouthCalendarPage() {
                     )
                   ) : past ? (
                     <span className="text-xs text-ink-400 font-medium px-3 py-1.5 bg-gray-100 rounded-lg">Event Ended</span>
+                  ) : !signedIn ? (
+                    <button type="button" onClick={() => requireSignIn('register for events', '/events')} className="btn-primary btn-sm">Sign in to Register</button>
                   ) : !isVerified ? (
                     <Link to="/verify-identity" className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg hover:bg-amber-100 transition-colors">
                       <Lock size={13} /> Verify to Register

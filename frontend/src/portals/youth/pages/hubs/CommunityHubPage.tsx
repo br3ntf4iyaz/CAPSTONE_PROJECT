@@ -1,4 +1,5 @@
 import { StickerImage, StickerPicker } from '@/components/stickers'
+import { requireSignIn } from '@/utils/requireSignIn'
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { createPortal } from 'react-dom'
@@ -645,8 +646,7 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                   <div className="mt-2 pt-2 border-t border-ink-100 flex flex-wrap items-center gap-x-1 gap-y-0.5 sm:gap-x-3">
                     <LikeButton
                       value={post.my_reaction}
-                      disabled={!auth.user}
-                      onPick={reaction => { if (auth.user) likeMutation.mutate({ id: post.id, reaction }) }}
+                      onPick={reaction => { if (requireSignIn('react to posts', '/community')) likeMutation.mutate({ id: post.id, reaction }) }}
                     />
                     <button
                       onClick={() => toggleComments(post.id)}
@@ -657,9 +657,9 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                     >
                       <MessageSquare size={15} /> Comment
                     </button>
-                    {post.can_share && auth.user && (
+                    {(auth.user ? post.can_share : post.visibility === 'public') && (
                       <button
-                        onClick={() => setShareOf(post)}
+                        onClick={() => { if (requireSignIn('share posts', '/community')) setShareOf(post) }}
                         className="flex items-center gap-1.5 text-sm font-semibold rounded-lg px-3 py-1.5 text-ink-500 transition-colors hover:bg-primary-50 hover:text-primary-600"
                       >
                         <Share2 size={15} /> Share
@@ -1660,6 +1660,14 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
           onCancel={() => setCommentToHide(null)}
           onConfirm={() => hideComment.mutate(commentToHide)}
         />
+      )}
+
+      {/* a visitor can read the comments; writing one needs an account */}
+      {!currentUser && showList && (
+        <button type="button" onClick={() => requireSignIn('comment on posts', '/community')}
+          className="w-full rounded-full border border-ink-200 bg-ink-50 px-4 py-2 text-left text-xs font-semibold text-ink-500 transition-colors hover:border-primary-300 hover:text-primary-700">
+          Sign in to write a comment…
+        </button>
       )}
 
       {/* Input — always visible for logged-in users */}
