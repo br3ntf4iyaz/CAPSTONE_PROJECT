@@ -1,6 +1,8 @@
 from django.db import models
 from django.conf import settings
 
+from apps.accounts.storage import private_storage
+
 
 CATEGORY_CHOICES = [
     ('social_inclusion', 'Social Inclusion and Equity'),
@@ -27,12 +29,30 @@ SUBMITTER_TYPE = [
     ('youth_org', 'Youth Organization'),
 ]
 
+# where a program in the registry came from
+PROGRAM_SOURCE = [
+    ('lydo', 'LYDO Admin Created'),
+    ('sk', 'SK Submitted'),
+    ('youth_org', 'Youth Organization Submitted'),
+]
+
+# how an approved proposal is going; separate from the review of the proposal itself
+IMPLEMENTATION_CHOICES = [
+    ('not_started', 'Not Started'),
+    ('ongoing', 'Ongoing'),
+    ('completion_submitted', 'Completion Submitted'),
+    ('awaiting_verification', 'Awaiting Verification'),
+    ('revision_requested', 'Revision Requested'),
+    ('completed', 'Completed'),
+]
+
 
 class YouthProgram(models.Model):
     title = models.CharField(max_length=300)
     category = models.CharField(max_length=30, choices=CATEGORY_CHOICES)
     status = models.CharField(max_length=15, choices=STATUS_CHOICES, default='upcoming')
-    submitter_type = models.CharField(max_length=15, choices=SUBMITTER_TYPE)
+    submitter_type = models.CharField(max_length=15, choices=SUBMITTER_TYPE, blank=True)  # empty for LYDO-led, citywide programs
+    source = models.CharField(max_length=15, choices=PROGRAM_SOURCE, default='lydo')
     organization = models.ForeignKey(
         'youth_orgs.YouthOrganization',
         on_delete=models.SET_NULL,
@@ -91,11 +111,13 @@ class ProgramSubmission(models.Model):
         ('draft', 'Draft'),
         ('pending', 'Pending Review'),
         ('revision_requested', 'Revision Requested'),
+        ('resubmitted', 'Resubmitted'),
         ('approved', 'Approved'),
         ('in_progress', 'In Progress'),
         ('completion_submitted', 'Completion Submitted'),
         ('completed', 'Completed'),
         ('rejected', 'Rejected'),
+        ('cancelled', 'Cancelled'),
     ]
 
     program = models.ForeignKey(
@@ -145,12 +167,28 @@ class ProgramSubmission(models.Model):
     prefer_not_say_participants = models.PositiveIntegerField(null=True, blank=True, default=0)
     estimated_budget = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
 
-    # Submission type
+    # Submission type: a proposal is a PPA still to be done; 'ppa' is an accomplishment report of one done without an approved proposal
     submission_type = models.CharField(
         max_length=10,
-        choices=[('policy', 'Policy'), ('ppa', 'PPA')],
+        choices=[('policy', 'Policy'), ('ppa', 'PPA'), ('proposal', 'PPA Proposal')],
         default='ppa',
     )
+
+    # ── PPA proposal and what follows its approval (the accomplishment report is part of the same record) ──
+    responsible = models.CharField(max_length=200, blank=True)
+    # the program made in the registry when the proposal was approved; one to one, so approving twice cannot make two
+    registry_program = models.OneToOneField(YouthProgram, null=True, blank=True, on_delete=models.SET_NULL, related_name='proposal')
+    implementation_status = models.CharField(max_length=25, choices=IMPLEMENTATION_CHOICES, blank=True)
+    progress_percent = models.PositiveSmallIntegerField(default=0)
+    progress_notes = models.TextField(blank=True)
+    progress_updated_at = models.DateTimeField(null=True, blank=True)
+    received_at = models.DateTimeField(null=True, blank=True)
+    actual_start_date = models.DateField(null=True, blank=True)
+    actual_end_date = models.DateField(null=True, blank=True)
+    actual_activities = models.TextField(blank=True)
+    actual_beneficiaries = models.TextField(blank=True)
+    completion_submitted_at = models.DateTimeField(null=True, blank=True)
+    completion_notes = models.TextField(blank=True)  # LYDO's remarks on the accomplishment report
 
     # Policy-specific fields
     policy_type = models.CharField(max_length=150, blank=True, default='')
@@ -204,10 +242,14 @@ class SubmissionAttachment(models.Model):
         ('supporting', 'Supporting Document'),
         ('progress_photo', 'Progress Photo'),
         ('completion_photo', 'Completion Photo'),
+        ('attendance', 'Attendance Sheet'),
+        ('completion_document', 'Accomplishment Document'),
     ]
     submission = models.ForeignKey(ProgramSubmission, on_delete=models.CASCADE, related_name='attachments')
     kind = models.CharField(max_length=20, choices=KIND_CHOICES, default='supporting')
-    file = models.FileField(upload_to='submission_attachments/')
+    file = models.FileField(upload_to='submission_attachments/', blank=True)  # older uploads, in the public folder
+    # new uploads: outside the public folder, read only through the API (attendance sheets name people)
+    private_file = models.FileField(upload_to='ppa_attachments/', storage=private_storage, null=True, blank=True)
     label = models.CharField(max_length=200, blank=True)
     uploaded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -219,6 +261,10 @@ class SubmissionAttachment(models.Model):
 
     class Meta:
         ordering = ['kind', 'uploaded_at']
+
+    @property
+    def stored(self):
+        return self.private_file or self.file
 
 
 class FeaturedSlide(models.Model):
@@ -275,6 +321,12 @@ class SubmissionReviewLog(models.Model):
         ('in_progress_marked', 'Marked In Progress'),
         ('completion_submitted', 'Completion Submitted'),
         ('completed', 'Completed'),
+        ('resubmitted', 'Resubmitted'),
+        ('received', 'Received by LYDO'),
+        ('cancelled', 'Cancelled'),
+        ('progress_updated', 'Progress Updated'),
+        ('acknowledged', 'Report Acknowledged'),
+        ('completion_revision_requested', 'Report Revision Requested'),
     ]
     submission = models.ForeignKey(ProgramSubmission, on_delete=models.CASCADE, related_name='review_logs')
     action = models.CharField(max_length=30, choices=ACTION_CHOICES)

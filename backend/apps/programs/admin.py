@@ -5,6 +5,7 @@ from .models import ProgramSubmission, YouthProgram
 
 class ProgramSubmissionInline(admin.TabularInline):
     model = ProgramSubmission
+    fk_name = 'program'
     extra = 0
     readonly_fields = ('submitted_at', 'submitted_by')
     fields = ('title', 'submitter_type', 'submitted_by', 'file', 'status', 'admin_notes', 'submitted_at')

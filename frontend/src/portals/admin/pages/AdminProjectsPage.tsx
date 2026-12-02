@@ -11,6 +11,9 @@ import { submissionsApi, type Submission } from '@/api/submissions'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { formatDate, formatDateTime, cn } from '@/utils'
+import { useSearchParams } from 'react-router-dom'
+import PpaReviewDialog from '../components/PpaReviewDialog'
+import PpaStage, { PpaStatistics, SummaryCards, useProposals } from '../components/PpaMonitoring'
 
 // ── Status helpers ─────────────────────────────────────────────────────────────
 
@@ -18,6 +21,8 @@ const SUBMISSION_STATUS_COLORS: Record<string, string> = {
   draft:                'badge-gray',
   pending:              'badge-yellow',
   revision_requested:   'bg-orange-100 text-orange-700',
+  resubmitted:          'badge-yellow',
+  cancelled:            'badge-gray',
   approved:             'badge-green',
   in_progress:          'bg-blue-100 text-blue-700',
   completion_submitted: 'bg-purple-100 text-purple-700',
@@ -56,6 +61,7 @@ function ReviewModal({ submission, onClose, onAction }: ReviewModalProps) {
 
   const mutation = useMutation({
     mutationFn: async (action: string) => {
+      if ((action === 'reject' || action === 'request_revision') && !notes.trim()) throw { response: { data: { detail: 'Write the reason in the notes box first.' } } }
       switch (action) {
         case 'approve':           return submissionsApi.approve(submission.id, notes)
         case 'reject':            return submissionsApi.reject(submission.id, notes)
@@ -79,9 +85,10 @@ function ReviewModal({ submission, onClose, onAction }: ReviewModalProps) {
   const canReject          = submission.status === 'pending' || submission.status === 'revision_requested'
   const canRequestRevision = submission.status === 'pending'
   const canComplete        = submission.status === 'completion_submitted'
+    || (submission.submission_type === 'ppa' && (submission.status === 'pending' || submission.status === 'approved'))
   const isCompleted        = submission.status === 'completed'
 
-  const isCompletionView = canComplete || isCompleted
+  const isCompletionView = submission.status === 'completion_submitted' || isCompleted
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6 overflow-y-auto">
@@ -312,7 +319,7 @@ function ReviewModal({ submission, onClose, onAction }: ReviewModalProps) {
               className="btn-sm bg-emerald-600 text-white hover:bg-emerald-700 flex items-center gap-1"
             >
               <Trophy size={13} />
-              {mutation.isPending && pendingAction === 'complete' ? 'Completing…' : 'Mark as Complete'}
+              {mutation.isPending && pendingAction === 'complete' ? 'Completing…' : submission.submission_type === 'ppa' ? 'Verify and Mark Completed' : 'Mark as Complete'}
             </button>
           )}
         </div>
@@ -335,7 +342,8 @@ const SUB_TABS: { key: SubTab; label: string }[] = [
   { key: 'rejected',             label: 'Rejected' },
 ]
 
-export default function AdminProjectsPage() {
+/** Accomplishment and policy reports: activities that did not start from an approved proposal, and policies. */
+function ReportsSection() {
   const qc = useQueryClient()
   const [subTab, setSubTab] = useState<SubTab>('all')
   const [reviewSubmission, setReviewSubmission] = useState<Submission | null>(null)
@@ -360,7 +368,7 @@ export default function AdminProjectsPage() {
     URL.revokeObjectURL(url)
   }
 
-  const params = subTab !== 'all' ? { status: subTab } : undefined
+  const params: Record<string, string> = { kind: 'ppa,policy', ...(subTab !== 'all' ? { status: subTab } : {}) }
 
   const { data: submissions = [], isLoading } = useQuery<Submission[]>({
     queryKey: ['admin-submissions', subTab],
@@ -370,7 +378,7 @@ export default function AdminProjectsPage() {
   // Badge counts for tabs that need attention
   const { data: allSubmissions = [] } = useQuery<Submission[]>({
     queryKey: ['admin-submissions', 'all'],
-    queryFn: () => submissionsApi.list(),
+    queryFn: () => submissionsApi.list({ kind: 'ppa,policy' }),
   })
 
   const pendingCount     = allSubmissions.filter(s => s.status === 'pending').length
@@ -387,8 +395,10 @@ export default function AdminProjectsPage() {
 
   return (
     <div className="space-y-5">
-      <AdminHero eyebrow="Programs and content" title="Project Monitoring" description="Review submitted activity and program reports from SK and youth organizations" icon={HeroIcon}
-        actions={<button onClick={() => exportCSV(submissions)} className="btn-on-dark btn-sm"><Download size={14} /> Export CSV</button>} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-ink-500">Policies, and activities reported without an approved proposal (unplanned or legacy). They are not counted as approved proposals.</p>
+        <button onClick={() => exportCSV(submissions)} className="btn-secondary btn-sm"><Download size={14} /> Export CSV</button>
+      </div>
 
       {/* Sub-tabs */}
       <div className="flex gap-1 flex-wrap">
@@ -453,6 +463,7 @@ export default function AdminProjectsPage() {
                     <span className="badge badge-gray text-xs">
                       {sub.submitter_type === 'sk' ? 'SK' : 'Youth Org'}
                     </span>
+                    <span className="mt-1 block text-[10px] text-ink-500">{sub.submission_type === 'policy' ? 'Policy' : 'Unplanned activity'}</span>
                   </td>
                   <td className="text-sm">{sub.category_display || '—'}</td>
                   <td className="text-sm text-ink-500">{sub.start_date ? formatDate(sub.start_date) : '—'}</td>
@@ -486,6 +497,64 @@ export default function AdminProjectsPage() {
             qc.invalidateQueries({ queryKey: ['admin-submissions'] })
           }}
         />
+      )}
+    </div>
+  )
+}
+
+type Section = 'review' | 'implementation' | 'accomplishment' | 'reports' | 'statistics'
+
+const SECTIONS: { key: Section; label: string }[] = [
+  { key: 'review', label: '1. Proposal Review' },
+  { key: 'implementation', label: '2. Implementation' },
+  { key: 'accomplishment', label: '3. Accomplishment Review' },
+  { key: 'reports', label: 'Other Reports' },
+  { key: 'statistics', label: 'Statistics' },
+]
+
+export default function AdminProjectsPage() {
+  const [query, setQuery] = useSearchParams()
+  const section = (SECTIONS.find(x => x.key === query.get('section'))?.key ?? 'review') as Section
+  const reviewId = Number(query.get('review')) || null
+  const { data: proposals = [] } = useProposals()
+  // a notification links here with ?review=<id>; a report (not a proposal) opens in the reports window
+  const { data: linked } = useQuery<Submission>({ queryKey: ['admin-linked', reviewId], queryFn: () => submissionsApi.get(reviewId!), enabled: !!reviewId, retry: false })
+  const qc = useQueryClient()
+
+  const change = (patch: Record<string, string | null>) => setQuery(prev => {
+    const next = new URLSearchParams(prev)
+    for (const [k, v] of Object.entries(patch)) { if (v === null) next.delete(k); else next.set(k, v) }
+    return next
+  }, { replace: true })
+  const open = (id: number) => change({ review: String(id) })
+  const close = () => change({ review: null })
+
+  const waiting: Partial<Record<Section, number>> = {
+    review: proposals.filter(s => s.status === 'pending' || s.status === 'resubmitted').length,
+    accomplishment: proposals.filter(s => s.implementation_status === 'completion_submitted' || s.implementation_status === 'awaiting_verification').length,
+  }
+
+  return (
+    <div className="space-y-5">
+      <AdminHero eyebrow="Programs and content" title="Project Monitoring" description="Review PPA proposals, follow their implementation and verify what was accomplished" icon={HeroIcon} />
+      <SummaryCards />
+      <div role="tablist" aria-label="Stage" className="flex gap-1 overflow-x-auto border-b border-ink-200">
+        {SECTIONS.map(x => (
+          <button key={x.key} role="tab" aria-selected={section === x.key} onClick={() => change({ section: x.key, review: null })}
+            className={cn('flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-semibold', section === x.key ? 'border-primary-600 text-primary-700' : 'border-transparent text-ink-500 hover:text-ink-800')}>
+            {x.label}
+            {!!waiting[x.key] && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">{waiting[x.key]}</span>}
+          </button>
+        ))}
+      </div>
+
+      {section === 'reports' ? <ReportsSection />
+        : section === 'statistics' ? <PpaStatistics onOpen={open} />
+        : <PpaStage key={section} stage={section} onOpen={open} />}
+
+      {reviewId && linked?.submission_type === 'proposal' && <PpaReviewDialog id={reviewId} onClose={close} />}
+      {reviewId && linked && linked.submission_type !== 'proposal' && (
+        <ReviewModal submission={linked} onClose={close} onAction={() => qc.invalidateQueries({ queryKey: ['admin-submissions'] })} />
       )}
     </div>
   )

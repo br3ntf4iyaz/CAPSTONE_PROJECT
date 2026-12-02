@@ -64,7 +64,11 @@ const toArray = <T,>(d: any): T[] =>
   Array.isArray(d) ? d : Array.isArray(d?.results) ? d.results : []
 
 const SUBMISSION_STATUS: Record<string, { label: string; color: string; icon: React.ElementType }> = {
-  in_progress:          { label: 'Draft',            color: 'text-gray-500',    icon: Edit3 },
+  draft:                { label: 'Draft',            color: 'text-gray-500',    icon: Edit3 },
+  in_progress:          { label: 'In Progress',      color: 'text-blue-600',    icon: Clock },
+  resubmitted:          { label: 'Resubmitted',      color: 'text-sky-600',     icon: Clock },
+  rejected:             { label: 'Rejected',         color: 'text-red-600',     icon: RotateCcw },
+  cancelled:            { label: 'Cancelled',        color: 'text-gray-500',    icon: RotateCcw },
   pending:              { label: 'Under Review',     color: 'text-amber-600',   icon: Clock },
   revision_requested:   { label: 'Revision Needed',  color: 'text-orange-600',  icon: RotateCcw },
   approved:             { label: 'Approved',         color: 'text-blue-600',    icon: CheckCircle2 },
@@ -191,8 +195,8 @@ export default function YouthDashboardPage() {
   const activityItems = activityQ.data ?? []
 
   const statusCounts = {
-    draft:               submissions.filter(s => s.status === 'in_progress').length,
-    pending:             submissions.filter(s => s.status === 'pending').length,
+    draft:               submissions.filter(s => s.status === 'draft').length,
+    pending:             submissions.filter(s => s.status === 'pending' || s.status === 'resubmitted').length,
     revision_requested:  submissions.filter(s => s.status === 'revision_requested').length,
     approved:            submissions.filter(s => ['approved', 'completion_submitted', 'completed'].includes(s.status)).length,
   }

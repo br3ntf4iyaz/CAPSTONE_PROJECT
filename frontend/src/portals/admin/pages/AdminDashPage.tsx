@@ -179,7 +179,8 @@ export default function AdminDashPage() {
   const now = new Date()
   const upcomingEvents  = events.filter(e => new Date(e.start_datetime) > now)
   const activePrograms  = programs.filter(p => p.status === 'active' || p.status === 'approved')
-  const pendingSubs     = allSubs.filter(s => s.status === 'pending' || s.status === 'completion_submitted')
+  const pendingSubs     = allSubs.filter(s => ['pending', 'resubmitted', 'completion_submitted'].includes(s.status)
+    || ['completion_submitted', 'awaiting_verification'].includes((s as { implementation_status?: string }).implementation_status ?? ''))
   const pendingVerifs   = verifications.filter(v => v.status === 'pending' || v.status === 'reviewing')
   const overdueSkCount  = skBarangays.filter(b => b.overdue_count > 0).length
   const pendingOrgs     = orgs.filter(o => (o as any).is_approved === false).length

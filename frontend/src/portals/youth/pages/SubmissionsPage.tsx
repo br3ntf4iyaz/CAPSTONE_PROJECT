@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   FileText,
   Plus,
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { submissionsApi, type Submission, type SubmissionStatus } from '@/api/submissions'
 import PersonalCalendarWidget from '@/components/ui/PersonalCalendarWidget'
+import { ImplementationBadge, PROPOSAL_STATUS, ProposalBadge, peso, schedule, submitterName } from '../../ppa/shared'
 import { formatDate, cn } from '@/utils'
 import { ListSkeleton } from '@/components/ui/Skeleton'
 import { QueryError } from '@/components/ui/QueryError'
@@ -23,6 +24,8 @@ const STATUS_COLORS: Record<string, string> = {
   draft: 'badge-gray',
   pending: 'badge-yellow',
   revision_requested: 'bg-orange-100 text-orange-700',
+  in_progress: 'badge-blue',
+  completion_submitted: 'bg-purple-100 text-purple-700',
   approved: 'badge-green',
   completed: 'bg-emerald-100 text-emerald-700',
   rejected: 'badge-red',
@@ -111,6 +114,37 @@ function ReviewStatusBar({ status }: { status: string }) {
   )
 }
 
+/** A PPA proposal in the list: where its review stands, and once approved, how it is going. */
+function ProposalCard({ s }: { s: Submission }) {
+  const navigate = useNavigate()
+  const note = s.status === 'revision_requested' ? 'Revision requested: open it to see what LYDO asked.'
+    : s.implementation_status === 'revision_requested' ? 'The accomplishment report needs a correction.'
+    : s.status === 'approved' && ['not_started', 'ongoing'].includes(s.implementation_status ?? '') ? 'Approved. Update progress and send the accomplishment report after the activity.' : ''
+  return (
+    <button type="button" onClick={() => navigate(`/submissions/${s.id}`)} className="card block w-full border border-transparent p-5 text-left transition-shadow hover:border-primary-100 hover:shadow-md">
+      <span className="flex items-start justify-between gap-3">
+        <span className="min-w-0">
+          <span className="block font-semibold text-ink-900 [overflow-wrap:anywhere]">{s.title}</span>
+          <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <ProposalBadge status={s.status} />
+            {s.status === 'approved' && <ImplementationBadge status={s.implementation_status} />}
+            {s.category_display && <span className="badge badge-gray text-[10px]">{s.category_display}</span>}
+          </span>
+          <span className="mt-2 block text-xs text-ink-500">{submitterName(s)} · {schedule(s)} · Budget {peso(s.estimated_budget)}</span>
+          {s.status === 'approved' && s.implementation_status !== 'completed' && (
+            <span className="mt-2 flex items-center gap-2">
+              <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-ink-100"><span className="block h-full bg-primary-600" style={{ width: `${s.progress_percent ?? 0}%` }} /></span>
+              <span className="text-[11px] text-ink-500">{s.progress_percent ?? 0}%</span>
+            </span>
+          )}
+          {note && <span className="mt-2 block text-xs font-semibold text-primary-700">{note}</span>}
+        </span>
+        <ChevronRight size={16} className="mt-1 shrink-0 text-ink-400" />
+      </span>
+    </button>
+  )
+}
+
 function SubmissionCard({ submission }: { submission: Submission }) {
   const navigate = useNavigate()
   const iconNode = STATUS_ICON[submission.status] ?? <FileText size={14} className="text-gray-400" />
@@ -181,6 +215,8 @@ const CATEGORY_OPTS = [
 
 export default function SubmissionsPage() {
   const navigate = useNavigate()
+  const [query, setQuery] = useSearchParams()
+  const view = query.get('view') === 'reports' ? 'reports' : 'proposals'
   const [activeTab, setActiveTab] = useState<TabFilter>('all')
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
@@ -190,7 +226,13 @@ export default function SubmissionsPage() {
     queryFn: () => submissionsApi.list(),
   })
 
-  const filtered = submissions
+  const proposals = submissions.filter(s => s.submission_type === 'proposal')
+  const reports = submissions.filter(s => s.submission_type !== 'proposal')
+  const inView = view === 'proposals' ? proposals : reports
+  const tabs: { key: TabFilter; label: string }[] = view === 'proposals'
+    ? [{ key: 'all', label: 'All' }, ...Object.entries(PROPOSAL_STATUS).map(([key, v]) => ({ key: key as TabFilter, label: v.label }))]
+    : TABS
+  const filtered = inView
     .filter(s => activeTab === 'all' || s.status === activeTab)
     .filter(s => !search || s.title.toLowerCase().includes(search.toLowerCase()))
     .filter(s => !categoryFilter || (s as any).category === categoryFilter)
@@ -201,18 +243,26 @@ export default function SubmissionsPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="page-title">Accomplishment Reports</h1>
-          <p className="page-subtitle">Submit and track completed activities and programs for review</p>
+          <h1 className="page-title">PPAs and Reports</h1>
+          <p className="page-subtitle">Propose activities, follow them after approval, and report what was done</p>
         </div>
-        <button
-          onClick={() => navigate('/submissions/new')}
-          className="btn-primary btn-sm flex-shrink-0 flex items-center gap-1.5"
-        >
-          <Plus size={15} />
-          New Report
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => navigate('/submissions/new')} className="btn-secondary btn-sm flex items-center gap-1.5">
+            <Plus size={15} /> New Report
+          </button>
+          <button onClick={() => navigate('/submissions/proposal/new')} className="btn-primary btn-sm flex items-center gap-1.5">
+            <Plus size={15} /> New PPA Proposal
+          </button>
+        </div>
+      </div>
+
+      <div role="tablist" aria-label="What to show" className="inline-flex rounded-xl bg-paper-100 p-1">
+        {([['proposals', `PPA Proposals (${proposals.length})`], ['reports', `Accomplishment & Policy Reports (${reports.length})`]] as const).map(([key, label]) => (
+          <button key={key} role="tab" aria-selected={view === key} onClick={() => { setActiveTab('all'); setQuery(key === 'reports' ? { view: 'reports' } : {}, { replace: true }) }}
+            className={cn('rounded-lg px-3 py-2 text-xs font-bold sm:text-sm', view === key ? 'bg-white text-primary-700 shadow-sm' : 'text-ink-600')}>{label}</button>
+        ))}
       </div>
 
       <div className="flex flex-col lg:flex-row gap-6">
@@ -224,7 +274,7 @@ export default function SubmissionsPage() {
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" />
               <input
                 type="text"
-                placeholder="Search reports…"
+                placeholder="Search by title…"
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 className="input pl-8 py-2 text-sm"
@@ -241,7 +291,7 @@ export default function SubmissionsPage() {
 
           {/* Status filter tabs */}
           <div className="flex gap-1 flex-wrap">
-            {TABS.map(tab => (
+            {tabs.map(tab => (
               <button
                 key={tab.key}
                 onClick={() => setActiveTab(tab.key)}
@@ -255,7 +305,7 @@ export default function SubmissionsPage() {
                 {tab.label}
                 {tab.key !== 'all' && (
                   <span className="ml-1 opacity-70">
-                    ({submissions.filter(s => s.status === tab.key).length})
+                    ({inView.filter(s => s.status === tab.key).length})
                   </span>
                 )}
               </button>
@@ -267,17 +317,13 @@ export default function SubmissionsPage() {
             {filtered.length === 0 ? (
               <div className="card p-12 text-center text-ink-400">
                 <FileText size={36} className="mx-auto mb-3 opacity-30" />
-                <p className="font-medium text-ink-600">
-                  {activeTab === 'all' ? 'No reports submitted yet' : `No ${activeTab.replace('_', ' ')} reports`}
-                </p>
+                <p className="font-medium text-ink-600">{inView.length ? 'Nothing matches this filter' : view === 'proposals' ? 'No PPA proposals yet' : 'No reports yet'}</p>
                 <p className="text-sm mt-1">
-                  {activeTab === 'all'
-                    ? 'Click "New Report" to submit an accomplishment report'
-                    : 'Try a different filter tab'}
+                  {inView.length ? 'Try another filter.' : view === 'proposals' ? 'Press "New PPA Proposal" to plan your first activity.' : 'Press "New Report" to report a policy or an unplanned activity.'}
                 </p>
               </div>
             ) : (
-              filtered.map(s => <SubmissionCard key={s.id} submission={s} />)
+              filtered.map(s => view === 'proposals' ? <ProposalCard key={s.id} s={s} /> : <SubmissionCard key={s.id} submission={s} />)
             )}
           </div>
         </div>

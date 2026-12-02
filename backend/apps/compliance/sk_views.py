@@ -186,8 +186,8 @@ class SlotsView(APIView):
             extra['manage_url'] = '/sk-requirements'  # the existing module where the document is uploaded
         if category in ('abyip', 'annual_budget'):
             from apps.programs.models import ProgramSubmission
-            ppas = ProgramSubmission.objects.filter(barangay__iexact=barangay.barangay_name, submission_type='ppa') \
-                .exclude(status__in=('draft', 'rejected')).order_by('-submitted_at')[:100]
+            ppas = ProgramSubmission.objects.filter(barangay__iexact=barangay.barangay_name, submission_type__in=('ppa', 'proposal')) \
+                .exclude(status__in=('draft', 'rejected', 'cancelled')).order_by('-submitted_at')[:100]
             extra['ppas'] = [{'id': p.id, 'title': p.title, 'abyip_reference_code': p.abyip_reference_code, 'status': p.status,
                               'estimated_budget': str(p.estimated_budget) if p.estimated_budget is not None else None,
                               'period_of_implementation': p.period_of_implementation} for p in ppas]

@@ -23,7 +23,7 @@ ID_FINAL = ('approved', 'rejected')
 YORP_FINAL = ('approved', 'rejected')
 # Once a PPA/policy has been submitted for review, its content must not change silently.
 # (draft / revision_requested are excluded: the submitter is legitimately editing then.)
-PPA_LOCKED = ('pending', 'approved', 'in_progress', 'completion_submitted', 'completed', 'rejected')
+PPA_LOCKED = ('pending', 'resubmitted', 'approved', 'in_progress', 'completion_submitted', 'completed', 'rejected', 'cancelled')
 
 
 def _iso(v):
@@ -89,7 +89,7 @@ def ppa_submission(sub) -> dict:
         return None if v is None else str(v)
 
     attachments = sorted(
-        f'{a.kind}:{file_sha256(a.file)}'
+        f'{a.kind}:{file_sha256(a.stored)}'
         for a in sub.attachments.filter(kind__in=('main_proposal', 'supporting'))
     )
     return {

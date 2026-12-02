@@ -11,6 +11,7 @@ import { submissionsApi, type Submission } from '@/api/submissions'
 import { cn } from '@/utils'
 import { useAuthStore } from '@/store/authStore'
 import { PageSpinner } from '@/components/ui/Spinner'
+import { Facts, schedule, submitterName } from '../../ppa/shared'
 
 const CATEGORY_CHOICES = [
   { value: 'social_inclusion', label: 'Social Inclusion and Equity' },
@@ -217,6 +218,33 @@ function SubmitSummary({ data, existingAttachments }: {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+/** A report of an approved PPA is filled in on that PPA itself, so nothing is typed twice and no second record is made. */
+function ApprovedPpaPicker() {
+  const navigate = useNavigate()
+  const [chosen, setChosen] = useState('')
+  const { data = [], isLoading } = useQuery<Submission[]>({ queryKey: ['my-submissions'], queryFn: () => submissionsApi.list() })
+  const ready = data.filter(s => s.submission_type === 'proposal' && s.status === 'approved' && ['not_started', 'ongoing', 'revision_requested'].includes(s.implementation_status ?? ''))
+  const pick = ready.find(s => String(s.id) === chosen)
+  return (
+    <div className="space-y-3 rounded-xl border border-primary-100 bg-primary-50 p-4">
+      <div>
+        <label className="label" htmlFor="approved-ppa">Select Approved PPA</label>
+        <select id="approved-ppa" className="input" value={chosen} onChange={e => setChosen(e.target.value)} disabled={isLoading || !ready.length}>
+          <option value="">{isLoading ? 'Loading…' : ready.length ? 'Choose the activity you carried out' : 'You have no approved PPA waiting for a report'}</option>
+          {ready.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
+        </select>
+      </div>
+      {pick && (
+        <div className="rounded-lg bg-white p-3 text-sm">
+          <Facts items={[['PPA title', pick.title], ['Category', pick.category_display], ['Barangay or organization', submitterName(pick)], ['Approved schedule', schedule(pick)]]} />
+          <button type="button" className="btn-primary btn-sm mt-3" onClick={() => navigate(`/submissions/${pick.id}`)}>Continue to its accomplishment report</button>
+        </div>
+      )}
+      <p className="text-xs text-ink-600">Was the activity done <strong>without</strong> an approved proposal? Press <strong>Next</strong> below to record it as an <strong>unplanned or legacy activity</strong>. LYDO reviews it, and it is not counted as an approved proposal.</p>
     </div>
   )
 }
@@ -632,6 +660,7 @@ export default function SubmissionWizardPage() {
                     <p className="text-xs text-gray-500">Report a Program, Project, or Activity conducted.</p>
                   </button>
                 </div>
+                {subType === 'ppa' && !editId && <ApprovedPpaPicker />}
               </div>
             )}
 

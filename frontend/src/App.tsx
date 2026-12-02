@@ -43,6 +43,7 @@ const SKRequirementsPage   = lazy(() => import('@/portals/youth/pages/SKRequirem
 const LibraryPage          = lazy(() => import('@/portals/youth/pages/LibraryPage'))
 const SubmissionsPage      = lazy(() => import('@/portals/youth/pages/SubmissionsPage'))
 const SubmissionWizardPage = lazy(() => import('@/portals/youth/pages/SubmissionWizardPage'))
+const ProposalFormPage = lazy(() => import('@/portals/youth/pages/ProposalFormPage'))
 const SubmissionDetailPage = lazy(() => import('@/portals/youth/pages/SubmissionDetailPage'))
 const YouthSurveysPage     = lazy(() => import('@/portals/youth/pages/YouthSurveysPage'))
 const PollsPage            = lazy(() => import('@/portals/youth/pages/PollsPage'))
@@ -246,6 +247,7 @@ export default function App() {
         {/* Role-gated */}
         <Route path="/submissions"        element={<SubmissionsGuard><SubmissionsPage /></SubmissionsGuard>} />
         <Route path="/submissions/new"    element={<SubmissionsGuard><SubmissionWizardPage /></SubmissionsGuard>} />
+        <Route path="/submissions/proposal/new" element={<SubmissionsGuard><ProposalFormPage /></SubmissionsGuard>} />
         <Route path="/submissions/:id"    element={<SubmissionsGuard><SubmissionDetailPage /></SubmissionsGuard>} />
         <Route path="/sk-requirements"    element={<SKGuard><SKRequirementsPage /></SKGuard>} />
         <Route path="/sk-compliance"      element={<SKGuard><SKCompliancePage /></SKGuard>} />

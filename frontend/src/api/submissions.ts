@@ -12,6 +12,25 @@ export interface Submission {
   updated_at: string
   thumbnail_url: string | null
   expected_participants: number | null
+  submitted_by?: number
+  organization?: number | null
+  organization_name?: string | null
+  responsible?: string
+  registry_program?: number | null
+  program_published?: boolean | null
+  implementation_status?: string
+  implementation_display?: string
+  progress_percent?: number
+  progress_notes?: string
+  progress_updated_at?: string | null
+  received_at?: string | null
+  actual_start_date?: string | null
+  actual_end_date?: string | null
+  actual_activities?: string
+  actual_beneficiaries?: string
+  completion_submitted_at?: string | null
+  completion_notes?: string
+  can_work_on?: boolean
   description: string
   objectives: string
   target_beneficiaries: string
@@ -35,7 +54,7 @@ export interface Submission {
   approved_at?: string
   completed_at?: string
   // Fields added in migration 0008 (only present on detail responses)
-  submission_type?: 'policy' | 'ppa'
+  submission_type?: 'policy' | 'ppa' | 'proposal'
   policy_type?: string
   policy_date_passed?: string | null
   abyip_reference_code?: string
@@ -53,6 +72,8 @@ export type SubmissionStatus =
   | 'draft'
   | 'pending'
   | 'revision_requested'
+  | 'resubmitted'
+  | 'cancelled'
   | 'approved'
   | 'in_progress'
   | 'completion_submitted'
@@ -61,7 +82,9 @@ export type SubmissionStatus =
 
 export interface SubmissionAttachment {
   id: number
-  kind: 'main_proposal' | 'supporting' | 'progress_photo' | 'completion_photo'
+  kind: 'main_proposal' | 'supporting' | 'progress_photo' | 'completion_photo' | 'attendance' | 'completion_document'
+  kind_display?: string
+  is_private?: boolean
   file_url: string
   label: string
   uploaded_at: string
@@ -76,7 +99,26 @@ export interface SubmissionReviewLog {
   created_at: string
 }
 
+export interface PpaContext {
+  submitter_type: 'sk' | 'youth_org' | null
+  verified: boolean
+  barangay: string
+  organizations: { id: number; name: string; barangay: string }[]
+  can_propose: boolean
+  reason: string
+}
+
 export const submissionsApi = {
+  context: () => apiClient.get('/programs/submissions/ppa-context/').then(r => r.data) as Promise<PpaContext>,
+  progress: (id: number, data: { progress_percent: number; progress_notes: string; implementation_status?: string }) =>
+    apiClient.post(`/programs/submissions/${id}/progress/`, data).then(r => r.data) as Promise<Submission>,
+  cancel: (id: number, reason: string) => apiClient.post(`/programs/submissions/${id}/cancel/`, { reason }).then(r => r.data),
+  remove: (id: number) => apiClient.delete(`/programs/submissions/${id}/`),
+  receive: (id: number) => apiClient.post(`/programs/submissions/${id}/receive/`).then(r => r.data) as Promise<Submission>,
+  acknowledge: (id: number, notes: string) => apiClient.post(`/programs/submissions/${id}/acknowledge/`, { notes }).then(r => r.data),
+  requestReportRevision: (id: number, notes: string) => apiClient.post(`/programs/submissions/${id}/request-report-revision/`, { notes }).then(r => r.data),
+  verify: (id: number, notes: string) => apiClient.post(`/programs/submissions/${id}/verify/`, { notes }).then(r => r.data),
+  monitoring: (params?: Record<string, string>) => apiClient.get('/programs/submissions/monitoring/', { params }).then(r => r.data),
   list: (params?: Record<string, string>) =>
     apiClient.get('/programs/submissions/', { params }).then(r => {
       const d = r.data

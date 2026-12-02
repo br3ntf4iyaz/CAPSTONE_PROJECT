@@ -1,5 +1,6 @@
 import AdminHero from '@/components/ui/AdminHero'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Pencil, Trash2, X, FolderOpen } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -19,6 +20,9 @@ interface YouthProgram {
   status: string
   status_display: string
   submitter_type: string
+  source?: string
+  source_display?: string
+  proposal_id?: number | null
   barangay: string
   description: string
   objectives: string
@@ -82,13 +86,14 @@ const STATUS_OPTIONS = [
 const SUBMITTER_TYPE_OPTIONS = [
   { value: 'sk', label: 'SK (Sangguniang Kabataan)' },
   { value: 'youth_org', label: 'Youth Organization' },
+  { value: '', label: 'LYDO / Citywide' },
 ]
 
 const EMPTY_FORM: ProgramFormData = {
   title: '',
   category: 'education',
   status: 'upcoming',
-  submitter_type: 'sk',
+  submitter_type: '',
   barangay: '',
   description: '',
   objectives: '',
@@ -242,7 +247,7 @@ function ProgramModal({ editProgram, onClose, onSaved }: ProgramModalProps) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="label">Submitter Type *</label>
-              <select className="input w-full" value={form.submitter_type} onChange={e => setF('submitter_type', e.target.value)} required>
+              <select className="input w-full" value={form.submitter_type} onChange={e => setF('submitter_type', e.target.value)}>
                 {SUBMITTER_TYPE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </div>
@@ -486,7 +491,7 @@ export default function AdminProgramsPage() {
                 <th>Category</th>
                 <th>Status</th>
                 <th>Visibility</th>
-                <th>Type</th>
+                <th>Source</th>
                 <th>Barangay</th>
                 <th>Contact</th>
                 <th>Start Date</th>
@@ -519,7 +524,9 @@ export default function AdminProgramsPage() {
                     </span>
                   </td>
                   <td className="text-sm text-ink-500">
-                    {prog.submitter_type === 'sk' ? 'SK' : 'Youth Org'}
+                    {prog.source_display ?? 'LYDO Admin Created'}
+                    {prog.submitter_type && prog.source === 'lydo' && <span className="block text-xs text-ink-400">for {prog.submitter_type === 'sk' ? 'SK' : 'Youth Org'}</span>}
+                    {prog.proposal_id && <Link to={`/admin/projects?review=${prog.proposal_id}`} className="block text-xs font-semibold text-primary-700 hover:underline">View proposal</Link>}
                   </td>
                   <td className="text-sm text-ink-500">{prog.barangay || '—'}</td>
                   <td className="text-sm text-ink-500">{prog.contact_person || '—'}</td>

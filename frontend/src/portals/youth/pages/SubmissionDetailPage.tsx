@@ -28,6 +28,9 @@ import {
 import MapLink from '@/components/ui/MapLink'
 import toast from 'react-hot-toast'
 import { submissionsApi, type Submission, type SubmissionStatus } from '@/api/submissions'
+import { authStore } from '@/store/authStore'
+import ProposalView from '../components/ProposalView'
+import { openPrivateFile } from '@/components/ui/SecureImage'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { formatDate, formatDateTime, cn } from '@/utils'
 import { IntegrityBadge } from '@/components/ui/IntegrityBadge'
@@ -39,6 +42,8 @@ const STATUS_COLORS: Record<SubmissionStatus, string> = {
   draft: 'badge-gray',
   pending: 'badge-yellow',
   revision_requested: 'bg-orange-100 text-orange-700',
+  resubmitted: 'badge-yellow',
+  cancelled: 'badge-gray',
   approved: 'badge-green',
   in_progress: 'badge-blue',
   completion_submitted: 'bg-purple-100 text-purple-700',
@@ -50,6 +55,8 @@ const STATUS_ICON: Record<SubmissionStatus, React.ReactNode> = {
   draft: <Edit3 size={14} />,
   pending: <Clock size={14} />,
   revision_requested: <AlertCircle size={14} />,
+  resubmitted: <Clock size={14} />,
+  cancelled: <XCircle size={14} />,
   approved: <CheckCircle2 size={14} />,
   in_progress: <PlayCircle size={14} />,
   completion_submitted: <Send size={14} />,
@@ -328,6 +335,11 @@ export default function SubmissionDetailPage() {
     )
   }
 
+  // a PPA proposal and everything after its approval has its own screen
+  if (submission.submission_type === 'proposal') {
+    return <ProposalView sub={submission} userId={authStore.user?.id} refresh={() => qc.invalidateQueries({ queryKey: ['submission', id] })} />
+  }
+
   const timelineIdx = STATUS_TIMELINE_INDEX[submission.status] ?? -1
   const isRejected = submission.status === 'rejected'
   const isEditable = submission.status === 'draft' || submission.status === 'revision_requested'
@@ -579,14 +591,16 @@ export default function SubmissionDetailPage() {
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5 flex-shrink-0">
-                      <a
-                        href={att.file_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn-secondary btn-sm text-xs flex items-center gap-1"
-                      >
-                        <ExternalLink size={12} /> View
-                      </a>
+                      {att.is_private ? (
+                        <button type="button" onClick={() => openPrivateFile(att.file_url).catch(() => toast.error('Could not open the file.'))}
+                          className="btn-secondary btn-sm text-xs flex items-center gap-1">
+                          <ExternalLink size={12} /> View
+                        </button>
+                      ) : (
+                        <a href={att.file_url} target="_blank" rel="noopener noreferrer" className="btn-secondary btn-sm text-xs flex items-center gap-1">
+                          <ExternalLink size={12} /> View
+                        </a>
+                      )}
                       {isEditable && (
                         <button
                           type="button"
