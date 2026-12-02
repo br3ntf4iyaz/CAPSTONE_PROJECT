@@ -9,7 +9,7 @@ const SECTIONS: string[][] = [
   ['/opportunities', '/jobs', '/scholarships', '/schools', '/my-applications'],
   ['/community', '/sk-directory', '/sk-feedback', '/organizations', '/people'],
   ['/resources', '/library'],
-  ['/participate', '/surveys', '/polls', '/feedback'],
+  ['/participate', '/surveys', '/polls', '/feedback', '/my-participation'],
   ['/help', '/help-center'],
   ['/sk-compliance', '/sk-requirements'],
 ]

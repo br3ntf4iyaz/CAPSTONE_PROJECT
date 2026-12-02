@@ -1,4 +1,5 @@
 import AdminHero from '@/components/ui/AdminHero'
+import { format } from 'date-fns'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { UserCheck, Search, Trash2, X } from 'lucide-react'
@@ -38,7 +39,7 @@ const RECORD_TYPES = [
   { value: 'internship_completion', label: 'Internship completion', hint: 'e.g. Completed the City Youth Affairs internship' },
 ]
 
-const today = () => new Date().toISOString().slice(0, 10)
+const today = () => format(new Date(), 'yyyy-MM-dd')   // the date here, not the UTC one (which is yesterday before 8 AM)
 const fullName = (u: YouthUser) => `${u.first_name} ${u.last_name}`.trim() || u.email
 
 /** Admins record who took part in governance activities and other youth programs. */

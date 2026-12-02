@@ -47,6 +47,7 @@ const ProposalFormPage = lazy(() => import('@/portals/youth/pages/ProposalFormPa
 const SubmissionDetailPage = lazy(() => import('@/portals/youth/pages/SubmissionDetailPage'))
 const YouthSurveysPage     = lazy(() => import('@/portals/youth/pages/YouthSurveysPage'))
 const PollsPage            = lazy(() => import('@/portals/youth/pages/PollsPage'))
+const MyParticipationPage  = lazy(() => import('@/portals/youth/pages/MyParticipationPage'))
 const FeedbackPage         = lazy(() => import('@/portals/youth/pages/FeedbackPage'))
 const YouthProfilePage     = lazy(() => import('@/portals/youth/pages/YouthProfilePage'))
 const PublicProfilePage    = lazy(() => import('@/portals/youth/pages/PublicProfilePage'))
@@ -225,6 +226,7 @@ export default function App() {
         <Route path="/lms/:courseId/lesson/:lessonId"  element={<Wrap><LessonPlayerPage /></Wrap>} />
         <Route path="/lms/:courseId/review"            element={<Wrap><ReviewCoursePage /></Wrap>} />
         <Route path="/badges"           element={<Wrap><YouthBadgesPage /></Wrap>} />
+        <Route path="/my-participation" element={<Wrap><MyParticipationPage /></Wrap>} />
         <Route path="/certificates"     element={<Wrap><YouthCertificatesPage /></Wrap>} />
         <Route path="/certificates/:certId" element={<Wrap><CertificateViewPage /></Wrap>} />
         <Route path="/help-center"      element={<Wrap><HelpCenterPage /></Wrap>} />

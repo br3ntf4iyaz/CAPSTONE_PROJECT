@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { Outlet, NavLink, Link, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import YouthPublicLayout from './YouthPublicLayout'
 import { ViewableLogo } from '@/components/ui/LydoLogo'
-import {
+import { ListChecks,
   Home, BookOpen, Users, Briefcase, CalendarDays,
   Library, MessageSquareWarning, User, LogOut, Bell, Menu, X,
   MessageCircle, FileText, Building2, ChevronDown, HandHeart, Newspaper,
@@ -751,6 +751,13 @@ function UserMenu({ user }: { user: NonNullable<ReturnType<typeof useAuthStore>[
             <CreditCard size={15} /> My Digital ID
           </Link>
           <Link
+            to="/my-participation"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-ink-700 hover:bg-primary-50 hover:text-primary-700 transition-colors"
+          >
+            <ListChecks size={15} /> My Participation
+          </Link>
+          <Link
             to="/verify-identity"
             onClick={() => setOpen(false)}
             className="flex items-center justify-between px-4 py-2.5 text-sm hover:bg-primary-50 transition-colors group"
@@ -795,6 +802,7 @@ function MobileAccountLinks({ user, onNavigate }: { user: NonNullable<ReturnType
     <div className="border-t border-ink-100 px-4 py-2">
       <p className="truncate px-4 pb-1 pt-1 text-xs text-ink-500">{user.first_name} {user.last_name} · {user.email}</p>
       <Link to="/my-id-card" onClick={onNavigate} className={row}><CreditCard size={17} /> My Digital ID</Link>
+      <Link to="/my-participation" onClick={onNavigate} className={row}><ListChecks size={17} /> My Participation</Link>
       <button type="button" onClick={() => { authStore.logout(); qc.clear(); navigate('/login') }} className={cn(row, 'w-full !justify-start text-left text-alert-600 hover:bg-alert-50 hover:text-alert-600')}>
         <LogOut size={17} /> Log out
       </button>

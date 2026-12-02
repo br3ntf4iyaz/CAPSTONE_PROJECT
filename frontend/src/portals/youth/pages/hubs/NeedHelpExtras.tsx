@@ -20,7 +20,7 @@ interface Guide { title: string; icon: React.ElementType; tone: string; steps: s
 const GUIDES: Guide[] = [
   {
     title: 'Register for an event', icon: CalendarCheck, tone: 'bg-sky-100 text-sky-700', to: '/calendar', cta: 'Open Events',
-    steps: ['Open an event and press Register (your ID must be verified).', 'Some events need LYDO to approve you first. You are told when it is approved.', 'On the day, enter the check-in code to earn your credits.'],
+    steps: ['Open an event and press Register (your ID must be verified).', 'Some events need LYDO to approve you first. You are told when it is approved.', 'On the day, enter the check-in code to earn your credits. See them in My Participation, in your account menu.'],
   },
   {
     title: 'Apply for a scholarship or job', icon: Briefcase, tone: 'bg-amber-100 text-amber-700', to: '/opportunities', cta: 'Open Opportunities',

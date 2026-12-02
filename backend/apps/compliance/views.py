@@ -17,7 +17,8 @@ User = get_user_model()
 class ComplianceRecordViewSet(viewsets.ModelViewSet):
     """
     list   – admin sees all (filterable by user/barangay/date/type); youth sees own records
-    create – admin only
+    mine   – the signed-in person's own records and credit totals
+    create – admin only (the person is notified)
     retrieve/update/destroy – admin only
     """
 
@@ -68,7 +69,24 @@ class ComplianceRecordViewSet(viewsets.ModelViewSet):
         return [IsAuthenticated()]
 
     def perform_create(self, serializer):
-        serializer.save(recorded_by=self.request.user)
+        from .auto import tell_youth
+        tell_youth(serializer.save(recorded_by=self.request.user))
+
+    @action(detail=False, methods=['get'])
+    def mine(self, request):
+        """GET /compliance/records/mine/ - only ever the records of the person asking, whatever their role."""
+        from django.db.models import Count
+        from .auto import CREDITS
+
+        own = ComplianceRecord.objects.filter(user=request.user)
+        labels = dict(ComplianceRecord._meta.get_field('record_type').choices)
+        by_type = own.values('record_type').annotate(credits=Sum('value'), count=Count('id')).order_by('-credits', 'record_type')
+        page = self.paginate_queryset(own.select_related('user', 'recorded_by').order_by('-recorded_at', '-id'))
+        response = self.get_paginated_response(self.get_serializer(page, many=True).data)
+        response.data['total_credits'] = own.aggregate(n=Sum('value'))['n'] or 0
+        response.data['by_type'] = [{**row, 'label': labels.get(row['record_type'], row['record_type'])} for row in by_type]
+        response.data['automatic_credits'] = CREDITS
+        return response
 
 
 class ComplianceSummaryView(APIView):

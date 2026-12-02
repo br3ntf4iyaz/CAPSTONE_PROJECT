@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
+import { fetchMyParticipation } from '@/api/participation'
 import { communityApi, type CommunityPost } from '@/api/community'
 import { CommunityFeed } from './hubs/CommunityHubPage'
 import { PageSpinner } from '@/components/ui/Spinner'
@@ -283,6 +284,8 @@ export default function YouthProfilePage() {
     queryFn: () => apiClient.get('/recognition/user-badges/').then(r => Array.isArray(r.data) ? r.data : r.data?.results ?? []).catch(() => []),
   })
 
+  const { data: myCredits = 0 } = useQuery({ queryKey: ['my-participation', 1], queryFn: () => fetchMyParticipation(), select: d => d.total_credits })
+
   const { data: myCerts = [] } = useQuery<{ id: number; title?: string; course_title?: string; issued_at?: string; created_at?: string }[]>({
     queryKey: ['my-certificates-profile'],
     queryFn: () =>
@@ -465,6 +468,7 @@ export default function YouthProfilePage() {
 
             <div className="flex flex-wrap items-center gap-3 xl:justify-end">
               {[
+                { label: 'Credits', value: myCredits, to: '/my-participation' },
                 { label: 'Badges', value: myBadges.length, to: '/badges' },
                 { label: 'Certificates', value: myCerts.length, to: '/certificates' },
                 { label: 'Posts', value: myPosts.length, to: '#my-posts' },

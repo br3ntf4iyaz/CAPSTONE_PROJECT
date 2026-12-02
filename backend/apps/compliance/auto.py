@@ -24,12 +24,23 @@ def record_participation(user, record_type, reference_id, description):
     if not created:
         return None
     _tell_lydo(rec)
+    tell_youth(rec)
     return rec
 
 
 def remove_participation(user, record_type, reference_id):
     """Take the automatic credits back (for example when LYDO un-marks an attendance)."""
     ComplianceRecord.objects.filter(user=user, record_type=record_type, reference_id=reference_id, recorded_by=None).delete()
+
+
+def tell_youth(rec):
+    """The person is told about credits they got, typed by LYDO or automatic. Never blocks the activity."""
+    try:
+        from apps.notifications.views import create_notification
+        credits = f'+{rec.value} credit{"" if rec.value == 1 else "s"}'
+        create_notification(rec.user, 'Participation credits added', f'{credits}: {rec.description or rec.get_record_type_display()}', 'system', link='/my-participation')
+    except Exception:
+        pass
 
 
 def _tell_lydo(rec):
