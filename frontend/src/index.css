@@ -603,3 +603,22 @@
 }
 @media print { .lyd-header { background: #002477; box-shadow: none; } }
 
+/* ══ the LYDO assistant (the chat button and the head of its window) ══ */
+.lyd-chat-btn {
+  background: linear-gradient(140deg, #0038a8 0%, #002477 55%, #000f3d 100%);
+  box-shadow: 0 0 0 2px #fcd116, 0 12px 26px -8px rgba(0, 18, 70, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.lyd-chat-btn:hover { transform: translateY(-2px) scale(1.04); box-shadow: 0 0 0 2px #ffe367, 0 16px 32px -8px rgba(0, 18, 70, 0.8), 0 0 22px rgba(252, 209, 22, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.2); }
+.lyd-chat-btn:active { transform: scale(0.96); }
+.lyd-chat-btn:focus-visible { outline: 2px solid #0038a8; outline-offset: 4px; }
+/* a quiet gold pulse, a few times, only for somebody who has never opened it (a shadow, so it never widens the page) */
+.lyd-chat-btn.is-fresh { animation: lyd-chat-pulse 1.8s ease-out 4; }
+@keyframes lyd-chat-pulse { 0% { box-shadow: 0 0 0 2px #fcd116, 0 0 0 2px rgba(252, 209, 22, 0.55); } 100% { box-shadow: 0 0 0 2px #fcd116, 0 0 0 16px rgba(252, 209, 22, 0); } }
+.lyd-chat-label { opacity: 0; transform: translateX(6px); transition: opacity 0.2s, transform 0.2s; }
+.lyd-chat-btn:hover + .lyd-chat-label, .lyd-chat-btn:focus-visible + .lyd-chat-label { opacity: 1; transform: none; }
+.lyd-chat-head { background: linear-gradient(100deg, #00164f 0%, #002477 50%, #0038a8 100%); }
+.lyd-chat-head::after { content: ''; position: absolute; inset: auto 0 0 0; height: 3px; background: linear-gradient(90deg, transparent 0%, #5aa6ff 14%, #3f7dff 28%, #e0243a 50%, #fcd116 72%, #ffe367 86%, transparent 100%); }
+@media (prefers-reduced-motion: reduce) { .lyd-chat-btn, .lyd-chat-label { transition: none; } .lyd-chat-btn.is-fresh { animation: none; } }
+@media print { .lyd-chat-btn, .lyd-chat-label { display: none; } }
+
