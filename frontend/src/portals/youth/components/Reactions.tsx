@@ -33,7 +33,27 @@ const LONG_PRESS = 400   // touch: press time before the picker opens
 export const shortCount = (n: number) => (n < 1000 ? String(n) : new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n))
 
 /** The shape of the three buttons under a post: a soft pill with an icon and how many. */
-export const ACTION_PILL = 'flex min-h-[40px] w-full items-center justify-center gap-2 rounded-full bg-ink-100/70 px-3 text-sm font-semibold transition-colors hover:bg-primary-50'
+export const ACTION_PILL = 'flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#f2f4f7] px-3 text-[17px] font-medium transition-colors hover:bg-[#e6e9ee] active:scale-[0.98]'
+/** The icons of the three pills: the same size and line weight. */
+export const ACTION_ICON = { size: 25, strokeWidth: 1.7 } as const
+
+/** The share arrow: an outlined arrow bending to the right. */
+export function ShareArrow({ size = 25, strokeWidth = 1.7 }: { size?: number; strokeWidth?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinejoin="round" strokeLinecap="round" aria-hidden className="shrink-0">
+      <path d="M13.5 4.2 21.5 11.4 13.5 18.6v-4.3C8.2 14.2 4.8 15.8 2.5 19.8c.3-6.2 4.2-10.7 11-11.2V4.2Z" />
+    </svg>
+  )
+}
+
+/** The blue round "like" badge of the summary line. */
+function LikeBadge() {
+  return (
+    <span aria-hidden className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-full bg-gradient-to-b from-[#18a9ff] to-[#0866ff] text-white ring-2 ring-white">
+      <ThumbsUp size={12} fill="currentColor" strokeWidth={1.5} />
+    </span>
+  )
+}
 
 export function LikeButton({ value, onPick, disabled, count = 0 }: {
   count?: number
@@ -185,12 +205,14 @@ export function LikeButton({ value, onPick, disabled, count = 0 }: {
         className={cn(
           ACTION_PILL,
           'select-none [touch-action:none] [-webkit-touch-callout:none]',
-          current ? cn(current.text, 'bg-primary-50') : 'text-ink-700 hover:text-primary-700',
+          current ? (current.key === 'like' ? 'text-[#0866ff]' : current.text) : 'text-[#1c1e21]',
           disabled ? 'cursor-default' : 'cursor-pointer',
         )}
       >
-        {current ? <span className="text-lg leading-none">{current.emoji}</span> : <ThumbsUp size={18} />}
-        <span className="truncate">{count > 0 ? shortCount(count) : current ? current.label : 'Like'}</span>
+        {current && current.key !== 'like'
+          ? <span className="text-[22px] leading-none">{current.emoji}</span>
+          : <ThumbsUp {...ACTION_ICON} fill={current ? 'currentColor' : 'none'} className="shrink-0" />}
+        <span className="truncate">{shortCount(count)}</span>
       </button>
     </div>
   )
@@ -208,16 +230,18 @@ export function ReactionSummary({ summary, total, onOpen }: {
       type="button"
       onClick={onOpen}
       aria-label={`See who reacted (${total})`}
-      className="flex items-center gap-1.5 text-xs text-ink-500 hover:text-primary-700 hover:underline transition-colors"
+      className="flex items-center gap-1.5 text-[15px] text-[#4b4f56] hover:text-primary-700 hover:underline transition-colors"
     >
       <span className="flex -space-x-1">
-        {summary.slice(0, 3).map(s => (
-          <span key={s.type} className="w-5 h-5 rounded-full bg-white ring-2 ring-white flex items-center justify-center text-[13px] leading-none">
-            {REACTION_BY_KEY[s.type]?.emoji}
-          </span>
-        ))}
+        {summary.slice(0, 3).map(s => (s.type === 'like'
+          ? <LikeBadge key={s.type} />
+          : (
+            <span key={s.type} className="w-[22px] h-[22px] rounded-full bg-white ring-2 ring-white flex items-center justify-center text-[15px] leading-none">
+              {REACTION_BY_KEY[s.type]?.emoji}
+            </span>
+          )))}
       </span>
-      <span className="font-medium">{total}</span>
+      <span>{shortCount(total)}</span>
     </button>
   )
 }

@@ -11,13 +11,12 @@ import {
   Users, Building2, ArrowRight, MapPin, CheckCircle2,
   TrendingUp, Shield, Heart, Pin, ImagePlus, X, MessageSquare,
   ChevronLeft, ChevronRight, Trash2, Trophy, MoreVertical, EyeOff, Eye, CornerDownRight, Flag, Pencil, ShieldAlert,
-  Globe, Share2, Bookmark, BookmarkCheck, Lock, Check, MessageCircle, Forward,
-} from 'lucide-react'
+  Globe, Share2, Bookmark, BookmarkCheck, Lock, Check, MessageCircle, } from 'lucide-react'
 import MapLink from '@/components/ui/MapLink'
 import { compliancePercent, complianceTile } from '@/components/ui/ComplianceBadge'
 import apiClient from '@/api/client'
 import { communityApi } from '@/api/community'
-import { LikeButton, ReactionSummary, ACTION_PILL, shortCount, REACTIONS, REACTION_BY_KEY, type ReactionKey } from '../../components/Reactions'
+import { LikeButton, ReactionSummary, ACTION_PILL, ACTION_ICON, ShareArrow, shortCount, REACTIONS, REACTION_BY_KEY, type ReactionKey } from '../../components/Reactions'
 import type { CommunityPost, CommunityPostImage, CommunityPostPage, CommunityComment, CommunityReactor, PostVisibility, SharedPost } from '@/api/community'
 import { useAuthStore } from '@/store/authStore'
 import ReportDialog from '../../components/ReportDialog'
@@ -636,47 +635,48 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
 
                   <PhotoGrid images={post.images} />
 
-                  {/* Reaction summary (opens the list of people) and comment count */}
-                  {(post.like_count > 0 || post.comment_count > 0 || post.share_count > 0) && (
-                    <div className="mt-3 flex items-center justify-between min-h-[20px]">
-                      <ReactionSummary summary={post.reaction_summary ?? []} total={post.like_count} onOpen={() => setReactorsPostId(post.id)} />
-                      <div className="flex items-center gap-3 text-xs text-ink-500">
+                  {/* Reaction summary (opens the list of people) and comment count, under a thin line */}
+                  <div className="mt-3 border-t border-ink-200">
+                    {(post.like_count > 0 || post.comment_count > 0) && (
+                      <div className="flex min-h-[40px] items-center justify-between gap-3 pt-1">
+                        <ReactionSummary summary={post.reaction_summary ?? []} total={post.like_count} onOpen={() => setReactorsPostId(post.id)} />
                         {post.comment_count > 0 && (
-                          <button onClick={() => toggleComments(post.id)} className="hover:text-primary-700 hover:underline">
-                            {post.comment_count} {post.comment_count === 1 ? 'comment' : 'comments'}
+                          <button onClick={() => toggleComments(post.id)} className="ml-auto text-[15px] text-[#4b4f56] hover:text-primary-700 hover:underline">
+                            {shortCount(post.comment_count)} {post.comment_count === 1 ? 'comment' : 'comments'}
                           </button>
                         )}
-                        {post.share_count > 0 && <span>{post.share_count} {post.share_count === 1 ? 'share' : 'shares'}</span>}
                       </div>
-                    </div>
-                  )}
+                    )}
 
-                  {/* Like (hover or long-press for all seven reactions), Comment and Share: each shows how many */}
-                  <div className="mt-2 flex items-stretch gap-2 border-t border-ink-100 pt-2.5">
-                    <LikeButton
-                      value={post.my_reaction}
-                      count={post.like_count}
-                      onPick={reaction => { if (requireSignIn('react to posts', '/community')) likeMutation.mutate({ id: post.id, reaction }) }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => toggleComments(post.id)}
-                      aria-label={`Comment${post.comment_count > 0 ? `, ${post.comment_count} comment${post.comment_count === 1 ? '' : 's'}` : ''}`}
-                      aria-expanded={openCommentIds.has(post.id)}
-                      className={cn(ACTION_PILL, 'min-w-0 flex-1', openCommentIds.has(post.id) ? 'bg-primary-50 text-primary-700' : 'text-ink-700 hover:text-primary-700')}
-                    >
-                      <MessageCircle size={18} /> <span className="truncate">{post.comment_count > 0 ? shortCount(post.comment_count) : 'Comment'}</span>
-                    </button>
-                    {(auth.user ? post.can_share : post.visibility === 'public') && (
+                    {/* Like (hover or long-press for all seven reactions), Comment and Share: each shows how many */}
+                    <div className="grid auto-cols-fr grid-flow-col gap-2 pt-1.5">
+                      <LikeButton
+                        value={post.my_reaction}
+                        count={post.like_count}
+                        onPick={reaction => { if (requireSignIn('react to posts', '/community')) likeMutation.mutate({ id: post.id, reaction }) }}
+                      />
                       <button
                         type="button"
-                        onClick={() => { if (requireSignIn('share posts', '/community')) setShareOf(post) }}
-                        aria-label={`Share${post.share_count > 0 ? `, shared ${post.share_count} time${post.share_count === 1 ? '' : 's'}` : ''}`}
-                        className={cn(ACTION_PILL, 'min-w-0 flex-1 text-ink-700 hover:text-primary-700')}
+                        onClick={() => toggleComments(post.id)}
+                        aria-label={`Comment, ${post.comment_count} comment${post.comment_count === 1 ? '' : 's'}`}
+                        title="Comment"
+                        aria-expanded={openCommentIds.has(post.id)}
+                        className={cn(ACTION_PILL, 'min-w-0 flex-1 text-[#1c1e21]')}
                       >
-                        <Forward size={18} /> <span className="truncate">{post.share_count > 0 ? shortCount(post.share_count) : 'Share'}</span>
+                        <MessageCircle {...ACTION_ICON} className="shrink-0 -scale-x-100" /> <span className="truncate">{shortCount(post.comment_count)}</span>
                       </button>
-                    )}
+                      {(auth.user ? post.can_share : post.visibility === 'public') && (
+                        <button
+                          type="button"
+                          onClick={() => { if (requireSignIn('share posts', '/community')) setShareOf(post) }}
+                          aria-label={`Share, shared ${post.share_count} time${post.share_count === 1 ? '' : 's'}`}
+                          title="Share"
+                          className={cn(ACTION_PILL, 'min-w-0 flex-1 text-[#1c1e21]')}
+                        >
+                          <ShareArrow {...ACTION_ICON} /> <span className="truncate">{shortCount(post.share_count)}</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   <CommentsSection postId={post.id} currentUser={auth.user} showList={openCommentIds.has(post.id)} highlightCommentId={post.id === linkedPostId ? linkedCommentId : null} />
