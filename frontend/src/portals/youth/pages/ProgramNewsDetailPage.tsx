@@ -1,8 +1,9 @@
-import { useParams, Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Users, Tag } from 'lucide-react'
+import { useParams, Link } from 'react-router-dom'
+import { Users } from 'lucide-react'
+import NewsArticle, { useNewsHome } from '../components/NewsArticle'
 
 // Same static data as the News page carousel slides
-const PROGRAM_SLIDES = [
+export const PROGRAM_SLIDES = [
   {
     id: '1',
     image: '/images/activities/youth-training.jpg',
@@ -74,73 +75,31 @@ The event highlighted the importance of unity among Lucena's diverse youth group
 
 export default function ProgramNewsDetailPage() {
   const { id } = useParams<{ id: string }>()
-  const navigate = useNavigate()
+  const back = useNewsHome()
   const slide = PROGRAM_SLIDES.find(s => s.id === id)
 
   if (!slide) {
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 text-center">
         <p className="text-ink-500 mb-4">Program not found.</p>
-        <Link to="/news-feed" className="btn-primary">Back to News</Link>
+        <Link to={back} className="btn-primary">Back to News</Link>
       </div>
     )
   }
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
-      {/* Back */}
-      <button
-        onClick={() => navigate(-1)}
-        className="inline-flex items-center gap-2 text-sm font-semibold text-ink-500 hover:text-primary-700 transition-colors mb-6"
-      >
-        <ArrowLeft size={15} /> Back to News
-      </button>
-
-      {/* Cover image */}
-      <div className="relative w-full rounded-2xl overflow-hidden mb-8" style={{ aspectRatio: '16/9' }}>
-        <img
-          src={slide.image}
-          alt={slide.title}
-          className="w-full h-full object-cover"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-      </div>
-
-      {/* Meta */}
-      <div className="flex flex-wrap items-center gap-3 mb-4 text-sm text-ink-500">
-        <span className="flex items-center gap-1.5 font-semibold text-primary-600">
-          <Tag size={13} /> {slide.tag}
-        </span>
-        <span className="flex items-center gap-1.5">
-          <Users size={13} /> {slide.organizer}
-        </span>
-      </div>
-
-      {/* Title */}
-      <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-ink-900 leading-tight mb-4">
-        {slide.title}
-      </h1>
-
-      {/* Lead */}
-      <p className="text-lg text-ink-600 leading-relaxed border-l-4 border-primary-400 pl-4 mb-8">
-        {slide.description}
-      </p>
-
-      {/* Body */}
-      <div className="prose prose-ink max-w-none space-y-4">
-        {slide.body.split('\n\n').map((para, i) => (
-          <p key={i} className="text-base text-ink-700 leading-relaxed">
-            {para}
-          </p>
-        ))}
-      </div>
-
-      {/* CTA */}
-      <div className="mt-10 pt-8 border-t border-ink-100">
-        <Link to="/programs" className="btn-primary">
-          View All Programs
-        </Link>
-      </div>
-    </div>
+    <NewsArticle
+      title={slide.title}
+      label={slide.tag}
+      image={slide.image}
+      type="program"
+      meta={[{ icon: Users, text: slide.organizer }]}
+      lead={slide.description}
+      paragraphs={slide.body.split('\n\n')}
+      related={PROGRAM_SLIDES.filter(s => s.id !== slide.id).slice(0, 4).map(s => ({
+        key: s.id, to: `/news-feed/${s.id}`, title: s.title, label: s.tag, image: s.image,
+      }))}
+      action={<Link to="/programs" className="btn-primary">View All Programs</Link>}
+    />
   )
 }
