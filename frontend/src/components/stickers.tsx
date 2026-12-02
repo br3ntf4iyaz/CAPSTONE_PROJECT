@@ -27,7 +27,16 @@ export function StickerImage({ stickerKey, label, className }: { stickerKey: str
   return <img src={stickerSrc(stickerKey)} alt={alt} title={alt} loading="lazy" draggable={false} className={cn('h-24 w-24 select-none', className)} />
 }
 
-/** A button that opens the pack; choosing a sticker sends it at once. */
+/** The send icon of the comment box: a rounded blue paper plane. */
+export function SendIcon({ size = 22, className }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
+      <path d="M4.2 3.6h15.6c1.5 0 2.45 1.6 1.7 2.9l-7.8 13.9c-.82 1.46-2.98 1.22-3.45-.38l-1.7-5.76 6.02-4.1c.62-.42.1-1.37-.6-1.1l-6.74 2.62-4.28-4.7C1.82 5.7 2.7 3.6 4.2 3.6Z" />
+    </svg>
+  )
+}
+
+/** A button that opens the pack. Choosing a sticker only picks it: the person sends it with the send button, so nothing goes out by accident. */
 export function StickerPicker({ onPick, disabled }: { onPick: (key: string) => void; disabled?: boolean }) {
   const [open, setOpen] = useState(false)
   const [below, setBelow] = useState(false)   // opens downwards when there is no room above the button
@@ -48,7 +57,7 @@ export function StickerPicker({ onPick, disabled }: { onPick: (key: string) => v
         type="button"
         onClick={e => { setBelow(e.currentTarget.getBoundingClientRect().top < 360); setOpen(v => !v) }}
         disabled={disabled}
-        aria-label="Send a sticker"
+        aria-label="Add a sticker"
         aria-haspopup="dialog"
         aria-expanded={open}
         title="Stickers"
@@ -69,7 +78,7 @@ export function StickerPicker({ onPick, disabled }: { onPick: (key: string) => v
                       type="button"
                       onClick={() => { setOpen(false); onPick(s.key) }}
                       title={s.label}
-                      aria-label={`Send the sticker ${s.label}`}
+                      aria-label={`Choose the sticker ${s.label}`}
                       className="rounded-xl p-0.5 transition hover:scale-105 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
                     >
                       <img src={stickerSrc(s.key)} alt="" loading="lazy" draggable={false} className="h-14 w-14" />

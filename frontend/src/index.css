@@ -378,6 +378,8 @@
 /* ── signed-in portal, wide window: the header is a grid [logo | tab bar | account] and the page has the SAME centre column, so the page runs
    exactly from under "Home" to under "More" (pure CSS: nothing is measured, nothing jumps while the page loads). Both are capped at 1320px. ── */
 :root { --yside: 10rem; --ypad: 2rem; }
+/* from 1700px the person's name shows beside the photo, so both side columns widen (equally, to keep the tabs centred) instead of the name covering "More" */
+@media (min-width: 1700px) { :root { --yside: 16.5rem; } }
 @media (min-width: 1366px) {
   html .youth-head-row { display: grid; grid-template-columns: var(--yside) minmax(0, 1fr) var(--yside); column-gap: 0; }
   .youth-head-row > :first-child { justify-self: start; }

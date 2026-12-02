@@ -1,4 +1,4 @@
-import { StickerImage, StickerPicker } from '@/components/stickers'
+import { StickerImage, StickerPicker, SendIcon } from '@/components/stickers'
 import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import { requireSignIn } from '@/utils/requireSignIn'
 import { useState, useRef, useEffect, useMemo } from 'react'
@@ -1459,6 +1459,7 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
   const queryClient = useQueryClient()
   const viewerIsAdmin = currentUser?.role === 'lgu_admin' || currentUser?.role === 'super_admin'
   const [text, setText] = useState('')
+  const [sticker, setSticker] = useState<string | null>(null)   // chosen, not sent yet
   const [replyTo, setReplyTo] = useState<{ id: number; name: string } | null>(null)
   const [commentToDelete, setCommentToDelete] = useState<number | null>(null)
   const [commentToHide, setCommentToHide] = useState<number | null>(null)
@@ -1480,10 +1481,16 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
   }
 
   const addComment = useMutation({
-    mutationFn: ({ content, parent, sticker }: { content: string; parent: number | null; sticker?: string }) => communityApi.createComment(postId, content, parent, sticker),
+    // a sticker is its own comment (it has no words), so words typed beside it follow as a second one
+    mutationFn: async ({ content, parent, sticker }: { content: string; parent: number | null; sticker: string | null }) => {
+      if (sticker) { await communityApi.createComment(postId, '', parent, sticker); setSticker(null) }
+      if (content) await communityApi.createComment(postId, content, parent)
+    },
     onSuccess: () => { refresh(); setText(''); setReplyTo(null) },
-    onError: (e) => failToast(e, 'Could not post comment.'),
+    onError: (e) => { refresh(); failToast(e, 'Could not post comment.') },
   })
+  const canSend = (!!text.trim() || !!sticker) && !addComment.isPending
+  const send = () => { if (canSend) addComment.mutate({ content: text.trim(), parent: replyTo?.id ?? null, sticker }) }
 
   const deleteComment = useMutation({
     mutationFn: (commentId: number) => communityApi.deleteComment(postId, commentId),
@@ -1682,31 +1689,44 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
               <button onClick={() => setReplyTo(null)} className="ml-1 text-ink-400 hover:text-red-500" aria-label="Cancel reply"><X size={11} /></button>
             </p>
           )}
+          {/* the chosen sticker waits here until it is sent (or taken away) */}
+          {sticker && (
+            <div className="mb-1.5 ml-[4.5rem] inline-flex items-start gap-1 rounded-2xl border border-primary-200 bg-primary-50/60 p-1.5">
+              <StickerImage stickerKey={sticker} className="h-20 w-20" />
+              <button type="button" onClick={() => setSticker(null)} aria-label="Remove the sticker" title="Remove"
+                className="rounded-full bg-white p-1 text-ink-500 shadow-sm hover:text-red-600"><X size={12} /></button>
+            </div>
+          )}
           <div className="flex gap-2 items-center">
             <div className="w-7 h-7 rounded-full bg-primary-100 flex-shrink-0 flex items-center justify-center text-primary-600 font-semibold text-[10px]">
               {currentUser.first_name?.[0] ?? '?'}
             </div>
-            <StickerPicker disabled={addComment.isPending} onPick={key => addComment.mutate({ content: '', parent: replyTo?.id ?? null, sticker: key })} />
-            <input
-              type="text"
-              value={text}
-              onChange={e => setText(e.target.value)}
-              onKeyDown={e => {
-                if (e.key === 'Enter' && !e.shiftKey && text.trim()) {
-                  e.preventDefault()
-                  addComment.mutate({ content: text.trim(), parent: replyTo?.id ?? null })
-                }
-              }}
-              placeholder={replyTo ? 'Write a reply… (Enter to post)' : 'Write a comment… (Enter to post)'}
-              className="min-w-0 flex-1 rounded-full border border-ink-200 bg-ink-50/60 px-4 py-2 text-sm transition-colors focus:border-primary-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-100"
-            />
-            <button
-              onClick={() => { if (text.trim()) addComment.mutate({ content: text.trim(), parent: replyTo?.id ?? null }) }}
-              disabled={!text.trim() || addComment.isPending}
-              className="flex-shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold text-primary-600 transition-colors hover:bg-primary-50 hover:text-primary-800 disabled:opacity-40 disabled:hover:bg-transparent"
-            >
-              Post
-            </button>
+            <StickerPicker disabled={addComment.isPending} onPick={setSticker} />
+            <div className="relative min-w-0 flex-1">
+              <input
+                type="text"
+                value={text}
+                onChange={e => setText(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault()
+                    send()
+                  }
+                }}
+                placeholder={replyTo ? 'Write a reply…' : 'Write a comment…'}
+                className="w-full rounded-full border border-ink-200 bg-ink-50/60 py-2 pl-4 pr-12 text-sm transition-colors focus:border-primary-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-100"
+              />
+              <button
+                type="button"
+                onClick={send}
+                disabled={!canSend}
+                aria-label="Send"
+                title="Send"
+                className="absolute right-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[#0866ff] transition hover:bg-primary-50 active:scale-95 disabled:text-ink-300 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+              >
+                <SendIcon />
+              </button>
+            </div>
           </div>
         </div>
       )}
