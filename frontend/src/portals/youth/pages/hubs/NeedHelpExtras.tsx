@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/utils'
 import { OFFICE } from './officeInfo'
+import { mapsUrl } from '@/components/ui/MapLink'
 
 /*
  * Each thing is said in ONE place on the Need Help page:
@@ -131,7 +132,7 @@ function Contact() {
   const rows: { icon: React.ElementType; label: string; value: string; href?: string }[] = [
     { icon: Mail, label: 'Email', value: OFFICE.email, href: `mailto:${OFFICE.email}` },
     ...(OFFICE.phone ? [{ icon: Phone, label: 'Telephone', value: OFFICE.phone, href: `tel:${OFFICE.phone.replace(/[^\d+]/g, '')}` }] : []),
-    ...(OFFICE.address ? [{ icon: MapPin, label: 'Office', value: OFFICE.address, href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${OFFICE.address}, Lucena City`)}` }] : []),
+    ...(OFFICE.address ? [{ icon: MapPin, label: 'Office', value: OFFICE.address, href: mapsUrl(OFFICE.address) }] : []),
     ...(OFFICE.hours ? [{ icon: Clock, label: 'Office hours', value: OFFICE.hours }] : []),
     ...(OFFICE.facebookUrl ? [{ icon: Facebook, label: 'Facebook', value: 'LYDO on Facebook', href: OFFICE.facebookUrl }] : []),
   ]
