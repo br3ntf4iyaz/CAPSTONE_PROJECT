@@ -12,7 +12,8 @@ const ACTIVE = '.lyd-tab[aria-current="page"], .lyd-tab.is-active'
 export default function NavGlider() {
   const self = useRef<HTMLSpanElement>(null)
   const [active, setActive] = useState<Box | null>(null)
-  const [hover, setHover] = useState<Box | null>(null)
+  // the pointer's pill remembers where it last was: `on` shows it, `glide` lets it slide there (only when it is already showing)
+  const [hover, setHover] = useState<{ box: Box | null; on: boolean; glide: boolean }>({ box: null, on: false, glide: false })
   const [ready, setReady] = useState(false)   // no sliding in from the corner on the first paint
 
   useEffect(() => {
@@ -41,9 +42,13 @@ export default function NavGlider() {
     const later = () => { if (!raf) raf = requestAnimationFrame(update) }
     const over = (e: Event) => {
       const tab = (e.target as HTMLElement).closest?.('.lyd-tab')
-      setHover(tab && box.contains(tab) ? measure(tab) : null)
+      // in the space between two tabs it stays where it is: sending it anywhere else made it dart back before going forward
+      if (!tab || !box.contains(tab)) return
+      const next = measure(tab)
+      if (next) setHover(was => (was.on && same(was.box, next) ? was : { box: next, on: true, glide: was.on }))
     }
-    const out = () => setHover(null)
+    // leaving the bar only fades it out, in place
+    const out = () => setHover(was => ({ ...was, on: false, glide: false }))
 
     update()
     const settle = window.setTimeout(() => { update(); setReady(true) }, 120)
@@ -66,7 +71,7 @@ export default function NavGlider() {
   const style = (b: Box) => ({ transform: `translate(${b.x}px, ${b.y}px)`, width: b.w, height: b.h })
   return (
     <span ref={self} aria-hidden className={ready ? 'lyd-glider is-ready' : 'lyd-glider'}>
-      <span className="lyd-pill lyd-pill-hover" style={hover ? { ...style(hover), opacity: 1 } : { opacity: 0, ...(active ? style(active) : {}) }} />
+      <span className={hover.glide ? 'lyd-pill lyd-pill-hover is-gliding' : 'lyd-pill lyd-pill-hover'} style={hover.box ? { ...style(hover.box), opacity: hover.on ? 1 : 0 } : { opacity: 0 }} />
       {active && <span className="lyd-pill lyd-pill-active" style={style(active)} />}
     </span>
   )

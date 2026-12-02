@@ -572,8 +572,11 @@
 
 .lyd-glider { position: absolute; inset: 0; pointer-events: none; }
 .lyd-pill { position: absolute; left: 0; top: 0; border-radius: 9999px; }
-.lyd-glider.is-ready .lyd-pill { transition: transform 0.42s cubic-bezier(0.25, 1.15, 0.4, 1), width 0.42s cubic-bezier(0.25, 1.15, 0.4, 1), height 0.2s, opacity 0.22s; }
+.lyd-glider.is-ready .lyd-pill { transition: transform 0.38s cubic-bezier(0.22, 0.9, 0.3, 1), width 0.38s cubic-bezier(0.22, 0.9, 0.3, 1), height 0.2s, opacity 0.22s; }
 .lyd-pill-hover { background: rgba(255, 255, 255, 0.13); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); }
+/* the pointer's pill: it appears and disappears where it is, and slides (smoothly, no bounce) only from one tab to the next */
+.lyd-glider.is-ready .lyd-pill-hover { transition: opacity 0.18s; }
+.lyd-glider.is-ready .lyd-pill-hover.is-gliding { transition: transform 0.24s cubic-bezier(0.22, 0.8, 0.3, 1), width 0.24s cubic-bezier(0.22, 0.8, 0.3, 1), opacity 0.18s; }
 .lyd-pill-active { background: linear-gradient(180deg, #ffe367, #fcd116 55%, #f2bf00); box-shadow: 0 6px 18px -6px rgba(252, 209, 22, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.65); }
 
 /* the controls on the right, only while they sit on the navy bar (the same buttons in the white phone menu keep their own colours) */
