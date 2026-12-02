@@ -152,41 +152,47 @@ function StatusChangeDialog<T extends string>({ barangay, column, options, curre
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onCancel}>
       <div
-        role="dialog" aria-modal="true" aria-label="Confirm status change"
-        className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl"
+        role="dialog" aria-modal="true" aria-labelledby="status-change-title"
+        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
         onClick={e => e.stopPropagation()}
       >
-        <h2 className="text-base font-bold text-ink-900">Change status?</h2>
-        <p className="mt-1 text-sm text-ink-600">
-          <strong>{barangay}</strong> · {column}
-        </p>
-        <p className="mt-0.5 text-xs text-ink-500">Currently: {label(current)}</p>
+        <h2 id="status-change-title" className="font-display text-lg font-extrabold text-ink-900">Change status?</h2>
 
-        <div className="mt-4 space-y-2">
+        <dl className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 rounded-xl bg-ink-50 px-4 py-3 text-sm">
+          <dt className="text-ink-500">Barangay</dt><dd className="min-w-0 break-words font-semibold text-ink-900">{barangay}</dd>
+          <dt className="text-ink-500">Requirement</dt><dd className="min-w-0 break-words font-semibold text-ink-900">{column}</dd>
+          <dt className="text-ink-500">Current status</dt><dd className="min-w-0 font-semibold text-ink-900">{label(current)}</dd>
+        </dl>
+
+        <p className="mt-4 text-xs font-bold uppercase tracking-wider text-ink-500">Choose the new status</p>
+        <div className="mt-2 space-y-2" role="radiogroup" aria-label="New status">
           {options.map(o => (
             <button
               key={o.value}
               type="button"
+              role="radio"
+              aria-checked={selected === o.value}
               onClick={() => setSelected(o.value)}
               className={cn(
-                'flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-sm text-left transition-colors',
-                selected === o.value ? 'border-primary-600 bg-primary-50 font-semibold' : 'border-gray-200 hover:bg-gray-50',
+                'flex w-full items-center gap-3 rounded-xl border-2 px-3.5 py-2.5 text-left text-sm transition-colors',
+                selected === o.value ? 'border-primary-600 bg-primary-50 font-semibold text-primary-900' : 'border-ink-200 hover:bg-ink-50',
               )}
             >
-              <span className={cn('h-3 w-3 rounded-full', o.dot)} />
-              {o.label}
-              {o.value === current && <span className="ml-auto text-xs text-ink-400">current</span>}
+              <span className={cn('h-3 w-3 shrink-0 rounded-full', o.dot)} />
+              <span className="min-w-0 flex-1">{o.label}</span>
+              {o.value === current && <span className="shrink-0 rounded-full bg-ink-100 px-2 py-0.5 text-[11px] font-semibold text-ink-500">current</span>}
+              {selected === o.value && <span aria-hidden className="shrink-0 text-primary-700">&#10003;</span>}
             </button>
           ))}
         </div>
 
-        <div className="mt-5 flex justify-end gap-2">
-          <button type="button" onClick={onCancel} className="btn-secondary btn-sm">Cancel</button>
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" onClick={onCancel} className="btn-secondary">Cancel</button>
           <button
             type="button"
             onClick={() => onConfirm(selected)}
             disabled={busy || selected === current}
-            className="btn-primary btn-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn-primary disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy ? 'Saving…' : `Change to ${label(selected)}`}
           </button>

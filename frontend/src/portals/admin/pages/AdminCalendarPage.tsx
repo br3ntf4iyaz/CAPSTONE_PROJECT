@@ -530,7 +530,7 @@ export default function AdminCalendarPage() {
             className="py-12"
           />
         ) : (
-          <table>
+          <table className="[&_td]:!px-[7px] [&_th]:!px-[7px]">
             <thead>
               <tr>
                 <th>Title</th>
@@ -548,7 +548,7 @@ export default function AdminCalendarPage() {
               {filtered.map(e => (
                 <tr key={e.id} className="cursor-pointer hover:bg-primary-50/40" title="Click to see who registered"
                   onClick={ev => { if (!(ev.target as HTMLElement).closest('button, a, input, select, label')) setAttendanceEvent(e) }}>
-                  <td className="font-medium">
+                  <td className="min-w-[10rem] font-medium">
                     <div className="flex items-center gap-2">
                       {e.thumbnail && (
                         <img src={e.thumbnail} alt="" className="w-8 h-8 rounded object-cover flex-shrink-0" />
@@ -561,10 +561,11 @@ export default function AdminCalendarPage() {
                     </div>
                   </td>
                   <td className="capitalize text-xs">{e.event_type.replace('_', ' ')}</td>
-                  <td className="text-xs">{formatDateTime(e.start_datetime)}</td>
-                  <td className="text-xs">{e.end_datetime ? formatDateTime(e.end_datetime) : '—'}</td>
-                  <td className="max-w-[100px] truncate text-xs text-gray-500">{e.location || '—'}</td>
-                  <td className="text-sm">
+                  <td className="min-w-[5.5rem] max-w-[7.5rem] text-xs leading-snug">{formatDateTime(e.start_datetime)}</td>
+                  <td className="min-w-[5.5rem] max-w-[7.5rem] text-xs leading-snug">{e.end_datetime ? formatDateTime(e.end_datetime) : '—'}</td>
+                  {/* the whole place is shown: it wraps inside its column instead of being cut with "..." (the full text is also the tooltip) */}
+                  <td className="min-w-[9rem] max-w-[17rem] whitespace-normal break-words text-xs leading-snug text-gray-600" title={e.location || undefined}>{e.location || '—'}</td>
+                  <td className="whitespace-nowrap text-sm">
                     <button type="button" onClick={() => setAttendanceEvent(e)} title="See who registered"
                       className="inline-flex items-center gap-1 rounded-full bg-primary-50 px-2.5 py-1 text-xs font-semibold text-primary-700 hover:bg-primary-100">
                       <Users size={12} /> {e.registration_count}{e.capacity ? ` / ${e.capacity}` : ''}
@@ -604,7 +605,7 @@ export default function AdminCalendarPage() {
                       {e.is_published ? <Eye size={14} /> : <EyeOff size={14} />}
                     </button>
                   </td>
-                  <td>
+                  <td className="whitespace-nowrap">
                     <div className="flex items-center gap-1.5">
                       <button
                         onClick={() => setAttendanceEvent(e)}

@@ -137,10 +137,16 @@
   /* A word in a table is never cut in the middle: a narrow table scrolls sideways instead. */
   table th, table td, table th *, table td * { overflow-wrap: break-word; }
   thead th { white-space: nowrap; }
+  /* a small description under a column title may wrap (the title itself stays on one line) */
+  thead th [class*='line-clamp'], thead th .whitespace-normal { white-space: normal; -webkit-line-clamp: 3; }
   /* In the admin portal the tables are denser, so the action buttons stay in view. */
   .admin-main table { font-size: 0.875rem; }
   .admin-main thead th { padding: 0.75rem 0.75rem; font-size: 0.7rem; }
   .admin-main tbody td { padding: 0.75rem 0.75rem; }
+  /* A table cell never hides part of a name with "...": a long title wraps inside its column (the column keeps its max width, so the table does not get wider).
+     A line of small description under a title shows two lines at most. */
+  .admin-main tbody td.truncate { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.35; }
+  .admin-main tbody td p.truncate, .admin-main tbody td span.truncate:not(.badge) { white-space: normal; text-overflow: clip; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
   /* A table wider than its card shows a soft shadow on the side where there is more to scroll to (light mode). */
   html:not(.dark) .admin-main .table-wrap {
     background:
@@ -254,6 +260,13 @@
 .sk-ring-breathe { animation: sk-ring-breathe 2.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .sk-ring-breathe { animation: none; } }
 
+/* On a tablet or a small laptop a table is not squeezed until its words wrap letter by letter: it keeps a sensible width and the card around it scrolls sideways */
+@media (min-width: 768px) {
+  .admin-main .table-wrap > table:not(.no-stack) { min-width: 48rem; }
+  /* the first column (the name or title of the row) is never crushed to a few letters per line */
+  .admin-main .table-wrap > table:not(.no-stack) tbody td:first-child:not(:has(> input[type='checkbox'])) { min-width: 10rem; }
+}
+
 /* ── tables on a phone ───────────────────────────────────────────────────────
    A table with many columns is read as a list of cards: one card per row, each line "COLUMN  value".
    useStackedTables() puts the column name on every cell (data-label) and marks the table (data-stack).
@@ -308,7 +321,8 @@
 
 /* ── dialogs: a dialog taller than the screen (a phone on its side, a small window) scrolls instead of being cut at the top and bottom ── */
 .fixed.inset-0.items-center.justify-center { align-items: safe center; overflow-y: auto; overscroll-behavior: contain; }
-[role='dialog'], [role='alertdialog'] { max-width: 100%; }
+/* a dialog never wider than the screen; but a dialog that has its own max width (max-w-sm, max-w-lg...) keeps it */
+[role='dialog']:not([class*='max-w-']), [role='alertdialog']:not([class*='max-w-']) { max-width: 100%; }
 
 /* ── small phones (about 320 to 400 px): big banner cards use less padding, so the words and numbers inside have room ── */
 @media (max-width: 399px) {
@@ -429,6 +443,13 @@
 .admin-main .fixed.inset-0.z-50[class*='bg-black'] > .bg-white > .flex.items-center.justify-between:first-child > button:hover { background: rgba(0, 56, 168, 0.08); }
 @media (prefers-reduced-motion: reduce) {
   .admin-main .fixed.inset-0.z-50[class*='bg-black'], .admin-main .fixed.inset-0.z-50[class*='bg-black'] > .bg-white { animation: none; }
+}
+/* the same for dialogs whose parts have their own padding (header, body): their last row of buttons also stays in view */
+.admin-main .fixed.inset-0.z-50[class*='bg-black'] > .bg-white:not(.p-6) form > .flex.justify-end:last-child,
+.admin-main .fixed.inset-0.z-50[class*='bg-black'] > .bg-white:not(.p-6) > .flex.justify-end:last-child {
+  position: sticky; bottom: 0; z-index: 5;
+  background: #fff; border-top: 1px solid rgba(15, 23, 42, 0.08);
+  margin-top: 1rem; padding-top: 0.85rem; padding-bottom: 0.85rem;
 }
 /* a long form keeps its buttons in view: the last row of buttons sticks to the bottom of the dialog (only for the usual p-6 dialogs, so nothing is cut) */
 .admin-main .fixed.inset-0.z-50[class*='bg-black'] > .bg-white.p-6 > .flex.justify-end:last-child,

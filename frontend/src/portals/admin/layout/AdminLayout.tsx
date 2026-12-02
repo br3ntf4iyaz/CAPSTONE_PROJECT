@@ -650,8 +650,8 @@ export default function AdminLayout() {
               <Menu size={22} />
             </button>
             <div className="min-w-0 leading-tight">
-              <p className="truncate text-[11px] font-bold uppercase tracking-[0.16em] text-primary-600">{page?.group ?? 'Admin Portal'}</p>
-              <p className="truncate font-display text-lg font-extrabold tracking-tight text-ink-900">{page?.label ?? 'Admin Portal'}</p>
+              <p className="truncate text-[11px] font-bold uppercase tracking-[0.16em] text-primary-600 max-[479px]:hidden">{page?.group ?? 'Admin Portal'}</p>
+              <p className="font-display text-lg font-extrabold tracking-tight text-ink-900 max-sm:line-clamp-2 max-sm:text-base sm:truncate">{page?.label ?? 'Admin Portal'}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 sm:gap-3">

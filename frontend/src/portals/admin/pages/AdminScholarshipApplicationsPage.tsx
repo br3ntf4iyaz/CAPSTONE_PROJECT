@@ -229,11 +229,11 @@ export default function AdminScholarshipApplicationsPage({ embedded = false }: {
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input className="input pl-9 w-full" placeholder="Search name, email or reference number" value={q} onChange={e => setQ(e.target.value)} />
         </div>
-        <select className="input !w-auto" value={scholarship} onChange={e => setScholarship(e.target.value)} aria-label="Scholarship">
+        <select className="input !w-auto min-w-0 max-w-full" value={scholarship} onChange={e => setScholarship(e.target.value)} aria-label="Scholarship">
           <option value="">All scholarships</option>
           {scholarships.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
         </select>
-        <select className="input !w-auto" value={status} onChange={e => setStatus(e.target.value)} aria-label="Status">
+        <select className="input !w-auto min-w-0 max-w-full" value={status} onChange={e => setStatus(e.target.value)} aria-label="Status">
           <option value="">All statuses</option>
           {Object.entries(SCHOLARSHIP_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
         </select>

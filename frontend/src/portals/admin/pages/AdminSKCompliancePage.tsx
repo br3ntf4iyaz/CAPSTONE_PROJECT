@@ -397,8 +397,8 @@ export default function AdminSKCompliancePage() {
                 <p className="font-display text-lg font-extrabold leading-tight tabular-nums">{rowsShown.length} of {o.rows.length} barangay{o.rows.length === 1 ? '' : 's'} <span className="text-accent-300">· {o.year}</span></p>
                 <p className="mt-0.5 flex items-center gap-1.5 text-xs text-primary-100"><MousePointerClick size={13} /> Click any cell to open the document, review it, and see its history. Bars show each quarter or month.</p>
               </div>
-              <div className="relative flex shrink-0 flex-wrap items-center gap-2">
-                <label className="relative block w-52 shrink-0">
+              <div className="relative flex min-w-0 max-w-full flex-wrap items-center gap-2">
+                <label className="relative block w-full sm:w-52 sm:shrink-0">
                   <span className="sr-only">Find a barangay</span>
                   <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" />
                   <input value={find} onChange={e => setFind(e.target.value)} placeholder="Find a barangay" className="w-full rounded-xl border-0 bg-white py-2 pl-8 pr-3 text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-accent-300" />
