@@ -1,4 +1,5 @@
 ﻿import { useState, useRef, useEffect } from 'react'
+import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import { createPortal } from 'react-dom'
 import { Outlet, NavLink, Link, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import YouthPublicLayout from './YouthPublicLayout'
@@ -124,6 +125,7 @@ function MobileTabBar({ tabs }: { tabs: Tab[] }) {
 function MoreMenu({ items }: { items: Tab[] }) {
   const [at, setAt] = useState<{ top: number; right: number } | null>(null)
   const { pathname } = useLocation()
+  useCloseOnScroll(!!at, () => setAt(null))
   if (items.length === 0) return null
   const current = items.find(t => pathname === t.to || pathname.startsWith(t.to + '/'))
   return (
@@ -295,6 +297,7 @@ function NotificationPanel() {
   const [activeTab, setActiveTab] = useState<'updates' | 'messages'>('updates')
   const [expandedId, setExpandedId] = useState<number | null>(null)
   const [menu, setMenu] = useState<{ id: number; top: number; right: number } | null>(null)
+  useCloseOnScroll(!!menu, () => setMenu(null))
   const [confirmId, setConfirmId] = useState<number | null>(null)
   const ref = useRef<HTMLDivElement>(null)
   const qc  = useQueryClient()

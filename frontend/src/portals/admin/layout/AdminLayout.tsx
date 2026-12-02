@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import { createPortal } from 'react-dom'
 import toast from 'react-hot-toast'
 import { Outlet, NavLink, useNavigate, useLocation, Link } from 'react-router-dom'
@@ -86,6 +87,7 @@ function AdminNotificationBell() {
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [menu, setMenu] = useState<{ id: number; top: number; right: number } | null>(null)
+  useCloseOnScroll(!!menu, () => setMenu(null))
   const [confirmId, setConfirmId] = useState<number | null>(null)
   const ref = useRef<HTMLDivElement>(null)
 

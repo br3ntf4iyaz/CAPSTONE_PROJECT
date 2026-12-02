@@ -1,4 +1,5 @@
 import { StickerImage, StickerPicker } from '@/components/stickers'
+import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import { requireSignIn } from '@/utils/requireSignIn'
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -931,6 +932,7 @@ function PostMenu({ mine, isAdmin, pinned, isShare, saved, profilePinned, onEdit
   onEdit: () => void; onDelete: () => void; onPin: () => void; onReport: () => void; onSave: () => void; onPinProfile: () => void; onPrivacy: () => void
 }) {
   const [at, setAt] = useState<{ top: number; right: number } | null>(null)
+  useCloseOnScroll(!!at, () => setAt(null))
   const item = 'w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold hover:bg-primary-50'
   const done = (fn: () => void) => () => { setAt(null); fn() }
   return (
@@ -1462,6 +1464,7 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
   const [commentToHide, setCommentToHide] = useState<number | null>(null)
   const [reportComment, setReportComment] = useState<number | null>(null)
   const [menu, setMenu] = useState<{ id: number; top: number; right: number } | null>(null)
+  useCloseOnScroll(!!menu, () => setMenu(null))
 
   const { data: comments = [], isLoading } = useQuery<CommunityComment[]>({
     queryKey: ['comments', postId],
