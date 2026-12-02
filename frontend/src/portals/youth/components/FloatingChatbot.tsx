@@ -132,7 +132,7 @@ function FloatingChatbotInner() {
               <p className="font-display text-[15px] font-extrabold leading-none text-white">LYDO Assistant</p>
               <p className="mt-1 flex items-center gap-1.5 text-[11px] font-medium text-primary-100">
                 <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-300" />
-                AI assistant · maaaring magkamali
+                AI assistant
               </p>
             </div>
           </div>
