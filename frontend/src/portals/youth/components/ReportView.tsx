@@ -35,7 +35,7 @@ export default function ReportView({ sub, refresh }: { sub: Submission; refresh:
     <div className="mx-auto max-w-5xl space-y-5">
       <Link to={back} className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-600 hover:text-primary-700"><ArrowLeft size={15} /> Back to my {policy ? 'policy reports' : 'activity reports'}</Link>
       <header className="space-y-2">
-        <div className="flex flex-wrap gap-2"><span className="badge-blue">{policy ? 'Policy' : 'Activity report'}</span><ReportBadge sub={sub} /></div>
+        <div className="flex flex-wrap gap-2"><span className="badge-blue">{policy ? 'Policy' : 'Activity without proposal'}</span><ReportBadge sub={sub} /></div>
         <h1 className="page-title [overflow-wrap:anywhere]">{sub.title}</h1>
       </header>
       {sub.status !== 'rejected' && (

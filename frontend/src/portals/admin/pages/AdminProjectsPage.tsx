@@ -15,7 +15,7 @@ type Area = 'ppa' | 'policy' | 'statistics'
 const PPA_SECTIONS: { key: Section; label: string }[] = [
   { key: 'review', label: '1. Proposal Review' },
   { key: 'implementation', label: '2. Implementation' },
-  { key: 'accomplishment', label: '3. Accomplishment Review' },
+  { key: 'accomplishment', label: '3. Accomplishment Review (Approved PPAs)' },
   { key: 'other', label: 'Activities Without Proposal' },
 ]
 const ALL: Section[] = [...PPA_SECTIONS.map(s => s.key), 'policy', 'statistics']

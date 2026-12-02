@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -178,29 +178,60 @@ function SubmitSummary({ data, existingAttachments }: {
   )
 }
 
-/** A report of an approved PPA is filled in on that PPA itself, so nothing is typed twice and no second record is made. */
-function ApprovedPpaPicker() {
+type PpaSource = '' | 'approved' | 'none'
+
+/** Asks first whether the activity had an approved proposal, because the two reports go to different lists at LYDO. A report of an
+ *  approved PPA is filled in on that PPA itself, so nothing is typed twice and no second record is made. */
+function PpaSourcePicker({ source, onSource }: { source: PpaSource; onSource: (s: PpaSource) => void }) {
   const navigate = useNavigate()
   const [chosen, setChosen] = useState('')
   const { data = [], isLoading } = useQuery<Submission[]>({ queryKey: ['my-submissions'], queryFn: () => submissionsApi.list() })
   const ready = data.filter(s => s.submission_type === 'proposal' && s.status === 'approved' && ['not_started', 'ongoing', 'revision_requested'].includes(s.implementation_status ?? ''))
   const pick = ready.find(s => String(s.id) === chosen)
+  const options: { key: PpaSource; label: string; hint: string }[] = [
+    { key: 'approved', label: 'With an approved PPA proposal', hint: isLoading ? 'Checking your approved PPAs…' : `${ready.length} approved PPA${ready.length === 1 ? '' : 's'} waiting for a report` },
+    { key: 'none', label: 'Without an approved PPA proposal', hint: 'The activity was done, but it has no approved proposal' },
+  ]
   return (
-    <div className="space-y-3 rounded-xl border border-primary-100 bg-primary-50 p-4">
-      <div>
-        <label className="label" htmlFor="approved-ppa">Select Approved PPA</label>
-        <select id="approved-ppa" className="input" value={chosen} onChange={e => setChosen(e.target.value)} disabled={isLoading || !ready.length}>
-          <option value="">{isLoading ? 'Loading…' : ready.length ? 'Choose the activity you carried out' : 'You have no approved PPA waiting for a report'}</option>
-          {ready.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
-        </select>
+    <div className="space-y-3">
+      <p id="ppa-source" className="text-sm font-semibold text-ink-800">Does this activity have an approved PPA proposal?</p>
+      <div role="radiogroup" aria-labelledby="ppa-source" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {options.map(o => (
+          <button key={o.key} type="button" role="radio" aria-checked={source === o.key} onClick={() => onSource(o.key)}
+            className={cn('flex items-start gap-3 rounded-xl border-2 p-4 text-left transition-all', source === o.key ? 'border-primary-500 bg-primary-50' : 'border-gray-200 hover:border-primary-300')}>
+            <span className={cn('mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2', source === o.key ? 'border-primary-600' : 'border-gray-300')}>
+              {source === o.key && <span className="h-2 w-2 rounded-full bg-primary-600" />}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold text-gray-900">{o.label}</span>
+              <span className="mt-0.5 block text-xs text-gray-500">{o.hint}</span>
+            </span>
+          </button>
+        ))}
       </div>
-      {pick && (
-        <div className="rounded-lg bg-white p-3 text-sm">
-          <Facts items={[['PPA title', pick.title], ['Category', pick.category_display], ['Barangay or organization', submitterName(pick)], ['Approved schedule', schedule(pick)]]} />
-          <button type="button" className="btn-primary btn-sm mt-3" onClick={() => navigate(`/submissions/${pick.id}`)}>Continue to its accomplishment report</button>
+      {source === 'approved' && (
+        <div className="space-y-3 rounded-xl border border-primary-100 bg-primary-50 p-4">
+          {!isLoading && !ready.length ? (
+            <p className="text-sm text-ink-700">You have no approved PPA waiting for a report. A proposal can be reported once LYDO approves it. A report you already sent is in <Link to="/submissions" className="font-semibold text-primary-700 underline">My PPAs</Link>.</p>
+          ) : (
+            <div>
+              <label className="label" htmlFor="approved-ppa">Select Approved PPA</label>
+              <select id="approved-ppa" className="input" value={chosen} onChange={e => setChosen(e.target.value)} disabled={isLoading}>
+                <option value="">{isLoading ? 'Loading…' : 'Choose the activity you carried out'}</option>
+                {ready.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
+              </select>
+            </div>
+          )}
+          {pick && (
+            <div className="rounded-lg bg-white p-3 text-sm">
+              <Facts items={[['PPA title', pick.title], ['Category', pick.category_display], ['Barangay or organization', submitterName(pick)], ['Approved schedule', schedule(pick)]]} />
+              <button type="button" className="btn-primary btn-sm mt-3" onClick={() => navigate(`/submissions/${pick.id}`)}>Continue to its accomplishment report</button>
+            </div>
+          )}
+          <p className="text-xs text-ink-600">LYDO receives this under <strong>Accomplishment Review (Approved PPAs)</strong>, together with the approved proposal.</p>
         </div>
       )}
-      <p className="text-xs text-ink-600">Was the activity done <strong>without</strong> an approved proposal? Press <strong>Next</strong> below to record it as <strong>another activity</strong> (without a proposal). LYDO reviews it, and it is not counted as an approved proposal.</p>
+      {source === 'none' && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Press <strong>Next</strong> to fill in the report. LYDO receives it under <strong>Activities Without Proposal</strong>, and it is not counted as an approved PPA.</p>}
     </div>
   )
 }
@@ -252,6 +283,7 @@ export default function SubmissionWizardPage() {
   })
 
   const [subType, setSubType] = useState<'policy' | 'ppa'>(wizardData.current.submission_type)
+  const [ppaSource, setPpaSource] = useState<PpaSource>('')
 
   // ── Load existing draft when editing ─────────────────────────────────────
 
@@ -473,9 +505,14 @@ export default function SubmissionWizardPage() {
 
   // ── Step navigation ───────────────────────────────────────────────────────
 
+  // a new PPA report starts with that question; with an approved proposal the report is written on the proposal, not here
+  const asksSource = subType === 'ppa' && !editId
+  const mustChoose = asksSource && ppaSource === ''
+  const reportsElsewhere = asksSource && ppaSource === 'approved'
+
   async function handleNext() {
     if (step === 0) {
-      // type already set via card click, always valid
+      if (mustChoose) { toast.error('Choose whether the activity has an approved PPA proposal.', { position: 'top-center' }); return }
       setStep(s => s + 1)
       return
     }
@@ -499,6 +536,7 @@ export default function SubmissionWizardPage() {
 
   async function handleSaveDraft() {
     if (step === 0) {
+      if (mustChoose) { toast.error('Choose whether the activity has an approved PPA proposal.', { position: 'top-center' }); return }
       // Title is required by the backend — move the user to the details step first
       toast('Please fill in the details before saving as draft.', { position: 'top-center' })
       setStep(1)
@@ -657,7 +695,7 @@ export default function SubmissionWizardPage() {
                     <p className="text-xs text-gray-500">Report a Program, Project, or Activity conducted.</p>
                   </button>
                 </div>
-                {subType === 'ppa' && !editId && <ApprovedPpaPicker />}
+                {asksSource && <PpaSourcePicker source={ppaSource} onSource={setPpaSource} />}
               </div>
             )}
 
@@ -705,7 +743,7 @@ export default function SubmissionWizardPage() {
             {/* STEP 1 — an activity that was done without an approved proposal */}
             {step === 1 && subType === 'ppa' && (
               <div className="space-y-4">
-                <h2 className="text-base font-semibold text-ink-800">Step 2: Activity Details</h2>
+                <h2 className="text-base font-semibold text-ink-800">Step 2: Activity Details (without approved proposal)</h2>
                 <p className="text-sm text-ink-500">Tell LYDO what was actually done. For an activity you have not done yet, send a PPA proposal instead.</p>
 
                 <Group title="The activity" />
@@ -946,7 +984,7 @@ export default function SubmissionWizardPage() {
           </div>
 
           {/* Navigation buttons */}
-          <div className="flex items-center justify-between mt-4">
+          <div className={cn('flex items-center justify-between mt-4', step === 0 && reportsElsewhere && 'hidden')}>
             <div className="flex items-center gap-2">
               {step > 0 && (
                 <button

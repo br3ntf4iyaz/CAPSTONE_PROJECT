@@ -41,7 +41,7 @@ export default function ReportsList({ kind, onOpen }: { kind: ReportKind; onOpen
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-ink-500">{policy ? 'Policies passed by SK councils and youth organizations (resolutions, ordinances and the like).' : 'Activities done without an approved proposal. They are not counted as approved PPAs.'}</p>
+      <p className="text-sm text-ink-500">{policy ? 'Policies passed by SK councils and youth organizations (resolutions, ordinances and the like).' : 'Activities done without an approved proposal. They are not counted as approved PPAs. Reports of approved PPAs are under 3. Accomplishment Review.'}</p>
       <div className="flex flex-wrap gap-1.5">
         {[['all', 'All'] as [string, string], ...filters].map(([key, label]) => (
           <button key={key} type="button" aria-pressed={status === key} onClick={() => setStatus(key)}
