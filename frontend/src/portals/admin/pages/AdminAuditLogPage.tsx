@@ -43,6 +43,7 @@ const ACTION_LABELS: Record<string, { label: string; color: string }> = {
   sk_compliance_removed:          { label: 'Document Removed by LYDO', color: 'bg-red-100 text-red-700' },
   sk_compliance_reminder_sent:    { label: 'Reminder Sent to SK', color: 'bg-sky-100 text-sky-700' },
   role_changed:      { label: 'Role Changed',    color: 'bg-orange-100 text-orange-700' },
+  support_ticket_deleted: { label: 'Support Ticket Deleted', color: 'bg-red-100 text-red-700' },
   verification_approved: { label: 'ID Approved', color: 'bg-emerald-100 text-emerald-700' },
   verification_rejected: { label: 'ID Rejected', color: 'bg-red-100 text-red-700' },
 }
@@ -63,6 +64,7 @@ const ACTION_FILTER_OPTIONS = [
   { value: 'user_deleted', label: 'Deleted accounts' },
   { value: 'community', label: 'Community moderation' },
   { value: 'role_changed', label: 'Role changes' },
+  { value: 'support_ticket_deleted', label: 'Deleted support tickets' },
 ]
 
 const KIND_LABELS: Record<string, string> = {
@@ -250,7 +252,7 @@ export default function AdminAuditLogPage() {
                     </td>
                     <td>
                       {entry.user_email ? (
-                        <div className="flex items-center gap-2">
+                        <div className="flex min-w-[11rem] items-center gap-2">
                           <div className="w-7 h-7 rounded-lg bg-primary-100 flex items-center justify-center flex-shrink-0">
                             <User size={13} className="text-primary-600" />
                           </div>
@@ -269,7 +271,16 @@ export default function AdminAuditLogPage() {
                       </span>
                     </td>
                     <td className="max-w-xs">
-                      {Object.keys(entry.details).length > 0 ? (
+                      {entry.action === 'support_ticket_deleted' ? (
+                        <dl className="space-y-0.5 text-[11px] text-gray-500">
+                          {([['Subject', 'ticket_subject'], ['Submitted by', 'submitted_by'], ['Deleted by', 'deleted_by'], ['Action', 'delete_type']] as const).map(([label, key]) => (
+                            <div key={key} className="flex gap-1">
+                              <dt className="flex-shrink-0 font-semibold text-gray-700">{label}:</dt>
+                              <dd className="min-w-0 break-words">{String(entry.details[key] ?? '—')}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      ) : Object.keys(entry.details).length > 0 ? (
                         <div className="text-[11px] text-gray-500 font-mono truncate" title={JSON.stringify(entry.details)}>
                           {Object.entries(entry.details).map(([k, v]) => `${k}: ${v}`).join(', ')}
                         </div>

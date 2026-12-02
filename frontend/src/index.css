@@ -220,6 +220,17 @@
   [class*='reaction-anim-'] { animation: none !important; }
 }
 
+/* confirmation dialog: fades and rises in, and out again (components/ui/ConfirmDialog) */
+@keyframes confirm-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes confirm-rise { from { opacity: 0; transform: translateY(12px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes confirm-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes confirm-sink { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(8px) scale(0.97); } }
+.confirm-overlay { animation: confirm-fade 0.18s ease-out both; }
+.confirm-panel { animation: confirm-rise 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.confirm-overlay.is-closing { animation: confirm-fade-out 0.15s ease-in both; pointer-events: none; }
+.confirm-overlay.is-closing .confirm-panel { animation: confirm-sink 0.15s ease-in both; }
+@media (prefers-reduced-motion: reduce) { .confirm-overlay, .confirm-overlay .confirm-panel { animation: none !important; } }
+
 /* charts of the admin portal */
 @keyframes donut-spin { from { transform: rotate(-200deg) scale(0.88); opacity: 0.15; } to { transform: rotate(0deg) scale(1); opacity: 1; } }
 .donut-spin { animation: donut-spin 1.3s cubic-bezier(.2,.8,.2,1) both; }

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { AlertTriangle, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { AlertTriangle, Send, Trash2 } from 'lucide-react'
 import { cn } from '@/utils'
 
 /**
@@ -17,12 +17,14 @@ export interface ConfirmOptions {
   confirmLabel?: string
   cancelLabel?: string
   tone?: 'danger' | 'primary'
-  icon?: 'trash' | 'warning'
+  icon?: 'trash' | 'warning' | 'send'
 }
 
 type Pending = ConfirmOptions & { resolve: (ok: boolean) => void }
 
 let show: ((p: Pending) => void) | null = null
+
+const CLOSE_MS = 150   // matches the closing animation in index.css
 
 export function confirmDialog(opts: ConfirmOptions): Promise<boolean> {
   if (!show) return Promise.resolve(window.confirm([opts.title, opts.description].filter(Boolean).join('\n\n')))
@@ -45,39 +47,49 @@ export function confirmDeletion(o: { what: string; name?: string; note?: string;
 
 export function ConfirmDialogHost() {
   const [current, setCurrent] = useState<Pending | null>(null)
+  const [closing, setClosing] = useState(false)
+  const timer = useRef<number>()
 
   useEffect(() => {
-    show = (p: Pending) => setCurrent(prev => { prev?.resolve(false); return p })
-    return () => { show = null }
+    show = (p: Pending) => {
+      window.clearTimeout(timer.current)
+      setClosing(false)
+      setCurrent(prev => { prev?.resolve(false); return p })
+    }
+    return () => { show = null; window.clearTimeout(timer.current) }
   }, [])
 
+  // The answer is given at once; the box stays a moment longer so it can fade out.
   const close = (ok: boolean) => {
-    current?.resolve(ok)
-    setCurrent(null)
+    if (!current || closing) return
+    current.resolve(ok)
+    setClosing(true)
+    timer.current = window.setTimeout(() => { setCurrent(null); setClosing(false) }, CLOSE_MS)
   }
 
   useEffect(() => {
     if (!current) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { current.resolve(false); setCurrent(null) } }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(false) }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [current])
+  })
 
   if (!current) return null
   const danger = (current.tone ?? 'danger') === 'danger'
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 px-4" onClick={() => close(false)}>
+    <div className={cn('confirm-overlay fixed inset-0 z-[70] flex items-center justify-center bg-black/50 px-4', closing && 'is-closing')} onClick={() => close(false)}>
       <div
+        key={current.title}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
         aria-describedby="confirm-desc"
-        className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl"
+        className="confirm-panel max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
         onClick={e => e.stopPropagation()}
       >
         <div className={cn('mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full', danger ? 'bg-red-100 text-red-600' : 'bg-primary-100 text-primary-700')}>
-          {current.icon === 'trash' ? <Trash2 size={22} /> : <AlertTriangle size={22} />}
+          {current.icon === 'trash' ? <Trash2 size={22} /> : current.icon === 'send' ? <Send size={22} /> : <AlertTriangle size={22} />}
         </div>
         <h2 id="confirm-title" className="text-center text-base font-bold text-gray-900">{current.title}</h2>
         {current.description && <p id="confirm-desc" className="mt-2 text-center text-sm text-gray-500">{current.description}</p>}
