@@ -20,6 +20,7 @@ import { cn, timeAgo } from '@/utils'
 import { useStackedTables } from '@/hooks/useStackedTables'
 import FloatingChatbot from '../components/FloatingChatbot'
 import PolicyLinks from '@/components/PolicyLinks'
+import NavGlider from '@/components/ui/NavGlider'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { ConfirmDialogHost, confirmDialog } from '@/components/ui/ConfirmDialog'
 
@@ -139,10 +140,7 @@ function MoreMenu({ items }: { items: Tab[] }) {
           const r = e.currentTarget.getBoundingClientRect()
           setAt({ top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) })
         }}
-        className={cn(
-          'flex flex-shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold whitespace-nowrap transition-colors 2xl:px-3.5',
-          current ? 'bg-primary-600 text-white' : at ? 'bg-primary-50 text-primary-700' : 'text-ink-600 hover:bg-primary-600 hover:text-white hover:shadow-md hover:shadow-primary-600/25',
-        )}
+        className={cn('lyd-tab flex-shrink-0 px-2.5 py-2 2xl:px-3.5', current ? 'is-active' : at && 'is-open')}
       >
         {current ? current.label : 'More'} <ChevronDown size={14} className={cn('transition-transform', at && 'rotate-180')} />
       </button>
@@ -178,7 +176,7 @@ function VerifyBadge() {
   if (!data) return null
   return data.is_verified ? (
     <Link to="/my-id-card" title="Your ID is verified. Open My Digital ID" aria-label="Your ID is verified. Open My Digital ID"
-      className="flex h-9 w-9 items-center justify-center rounded-full text-emerald-600 transition-colors hover:bg-emerald-50">
+      className="flex h-9 w-9 items-center justify-center rounded-full text-emerald-600 transition-colors hover:bg-emerald-50 [.lyd-header_&]:text-emerald-300 [.lyd-header_&]:hover:bg-white/10">
       <ShieldCheck size={19} />
     </Link>
   ) : (
@@ -215,7 +213,8 @@ function DesktopTabBar({ tabs, more, badges = {} }: { tabs: Tab[]; more: Tab[]; 
   const arrowCls = 'flex-shrink-0 z-10 flex items-center justify-center w-7 h-7 rounded-full bg-white border border-ink-200 shadow-sm text-ink-500 hover:text-primary-700 hover:border-primary-300 transition-colors'
 
   return (
-    <div data-tabbar className="hidden md:flex w-full max-w-[1320px] mx-auto items-center gap-1 min-w-0">
+    <div data-tabbar className="relative hidden md:flex w-full max-w-[1320px] mx-auto items-center gap-1 min-w-0">
+      <NavGlider />
       {canScrollLeft && (
         <button onClick={() => scroll('left')} className={arrowCls} aria-label="Scroll nav left">
           <ChevronLeft size={14} />
@@ -228,14 +227,7 @@ function DesktopTabBar({ tabs, more, badges = {} }: { tabs: Tab[]; more: Tab[]; 
             key={to + label}
             to={to}
             end={to === '/dashboard'}
-            className={({ isActive }) =>
-              cn(
-                'flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors 2xl:px-3.5',
-                isActive
-                  ? 'bg-primary-600 text-white'
-                  : 'text-ink-600 hover:bg-primary-600 hover:text-white hover:shadow-md hover:shadow-primary-600/25',
-              )
-            }
+            className={({ isActive }) => cn('lyd-tab px-2.5 py-2 2xl:px-3.5', isActive && 'is-active')}
           >
             <Icon size={16} className="hidden 2xl:block" aria-hidden />   {/* the small icons only where there is room, so 8 tabs fit on a laptop */}
             {label}
@@ -391,7 +383,7 @@ function NotificationPanel() {
     <div className="sm:relative" ref={ref}>
       <button
         onClick={() => setOpen(v => !v)}
-        className="relative p-2 rounded-lg text-ink-500 hover:text-primary-700 hover:bg-primary-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+        className="lyd-icon relative p-2 rounded-lg text-ink-500 hover:text-primary-700 hover:bg-primary-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
         aria-label="Notifications"
       >
         <Bell size={18} />
@@ -718,7 +710,7 @@ function UserMenu({ user }: { user: NonNullable<ReturnType<typeof useAuthStore>[
     <div className="relative" ref={ref}>
       <button
         onClick={() => setOpen(!open)}
-        className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-paper-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+        className="lyd-user flex items-center gap-2 px-2 py-1.5 rounded-full hover:bg-paper-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
       >
         <div className="w-8 h-8 rounded-full bg-primary-600 flex items-center justify-center text-white text-xs font-bold flex-shrink-0 overflow-hidden">
           {avatarUrl
@@ -867,24 +859,25 @@ export default function YouthLayout() {
   return (
     <div className="min-h-screen bg-paper-50 flex flex-col">
       {/* PH flag accent stripe */}
-      <div className="ph-stripe h-1 w-full" />
+      <div className="ph-stripe lyd-flag h-1 w-full" />
 
       {/* ── Top Navbar ────────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-50 bg-white border-b border-ink-100 backdrop-blur-md bg-white/95">
-        <div className="w-full px-4 sm:px-6 lg:px-8">
+      <header className="lyd-header sticky top-0 z-50">
+        <span aria-hidden className="lyd-aura" />
+        <div className="relative w-full px-4 sm:px-6 lg:px-8">
           <div className="youth-head-row flex items-center justify-between h-16 gap-3">
 
             {/* Brand */}
             <div className="flex items-center gap-2.5 flex-shrink-0">
               <ViewableLogo size={44} />
               <Link to="/dashboard" aria-label="LYDO home" className="hidden max-[419px]:flex sm:flex flex-col leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded-lg">
-                <span className="font-display font-extrabold text-lg text-ink-900 tracking-tightish">LYDO</span>
-                <span className="text-[10px] font-semibold text-ink-500 uppercase tracking-wider">Local Youth</span>
+                <span className="lyd-word font-display font-extrabold text-xl tracking-tightish">LYDO</span>
+                <span className="text-[10px] font-bold text-accent-300 uppercase tracking-[0.18em]">Local Youth</span>
               </Link>
             </div>
 
             {/* Desktop tab bar */}
-            <div className="flex-1 overflow-hidden">
+            <div className="min-w-0 flex-1">
               <DesktopTabBar tabs={mainTabs} more={moreTabs} badges={badges} />
             </div>
 
@@ -899,7 +892,7 @@ export default function YouthLayout() {
               </div>
 
               <button
-                className="md:hidden p-2 rounded-lg text-ink-500 hover:bg-primary-50 hover:text-primary-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                className="md:hidden p-2 rounded-lg text-white hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-300"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Open menu"
                 aria-expanded={mobileMenuOpen}

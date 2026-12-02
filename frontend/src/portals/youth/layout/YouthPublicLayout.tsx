@@ -10,6 +10,7 @@ import { useAuthStore } from '@/store/authStore'
 import { useMe } from '@/hooks/useAuth'
 import FloatingChatbot from '../components/FloatingChatbot'
 import PolicyLinks from '@/components/PolicyLinks'
+import NavGlider from '@/components/ui/NavGlider'
 import { ConfirmDialogHost } from '@/components/ui/ConfirmDialog'
 
 // The same places, in the same order, as the bar a signed-in person sees. Looking around is free; doing something asks to sign in.
@@ -27,11 +28,7 @@ const MORE_LINKS = [
   { label: 'Need Help?', icon: MessageSquareWarning, to: '/help' },
 ]
 
-const navItemClass = ({ isActive }: { isActive: boolean }) =>
-  cn(
-    'relative inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-sm font-semibold transition-colors 2xl:px-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400',
-    isActive ? 'bg-primary-600 text-white' : 'text-ink-600 hover:bg-primary-600 hover:text-white hover:shadow-md hover:shadow-primary-600/25',
-  )
+const navItemClass = ({ isActive }: { isActive: boolean }) => cn('lyd-tab px-2.5 2xl:px-3.5 min-h-[44px]', isActive && 'is-active')
 
 /** The less used places, in one menu. The button shows the name of the page when the person is on one of them. */
 function PublicMore() {
@@ -48,7 +45,7 @@ function PublicMore() {
   return (
     <div className="relative">
       <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)}
-        className={cn(navItemClass({ isActive: !!current }), !current && open && 'bg-primary-50 text-primary-700')}>
+        className={cn(navItemClass({ isActive: !!current }), !current && open && 'is-open')}>
         {current ? current.label : 'More'} <ChevronDown size={14} className={cn('transition-transform', open && 'rotate-180')} />
       </button>
       {open && (
@@ -94,11 +91,12 @@ export default function YouthPublicLayout({ contained = false }: { contained?: b
   return (
     <div className="min-h-screen flex flex-col bg-paper-50">
       {/* PH flag accent stripe &mdash; pinned to top */}
-      <div className="ph-stripe h-1 w-full" />
+      <div className="ph-stripe lyd-flag h-1 w-full" />
 
       {/* ── Header ──────────────────────────────────────────────────── */}
-      <header className={cn('sticky top-0 z-50 border-b backdrop-blur-xl transition-all duration-300', scrolled ? 'border-ink-200/70 bg-white/80 shadow-[0_8px_30px_-12px_rgba(0,30,100,0.28)]' : 'border-ink-100 bg-white/95')}>
-        <div className="w-full px-4 sm:px-6 lg:px-8">
+      <header className={cn('lyd-header sticky top-0 z-50', scrolled && 'is-scrolled')}>
+        <span aria-hidden className="lyd-aura" />
+        <div className="relative w-full px-4 sm:px-6 lg:px-8">
           <div className="pub-head-row flex items-center justify-between h-16 gap-4">
 
             {/* Brand */}
@@ -109,10 +107,10 @@ export default function YouthPublicLayout({ contained = false }: { contained?: b
                 aria-label="LYDO home"
                 className="flex flex-col leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded-lg"
               >
-                <span className="font-display font-extrabold text-lg text-ink-900 tracking-tightish">
+                <span className="lyd-word font-display font-extrabold text-xl tracking-tightish">
                   LYDO
                 </span>
-                <span className="text-[10px] font-semibold text-ink-500 uppercase tracking-wider">
+                <span className="text-[10px] font-bold text-accent-300 uppercase tracking-[0.18em]">
                   Local Youth
                 </span>
               </Link>
@@ -121,7 +119,8 @@ export default function YouthPublicLayout({ contained = false }: { contained?: b
             {/* Desktop nav */}
             {/* The links stay in the middle of the window, over the content below. On a wide window (or zoomed out) they run exactly
                 from the left edge to the right edge of the page content, while the logo and Sign in stay at the edges (see .pub-head-row). */}
-            <nav aria-label="Main" className="hidden min-w-0 flex-1 items-center justify-center gap-0.5 lg:flex min-[1280px]:w-full min-[1280px]:max-w-[76rem] min-[1280px]:justify-between min-[1280px]:justify-self-center">
+            <nav aria-label="Main" className="relative hidden min-w-0 flex-1 items-center justify-center gap-0.5 lg:flex min-[1280px]:w-full min-[1280px]:max-w-[76rem] min-[1280px]:justify-between min-[1280px]:justify-self-center">
+              <NavGlider />
               {MAIN_LINKS.map(({ label, icon: Icon, to }) => (
                 <NavLink key={to} to={to} end={to === '/'} className={navItemClass}>
                   <Icon size={16} className="hidden min-[1440px]:block" aria-hidden /> {label}
@@ -134,12 +133,12 @@ export default function YouthPublicLayout({ contained = false }: { contained?: b
             <div className="flex items-center gap-2">
               {isLoggedIn ? (
                 <>
-                  <span className="hidden sm:block text-sm font-semibold text-ink-600 truncate max-w-[120px]">
+                  <span className="hidden sm:block text-sm font-semibold text-primary-100 truncate max-w-[120px]">
                     {auth.user!.first_name}
                   </span>
                   <Link
                     to="/dashboard"
-                    className="hidden sm:inline-flex items-center gap-1.5 font-bold text-[14px] px-5 min-h-[44px] bg-primary-600 hover:bg-primary-700 text-white rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 shadow-sm"
+                    className="lyd-cta hidden sm:inline-flex"
                   >
                     <LayoutDashboard size={15} /> Dashboard
                   </Link>
@@ -148,13 +147,13 @@ export default function YouthPublicLayout({ contained = false }: { contained?: b
                 <>
                   <Link
                     to="/login"
-                    className="hidden sm:inline-flex items-center font-semibold text-[15px] px-4 min-h-[44px] text-ink-700 hover:text-primary-700 transition-colors rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                    className="hidden sm:inline-flex items-center font-semibold text-[15px] px-4 min-h-[44px] text-white/85 hover:text-white hover:bg-white/10 transition-colors rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-300"
                   >
                     Sign in
                   </Link>
                   <Link
                     to="/register"
-                    className="hidden sm:inline-flex items-center font-bold text-[14px] px-5 min-h-[44px] bg-primary-600 hover:bg-primary-700 text-white rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 shadow-sm"
+                    className="lyd-cta hidden sm:inline-flex"
                   >
                     Get started
                   </Link>
@@ -163,7 +162,7 @@ export default function YouthPublicLayout({ contained = false }: { contained?: b
 
               {/* Mobile hamburger */}
               <button
-                className="lg:hidden p-2.5 rounded-lg text-ink-700 hover:text-primary-700 hover:bg-primary-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+                className="lg:hidden p-2.5 rounded-lg text-white hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-300"
                 onClick={() => setMobileOpen(!mobileOpen)}
                 aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
                 aria-expanded={mobileOpen}
@@ -176,7 +175,7 @@ export default function YouthPublicLayout({ contained = false }: { contained?: b
         </div>
 
         {/* reading progress */}
-        <div aria-hidden className="absolute bottom-0 left-0 h-[3px] bg-gradient-to-r from-primary-600 via-primary-500 to-accent-400 transition-[width] duration-150 ease-out" style={{ width: `${progress}%`, opacity: progress > 0.5 ? 1 : 0 }} />
+        <div aria-hidden className="absolute bottom-0 left-0 z-10 h-[3px] bg-gradient-to-r from-accent-500 via-accent-300 to-white transition-[width] duration-150 ease-out" style={{ width: `${progress}%`, opacity: progress > 0.5 ? 1 : 0 }} />
 
         {/* Mobile dropdown */}
         {mobileOpen && (
