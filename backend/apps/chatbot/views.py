@@ -103,8 +103,9 @@ class ChatbotView(APIView):
 
         # Build message history (last 10 messages)
         recent_messages = list(session.messages.order_by('created_at'))[-10:]
-        # the last few questions too, so a follow-up such as "and the public ones?" still carries the list it is about
-        live_data = build_context(' '.join(m.content for m in recent_messages if m.role == 'user')[-600:])
+        # the earlier questions too, so a follow-up such as "and the public ones?" still carries what it is about
+        asked = [m.content for m in recent_messages if m.role == 'user']
+        live_data = build_context(message_text, earlier=' '.join(asked[-3:-1])[-600:])
         system_content = SYSTEM_PROMPT
         if live_data:
             system_content += '\n\nLIVE PORTAL DATA (as of now):\n' + live_data

@@ -57,3 +57,59 @@ class AssistantKnowsTheSchoolFinderTests(APITestCase):
         self.assertIn('Alpha University', build_context('saan ang ALU?'))
         self.assertNotIn('Alpha University', build_context('ano ang mga upcoming events?'))
 
+
+class AssistantKnowsTheFlowsTests(APITestCase):
+    def build(self, question, earlier=''):
+        from .context import build_context
+        return build_context(question, earlier)
+
+    def test_each_kind_of_question_gets_its_steps(self):
+        for question, expected in (
+            ('paano mag register?', 'Creating an account'),
+            ('paano ako mag verify ng ID', 'Identity verification: open'),
+            ('how do I apply for a scholarship', 'Applying for jobs or scholarships'),
+            ('paano sumali sa organization', 'Joining a youth organization'),
+            ('paano mag create ng isang organization', 'Registering (creating) an organization'),
+            ('paano mag comply ng SK compliance', 'SK compliance (SK officials only'),
+            ('paano magsubmit ng project report', 'Submissions (SK officials'),
+            ('paano mag register sa event', 'Events: open'),
+            ('paano makakuha ng certificate sa course', 'Learn: sign in'),
+            ('nakalimutan ko password ko', 'Forgot password'),
+        ):
+            self.assertIn(expected, self.build(question), question)
+
+    def test_the_organization_and_compliance_lists_come_from_the_system(self):
+        text = self.build('ano requirements sa organization registration?')
+        self.assertIn('Constitution and By-Laws', text)
+        self.assertIn('at least 10 active members', text)
+        self.assertNotIn('Creating an account', text)
+        text = self.build('ano ang kailangan sa sk compliance')
+        self.assertIn('Monthly Itemized List', text)
+        self.assertIn('Conduct of KK Assembly', text)
+
+    def test_look_alike_words_do_not_bring_the_wrong_flow(self):
+        self.assertNotIn('SK compliance (SK officials only', self.build('paano magsubmit ng accomplishment report'))
+        self.assertNotIn('Submissions (SK officials', self.build('paano mag report ng post'))
+
+    def test_a_follow_up_keeps_the_subject_and_a_new_subject_replaces_it(self):
+        self.assertIn('Registering (creating) an organization', self.build('ano pa?', earlier='paano gumawa ng organization'))
+        self.assertNotIn('Registering (creating) an organization', self.build('paano mag apply ng trabaho', earlier='paano gumawa ng organization'))
+
+    def test_laws_come_with_notes_and_library_matches_only_when_published(self):
+        from apps.resources.models import Resource
+        base = dict(resource_type='document', category='legal')
+        Resource.objects.create(title='Anti-Graft and Corrupt Practices Act', law_number='RA 3019', year_enacted=1960, is_published=True, **base)
+        Resource.objects.create(title='Draft Corruption Memo', law_number='RA 3019', is_published=False, **base)
+        text = self.build('ano ang RA 3019?')
+        self.assertIn('LAW NOTES', text)
+        self.assertIn('Anti-Graft and Corrupt Practices Act (1960)', text)
+        self.assertNotIn('Draft Corruption Memo', text)
+        self.assertNotIn('RA 10742', text)
+        self.assertIn('RA 3019', self.build('may batas ba tungkol sa korupsyon?'))
+        self.assertIn('RA 10742', self.build('anong republic act tungkol sa leadership ng kabataan?'))
+        self.assertNotIn('LAW NOTES', self.build('paano mag register?'))
+
+    def test_the_added_text_stays_small(self):
+        long = 'paano mag register apply join organization sk compliance submit event course community law corruption leadership scholarship job'
+        self.assertLess(len(self.build(long)), 9000)
+

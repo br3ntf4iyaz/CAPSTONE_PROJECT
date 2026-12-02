@@ -9,6 +9,8 @@ import re
 
 from django.utils import timezone
 
+from .knowledge import asks_about_laws, law_notes, library_lines, topic_sections
+
 logger = logging.getLogger(__name__)
 
 MAX_ITEMS = 5
@@ -137,28 +139,60 @@ def _school_facts(question=''):
     return lines
 
 
-def build_context(question=''):
-    """Return a text block of live portal data; empty string if nothing found. The school list is long, so it is
-    added only when the question (or the last few questions) is about schools."""
-    sections = []
+# The lists of what is open right now, and the words that ask for each
+LIVE_SECTIONS = (
+    ('Upcoming events', _events, re.compile(r'event|activit|aktibidad|seminar|calendar|kalendaryo|upcoming|ganap', re.I)),
+    ('Scholarships', _scholarships, re.compile(r'scholar|iskolar|financial\s+assist|ayuda', re.I)),
+    ('Open jobs', _jobs, re.compile(r'\bjobs?\b|trabaho|hiring|intern|opportunit|oportunidad|vacanc', re.I)),
+    ('Frequently asked questions', _faqs, re.compile(r'\bfaqs?\b|help|tulong|problem', re.I)),
+)
+
+
+def _matches_something(text):
+    return bool(topic_sections(text)) or asks_about_laws(text) or _asks_about_schools(text) or any(p.search(text) for _t, _f, p in LIVE_SECTIONS)
+
+
+def _safely(name, fn):
     try:
-        if _asks_about_schools(question):
-            lines = _school_facts(question)
-            if lines:
-                sections.append('Schools (School Finder):\n' + '\n'.join(lines))
+        return fn()
     except Exception:  # noqa: BLE001 - never break the chat over context
-        logger.exception('chatbot context section failed: schools')
-    for title, fn in (
-        ('Upcoming events', _events),
-        ('Scholarships', _scholarships),
-        ('Open jobs', _jobs),
-        ('Frequently asked questions', _faqs),
-    ):
-        try:
-            lines = fn()
-        except Exception:  # noqa: BLE001 - never break the chat over context
-            logger.exception('chatbot context section failed: %s', title)
-            continue
+        logger.exception('chatbot context section failed: %s', name)
+        return []
+
+
+def build_context(question='', earlier=''):
+    """Return the text added to the prompt for this question: the detailed flows, law notes, library matches, school list and
+    live lists it is about. The model has a small budget, so only what is asked goes in. `earlier` (the last few questions) is
+    used when the new one names no subject, as in a follow-up such as "and the requirements?". """
+    text = question or ''
+    if earlier and not _safely('subject', lambda: _matches_something(text)):
+        text = f'{earlier} {text}'
+    sections = []
+
+    flows = _safely('flows', lambda: topic_sections(text)) if text.strip() else []
+    if flows:
+        sections.append('How it works in the system:\n' + '\n\n'.join(flows))
+
+    laws = bool(asks_about_laws(text))
+    if laws:
+        notes = _safely('law notes', lambda: law_notes(text))
+        if notes:
+            sections.append('LAW NOTES:\n' + '\n'.join(f'- {n}' for n in notes))
+        lines = _safely('library', lambda: library_lines(text))
+        if lines:
+            sections.append('Resources library:\n' + '\n'.join(lines))
+
+    schools = _safely('schools', lambda: _asks_about_schools(text))
+    if schools:
+        lines = _safely('schools', lambda: _school_facts(text))
+        if lines:
+            sections.append('Schools (School Finder):\n' + '\n'.join(lines))
+
+    wanted = [row for row in LIVE_SECTIONS if row[2].search(text)]
+    if not wanted and not (flows or laws or schools):
+        wanted = list(LIVE_SECTIONS)   # nothing in particular: a snapshot of what is open
+    for title, fn, _pattern in wanted:
+        lines = _safely(title, fn)
         if lines:
             sections.append(f'{title}:\n' + '\n'.join(lines))
     return '\n\n'.join(sections)
