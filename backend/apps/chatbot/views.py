@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 import uuid
 
 import httpx
@@ -19,6 +20,7 @@ from rest_framework.views import APIView
 from .context import build_context
 from .direct import school_answer
 from .models import ChatMessage, ChatSession
+from .retrieval import lookup
 from .scope import SCOPE_RULES, SYSTEM_GUIDE
 from .serializers import ChatSessionSerializer
 from .throttles import ChatBurstThrottle, ChatDailyThrottle
@@ -41,12 +43,27 @@ SYSTEM_PROMPT = (
     "For current events, scholarships, jobs, or FAQs, use ONLY the live portal data provided below and tell the user which page of the portal to open. "
     "Use numbers and lists exactly as the data gives them; never estimate or recount differently from one answer to the next. "
     "If the user questions or corrects an earlier answer, check it against the data; if you were wrong, say so plainly and give the right one. "
+    "Never name an official, officer, date, venue, deadline, requirement or link unless it is written in the data given to you; if it is not there, say it is not in the LYDOP records. "
     "Never ask for passwords, OTPs, or ID numbers.\n\n"
     + SCOPE_RULES + "\n\n" + SYSTEM_GUIDE
 )
 
 MAX_MESSAGE_CHARS = 1000
 MAX_HISTORY_CHARS = 900   # an earlier long reply is cut down so that it does not use up the model's budget
+
+
+def _may_read(session, user):
+    """A conversation that belongs to an account is read and continued only by that account: it may hold what only they may see."""
+    return session.user_id is None or bool(user and user.is_authenticated and session.user_id == user.id)
+
+
+def _drop_unknown_links(reply, known):
+    """The model may only point to pages of the portal, or to addresses that were in what it was given."""
+    def keep(url):
+        return url.startswith('/') and not url.startswith('//') or url in known
+
+    reply = re.sub(r'\[([^\]]*)\]\(([^)\s]*)\)', lambda m: m.group(0) if keep(m.group(2)) else m.group(1), reply)
+    return re.sub(r'(?<!\()https?://[^\s)\]]+', lambda m: m.group(0) if m.group(0).rstrip('.,') in known else '', reply)
 
 
 class ChatbotView(APIView):
@@ -66,6 +83,8 @@ class ChatbotView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         session = get_object_or_404(ChatSession, session_key=session_key)
+        if not _may_read(session, request.user):
+            return Response({'detail': 'Not found.'}, status=status.HTTP_404_NOT_FOUND)
         serializer = ChatSessionSerializer(session)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
@@ -90,9 +109,13 @@ class ChatbotView(APIView):
         )
         # A session that belongs to someone else must never be continued (or its history
         # fed to the model) just because the caller knows or guessed its key.
-        if session.user_id is not None and (user is None or session.user_id != user.id):
+        if not _may_read(session, user):
             session_key = str(uuid.uuid4())
             session = ChatSession.objects.create(session_key=session_key, user=user)
+        elif user is not None and session.user_id is None:
+            # once someone signs in, the conversation is theirs: answers from here on may be meant for their account only
+            session.user = user
+            session.save(update_fields=['user'])
 
         # Persist the incoming user message
         ChatMessage.objects.create(session=session, role='user', content=message_text)
@@ -110,6 +133,17 @@ class ChatbotView(APIView):
             ChatMessage.objects.create(session=session, role='assistant', content=exact)
             return Response({'reply': exact, 'session_key': session_key}, status=status.HTTP_200_OK)
 
+        # Questions about the records of the portal are read from the database, now, with this person's permissions
+        records = None
+        try:
+            found, records = lookup(message_text, asked[:-1], user)
+        except Exception:  # noqa: BLE001 - the model can still answer
+            logger.exception('record lookup failed')
+            found = None
+        if found:
+            ChatMessage.objects.create(session=session, role='assistant', content=found)
+            return Response({'reply': found, 'session_key': session_key}, status=status.HTTP_200_OK)
+
         # Check API key
         api_key = os.getenv('GROQ_API_KEY', '')
         if not api_key:
@@ -122,6 +156,8 @@ class ChatbotView(APIView):
         system_content = SYSTEM_PROMPT
         if live_data:
             system_content += '\n\nLIVE PORTAL DATA (as of now):\n' + live_data
+        if records:
+            system_content += '\n\nRECORDS FOR THIS QUESTION (from the database now; use only these facts):\n' + records[:4000]
         api_messages = [
             {'role': 'system', 'content': system_content},
             *[{'role': msg.role, 'content': msg.content[:MAX_HISTORY_CHARS]} for msg in recent_messages],
@@ -174,6 +210,8 @@ class ChatbotView(APIView):
             logger.exception('Chatbot request failed')
             reply = 'Sorry, the assistant is having trouble right now. Please try again in a moment.'
 
+        reply = _drop_unknown_links(reply, system_content)
+
         # Persist assistant reply
         ChatMessage.objects.create(session=session, role='assistant', content=reply)
 
@@ -187,5 +225,7 @@ class ChatHistoryView(APIView):
 
     def get(self, request, session_key):
         session = get_object_or_404(ChatSession, session_key=session_key)
+        if not _may_read(session, request.user):
+            return Response({'detail': 'Not found.'}, status=status.HTTP_404_NOT_FOUND)
         serializer = ChatSessionSerializer(session)
         return Response(serializer.data, status=status.HTTP_200_OK)

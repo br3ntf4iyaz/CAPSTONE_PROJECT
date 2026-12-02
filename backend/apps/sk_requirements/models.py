@@ -1,5 +1,6 @@
 from django.db import models
 from django.conf import settings
+from django.utils import timezone
 
 from apps.accounts.storage import private_storage
 
@@ -243,3 +244,42 @@ class SKDeadline(models.Model):
 
     def __str__(self):
         return f'{self.get_code_display()} {self.year}: {self.deadline}'
+
+
+class SKOfficialTerm(models.Model):
+    """Who held an SK seat, and for how long. Filled automatically from the directory (see history.py); LYDO may also add or
+    correct earlier officials in Django admin. A blank start date means the real start was never recorded."""
+    POSITION_CHOICES = [('chairperson', 'SK Chairperson')] + SKMember.POSITION_CHOICES
+    ORIGIN_CHOICES = [('snapshot', 'Already in the directory when history began'), ('change', 'Recorded when the directory changed'), ('manual', 'Entered by LYDO')]
+
+    barangay = models.ForeignKey(SKBarangay, null=True, blank=True, on_delete=models.SET_NULL, related_name='terms')
+    barangay_name = models.CharField(max_length=100, blank=True)
+    position = models.CharField(max_length=20, choices=POSITION_CHOICES)
+    seat_member_id = models.PositiveIntegerField(null=True, blank=True, editable=False)  # the SKMember row, empty for the chairperson
+    name = models.CharField(max_length=200)
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
+    closed = models.BooleanField(default=False, help_text='No longer in this seat')
+    origin = models.CharField(max_length=10, choices=ORIGIN_CHOICES, default='manual')
+    note = models.CharField(max_length=255, blank=True)
+    recorded_on = models.DateField(default=timezone.localdate, help_text='The day this entered the history')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['barangay_name', '-recorded_on', 'position', 'id']
+        indexes = [models.Index(fields=['barangay', 'position']), models.Index(fields=['closed']), models.Index(fields=['name'])]
+
+    def save(self, *args, **kwargs):
+        if self.barangay_id and not self.barangay_name:
+            self.barangay_name = self.barangay.barangay_name
+        if self.end_date:
+            self.closed = True
+        super().save(*args, **kwargs)
+
+    def close(self):
+        self.end_date = self.end_date or timezone.localdate()
+        self.closed = True
+        self.save()
+
+    def __str__(self):
+        return f'{self.get_position_display()} {self.name} ({self.barangay_name})'

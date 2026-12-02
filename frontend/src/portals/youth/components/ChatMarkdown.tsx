@@ -1,8 +1,17 @@
 import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 
 function inline(text: string): ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*|__[^_]+__|\*[^*\s][^*]*\*|`[^`]+`)/g)
+  const parts = text.split(/(\[[^\]]+\]\([^()\s]+\)|\*\*[^*]+\*\*|__[^_]+__|\*[^*\s][^*]*\*|`[^`]+`)/g)
   return parts.map((p, i) => {
+    const link = p.match(/^\[([^\]]+)\]\(([^()\s]+)\)$/)
+    if (link) {
+      const [, label, url] = link
+      const style = 'font-semibold underline underline-offset-2 hover:opacity-80'
+      if (/^\/(?!\/)/.test(url)) return <Link key={i} to={url} className={style}>{label}</Link>                    // a page of the portal
+      if (/^https?:\/\//i.test(url)) return <a key={i} href={url} target="_blank" rel="noopener noreferrer" className={style}>{label}</a>
+      return label   // any other kind of address is shown as words only
+    }
     if (/^\*\*[^*]+\*\*$/.test(p) || /^__[^_]+__$/.test(p)) return <strong key={i}>{p.slice(2, -2)}</strong>
     if (/^\*[^*]+\*$/.test(p)) return <em key={i}>{p.slice(1, -1)}</em>
     if (/^`[^`]+`$/.test(p)) return <code key={i} className="rounded bg-black/5 px-1 text-[0.85em]">{p.slice(1, -1)}</code>

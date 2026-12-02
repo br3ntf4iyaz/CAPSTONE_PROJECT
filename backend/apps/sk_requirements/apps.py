@@ -6,4 +6,4 @@ class SkRequirementsConfig(AppConfig):
     name = "apps.sk_requirements"
 
     def ready(self):
-        from . import signals  # noqa: F401
+        from . import history, signals  # noqa: F401

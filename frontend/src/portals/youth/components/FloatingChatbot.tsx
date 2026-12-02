@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom'
 import { chatbotApi } from '@/api'
 import { cn } from '@/utils'
 import { prefStorage } from '@/lib/consent'
+import { useAuthStore } from '@/store/authStore'
 import { ChatMarkdown } from './ChatMarkdown'
 import { LydoLogo } from '@/components/ui/LydoLogo'
 import { SendIcon } from '@/components/stickers'
@@ -14,10 +15,10 @@ interface Message {
 }
 
 const SUGGESTIONS = [
+  'Sino ang SK Chairperson ng barangay namin?',
   'Anong mga scholarship ang bukas ngayon?',
   'Ano ang mga upcoming events?',
   'Paano mag-register ng youth organization (YORP)?',
-  'Ano ang mga bukas na trabaho?',
 ]
 
 const STORAGE_KEY = 'lydo_chatbot_v1'
@@ -28,12 +29,13 @@ const GREETING: Message = {
 }
 
 /** Restore the previous conversation (per browser) so a reload doesn't wipe it. */
-function loadSaved(): { key: string; messages: Message[] } {
+function loadSaved(owner: number): { key: string; messages: Message[] } {
   try {
     const raw = prefStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw)
-      if (parsed?.key && Array.isArray(parsed.messages) && parsed.messages.length > 0) {
+      // a conversation is shown only to whoever had it: on a shared computer the next person starts a fresh one
+      if (parsed?.key && (parsed.owner ?? 0) === owner && Array.isArray(parsed.messages) && parsed.messages.length > 0) {
         return { key: parsed.key, messages: parsed.messages.slice(-30) }
       }
     }
@@ -73,11 +75,11 @@ function useScrollStaysInside(win: React.RefObject<HTMLDivElement | null>, list:
   }, [win, list])
 }
 
-function FloatingChatbotInner() {
+function FloatingChatbotInner({ owner }: { owner: number }) {
   const [open, setOpen] = useState(false)
   // on a lesson page the lesson has its own bar of buttons at the bottom of a phone, so the chat button sits above it
   const onLesson = useLocation().pathname.includes('/lesson/')
-  const [saved] = useState(loadSaved)
+  const [saved] = useState(() => loadSaved(owner))
   const sessionKey = saved.key
   const [messages, setMessages] = useState<Message[]>(saved.messages)
   const [input, setInput] = useState('')
@@ -94,9 +96,9 @@ function FloatingChatbotInner() {
 
   useEffect(() => {
     try {
-      prefStorage.setItem(STORAGE_KEY, JSON.stringify({ key: sessionKey, messages: messages.slice(-30) }))
+      prefStorage.setItem(STORAGE_KEY, JSON.stringify({ key: sessionKey, owner, messages: messages.slice(-30) }))
     } catch { /* ignore quota/private-mode errors */ }
-  }, [messages, sessionKey])
+  }, [messages, sessionKey, owner])
 
   useEffect(() => {
     if (open) setTimeout(() => inputRef.current?.focus(), 150)
@@ -284,6 +286,9 @@ function FloatingChatbotInner() {
 // Wrapper: route check before any hooks &mdash; fixes "fewer hooks" error
 export default function FloatingChatbot() {
   const location = useLocation()
+  const { user, isAuthenticated } = useAuthStore()
   if (location.pathname === '/chatbot') return null
-  return <FloatingChatbotInner />
+  if (isAuthenticated && !user) return null   // signed in but the account is not loaded yet: wait, so the right conversation opens
+  const owner = isAuthenticated && user ? user.id : 0
+  return <FloatingChatbotInner key={owner} owner={owner} />
 }

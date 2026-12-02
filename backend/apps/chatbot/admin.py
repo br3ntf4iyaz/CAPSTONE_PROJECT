@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import ChatSession, ChatMessage
+from .models import ChatMessage, ChatSession, RecordVersion
 
 
 class ChatMessageInline(admin.TabularInline):
@@ -27,3 +27,21 @@ class ChatMessageAdmin(admin.ModelAdmin):
     def content_preview(self, obj):
         return obj.content[:80]
     content_preview.short_description = 'Content'
+
+
+@admin.register(RecordVersion)
+class RecordVersionAdmin(admin.ModelAdmin):
+    """Read only: history is not edited."""
+    list_display = ('recorded_at', 'model_label', 'object_id', 'action', 'title')
+    list_filter = ('model_label', 'action')
+    search_fields = ('title',)
+    readonly_fields = ('model_label', 'object_id', 'action', 'title', 'data', 'recorded_at')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

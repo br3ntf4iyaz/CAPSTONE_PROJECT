@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import SKBarangay, SKMember, SKRequirement, SKRequirementTemplate
+from .models import SKOfficialTerm, SKBarangay, SKMember, SKRequirement, SKRequirementTemplate
 
 
 class SKMemberInline(admin.TabularInline):
@@ -45,3 +45,11 @@ class SKRequirementAdmin(admin.ModelAdmin):
     search_fields = ('barangay__barangay_name', 'notes')
     readonly_fields = ('submitted_at', 'reviewed_at', 'created_at', 'updated_at')
     date_hierarchy = 'due_date'
+
+
+@admin.register(SKOfficialTerm)
+class SKOfficialTermAdmin(admin.ModelAdmin):
+    """The history of SK seats. Earlier officials can be entered here with their real dates."""
+    list_display = ('name', 'position', 'barangay_name', 'start_date', 'end_date', 'closed', 'origin')
+    list_filter = ('position', 'closed', 'origin')
+    search_fields = ('name', 'barangay_name')
