@@ -9,6 +9,8 @@ import re
 
 from django.utils import timezone
 
+from apps.knowledge.service import queryset
+
 from .knowledge import asks_about_laws, law_notes, library_lines, topic_sections
 
 logger = logging.getLogger(__name__)
@@ -22,11 +24,7 @@ def _clip(text, n=160):
 
 
 def _events():
-    from apps.events.models import Event
-
-    qs = Event.objects.filter(
-        is_published=True, is_active=True, end_datetime__gte=timezone.now()
-    ).order_by('start_datetime')[:MAX_ITEMS]
+    qs = queryset('events', None).filter(end_datetime__gte=timezone.now()).order_by('start_datetime')[:MAX_ITEMS]
     lines = []
     for e in qs:
         when = timezone.localtime(e.start_datetime).strftime('%b %d, %Y %I:%M %p')
@@ -36,11 +34,9 @@ def _events():
 
 
 def _scholarships():
-    from apps.resources.models import Scholarship
-
     today = timezone.localdate().isoformat()
     lines = []
-    for s in Scholarship.objects.filter(is_published=True).order_by('-is_featured', '-id'):
+    for s in queryset('scholarships', None).order_by('-is_featured', '-id'):
         d = (s.deadline or '').strip()
         # Deadlines are free text; skip ISO dates (YYYY-MM-DD) that already passed.
         if len(d) == 10 and d[4] == '-' and d[7] == '-' and d < today:
@@ -52,12 +48,8 @@ def _scholarships():
 
 
 def _jobs():
-    from apps.jobs.models import JobOpportunity
-
     today = timezone.localdate()
-    qs = JobOpportunity.objects.filter(is_active=True).order_by(
-        '-is_featured', '-created_at'
-    )
+    qs = queryset('jobs', None).order_by('-is_featured', '-created_at')
     lines = []
     for j in qs:
         if j.application_deadline and j.application_deadline < today:
@@ -71,11 +63,9 @@ def _jobs():
 
 
 def _faqs():
-    from apps.support.models import FAQ
-
     return [
         f'- Q: {_clip(f.question, 120)} A: {_clip(f.answer, 220)}'
-        for f in FAQ.objects.filter(is_published=True)[:MAX_ITEMS]
+        for f in queryset('faqs', None)[:MAX_ITEMS]
     ]
 
 
@@ -91,9 +81,8 @@ def _asks_about_schools(question):
     if SCHOOL_WORDS.search(question):
         return True
     # a school asked for by its short name (the acronyms the School Finder knows)
-    from apps.schools.models import School
     words = set(re.findall(r'[a-z0-9]+', question.lower()))
-    for value in School.objects.filter(is_active=True).exclude(acronym='').values_list('acronym', flat=True):
+    for value in queryset('schools', None).exclude(acronym='').values_list('acronym', flat=True):
         if any(a.strip().lower() in words for a in value.split(',') if len(a.strip()) >= 3):
             return True
     return False
@@ -101,9 +90,7 @@ def _asks_about_schools(question):
 
 def _school_facts(question=''):
     """What the public School Finder shows: how many schools there are and their names. Courses are not listed (they need an account)."""
-    from apps.schools.models import School
-
-    active = list(School.objects.filter(is_active=True).order_by('name')
+    active = list(queryset('schools', None).order_by('name')
                   .values('name', 'acronym', 'school_type', 'municipality', 'barangay', 'offers_college', 'offers_senior_high', 'offers_tvet', 'tesda_provider'))
     if not active:
         return []

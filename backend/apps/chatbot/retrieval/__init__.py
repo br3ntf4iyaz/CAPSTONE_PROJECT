@@ -6,8 +6,9 @@
 Both are None when the question is not about records. Nothing is cached: every question reads the database again.
 """
 import re
+import time
 
-from apps.sk_requirements.models import SKBarangay
+from apps.knowledge import service
 
 from . import directory, records
 from .understand import normalize, understand
@@ -16,6 +17,31 @@ HANDLERS = {
     'events': records.events, 'scholarships': records.scholarships, 'jobs': records.jobs, 'programs': records.programs,
     'announcements': records.announcements, 'orgs': records.organizations, 'courses': records.courses, 'compliance': records.compliance,
 }
+
+SOURCE_OF = {'officials': 'sk_officials', 'events': 'events', 'scholarships': 'scholarships', 'jobs': 'jobs', 'programs': 'programs',
+             'announcements': 'news', 'orgs': 'organizations', 'courses': 'courses', 'compliance': 'compliance'}
+# modules without a ready-made answer: their records are found by the words of the question and given to the model
+GENERAL_SOURCES = ('resources', 'faqs', 'barangays', 'schools')
+COMMON = set('paano ano anong saan kailan sino bakit what where when how who which about tungkol meron mayroon pwede puwede yung mga ang the for and with '
+             'from this that portal lydo lydop lucena city please gusto alam'.split())
+
+
+def _related(message, q, user):
+    """Records that mention the distinctive words of a question no module answers directly. None for how-to questions."""
+    if q.how_to or q.topic == 'schools':
+        return None
+    words = [w for w in service.tokens_of(message) if len(w) >= 5 and w not in COMMON][:4]
+    if not words:
+        return None
+    found = {}
+    for word in words:
+        hit = service.search(user, word, list(GENERAL_SOURCES), limit=12, channel='chat')
+        for r in hit['results']:
+            if word in r.title.lower():
+                found.setdefault((r.source, r.id), r)
+    lines = [f'- [{r.source_label}] {r.title}: {r.description[:200]} (page {r.url})' for r in list(found.values())[:5]]
+    return '\n'.join(lines) or None
+
 
 # Things the assistant never reads out, whoever asks: LYDO sees them on the admin pages, under their own checks.
 PRIVATE_THING = (r'(id|identification|verification\s+document|dokumento|document|application|aplikasyon|attachment|file|selfie|birth\s*date|birthday|kaarawan|'
@@ -41,7 +67,8 @@ def _refusal(tagalog):
 
 def lookup(message, earlier=(), user=None):
     """`earlier` is the person's previous questions, oldest first."""
-    names = list(SKBarangay.objects.filter(is_active=True).values_list('barangay_name', flat=True))
+    started = time.monotonic()
+    names = list(service.queryset('barangays', None).values_list('barangay_name', flat=True))
     q = understand(message, list(earlier), names)
     lowered = normalize(message)
     about_officials = q.topic == 'officials'
@@ -59,9 +86,11 @@ def lookup(message, earlier=(), user=None):
             text = f'{normalize(earlier[-1])} {text}'
         reply = HANDLERS[q.topic](q, text, user)
     else:
-        return None, None
+        return None, _related(message, q, user)
     if reply is None:
+        service.log('chat', user, SOURCE_OF[q.topic], 'to_model', started=started)
         return None, None
+    service.log('chat', user, SOURCE_OF[q.topic], 'found' if q.found else 'not_found', int(q.found), started)
     if WANTS_JUDGEMENT.search(lowered):
         return None, reply
     return reply, None

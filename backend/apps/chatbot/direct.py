@@ -6,6 +6,8 @@ about counting or listing schools (a course, a place, a requirement and so on), 
 """
 import re
 
+from apps.knowledge.service import queryset
+
 SCHOOL = set('school schools skul paaralan eskwelahan eskuwelahan eskwela iskul college colleges kolehiyo kolehio university universities unibersidad shs senior high tesda tvet vocational voc tech technical'.split())
 COUNT = set('ilan ilang many bilang count number total'.split())
 LIST = set('list ilist ilista listahan lista isa isahin enumerate names pangalan ano anu anong alin aling show ipakita which what'.split())
@@ -73,9 +75,7 @@ def school_answer(question, earlier=()):
             owner = _owner(previous)
     level = level or 'college'
 
-    from apps.schools.models import School
-
-    rows = list(School.objects.filter(is_active=True, municipality__icontains='lucena').order_by('name').values('name', 'school_type', 'offers_college', 'offers_senior_high', 'offers_tvet', 'tesda_provider'))
+    rows = list(queryset('schools', None).filter(municipality__icontains='lucena').order_by('name').values('name', 'school_type', 'offers_college', 'offers_senior_high', 'offers_tvet', 'tesda_provider'))
     keep = {'college': lambda r: r['offers_college'], 'shs': lambda r: r['offers_senior_high'], 'tesda': lambda r: r['offers_tvet'] or r['tesda_provider']}[level]
     rows = [r for r in rows if keep(r)]
     if not rows:

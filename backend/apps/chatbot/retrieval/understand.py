@@ -82,6 +82,10 @@ def find_period(t, today=None):
         return month(d.year, d.month, d.strftime('%B %Y'))
     if re.search(r'\bthis\s+month\b|ngayong\s+buwan|buwang\s+ito', t):
         return month(today.year, today.month, today.strftime('%B %Y'))
+    before = re.search(r'\b(?:before|bago(?:\s+ang|\s+mag|\s+sumapit\s+ang)?)\s+(20[1-4]\d)(?!\d)', t)
+    if before:
+        y = int(before.group(1))
+        return Period(dt.date(1900, 1, 1), dt.date(y - 1, 12, 31), f'bago ang {y}' if set(words_of(t)) & FILIPINO else f'before {y}')
     found_year = re.search(r'(?<![\d,.])(20[1-4]\d)(?!\d)', t)
     for word in words_of(t):
         if word in MONTHS and (word not in ('may', 'mar', 'dec', 'sep') or re.search(rf'\b(noong|nung|sa|in|ng|buwan ng)\s+{word}\b|\b{word}\s+\d', t)):
@@ -149,6 +153,7 @@ class Question:
     refers_back: bool = False
     inherited: bool = False
     tagalog: bool = False
+    found: bool = True          # False when the records held nothing for it
 
 
 TOPIC_PATTERNS = [
@@ -161,7 +166,7 @@ TOPIC_PATTERNS = [
     ('announcements', r'announcement|anunsyo|anunsiyo|patalastas|\bnews\b|balita|\bupdates\b|(latest|bagong?|importanteng)\s+(mga\s+)?updates?\b'),
     ('programs', r'\bprograms?\b|\bprogramme\b|programa|proyekto|\bprojects?\b'),
     ('events', r'\bevent\b|seminar|\bkaganapan\b|gaganapin|ganap\b'),
-    ('officials', r'\bsk\b.{0,40}(official|opisyal|council|konseho|directory|member)|(official|opisyal|council|konseho)\b.{0,40}\bsk\b|\bchairperson\b|\bkagawad\b|\btreasurer\b|\bsecretary\b|sino.{0,30}\bsk\b|\bsk\b.{0,20}\bsino\b|who.{0,40}\bsk\b'),
+    ('officials', r'barangay\s+hall|\bsk\b.{0,40}(official|opisyal|council|konseho|directory|member)|(official|opisyal|council|konseho)\b.{0,40}\bsk\b|\bchairperson\b|\bkagawad\b|\btreasurer\b|\bsecretary\b|sino.{0,30}\bsk\b|\bsk\b.{0,20}\bsino\b|who.{0,40}\bsk\b'),
 ]
 
 HOW_TO = re.compile(r'\bpaano\b(?!\s+naman\s+(noong|nung|sa|yung|ang|si|kung))|\bpano\b(?!\s+naman)|\bhow\s+(do|can|to|should)\b|\bsteps?\b|\bproseso\b')

@@ -6,6 +6,8 @@ already keeps (organization documents, SK compliance categories, the Resources l
 """
 import re
 
+from apps.knowledge.service import queryset
+
 MAX_TOPICS = 3
 MAX_LAW_NOTES = 4
 MAX_LIBRARY = 6
@@ -194,9 +196,7 @@ def law_notes(text):
 
 def library_lines(text):
     """Published materials of the Resources page that match the question."""
-    from apps.resources.models import Resource
-
-    rows = list(Resource.objects.filter(is_published=True)
+    rows = list(queryset('resources', None)
                 .values('title', 'description', 'tags', 'category', 'law_number', 'year_enacted'))
     if not rows:
         return []

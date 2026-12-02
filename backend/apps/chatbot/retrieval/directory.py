@@ -4,26 +4,21 @@ import re
 
 from django.utils import timezone
 
-from apps.sk_requirements.history import is_real_name
-from apps.sk_requirements.models import SKBarangay, SKOfficialSocial, SKOfficialTerm
+from apps.knowledge.service import queryset
+from apps.knowledge.sources import SOURCES, barangay_label
+from apps.sk_requirements.models import SKOfficialSocial, SKOfficialTerm
 
 from .render import day, join, link, plain, say, source
 from .understand import POSITIONS, words_of
 
 LABEL = {'chairperson': 'SK Chairperson', 'kagawad': 'SK Kagawad', 'secretary': 'SK Secretary', 'treasurer': 'SK Treasurer'}
 CONTACT = re.compile(r'contact|kontak|facebook|\bfb\b|email|number|numero|cellphone|address|tirahan|nakatira|message|messenger')
-PREVIOUS = re.compile(r'\bdati(ng)?\b|\bprevious\b|\bformer\b|\bbago\s+ang\s+kasalukuyan|\bbefore\s+the\s+current|pinalitan|nauna|history|kasaysayan')
-
-
-def barangay_label(name):
-    return name if name.lower().startswith('barangay') else f'Barangay {name}'
+PREVIOUS = re.compile(r'natapos.{0,20}termino|termino.{0,25}natapos|term\s+.{0,20}end|\bdati(ng)?\b|\bprevious\b|\bformer\b|\bbago\s+ang\s+kasalukuyan|\bbefore\s+the\s+current|pinalitan|nauna|history|kasaysayan')
 
 
 def current_officials(barangay):
-    """[(position, name)] in the order of the council; stand-in names for unfilled seats are not people."""
-    rows = [('chairperson', barangay.sk_chairperson)]
-    rows += [(m.position, m.name) for m in sorted(barangay.members.all(), key=lambda m: (POSITIONS.index(m.position), m.order, m.id))]
-    return [(p, plain(n)) for p, n in rows if is_real_name(n)]
+    """[(position, name)] in the order of the council."""
+    return [(p, plain(n)) for p, n, _seat in SOURCES['sk_officials'].current(barangay)]
 
 
 def _since(term):
@@ -35,8 +30,10 @@ def _span(q, term):
         text = say(q, f'mula {day(term.start_date)}', f'from {day(term.start_date)}')
     else:
         text = say(q, f'nasa tala mula {day(term.recorded_on)}, hindi nakatala ang simula', f'on record since {day(term.recorded_on)}, start date not recorded')
-    if term.end_date:
+    if term.end_date and term.origin == 'manual':
         text += say(q, f' hanggang {day(term.end_date)}', f' until {day(term.end_date)}')
+    elif term.end_date:
+        text += say(q, f' hanggang {day(term.end_date)}, ang araw na pinalitan sa directory', f' until {day(term.end_date)}, the day the directory was changed')
     elif not term.closed:
         text += say(q, ', hanggang ngayon', ', still serving')
     return text
@@ -83,6 +80,8 @@ def _council(q, barangay):
     terms = [t for t in terms if t.position in wanted]
     starts = sorted({t.start_date for t in terms if t.start_date})
     info = [f'- Barangay: {plain(barangay.barangay_name)}']
+    if re.search(r'barangay\s+hall|address', q.text) and barangay.address:
+        info.append(f'- Barangay hall: {plain(barangay.address)}')
     if starts:
         info.append(say(q, '- Nakatalang simula: ', '- Recorded start: ') + ', '.join(day(s) for s in starts))
     else:
@@ -120,6 +119,7 @@ def _history(q, barangay, previous_only=False):
         began = _history_began()
         note = say(q, f'Nagsimulang magtala ng history ng SK ang LYDOP noong {day(began)}; wala itong tala bago niyon maliban kung inilagay ng LYDO.',
                    f'LYDOP began keeping SK history on {day(began)}; it has nothing earlier unless LYDO entered it.') if began else ''
+        q.found = False
         return join(say(q, f'Walang tala sa LYDOP ng {what} ng {name} para sa {when}.', f'LYDOP has no record of the {what} of {name} for {when}.'),
                     note, source(q, 'SK Directory history', page=('SK Directory', '/sk-directory')))
     terms.sort(key=lambda t: (POSITIONS.index(t.position), _since(t), t.id))
@@ -136,7 +136,7 @@ def _matches(wanted, name):
 def _person(q):
     found = {}   # (name, barangay, position) -> description of when
     if not q.period:
-        for b in SKBarangay.objects.filter(is_active=True).prefetch_related('members'):
+        for b in queryset('sk_officials', None):
             for position, name in current_officials(b):
                 if _matches(q.person, name):
                     found[(name, b.barangay_name, position)] = say(q, 'kasalukuyan', 'current')
@@ -148,6 +148,7 @@ def _person(q):
         found = {k: v for k, v in found.items() if k[1] in q.barangays}
     asked = ' '.join(w.capitalize() for w in q.person)
     if not found:
+        q.found = False
         return join(say(q, f'Walang SK official na may pangalang "{asked}" sa LYDOP SK Directory{f" para sa {q.period.label}" if q.period else ""}.',
                         f'No SK official named "{asked}" is in the LYDOP SK Directory{f" for {q.period.label}" if q.period else ""}.'),
                     source(q, 'SK Directory', page=('SK Directory', '/sk-directory')))
@@ -172,7 +173,7 @@ def officials(q):
         if q.how_to:
             return None
         if re.search(r'\b(ilan|ilang|how many)\b', q.text):
-            rows = list(SKBarangay.objects.filter(is_active=True).prefetch_related('members'))
+            rows = list(queryset('sk_officials', None))
             people = sum(1 for b in rows for p, _n in current_officials(b) if not q.positions or p in q.positions)
             what = ', '.join(LABEL[p] for p in q.positions) if q.positions else 'SK officials'
             return join(say(q, f'**{people}** ang nakarehistrong {what} sa {len(rows)} barangay sa SK Directory.',
@@ -180,7 +181,7 @@ def officials(q):
                         source(q, 'SK Directory', page=('SK Directory', '/sk-directory')))
         return say(q, 'Aling barangay ang tinutukoy mo? Halimbawa: "Sino ang SK Chairperson ng Barangay Ilayang Talim?"',
                    'Which barangay do you mean? For example: "Who is the SK Chairperson of Barangay Ilayang Talim?"')
-    barangays = list(SKBarangay.objects.filter(barangay_name__in=q.barangays[:3], is_active=True).prefetch_related('members'))
+    barangays = list(queryset('sk_officials', None).filter(barangay_name__in=q.barangays[:3]))
     if not barangays:
         return None
     previous = bool(PREVIOUS.search(q.text))

@@ -9,7 +9,7 @@ import {
   CalendarDays, BookOpen, ClipboardList, GraduationCap, UserCog, Library,
   Briefcase, Bell, Shield, LogOut, ChevronLeft, ChevronRight, Menu,
   Newspaper, FileText, CheckCheck, X, CheckCircle2, XCircle, Clock, History, UserCheck, LifeBuoy, Landmark, Scale, MoreVertical, Trash2, Flag,
-  ChevronDown, MessagesSquare, UserRound, CreditCard,
+  ChevronDown, MessagesSquare, UserRound, CreditCard, Database,
 } from 'lucide-react'
 import { useAuthStore, authStore } from '@/store/authStore'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -334,6 +334,7 @@ const NAV_GROUPS = [
   { title: 'System', items: [
     { label: 'Policies', icon: Scale, to: '/admin/policies' },
     { label: 'Audit Log', icon: History, to: '/admin/audit-log' },
+    { label: 'Assistant Data', icon: Database, to: '/admin/assistant-data' },
   ] },
 ]
 

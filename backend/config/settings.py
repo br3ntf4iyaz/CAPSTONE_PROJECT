@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     "apps.verification",
     "apps.community",
     "apps.applications",
+    "apps.knowledge",
 ]
 
 MIDDLEWARE = [

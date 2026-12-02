@@ -20,6 +20,10 @@ TRACKED = {
     'youth_orgs.YouthOrganization': 'name classification barangay description status is_active registration_number registration_valid_until',
     'sk_requirements.SKBarangay': 'barangay_name sk_chairperson address facebook_url is_active',
     'compliance.SKComplianceRecord': 'barangay_id category year quarter month status title published_at',
+    'resources.Resource': 'title description category law_number year_enacted tags external_url source_url is_published',
+    'courses.Course': 'title description category audience is_published is_active',
+    'schools.School': 'name school_type address municipality barangay offers_college offers_senior_high offers_tvet is_active',
+    'support.FAQ': 'question answer category is_published',
 }
 
 

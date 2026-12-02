@@ -90,6 +90,7 @@ const AdminFeaturedPage    = lazy(() => import('@/portals/admin/pages/AdminFeatu
 const AdminReportsPage        = lazy(() => import('@/portals/admin/pages/AdminReportsPage'))
 const HelpCenterPage = lazy(() => import('@/portals/youth/pages/HelpCenterPage'))
 const AdminSupportPage = lazy(() => import('@/portals/admin/pages/AdminSupportPage'))
+const AdminKnowledgePage = lazy(() => import('@/portals/admin/pages/AdminKnowledgePage'))
 const AdminSKOfficialsPage = lazy(() => import('@/portals/admin/pages/AdminSKOfficialsPage'))
 const MyApplicationsPage = lazy(() => import('@/portals/youth/pages/MyApplicationsPage'))
 const AdminApplicationsHubPage = lazy(() => import('@/portals/admin/pages/AdminApplicationsHubPage'))
@@ -274,6 +275,7 @@ export default function App() {
         <Route path="/admin/programs"         element={<Wrap><AdminProgramsPage /></Wrap>} />
         <Route path="/admin/reports"         element={<Wrap><AdminReportsPage /></Wrap>} />
         <Route path="/admin/support"         element={<Wrap><AdminSupportPage /></Wrap>} />
+        <Route path="/admin/assistant-data"  element={<Wrap><AdminKnowledgePage /></Wrap>} />
         <Route path="/admin/applications"    element={<Wrap><AdminApplicationsHubPage /></Wrap>} />
         <Route path="/admin/scholarship-applications" element={<Navigate to="/admin/applications?tab=scholarships" replace />} />
         <Route path="/admin/verification"    element={<Wrap><AdminVerificationPage /></Wrap>} />

@@ -3,13 +3,14 @@
 Each function filters the records the same way the page of that module does for this person, so the assistant can never show
 more than the portal itself would.
 """
-import datetime as dt
 import re
 
 from django.db.models import Count, Q
 from django.utils import timezone
 
-from .directory import barangay_label
+from apps.knowledge.service import queryset
+from apps.knowledge.sources import SOURCES, barangay_label
+
 from .render import day, join, link, moment, plain, say, source
 from .understand import words_of
 
@@ -41,6 +42,12 @@ def named(rows, text, title=lambda r: r.title):
     return best
 
 
+def _nothing(q, *parts):
+    """A reply that says the records hold nothing; noted for monitoring."""
+    q.found = False
+    return join(*parts)
+
+
 def _more(q, total, shown):
     if total <= shown:
         return ''
@@ -68,10 +75,8 @@ def _event_state(q, e, now):
 
 
 def events(q, text, user):
-    from apps.events.models import Event
-
     now = timezone.now()
-    base = Event.objects.filter(is_published=True, is_active=True).annotate(taken=Count('registrations', filter=~Q(registrations__status='declined'), distinct=True))
+    base = queryset('events', user).annotate(taken=Count('registrations', filter=~Q(registrations__status='declined'), distinct=True))
     rows = list(base.order_by('start_datetime'))
     picked = named(rows, text)
     if not picked and q.how_to:
@@ -95,7 +100,7 @@ def events(q, text, user):
         elif re.search(r'\bnext\b|susunod', q.text) and chosen:
             chosen, title = chosen[:1], say(q, 'Susunod na event', 'Next event')
     if not chosen:
-        return join(say(q, 'Walang nakalathalang event sa LYDOP na tumutugma sa tanong mo.', 'LYDOP has no published event that matches your question.'),
+        return _nothing(q, say(q, 'Walang nakalathalang event sa LYDOP na tumutugma sa tanong mo.', 'LYDOP has no published event that matches your question.'),
                     source(q, 'Events Module', page=('Events', '/events')))
     blocks = []
     for e in chosen[:SHOW]:
@@ -115,42 +120,22 @@ def events(q, text, user):
 
 # ── scholarships ─────────────────────────────────────────────────────────────
 
-def _read_date(text):
-    text = (text or '').strip()
-    for pattern in ('%Y-%m-%d', '%B %d, %Y', '%b %d, %Y', '%d %B %Y', '%m/%d/%Y'):
-        try:
-            return dt.datetime.strptime(text, pattern).date()
-        except ValueError:
-            pass
-    return None
-
-
-def _scholarship_state(s, today):
-    closes = s.closes_on or _read_date(s.deadline)
-    if closes and closes < today:
-        return 'expired', closes
-    if s.opens_on and s.opens_on > today:
-        return 'upcoming', closes
-    if not s.accepting_applications:
-        return 'closed', closes
-    return 'open', closes
-
-
 def scholarships(q, text, user):
     from apps.applications.documents import DOCUMENT_TYPES
-    from apps.resources.models import Scholarship
-
     today = timezone.localdate()
-    rows = list(Scholarship.objects.filter(is_published=True).order_by('-is_featured', '-created_at'))
+    rows = list(queryset('scholarships', user).order_by('-is_featured', '-created_at'))
     picked = named(rows, text)
     if not picked and q.how_to:
         return None
-    states = {s.pk: _scholarship_state(s, today) for s in rows}
+    states = {s.pk: SOURCES['scholarships'].state(s, today) for s in rows}
     if picked:
         chosen, title = picked, ''
     elif q.period and q.period.kind(today) != 'current' or q.period and q.period.year:
-        chosen = [s for s in rows if _local(s.created_at) <= q.period.end and (states[s.pk][1] is None or states[s.pk][1] >= q.period.start)]
+        # by the dates of the scholarship itself; only where no opening date was recorded, by the day it was posted
+        chosen = [s for s in rows if (s.opens_on or _local(s.created_at)) <= q.period.end and (states[s.pk][1] is None or states[s.pk][1] >= q.period.start)]
         title = say(q, f'Mga scholarship na nakatala para sa {q.period.label}', f'Scholarships on record for {q.period.label}')
+        if any(not s.opens_on for s in chosen):
+            title += say(q, ' (kung walang nakatalang petsa ng pagbubukas, petsa ng pag-post ang ginamit)', ' (posting date used where no opening date was recorded)')
     elif PAST.search(q.text):
         chosen = [s for s in rows if states[s.pk][0] in ('expired', 'closed')]
         title = say(q, 'Mga sarado o expired na scholarship', 'Closed or expired scholarships')
@@ -162,7 +147,7 @@ def scholarships(q, text, user):
     if not chosen:
         upcoming = [s for s in rows if states[s.pk][0] == 'upcoming']
         extra = say(q, 'Malapit nang magbukas: ', 'Opening soon: ') + ', '.join(f'{plain(s.title)} ({day(s.opens_on)})' for s in upcoming[:3]) if upcoming else ''
-        return join(say(q, 'Walang scholarship sa LYDOP na tumutugma sa tanong mo sa ngayon.', 'LYDOP has no scholarship matching your question right now.'),
+        return _nothing(q, say(q, 'Walang scholarship sa LYDOP na tumutugma sa tanong mo sa ngayon.', 'LYDOP has no scholarship matching your question right now.'),
                     extra, source(q, 'Scholarships', page=('Scholarships', '/scholarships')))
     labels = dict(DOCUMENT_TYPES)
     full = bool(picked) or DETAIL.search(q.text) and len(chosen) <= 3
@@ -192,10 +177,8 @@ def scholarships(q, text, user):
 # ── jobs ─────────────────────────────────────────────────────────────────────
 
 def jobs(q, text, user):
-    from apps.jobs.models import JobOpportunity
-
     today = timezone.localdate()
-    rows = list(JobOpportunity.objects.filter(is_active=True).order_by('-is_featured', '-created_at'))
+    rows = list(queryset('jobs', user).order_by('-is_featured', '-created_at'))
     picked = named(rows, text)
     if not picked and q.how_to:
         return None
@@ -214,7 +197,7 @@ def jobs(q, text, user):
             chosen.sort(key=lambda j: j.created_at, reverse=True)
         title = say(q, 'Mga bukas na trabaho at internship', 'Open jobs and internships')
     if not chosen:
-        return join(say(q, 'Walang job opportunity sa LYDOP na tumutugma sa tanong mo sa ngayon.', 'LYDOP has no matching job opportunity right now.'),
+        return _nothing(q, say(q, 'Walang job opportunity sa LYDOP na tumutugma sa tanong mo sa ngayon.', 'LYDOP has no matching job opportunity right now.'),
                     source(q, 'Jobs', page=('Jobs', '/jobs')))
     full = bool(picked) or DETAIL.search(q.text) and len(chosen) <= 3
     blocks = []
@@ -236,9 +219,7 @@ def jobs(q, text, user):
 # ── programs ─────────────────────────────────────────────────────────────────
 
 def programs(q, text, user):
-    from apps.programs.models import YouthProgram
-
-    rows = list(YouthProgram.objects.filter(is_published=True).select_related('organization').order_by('-created_at'))
+    rows = list(queryset('programs', user).select_related('organization').order_by('-created_at'))
     picked = named(rows, text)
     if not picked and q.how_to:
         return None
@@ -257,7 +238,7 @@ def programs(q, text, user):
         elif not q.period:
             chosen = [p for p in chosen if p.status in ('ongoing', 'upcoming')]
     if not chosen:
-        return join(say(q, 'Walang nakalathalang program sa LYDOP na tumutugma sa tanong mo.', 'LYDOP has no published program that matches your question.'),
+        return _nothing(q, say(q, 'Walang nakalathalang program sa LYDOP na tumutugma sa tanong mo.', 'LYDOP has no published program that matches your question.'),
                     source(q, 'Programs', page=('Programs', '/programs')))
     blocks = []
     for p in chosen[:SHOW]:
@@ -279,20 +260,14 @@ def programs(q, text, user):
 # ── news and announcements ───────────────────────────────────────────────────
 
 def announcements(q, text, user):
-    from apps.events.models import FeaturedPost
-    from apps.recognition.models import Announcement
-
     if q.how_to:
         return None
     items = []
-    for p in FeaturedPost.objects.filter(is_published=True):
+    for p in queryset('news', user):
         items.append((p.date_of_event or _local(p.created_at), 'News', p.title, p.content, f'/news/{p.pk}', p))
     signed_in = bool(user and user.is_authenticated)
-    if signed_in:
-        admin = getattr(user, 'role', '') in ('lgu_admin', 'super_admin')
-        for a in Announcement.objects.filter(is_published=True):
-            if admin or not a.target_roles or user.role in a.target_roles:
-                items.append((_local(a.published_at or a.created_at), 'Announcement', a.title, a.content, None, a))
+    for a in queryset('announcements', user):   # none for a visitor
+        items.append((_local(a.published_at or a.created_at), 'Announcement', a.title, a.content, None, a))
     if re.search(r'\bsk\b', q.text):
         items = [i for i in items if re.search(r'\bsk\b|sangguniang', f'{i[2]} {i[3]}', re.I)]
     if q.period:
@@ -301,7 +276,7 @@ def announcements(q, text, user):
     chosen = picked or sorted(items, key=lambda i: i[0], reverse=True)
     note = '' if signed_in else say(q, 'Mag-sign in para makita rin ang mga announcement para sa mga miyembro.', 'Sign in to also see announcements for members.')
     if not chosen:
-        return join(say(q, 'Walang nakalathalang balita o announcement sa LYDOP na tumutugma sa tanong mo.', 'LYDOP has no published news or announcement that matches.'),
+        return _nothing(q, say(q, 'Walang nakalathalang balita o announcement sa LYDOP na tumutugma sa tanong mo.', 'LYDOP has no published news or announcement that matches.'),
                     note, source(q, 'News and Announcements', page=('News', '/news')))
     blocks = []
     for when, kind, title, body, url, _r in chosen[:SHOW]:
@@ -317,9 +292,20 @@ def announcements(q, text, user):
 
 def organizations(q, text, user):
     from apps.youth_orgs import officers as off
-    from apps.youth_orgs.models import YouthOrganization
 
-    rows = list(YouthOrganization.objects.filter(is_active=True, status='approved', is_demo=False).prefetch_related('officers').order_by('name'))
+    if re.search(r'verified.{0,30}leaders?|leaders?.{0,20}verified|beripikadong\s+lider', q.text):
+        if SOURCES['org_leaders'].allowed(user):
+            leaders = list(SOURCES['org_leaders'].records(user))
+            if not leaders:
+                return _nothing(q, say(q, 'Wala pang verified na youth organization leader.', 'There is no verified youth organization leader yet.'),
+                                source(q, 'Verified Youth Organization Leaders'))
+            body = '\n'.join(f'- {plain(r.title)}' + (f': {plain(r.description)}' if r.description else '') for r in leaders[:15])
+            return join(f'**{len(leaders)} {say(q, "verified na youth organization leader", "verified youth organization leaders")}**', body,
+                        _more(q, len(leaders), 15), source(q, 'Verified Youth Organization Leaders', page=('Users', '/admin/users')))
+        return join(say(q, 'Ang listahan ng verified na leader accounts ay para lang sa LYDO. Ang pampublikong opisyal ng bawat aprobadong organization ay nasa pahina nito.',
+                        'The list of verified leader accounts is for LYDO only. The public officers of each approved organization are on its page.'),
+                    link(say(q, 'Buksan ang Youth Organizations', 'Open Youth Organizations'), '/organizations'))
+    rows = list(queryset('organizations', user).order_by('name'))
     picked = named(rows, text, title=lambda o: f'{o.name}') or [o for o in rows if o.acronym and o.acronym.lower() in words_of(text)]
     if not picked and q.how_to:
         return None
@@ -328,7 +314,7 @@ def organizations(q, text, user):
         chosen = [o for o in chosen if any(b.lower() == (o.barangay or '').lower() for b in q.barangays)]
     where = f' {say(q, "sa", "in")} {barangay_label(q.barangays[0])}' if q.barangays and not picked else ''
     if not chosen:
-        return join(say(q, f'Walang aprobadong youth organization{where} na nakalista sa LYDOP.', f'LYDOP lists no approved youth organization{where}.'),
+        return _nothing(q, say(q, f'Walang aprobadong youth organization{where} na nakalista sa LYDOP.', f'LYDOP lists no approved youth organization{where}.'),
                     source(q, 'Youth Organizations', page=('Youth Organizations', '/organizations')))
     blocks = []
     for o in chosen[:SHOW if picked else 12]:
@@ -357,19 +343,16 @@ def organizations(q, text, user):
 # ── LYDO Learn ───────────────────────────────────────────────────────────────
 
 def courses(q, text, user):
-    from apps.courses.access import restrict_courses
-    from apps.courses.models import Course
-
     if not (user and user.is_authenticated):
         if q.how_to:
             return None
         return join(say(q, 'Kailangang mag-sign in para makita ang mga course sa LYDO Learn.', 'Sign in to see the LYDO Learn courses.'), link('Sign in', '/login'))
-    rows = list(restrict_courses(Course.objects.filter(is_published=True, is_active=True), user).prefetch_related('modules__lessons').order_by('-is_featured', 'title'))
+    rows = list(queryset('courses', user).order_by('-is_featured', 'title'))
     picked = named(rows, text)
     if not picked and q.how_to:
         return None
     if not rows:
-        return join(say(q, 'Wala pang course na available sa account mo.', 'No course is available to your account yet.'), source(q, 'Learn', page=('Learn', '/learn')))
+        return _nothing(q, say(q, 'Wala pang course na available sa account mo.', 'No course is available to your account yet.'), source(q, 'Learn', page=('Learn', '/learn')))
     if picked:
         blocks = []
         for c in picked[:3]:
@@ -426,7 +409,7 @@ def compliance(q, text, user):
         lines = '\n'.join(f'- {sk.STATUS_LABELS.get(r["status"], r["status"])}: {r["n"]}' for r in counts) or say(q, 'Walang submission na nakatala.', 'No submissions on record.')
         return join(f'**SK compliance submissions {year}**', lines, source(q, 'SK Compliance Monitoring', page=('SK Compliance', '/admin/sk-compliance')))
 
-    qs = SKComplianceRecord.objects.filter(status='published').select_related('barangay').order_by('-published_at')
+    qs = queryset('compliance', None).order_by('-published_at')   # a visitor's view: published documents only
     if q.barangays:
         qs = qs.filter(barangay__barangay_name__in=q.barangays)
     if q.period and q.period.year:
@@ -437,7 +420,7 @@ def compliance(q, text, user):
     note = say(q, 'Mga published na dokumento lang ang pampubliko. Ang status ng ibang submission ay makikita ng SK ng barangay na iyon at ng LYDO.',
                'Only published documents are public. The state of other submissions is seen by that barangay SK and LYDO.')
     if not rows:
-        return join(say(q, 'Wala pang published na SK compliance document na tumutugma sa tanong mo.', 'No published SK compliance document matches your question yet.'),
+        return _nothing(q, say(q, 'Wala pang published na SK compliance document na tumutugma sa tanong mo.', 'No published SK compliance document matches your question yet.'),
                     note, source(q, 'Full Disclosure Policy Board', page=('Full Disclosure Policy Board', '/fpdpb')))
     short = {c['key']: c['short'] for c in sk.CATEGORIES}
     body = '\n'.join(f'- {barangay_label(r.barangay.barangay_name)}: {short.get(r.category, r.category)} {r.year}'

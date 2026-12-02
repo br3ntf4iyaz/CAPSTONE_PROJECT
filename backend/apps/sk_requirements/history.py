@@ -41,8 +41,8 @@ def record_seat(barangay, position, name, member_id=None, origin='change'):
         return None
     return SKOfficialTerm.objects.create(
         barangay=barangay, barangay_name=barangay.barangay_name, position=position, seat_member_id=member_id, name=name,
-        # when someone replaces or joins, today is when the directory changed; for the first snapshot the start is unknown
-        start_date=None if origin == 'snapshot' else timezone.localdate(), origin=origin,
+        # the start of a term is never assumed: the day something is typed in is only `recorded_on`. LYDO may add real dates.
+        origin=origin,
     )
 
 
