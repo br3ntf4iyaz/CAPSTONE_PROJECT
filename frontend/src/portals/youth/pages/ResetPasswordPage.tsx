@@ -62,7 +62,7 @@ export default function ResetPasswordPage() {
       <div className="bg-white border-b border-ink-100">
         <div className="w-full px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2.5 group">
-            <LydoLogo size={36} />
+            <LydoLogo size={44} />
             <span className="flex flex-col leading-none">
               <span className="font-display font-extrabold text-lg text-ink-900 tracking-tightish">LYDO</span>
               <span className="text-[10px] font-semibold text-ink-500 uppercase tracking-wider">Local Youth</span>

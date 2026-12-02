@@ -67,7 +67,7 @@ export default function PolicyPage({ slug }: { slug: PolicySlug }) {
       <div className="border-b border-ink-100 bg-white">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <Link to="/" className="flex items-center gap-2.5">
-            <LydoLogo size={36} />
+            <LydoLogo size={44} />
             <span className="flex flex-col leading-none">
               <span className="font-display text-lg font-extrabold tracking-tightish text-ink-900">LYDO</span>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-500">Local Youth</span>

@@ -876,7 +876,7 @@ export default function YouthLayout() {
 
             {/* Brand */}
             <div className="flex items-center gap-2.5 flex-shrink-0">
-              <ViewableLogo size={36} />
+              <ViewableLogo size={44} />
               <Link to="/dashboard" aria-label="LYDO home" className="hidden max-[419px]:flex sm:flex flex-col leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded-lg">
                 <span className="font-display font-extrabold text-lg text-ink-900 tracking-tightish">LYDO</span>
                 <span className="text-[10px] font-semibold text-ink-500 uppercase tracking-wider">Local Youth</span>

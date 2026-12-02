@@ -103,7 +103,7 @@ export default function YouthPublicLayout({ contained = false }: { contained?: b
 
             {/* Brand */}
             <div className="flex items-center gap-2.5 flex-shrink-0 px-1">
-              <ViewableLogo size={36} />
+              <ViewableLogo size={44} />
               <Link
                 to="/"
                 aria-label="LYDO home"
