@@ -367,6 +367,14 @@
   padding-right: 0;
 }
 
+/* ── public site header, desktop: [logo | links | sign in] with two EQUAL side columns, so the links are always in the true middle,
+   and their column is capped at the width of the page content (76rem) so on a wide or zoomed-out window they line up with it ── */
+@media (min-width: 1280px) {
+  html .pub-head-row { display: grid; grid-template-columns: 16rem minmax(0, 1fr) 16rem; column-gap: 0; }
+  .pub-head-row > :first-child { justify-self: start; }
+  .pub-head-row > :last-child { justify-self: end; }
+}
+
 /* ── signed-in portal, wide window: the header is a grid [logo | tab bar | account] and the page has the SAME centre column, so the page runs
    exactly from under "Home" to under "More" (pure CSS: nothing is measured, nothing jumps while the page loads). Both are capped at 1320px. ── */
 :root { --yside: 10rem; --ypad: 2rem; }

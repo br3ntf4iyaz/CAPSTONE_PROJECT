@@ -46,7 +46,7 @@ export default function YouthPublicLayout() {
       {/* ── Header ──────────────────────────────────────────────────── */}
       <header className={cn('sticky top-0 z-50 border-b backdrop-blur-xl transition-all duration-300', scrolled ? 'border-ink-200/70 bg-white/80 shadow-[0_8px_30px_-12px_rgba(0,30,100,0.28)]' : 'border-ink-100 bg-white/95')}>
         <div className="w-full px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 gap-4">
+          <div className="pub-head-row flex items-center justify-between h-16 gap-4">
 
             {/* Brand */}
             <div className="flex items-center gap-2.5 flex-shrink-0 px-1">
@@ -66,20 +66,15 @@ export default function YouthPublicLayout() {
             </div>
 
             {/* Desktop nav */}
-            {/* On a normal screen the six links sit together in the middle. As the screen gets wider (the browser zoomed out) the gap between the
-                two groups grows with the width: the first three drift toward the logo and the last three toward Sign in. Zooming in brings them back. */}
-            <nav className="hidden min-w-0 flex-1 items-center justify-center md:flex">
-              <div className="flex shrink-0 items-center gap-1">
-                <NavLink to="/" end className={navItemClass}>Home</NavLink>
-                <NavLink to="/community" className={navItemClass}>Community</NavLink>
-                <NavLink to="/opportunities" className={navItemClass}>Opportunities</NavLink>
-              </div>
-              <div aria-hidden className="min-w-0 shrink" style={{ flex: '0 1 max(0px, calc((100vw - 1600px) * 1.4))' }} />
-              <div className="flex shrink-0 items-center gap-1">
-                <NavLink to="/events" className={navItemClass}>Events</NavLink>
-                <NavLink to="/resources" className={navItemClass}>Resources</NavLink>
-                <NavLink to="/participate" className={navItemClass}>Participate</NavLink>
-              </div>
+            {/* The six links stay in the middle of the window, over the content below. On a wide window (or zoomed out) they run exactly
+                from the left edge to the right edge of the page content, while the logo and Sign in stay at the edges (see .pub-head-row). */}
+            <nav className="hidden min-w-0 flex-1 items-center justify-center gap-1 md:flex min-[1280px]:w-full min-[1280px]:max-w-[76rem] min-[1280px]:justify-between min-[1280px]:justify-self-center">
+              <NavLink to="/" end className={navItemClass}>Home</NavLink>
+              <NavLink to="/community" className={navItemClass}>Community</NavLink>
+              <NavLink to="/opportunities" className={navItemClass}>Opportunities</NavLink>
+              <NavLink to="/events" className={navItemClass}>Events</NavLink>
+              <NavLink to="/resources" className={navItemClass}>Resources</NavLink>
+              <NavLink to="/participate" className={navItemClass}>Participate</NavLink>
             </nav>
 
             {/* Right side */}
