@@ -70,14 +70,11 @@ def notify_share(original, share, actor):
     """Tell the writer of a post that somebody shared it (the link opens the original post, which is public)."""
     if original.author_id == actor.id:
         return None
-    # A LYDO admin only hears about reactions to their own posts (they can browse the whole feed themselves)
-    if is_admin(original.author):
-        return None
     caption = (share.content or '').strip()
     preview = caption if len(caption) <= 100 else caption[:97] + '…'
     return Notification.objects.create(
         user_id=original.author_id, actor=actor, title=f'{name_of(actor)} shared your {_noun(original)}.', message=preview,
-        notification_type=SHARE, link=post_link(original.id), post_id=original.id,
+        notification_type=SHARE, link=post_link(original.id, admin=is_admin(original.author)), post_id=original.id,
     )
 
 
@@ -85,8 +82,6 @@ def notify_comment(post, comment, actor):
     """One notification per comment, to the post owner. Skips the owner's own comments."""
     if post.author_id == actor.id:
         return None
-    if is_admin(post.author):
-        return None   # a LYDO admin is only notified about reactions to their own posts
     preview = comment.content.strip() or _sticker_preview(comment)
     preview = preview if len(preview) <= 100 else preview[:97] + '…'
     # a repeated request (double click, retry) must not produce a second identical notification
@@ -102,7 +97,7 @@ def notify_comment(post, comment, actor):
         title=f'{name_of(actor)} commented on your {_noun(post)}.',
         message=preview,
         notification_type=COMMENT,
-        link=post_link(post.id, comment.id),
+        link=post_link(post.id, comment.id, admin=is_admin(post.author)),
         post_id=post.id,
         comment_id=comment.id,
     )
@@ -112,8 +107,6 @@ def notify_reply(post, comment, parent, actor):
     """Tell the author of the comment that was answered. Not for replying to yourself."""
     if parent.author_id == actor.id:
         return None
-    if is_admin(parent.author):
-        return None   # a LYDO admin is only notified about reactions to their own posts
     preview = comment.content.strip() or _sticker_preview(comment)
     preview = preview if len(preview) <= 100 else preview[:97] + '…'
     recent = Notification.objects.filter(
@@ -126,7 +119,7 @@ def notify_reply(post, comment, parent, actor):
         user_id=parent.author_id, actor=actor,
         title=f'{name_of(actor)} replied to your comment.',
         message=preview, notification_type=REPLY,
-        link=post_link(post.id, comment.id), post_id=post.id, comment_id=comment.id,
+        link=post_link(post.id, comment.id, admin=is_admin(parent.author)), post_id=post.id, comment_id=comment.id,
     )
 
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Award, Edit3, Mail, MessageSquare, Phone, Save, Shield, ShieldCheck, User, X, CheckCircle2, Circle, ArrowRight, Briefcase, Building2, Facebook, Globe } from 'lucide-react'
+import { Edit3, Mail, MessageSquare, Phone, Save, Shield, ShieldCheck, User, X, CheckCircle2, Circle, ArrowRight, Briefcase, Building2, Facebook, Globe } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { authStore } from '@/store/authStore'
@@ -19,6 +19,7 @@ interface AdminProfile {
   website_url: string
   lgu_name: string
   lgu_position: string
+  office_address: string
   completeness_percent: number
   missing_fields?: string[]
 }
@@ -39,7 +40,7 @@ const ROLE_LABEL: Record<string, string> = { super_admin: 'Super Admin', lgu_adm
 
 /**
  * My Space of a LYDO administrator. It is the same My Space as everybody else's: the same account, the same profile record, the same
- * timeline and the same badges. Nothing here is a separate copy, so a change shows at once in the account menu, the Community Feed and the
+ * timeline. Nothing here is a separate copy, so a change shows at once in the account menu, the Community Feed and the
  * public profile other people open. Role and permissions are never edited here: they stay under User Management.
  */
 export default function AdminMySpacePage() {
@@ -53,13 +54,6 @@ export default function AdminMySpacePage() {
   const { data: me, isLoading, isError, refetch } = useQuery<Me>({
     queryKey: ['me'],
     queryFn: () => apiClient.get('/auth/me/').then(r => r.data),
-  })
-
-  // Only MY badges: the same record other people see on my public My Space (the general badge list shows everybody's to an admin)
-  const { data: badges = [] } = useQuery<{ id: number; badge: { name: string; category: string } }[]>({
-    queryKey: ['my-badges-admin', me?.id],
-    enabled: !!me,
-    queryFn: () => apiClient.get(`/auth/users/${me!.id}/public/`).then(r => (r.data.badges ?? []).map((b: any) => ({ id: b.id, badge: { name: b.name, category: b.category } }))).catch(() => []),
   })
 
   const { data: postCount = 0 } = useQuery<number>({
@@ -84,7 +78,7 @@ export default function AdminMySpacePage() {
 
   const saveInfo = useMutation({
     mutationFn: () => apiClient.patch('/auth/me/profile/', {
-      bio: info.bio ?? '', phone: info.phone ?? '', lgu_name: info.lgu_name ?? '', lgu_position: info.lgu_position ?? '',
+      bio: info.bio ?? '', phone: info.phone ?? '', lgu_name: info.lgu_name ?? '', lgu_position: info.lgu_position ?? '', office_address: info.office_address ?? '',
       facebook_url: info.facebook_url ?? '', website_url: info.website_url ?? '',
     }),
     onSuccess: () => { refreshMe(); setEditingInfo(false); toast.success('Profile updated.') },
@@ -113,6 +107,7 @@ export default function AdminMySpacePage() {
     { label: 'Phone number', done: !!p?.phone, note: 'Add it in Personal Information' },
     { label: 'Designation', done: !!p?.lgu_position, note: 'For example: Youth Development Officer' },
     { label: 'Office', done: !!p?.lgu_name, note: 'For example: LYDO, City of Lucena' },
+    { label: 'Office location', done: !!p?.office_address, note: 'So people know where to find you' },
     { label: 'Bio', done: !!p?.bio, note: 'Tell the community who you are' },
     { label: 'Verified email', done: !!me.is_email_verified, note: 'Open the link sent to your email' },
   ]
@@ -161,7 +156,6 @@ export default function AdminMySpacePage() {
             </div>
             <div className="flex flex-wrap items-center gap-3 xl:justify-end">
               {[
-                { label: 'Badges', value: badges.length, to: '#achievements' },
                 { label: 'Posts', value: postCount, to: '#my-posts' },
                 { label: 'Profile', value: `${pct}%`, to: '#personal' },
               ].map(st => (
@@ -206,6 +200,10 @@ export default function AdminMySpacePage() {
                     <label className="label">Office</label>
                     <input value={info.lgu_name ?? ''} onChange={e => setInfo(f => ({ ...f, lgu_name: e.target.value }))} maxLength={200} placeholder="LYDO, City of Lucena" className="input w-full text-sm" />
                   </div>
+                  <div className="sm:col-span-2">
+                    <label className="label">Office location</label>
+                    <input value={info.office_address ?? ''} onChange={e => setInfo(f => ({ ...f, office_address: e.target.value }))} maxLength={255} placeholder="Youth Development Office, City Hall, Lucena City" className="input w-full text-sm" />
+                  </div>
                   <div>
                     <label className="label">Contact number <span className="font-normal text-gray-400">(private)</span></label>
                     <input type="tel" value={info.phone ?? ''} onChange={e => setInfo(f => ({ ...f, phone: e.target.value }))} maxLength={20} placeholder="+63 912 345 6789" className="input w-full text-sm" />
@@ -219,7 +217,7 @@ export default function AdminMySpacePage() {
                     <input type="url" value={info.website_url ?? ''} onChange={e => setInfo(f => ({ ...f, website_url: e.target.value }))} placeholder="https://…" className="input w-full text-sm" />
                   </div>
                 </div>
-                <p className="text-xs text-ink-500">Your bio, designation and office are visible on your public My Space. Your contact number and email are private: they are never shown to other people.</p>
+                <p className="text-xs text-ink-500">Your designation, office, office location, Facebook page and login email are shown on your public page so people can reach LYDO. Your contact number stays private.</p>
                 <div className="flex gap-2 pt-1">
                   <button onClick={() => saveInfo.mutate()} disabled={saveInfo.isPending} className="btn-primary"><Save size={14} /> {saveInfo.isPending ? 'Saving…' : 'Save Changes'}</button>
                   <button onClick={() => setEditingInfo(false)} className="btn-secondary"><X size={14} /> Cancel</button>
@@ -238,25 +236,6 @@ export default function AdminMySpacePage() {
                 </div>
                 {!p?.bio && !p?.phone && !p?.lgu_position && <p className="text-sm italic text-gray-400">No details yet. Click Edit to add your information.</p>}
               </div>
-            )}
-          </div>
-
-          {/* Achievements: only what was really earned or awarded */}
-          <div id="achievements" className="card scroll-mt-24 border-t-4 border-t-amber-400 p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="flex items-center gap-2 font-semibold text-gray-800"><Award size={16} className="text-primary" /> My Achievements</h3>
-              <span className="text-xs font-semibold text-primary-700">{badges.length} badge{badges.length === 1 ? '' : 's'}</span>
-            </div>
-            {badges.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
-                {badges.map(ub => (
-                  <span key={ub.id} className="flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">
-                    <Award size={13} className="shrink-0 text-amber-500" /> {ub.badge.name}
-                  </span>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-ink-500">No badges yet. Badges appear here only when they are earned or awarded to you.</p>
             )}
           </div>
 

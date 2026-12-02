@@ -36,6 +36,17 @@ class PublicProfileView(APIView):
              'icon': request.build_absolute_uri(ub.badge.icon.url) if ub.badge.icon else None, 'earned_at': ub.earned_at}
             for ub in UserBadge.objects.filter(user=user).select_related('badge').order_by('-earned_at')[:24]
         ]
+        # A LYDO admin is the contact point of the office, so their office details are public on purpose (the person asked for it).
+        # Nothing else about them is: no phone number, no private details.
+        contact = None
+        if is_staff_account:
+            contact = {
+                'designation': (profile.lgu_position if profile else '') or '',
+                'office': (profile.lgu_name if profile else '') or '',
+                'location': (profile.office_address if profile else '') or '',
+                'facebook_url': (profile.facebook_url if profile else '') or '',
+                'email': user.email,
+            }
         posts = CommunityPost.objects.filter(visible_filter(request.user), author=user).count()
         return Response({
             'id': user.id,
@@ -46,11 +57,12 @@ class PublicProfileView(APIView):
             'is_verified': is_staff_account or id_status(user) == 'approved',
             'is_own': user.id == request.user.id,
             'barangay': (profile.barangay if profile else '') or '',
-            'bio': (profile.bio if profile else '') or '',
+            'bio': '' if is_staff_account else (profile.bio if profile else '') or '',
             'sk_position': (profile.sk_position if profile and user.youth_type == 'sk' else '') or '',
             'skills': [us.skill.name for us in user.user_skills.select_related('skill')],
             'interests': [ui.interest.name for ui in user.user_interests.select_related('interest')],
             'member_since': user.date_joined,
-            'badges': badges,
+            'badges': [] if is_staff_account else badges,   # LYDO admins do not take part in the badges
+            'contact': contact,
             'posts_count': posts,
         })

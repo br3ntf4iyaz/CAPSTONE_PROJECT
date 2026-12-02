@@ -115,6 +115,8 @@ class Profile(models.Model):
     # LGU Admin
     lgu_name = models.CharField(max_length=200, blank=True)
     lgu_position = models.CharField(max_length=200, blank=True)
+    # where the office is, shown on the public page of a LYDO admin so people know where to find them
+    office_address = models.CharField(max_length=255, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
@@ -132,6 +134,7 @@ class Profile(models.Model):
                 ('phone number', bool(self.phone)),
                 ('designation', bool(self.lgu_position)),
                 ('office', bool(self.lgu_name)),
+                ('office location', bool(self.office_address)),
                 ('bio', bool(self.bio)),
                 ('verified email', bool(user.is_email_verified)),
             ]

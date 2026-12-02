@@ -117,13 +117,16 @@ class AdminFeedNotificationTests(TestCase):
         self.assertIn('and', self.admin_notes().get().title)       # it names both people
         self.assertEqual(PostReaction.objects.filter(post=post).count(), 2)
 
-    def test_comments_shares_and_replies_on_the_admins_post_do_not_notify(self):
+    def test_comments_replies_and_shares_on_the_admins_own_post_notify_and_open_the_admin_feed(self):
         post = CommunityPost.objects.create(author=self.admin, content='hello')
         c = api(self.youth).post(f'/api/community/posts/{post.id}/comments/', {'content': 'hi'}, format='json')
         self.assertEqual(c.status_code, 201)
         api(self.sk).post(f'/api/community/posts/{post.id}/comments/', {'content': 'reply', 'parent': c.data['id']}, format='json')
         api(self.sk).post(f'/api/community/posts/{post.id}/share/', {'content': 'sharing'}, format='json')
-        self.assertEqual(Notification.objects.filter(user=self.admin).count(), 0)
+        kinds = sorted(Notification.objects.filter(user=self.admin).values_list('notification_type', flat=True))
+        self.assertEqual(kinds, ['community_comment', 'community_comment', 'community_share'])   # the comment, the reply under it, the share
+        for n in Notification.objects.filter(user=self.admin):
+            self.assertTrue(n.link.startswith('/admin/community?post='), n.link)
 
     def test_notifications_of_other_modules_still_reach_the_admin(self):
         Notification.objects.create(user=self.admin, title='New support ticket', message='x', notification_type='system', link='/admin/support')
@@ -166,6 +169,18 @@ class PublicProfileTests(TestCase):
         r = api(self.viewer).get(f'/api/auth/users/{self.admin.id}/public/')
         self.assertEqual(r.data['account_type'], 'LYDO Admin')
         self.assertTrue(r.data['is_staff_account'])
+        self.assertEqual(r.data['badges'], [])
+        self.assertEqual(r.data['contact']['email'], 'ad@t.local')
+        self.assertNotIn('phone', r.data['contact'])
+
+    def test_only_admins_show_office_contacts(self):
+        from apps.accounts.models import Profile
+        p, _ = Profile.objects.get_or_create(user=self.admin)
+        p.lgu_name = 'LYDO'; p.office_address = 'City Hall, Lucena'; p.facebook_url = 'https://facebook.com/lydo'; p.phone = '0917'; p.save()
+        c = api(self.viewer).get(f'/api/auth/users/{self.admin.id}/public/').data['contact']
+        self.assertEqual((c['office'], c['location'], c['facebook_url']), ('LYDO', 'City Hall, Lucena', 'https://facebook.com/lydo'))
+        self.assertNotIn('0917', str(c))
+        self.assertIsNone(api(self.viewer).get(f'/api/auth/users/{self.sk.id}/public/').data['contact'])
 
     def test_a_visitor_who_is_not_signed_in_gets_nothing(self):
         self.assertEqual(api().get(f'/api/auth/users/{self.sk.id}/public/').status_code, 401)

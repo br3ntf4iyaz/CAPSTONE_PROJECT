@@ -1,6 +1,6 @@
 import { useParams, useNavigate, Navigate, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Award, Heart, MapPin, MessageSquare, Shield, ShieldCheck, Tag, UserRound, CheckCircle2 } from 'lucide-react'
+import { ArrowLeft, Award, Building2, Facebook, Mail, Heart, MapPin, MessageSquare, Shield, ShieldCheck, Tag, UserRound, CheckCircle2 } from 'lucide-react'
 import apiClient from '@/api/client'
 import { useAuthStore } from '@/store/authStore'
 import { PageSpinner } from '@/components/ui/Spinner'
@@ -25,6 +25,7 @@ interface PublicProfile {
   member_since: string
   badges: { id: number; name: string; category: string; icon: string | null; earned_at: string }[]
   posts_count: number
+  contact: { designation: string; office: string; location: string; facebook_url: string; email: string } | null
 }
 
 /**
@@ -115,7 +116,7 @@ export default function PublicProfilePage() {
             </div>
           </div>
           <div className="flex flex-wrap gap-3">
-            {[{ label: 'Badges', value: p.badges.length }, { label: 'Posts', value: p.posts_count }].map(st => (
+            {[...(p.is_staff_account ? [] : [{ label: 'Badges', value: p.badges.length }]), { label: 'Posts', value: p.posts_count }].map(st => (
               <div key={st.label} className="min-w-[6.5rem] rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur-sm">
                 <p className="font-display text-3xl font-extrabold leading-none">{st.value}</p>
                 <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-wider text-primary-100">{st.label}</p>
@@ -127,6 +128,33 @@ export default function PublicProfilePage() {
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[22rem_minmax(0,1fr)]">
         <aside className="min-w-0 space-y-5">
+          {/* LYDO admins: where to find the office, so anybody can reach LYDO in person */}
+          {p.contact && (
+            <div className="card border-t-4 border-t-primary-500 p-5">
+              <h3 className="mb-3 flex items-center gap-2 font-semibold text-gray-800"><Building2 size={16} className="text-primary" /> Contact LYDO</h3>
+              <dl className="space-y-3 text-sm">
+                {p.contact.designation && <div><dt className="text-xs text-gray-400">Designation</dt><dd className="text-gray-800">{p.contact.designation}</dd></div>}
+                <div><dt className="text-xs text-gray-400">Office</dt><dd className="text-gray-800">{p.contact.office || 'Not yet provided'}</dd></div>
+                <div>
+                  <dt className="text-xs text-gray-400">Location</dt>
+                  <dd className="text-gray-800">
+                    {p.contact.location
+                      ? <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.contact.location)}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-start gap-1.5 hover:text-primary-700 hover:underline"><MapPin size={14} className="mt-0.5 shrink-0" /> {p.contact.location}</a>
+                      : 'Not yet provided'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-gray-400">Facebook page</dt>
+                  <dd>{p.contact.facebook_url ? <a href={p.contact.facebook_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-blue-600 hover:underline"><Facebook size={14} /> Open the Facebook page</a> : <span className="text-gray-800">Not yet provided</span>}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-gray-400">Email</dt>
+                  <dd><a href={`mailto:${p.contact.email}`} className="inline-flex items-center gap-1.5 break-all text-primary-700 hover:underline"><Mail size={14} className="shrink-0" /> {p.contact.email}</a></dd>
+                </div>
+              </dl>
+            </div>
+          )}
+
           {p.bio && (
             <div className="card border-t-4 border-t-sky-400 p-5">
               <h3 className="mb-3 flex items-center gap-2 font-semibold text-gray-800"><UserRound size={16} className="text-primary" /> About</h3>
@@ -150,6 +178,7 @@ export default function PublicProfilePage() {
             </div>
           )}
 
+          {!p.is_staff_account && (
           <div className="card border-t-4 border-t-amber-400 p-5">
             <h3 className="mb-3 flex items-center gap-2 font-semibold text-gray-800"><Award size={16} className="text-primary" /> Achievements</h3>
             {p.badges.length > 0 ? (
@@ -164,6 +193,7 @@ export default function PublicProfilePage() {
               <p className="text-sm text-ink-500">No badges earned yet.</p>
             )}
           </div>
+          )}
 
           <p className="rounded-xl bg-ink-50 px-4 py-3 text-xs leading-relaxed text-ink-500">
             This is the public side of {p.name.split(' ')[0]}&apos;s My Space. Private details, documents and settings are never shown here.
