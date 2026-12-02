@@ -1,4 +1,5 @@
 import bleach
+from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -210,6 +211,8 @@ class PollOptionSerializer(serializers.ModelSerializer):
 class PollSerializer(serializers.ModelSerializer):
     options = PollOptionSerializer(many=True, read_only=True)
     created_by = serializers.HiddenField(default=serializers.CurrentUserDefault())
+    # the texts of the choices, given once when the poll is made
+    choices = serializers.ListField(child=serializers.CharField(max_length=200), write_only=True, required=False)
     user_vote = serializers.SerializerMethodField()
     total_votes = serializers.SerializerMethodField()
 
@@ -224,6 +227,7 @@ class PollSerializer(serializers.ModelSerializer):
             'created_at',
             'ends_at',
             'options',
+            'choices',
             'user_vote',
             'total_votes',
         ]
@@ -240,7 +244,37 @@ class PollSerializer(serializers.ModelSerializer):
         return sum(opt.vote_count for opt in obj.options.all())
 
     def validate_question(self, value):
-        return sanitize(value)
+        value = sanitize(value).strip()
+        if not value:
+            raise serializers.ValidationError('Write the question.')
+        return value
+
+    def validate_choices(self, value):
+        texts = [t for t in (sanitize(v).strip() for v in value) if t]
+        if not 2 <= len(texts) <= 10:
+            raise serializers.ValidationError('A poll needs 2 to 10 choices.')
+        if len({t.casefold() for t in texts}) != len(texts):
+            raise serializers.ValidationError('Two choices are the same.')
+        return texts
+
+    def validate_ends_at(self, value):
+        if value and value <= timezone.now():
+            raise serializers.ValidationError('The closing date must be in the future.')
+        return value
+
+    def validate(self, attrs):
+        if self.instance is None and 'choices' not in attrs:
+            raise serializers.ValidationError({'choices': 'A poll needs 2 to 10 choices.'})
+        if self.instance is not None and 'choices' in attrs:
+            raise serializers.ValidationError({'choices': 'The choices of a poll cannot be changed, because people vote on them.'})
+        return attrs
+
+    def create(self, validated_data):
+        texts = validated_data.pop('choices')
+        with transaction.atomic():
+            poll = super().create(validated_data)
+            PollOption.objects.bulk_create([PollOption(poll=poll, text=t, order=i) for i, t in enumerate(texts)])
+        return poll
 
 
 # ---------------------------------------------------------------------------

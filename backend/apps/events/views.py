@@ -358,10 +358,14 @@ class PollViewSet(viewsets.ModelViewSet):
 
     serializer_class = PollSerializer
 
-    def get_queryset(self):
-        qs = Poll.objects.select_related('created_by').prefetch_related(
+    @staticmethod
+    def _with_counts():
+        return Poll.objects.select_related('created_by').prefetch_related(
             Prefetch('options', queryset=PollOption.objects.annotate(vote_count=Count('responses', distinct=True)))
         )
+
+    def get_queryset(self):
+        qs = self._with_counts()
         event_pk = self.kwargs.get('event_pk')
         if event_pk:
             qs = qs.filter(event_id=event_pk)
@@ -375,7 +379,12 @@ class PollViewSet(viewsets.ModelViewSet):
         return [IsAuthenticated(), IsAdminRole()]
 
     def perform_create(self, serializer):
-        serializer.save(created_by=self.request.user)
+        poll = serializer.save(created_by=self.request.user)
+        serializer.instance = self._with_counts().get(pk=poll.pk)   # the answer carries the counts per choice
+
+    def perform_update(self, serializer):
+        poll = serializer.save()
+        serializer.instance = self._with_counts().get(pk=poll.pk)
 
     @action(detail=True, methods=['post'], url_path='vote', permission_classes=[IsAuthenticated])
     def vote(self, request, pk=None, **kwargs):
