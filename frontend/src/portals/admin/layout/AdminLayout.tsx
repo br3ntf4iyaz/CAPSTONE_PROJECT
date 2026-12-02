@@ -8,12 +8,14 @@ import {
   CalendarDays, BookOpen, ClipboardList, GraduationCap, UserCog, Library,
   Briefcase, Bell, Shield, LogOut, ChevronLeft, ChevronRight, Menu,
   Newspaper, FileText, CheckCheck, X, CheckCircle2, XCircle, Clock, History, UserCheck, LifeBuoy, Landmark, Scale, MoreVertical, Trash2, Flag,
+  ChevronDown, MessagesSquare, UserRound, CreditCard,
 } from 'lucide-react'
 import { useAuthStore, authStore } from '@/store/authStore'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useMe } from '@/hooks/useAuth'
 import { cn, timeAgo } from '@/utils'
 import apiClient from '@/api/client'
+import { authApi } from '@/api/auth'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { LydoLogo } from '@/components/ui/LydoLogo'
 import { ConfirmDialogHost, confirmDialog } from '@/components/ui/ConfirmDialog'
@@ -308,6 +310,7 @@ const NAV_GROUPS = [
     { label: 'Youth Participation', icon: UserCheck, to: '/admin/participation' },
     { label: 'SK Officials', icon: Users, to: '/admin/sk-officials' },
     { label: 'User Management', icon: UserCog, to: '/admin/users' },
+    { label: 'Community Feed', icon: MessagesSquare, to: '/admin/community' },
   ] },
   { title: 'Programs and content', items: [
     { label: 'Programs', icon: FolderOpen, to: '/admin/programs' },
@@ -339,6 +342,75 @@ function currentPage(pathname: string) {
 
 function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase()).join('') || 'A'
+}
+
+const ROLE_NAMES: Record<string, string> = { super_admin: 'Super Admin', lgu_admin: 'LYDO Admin' }
+
+/** The account area of the top bar: photo, name and role. It opens a menu with My Space, the account pages and Log out. */
+function AdminAccountMenu({ onLogout }: { onLogout: () => void }) {
+  const user = useAuthStore().user
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey) }
+  }, [open])
+
+  if (!user) return null
+  const avatar = (size: string, text: string) => user.avatar_url
+    ? <img src={user.avatar_url} alt="" className={cn(size, 'shrink-0 rounded-full object-cover ring-2 ring-accent-300/70')} />
+    : <span aria-hidden className={cn(size, text, 'inline-flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary-600 to-primary-800 font-extrabold text-white ring-2 ring-accent-300/70')}>{initials(user.full_name)}</span>
+  const roleName = ROLE_NAMES[user.role] ?? 'LYDO Admin'
+  const items = [
+    { to: '/admin/my-space', label: 'My Space', icon: UserRound },
+    { to: '/admin/my-space#account', label: 'Account Details', icon: CreditCard },
+    { to: '/admin/my-space#personal', label: 'Personal Information', icon: Shield },
+  ]
+
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" onClick={() => setOpen(o => !o)} aria-haspopup="menu" aria-expanded={open} aria-label={`Account menu for ${user.full_name}`}
+        className={cn('flex items-center gap-2.5 rounded-full border bg-paper-50 py-1 pl-1 pr-2 transition-colors hover:border-primary-300 hover:bg-primary-50 sm:pr-3', open ? 'border-primary-300 bg-primary-50' : 'border-ink-100')}>
+        {avatar('h-9 w-9', 'text-sm')}
+        <div className="hidden text-left leading-tight sm:block">
+          <p className="max-w-[10rem] truncate text-sm font-bold text-ink-900">{user.full_name}</p>
+          <p className="text-[11px] font-semibold text-ink-500">{roleName}</p>
+        </div>
+        <ChevronDown size={15} className={cn('shrink-0 text-ink-500 transition-transform', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-full z-50 mt-2 w-72 overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-2xl">
+          <div className="flex items-center gap-3 border-b border-ink-100 bg-gradient-to-br from-primary-50 to-white p-4">
+            {avatar('h-12 w-12', 'text-base')}
+            <div className="min-w-0">
+              <p className="truncate font-display text-sm font-extrabold text-ink-900">{user.full_name}</p>
+              <p className="truncate text-xs text-ink-500">{user.email}</p>
+              <span className="mt-1 inline-block rounded-full bg-primary-700 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-300">{roleName}</span>
+            </div>
+          </div>
+          <div className="p-1.5">
+            {items.map(({ to, label, icon: Icon }) => (
+              <Link key={to} to={to} role="menuitem" onClick={() => setOpen(false)}
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-ink-700 transition-colors hover:bg-primary-50 hover:text-primary-700">
+                <Icon size={16} className="text-ink-400" /> {label}
+              </Link>
+            ))}
+          </div>
+          <div className="border-t border-ink-100 p-1.5">
+            <button type="button" role="menuitem" onClick={() => { setOpen(false); onLogout() }}
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50">
+              <LogOut size={16} /> Log out
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
 }
 
 export default function AdminLayout() {
@@ -412,7 +484,7 @@ export default function AdminLayout() {
   // Opening a page reads the notifications that were about it
   useEffect(() => {
     if (!isAdminUser || !page) return
-    const mine = (notifQ.data ?? []).filter(n => !n.is_read && n.notification_type !== 'sk_compliance' && featureOf(n.link)?.to === page.to)
+    const mine = (notifQ.data ?? []).filter(n => !n.is_read && n.notification_type !== 'sk_compliance' && n.notification_type !== 'community_reaction' && featureOf(n.link)?.to === page.to)
     if (!mine.length) return
     Promise.all(mine.map(n => apiClient.post(`/notifications/${n.id}/mark_read/`).catch(() => null)))
       .then(() => qc.invalidateQueries({ queryKey: ['admin-notifications-bell'] }))
@@ -439,7 +511,16 @@ export default function AdminLayout() {
     return <Navigate to="/admin/login" replace />
   }
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    const ok = await confirmDialog({
+      title: 'Log out of the Admin Portal?',
+      description: 'You will need to sign in again to continue.',
+      confirmLabel: 'Log out', tone: 'primary',
+    })
+    if (!ok) return
+    // the session ends on the server too: the refresh token is cancelled, not only forgotten by this browser
+    const refresh = authStore.refresh
+    if (refresh) authApi.logout(refresh).catch(() => {})
     authStore.logout()
     qc.clear()
     navigate('/admin/login')
@@ -578,20 +659,7 @@ export default function AdminLayout() {
               {new Date().toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
             </span>
             <AdminNotificationBell />
-            <div className="flex max-[419px]:hidden items-center gap-2.5 rounded-full border border-ink-100 bg-paper-50 py-1 pl-1 pr-1 sm:pr-4">
-              <span aria-hidden className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-primary-600 to-primary-800 text-sm font-extrabold text-white ring-2 ring-accent-300/70">{initials(auth.user.full_name)}</span>
-              <div className="hidden sm:block text-left leading-tight">
-                <p className="text-sm font-bold text-ink-900">{auth.user.full_name}</p>
-                <p className="text-[11px] font-semibold capitalize text-ink-500">{auth.user.role.replace('_', ' ')}</p>
-              </div>
-            </div>
-            <button
-              onClick={handleLogout}
-              className="flex items-center gap-2 px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors font-medium"
-            >
-              <LogOut size={16} />
-              <span className="hidden sm:inline">Logout</span>
-            </button>
+            <AdminAccountMenu onLogout={handleLogout} />
           </div>
         </header>
 

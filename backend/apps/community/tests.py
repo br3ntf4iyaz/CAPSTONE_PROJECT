@@ -6,13 +6,14 @@ from rest_framework.test import APIClient
 from rest_framework import status
 from .models import CommunityPost, CommunityPostImage, PostReaction
 from .serializers import CommunityPostSerializer
+from .testing import verified_user
 
 User = get_user_model()
 
 
 class CommunityModelsTest(TestCase):
     def setUp(self):
-        self.user = User.objects.create_user(
+        self.user = verified_user(
             email='test@example.com', password='pass', role='youth'
         )
         self.post = CommunityPost.objects.create(
@@ -35,7 +36,7 @@ class CommunityModelsTest(TestCase):
 
 class CommunityPostSerializerTest(TestCase):
     def setUp(self):
-        self.user = User.objects.create_user(
+        self.user = verified_user(
             email='ser@example.com', password='pass', role='youth'
         )
         self.post = CommunityPost.objects.create(
@@ -73,11 +74,11 @@ class CommunityPostSerializerTest(TestCase):
 class CommunityPostViewSetTest(TestCase):
     def setUp(self):
         self.client = APIClient()
-        self.user = User.objects.create_user(
+        self.user = verified_user(
             email='api@example.com', password='pass', role='youth',
             is_email_verified=True,
         )
-        self.admin = User.objects.create_user(
+        self.admin = verified_user(
             email='admin@example.com', password='pass', role='lgu_admin',
             is_email_verified=True,
         )

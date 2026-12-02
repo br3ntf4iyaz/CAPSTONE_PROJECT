@@ -124,6 +124,17 @@ class Profile(models.Model):
         """(label, done) for everything a complete profile has. 100% means the account is fully filled in AND verified:
         the email is confirmed and the identity is approved by LYDO. This is the same list My Space shows."""
         user = self.user
+        if user.role in ('lgu_admin', 'super_admin'):
+            # LYDO staff do not verify an ID or list skills: their profile is complete when the fields that apply to them are filled in
+            return [
+                ('profile photo', bool(user.avatar)),
+                ('full name', bool((user.first_name or '').strip() and (user.last_name or '').strip())),
+                ('phone number', bool(self.phone)),
+                ('designation', bool(self.lgu_position)),
+                ('office', bool(self.lgu_name)),
+                ('bio', bool(self.bio)),
+                ('verified email', bool(user.is_email_verified)),
+            ]
         try:
             id_ok = user.id_verification.status == 'approved'
         except Exception:

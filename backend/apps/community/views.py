@@ -49,6 +49,30 @@ class IsVerifiedOrAdmin(permissions.BasePermission):
         return role in ('lgu_admin', 'super_admin') or is_verified
 
 
+VERIFY_MESSAGE = ('Account verification required. Please complete your identity verification '
+                  'to react and comment on Community Feed posts.')
+
+
+def require_verified_to_interact(user):
+    """Reacting and commenting need a verified identity. The check is made here on the server, so hiding a button is never the only guard.
+    LYDO admin accounts are staff accounts: they follow their role, they are not treated as ID-verified youth."""
+    from apps.accounts.verification import is_id_verified, id_status
+    if not user or not user.is_authenticated:
+        raise PermissionDenied('Please sign in first.')
+    if not is_id_verified(user):
+        raise PermissionDenied({'detail': VERIFY_MESSAGE, 'code': 'verify_first', 'verification_status': id_status(user)})
+
+
+def _audit(request, action_name, post=None, comment=None):
+    """A moderation action by a LYDO admin on somebody else's content is written to the audit log."""
+    from apps.accounts.models import AuditLog
+    target = post or comment
+    AuditLog.objects.create(
+        user=request.user, action=action_name, model_name=type(target).__name__, object_id=getattr(target, 'pk', None),
+        details={'author': getattr(getattr(target, 'author', None), 'email', '')},
+    )
+
+
 class CommunityPostViewSet(viewsets.ModelViewSet):
     serializer_class = CommunityPostSerializer
     permission_classes = [IsVerifiedOrAdmin]
@@ -84,6 +108,10 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
         barangay = self.request.query_params.get('barangay')
         if barangay:
             qs = qs.filter(author__profile__barangay=barangay)
+        author = self.request.query_params.get('author')
+        if author and author.isdigit():
+            # one person's timeline (their public My Space): the visibility rules above still apply to every post
+            qs = qs.filter(author_id=int(author))
         scope = self.request.query_params.get('scope')
         if (self.request.query_params.get('mine') == 'true' or scope == 'mine') and user.is_authenticated:
             # My Space: everything I wrote or shared, what I pinned to my profile first
@@ -173,6 +201,8 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
         if post.author_id != request.user.id and role not in ('lgu_admin', 'super_admin'):
             raise PermissionDenied("You can only delete your own posts.")
         post_id = post.pk
+        if post.author_id != request.user.id:
+            _audit(request, 'community_post_removed_by_admin', post=post)
         response = super().destroy(request, *args, **kwargs)
         notify.forget_post(post_id)  # no notification may keep pointing at a deleted post
         return response
@@ -186,6 +216,7 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
           the same reaction again-> it is removed
         With no body the old behaviour (a plain like, toggled) is kept.
         """
+        require_verified_to_interact(request.user)
         post = self.get_object()
         wanted = (request.data.get('reaction') or 'like')
         if wanted not in dict(REACTION_TYPES):
@@ -315,6 +346,7 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
             return Response(serializer.data)
         if not request.user.is_authenticated:
             raise PermissionDenied("Authentication required.")
+        require_verified_to_interact(request.user)
         content = (request.data.get('content') or '').strip()
         sticker = (request.data.get('sticker') or '').strip()
         if sticker:
@@ -418,4 +450,6 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
         comment.hidden_by = request.user if hidden else None
         comment.hidden_at = timezone.now() if hidden else None
         comment.save(update_fields=['is_hidden', 'hidden_by', 'hidden_at'])
+        if comment.author_id != request.user.id and getattr(request.user, 'role', '') in ('lgu_admin', 'super_admin'):
+            _audit(request, 'community_comment_hidden_by_admin' if hidden else 'community_comment_restored_by_admin', comment=comment)
         return Response(CommunityCommentSerializer(comment, context={'request': request}).data)

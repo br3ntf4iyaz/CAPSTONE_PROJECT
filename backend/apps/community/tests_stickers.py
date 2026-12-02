@@ -5,10 +5,11 @@ from apps.notifications.models import Notification
 
 from .models import CommunityComment, CommunityPost
 from .stickers import STICKERS
+from .testing import verified_user
 
 
 def make_user(email, first):
-    return User.objects.create_user(email=email, password='p', role='youth', first_name=first, last_name='Test',
+    return verified_user(email=email, password='p', role='youth', first_name=first, last_name='Test',
                                     youth_type='general_youth', is_active=True, is_email_verified=True)
 
 

@@ -48,6 +48,7 @@ const YouthSurveysPage     = lazy(() => import('@/portals/youth/pages/YouthSurve
 const PollsPage            = lazy(() => import('@/portals/youth/pages/PollsPage'))
 const FeedbackPage         = lazy(() => import('@/portals/youth/pages/FeedbackPage'))
 const YouthProfilePage     = lazy(() => import('@/portals/youth/pages/YouthProfilePage'))
+const PublicProfilePage    = lazy(() => import('@/portals/youth/pages/PublicProfilePage'))
 const VerifyIdentityPage   = lazy(() => import('@/portals/youth/pages/VerifyIdentityPage'))
 
 // ─── Hub pages (Rick's 9-section nav) ─────────────────────────────────────────
@@ -95,6 +96,8 @@ const AdminApplicationsHubPage = lazy(() => import('@/portals/admin/pages/AdminA
 const AdminVerificationPage   = lazy(() => import('@/portals/admin/pages/AdminVerificationPage'))
 const AdminAuditLogPage       = lazy(() => import('@/portals/admin/pages/AdminAuditLogPage'))
 const AdminCommunityReportsPage = lazy(() => import('@/portals/admin/pages/AdminCommunityReportsPage'))
+const AdminCommunityPage = lazy(() => import('@/portals/admin/pages/AdminCommunityPage'))
+const AdminMySpacePage = lazy(() => import('@/portals/admin/pages/AdminMySpacePage'))
 const AdminParticipationPage  = lazy(() => import('@/portals/admin/pages/AdminParticipationPage'))
 const AdminProgramsPage       = lazy(() => import('@/portals/admin/pages/AdminProgramsPage'))
 const TransparencyPage        = lazy(() => import('@/portals/youth/pages/TransparencyPage'))
@@ -235,6 +238,7 @@ export default function App() {
         <Route path="/polls"            element={<Wrap><PollsPage /></Wrap>} />
         <Route path="/feedback"         element={<Wrap><FeedbackPage /></Wrap>} />
         <Route path="/profile"          element={<Wrap><YouthProfilePage /></Wrap>} />
+        <Route path="/people/:id"       element={<Wrap><PublicProfilePage /></Wrap>} />
         <Route path="/my-id-card"       element={<Wrap><YouthIDCardPage /></Wrap>} />
         <Route path="/verify-identity"  element={<Wrap><VerifyIdentityPage /></Wrap>} />
 
@@ -275,6 +279,9 @@ export default function App() {
         <Route path="/admin/verification"    element={<Wrap><AdminVerificationPage /></Wrap>} />
         <Route path="/admin/audit-log"       element={<Wrap><AdminAuditLogPage /></Wrap>} />
         <Route path="/admin/community-reports" element={<Wrap><AdminCommunityReportsPage /></Wrap>} />
+        <Route path="/admin/community"       element={<Wrap><AdminCommunityPage /></Wrap>} />
+        <Route path="/admin/my-space"        element={<Wrap><AdminMySpacePage /></Wrap>} />
+        <Route path="/admin/people/:id"      element={<Wrap><PublicProfilePage /></Wrap>} />
         <Route path="/admin/participation"   element={<Wrap><AdminParticipationPage /></Wrap>} />
         <Route path="/admin/sk-compliance"   element={<Wrap><AdminSKCompliancePage /></Wrap>} />
         <Route path="/admin/disclosure"      element={<Navigate to="/admin/sk-compliance?tab=office" replace />} />

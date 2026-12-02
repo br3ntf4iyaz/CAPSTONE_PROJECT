@@ -46,8 +46,19 @@ def _noun(post) -> str:
     return 'photo' if post.images.exists() else 'post'
 
 
-def post_link(post_id, comment_id=None) -> str:
-    return f'/community?post={post_id}' + (f'&comment={comment_id}' if comment_id else '')
+def is_admin(user) -> bool:
+    return getattr(user, 'role', '') in ADMIN_ROLES
+
+
+def post_link(post_id, comment_id=None, admin=False) -> str:
+    """Where a notification opens: the Community Feed of the portal its owner uses (admins have their own feed page)."""
+    base = '/admin/community' if admin else '/community'
+    return f'{base}?post={post_id}' + (f'&comment={comment_id}' if comment_id else '')
+
+
+def _preview(text, limit=100) -> str:
+    text = (text or '').strip()
+    return text if len(text) <= limit else text[:limit - 1] + '…'
 
 
 def _sticker_preview(comment) -> str:
@@ -58,6 +69,9 @@ def _sticker_preview(comment) -> str:
 def notify_share(original, share, actor):
     """Tell the writer of a post that somebody shared it (the link opens the original post, which is public)."""
     if original.author_id == actor.id:
+        return None
+    # A LYDO admin only hears about reactions to their own posts (they can browse the whole feed themselves)
+    if is_admin(original.author):
         return None
     caption = (share.content or '').strip()
     preview = caption if len(caption) <= 100 else caption[:97] + '…'
@@ -71,6 +85,8 @@ def notify_comment(post, comment, actor):
     """One notification per comment, to the post owner. Skips the owner's own comments."""
     if post.author_id == actor.id:
         return None
+    if is_admin(post.author):
+        return None   # a LYDO admin is only notified about reactions to their own posts
     preview = comment.content.strip() or _sticker_preview(comment)
     preview = preview if len(preview) <= 100 else preview[:97] + '…'
     # a repeated request (double click, retry) must not produce a second identical notification
@@ -96,6 +112,8 @@ def notify_reply(post, comment, parent, actor):
     """Tell the author of the comment that was answered. Not for replying to yourself."""
     if parent.author_id == actor.id:
         return None
+    if is_admin(parent.author):
+        return None   # a LYDO admin is only notified about reactions to their own posts
     preview = comment.content.strip() or _sticker_preview(comment)
     preview = preview if len(preview) <= 100 else preview[:97] + '…'
     recent = Notification.objects.filter(
@@ -154,12 +172,17 @@ def sync_reaction_notification(post, actor=None, bump=False):
     title = _reaction_title(post, reactors)
     latest = reactors[0]
     latest_type = latest._reaction
+    owner_is_admin = is_admin(post.author)
+    link = post_link(post.id, admin=owner_is_admin)
+    # an admin's notification also shows a short preview of the post that was reacted to
+    message = _preview(post.content) if owner_is_admin else ''
     if existing:
         existing.title = title
         existing.actor = latest
-        existing.link = post_link(post.id)
+        existing.link = link
+        existing.message = message
         existing.reaction_type = latest_type
-        fields = ['title', 'actor', 'link', 'reaction_type']
+        fields = ['title', 'actor', 'link', 'message', 'reaction_type']
         if bump:
             existing.is_read = False
             existing.read_at = None
@@ -171,8 +194,8 @@ def sync_reaction_notification(post, actor=None, bump=False):
     if not bump:
         return None
     return Notification.objects.create(
-        user_id=post.author_id, actor=latest, title=title, message='',
-        notification_type=REACTION, link=post_link(post.id), post_id=post.id, reaction_type=latest_type,
+        user_id=post.author_id, actor=latest, title=title, message=message,
+        notification_type=REACTION, link=link, post_id=post.id, reaction_type=latest_type,
     )
 
 

@@ -4,10 +4,11 @@ from rest_framework.test import APITestCase
 from apps.accounts.models import User
 from apps.notifications.models import Notification
 from .models import CommunityPost, CommunityPostImage, PostReaction
+from .testing import verified_user
 
 
 def make_user(email, first, youth_type='general_youth'):
-    return User.objects.create_user(email=email, password='p', role='youth', first_name=first, last_name='Test',
+    return verified_user(email=email, password='p', role='youth', first_name=first, last_name='Test',
                                     youth_type=youth_type, is_active=True, is_email_verified=True)
 
 

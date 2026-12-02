@@ -12,6 +12,7 @@ from apps.accounts.models import AuditLog, User
 from apps.accounts.user_removal import delete_user_completely
 from apps.community.models import CommunityComment, CommunityPost, CommunityPostImage, ContentReport
 from apps.notifications.models import Notification
+from .testing import verified_user
 
 TMP = tempfile.mkdtemp()
 
@@ -30,7 +31,7 @@ class ReportTests(APITestCase):
         shutil.rmtree(TMP, ignore_errors=True)
 
     def mk(self, email, role='youth'):
-        return User.objects.create_user(email=email, password='x', role=role, is_active=True, is_email_verified=True,
+        return verified_user(email=email, password='x', role=role, is_active=True, is_email_verified=True,
                                         first_name=email.split('@')[0].title(), last_name='T')
 
     def setUp(self):

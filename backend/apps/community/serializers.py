@@ -9,6 +9,7 @@ def _is_admin(user):
 
 class CommunityCommentSerializer(serializers.ModelSerializer):
     author_name = serializers.SerializerMethodField()
+    author_id = serializers.IntegerField(read_only=True)
     author_avatar = serializers.SerializerMethodField()
     author_account_type = serializers.SerializerMethodField()
     is_own = serializers.SerializerMethodField()
@@ -20,7 +21,7 @@ class CommunityCommentSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = CommunityComment
-        fields = ['id', 'content', 'sticker', 'sticker_label', 'author_name', 'author_avatar', 'author_account_type', 'is_own', 'created_at',
+        fields = ['id', 'content', 'sticker', 'sticker_label', 'author_id', 'author_name', 'author_avatar', 'author_account_type', 'is_own', 'created_at',
                   'parent_id', 'is_hidden', 'is_deleted', 'can_delete', 'can_hide', 'hidden_label']
         read_only_fields = ['id', 'created_at']
 
@@ -84,6 +85,7 @@ class CommunityPostImageSerializer(serializers.ModelSerializer):
 
 class SharedPostSerializer(serializers.ModelSerializer):
     """The original post inside a share: only what a reader needs to see it."""
+    author_id = serializers.IntegerField(read_only=True)
     author_name = serializers.SerializerMethodField()
     author_youth_type = serializers.SerializerMethodField()
     author_barangay = serializers.SerializerMethodField()
@@ -92,7 +94,7 @@ class SharedPostSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = CommunityPost
-        fields = ['id', 'content', 'images', 'created_at', 'author_name', 'author_youth_type', 'author_barangay', 'author_avatar']
+        fields = ['id', 'content', 'images', 'created_at', 'author_id', 'author_name', 'author_youth_type', 'author_barangay', 'author_avatar']
 
     def get_author_name(self, obj):
         return obj.author.get_full_name() or obj.author.email
@@ -112,6 +114,8 @@ class SharedPostSerializer(serializers.ModelSerializer):
 
 
 class CommunityPostSerializer(serializers.ModelSerializer):
+    author_id = serializers.IntegerField(read_only=True)
+    author_account_type = serializers.SerializerMethodField()
     author_name = serializers.SerializerMethodField()
     author_role = serializers.SerializerMethodField()
     author_youth_type = serializers.SerializerMethodField()
@@ -135,7 +139,7 @@ class CommunityPostSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'content', 'images', 'is_pinned', 'created_at',
             'visibility', 'visibility_label', 'is_share', 'shared', 'share_count', 'is_saved', 'profile_pinned', 'can_share',
-            'author_name', 'author_role', 'author_youth_type',
+            'author_id', 'author_account_type', 'author_name', 'author_role', 'author_youth_type',
             'author_barangay', 'author_avatar',
             'like_count', 'is_liked', 'comment_count', 'is_own',
             'my_reaction', 'reaction_summary',
@@ -174,6 +178,10 @@ class CommunityPostSerializer(serializers.ModelSerializer):
 
     def get_author_name(self, obj):
         return obj.author.get_full_name() or obj.author.email
+
+    def get_author_account_type(self, obj):
+        from .notify import account_type
+        return account_type(obj.author)
 
     def get_author_role(self, obj):
         return getattr(obj.author, 'role', '')

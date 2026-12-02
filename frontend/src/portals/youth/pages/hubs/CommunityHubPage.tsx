@@ -60,6 +60,29 @@ function serverMsg(e: any, fallback: string): string {
   return first ? String(first) : fallback
 }
 
+/** Where a person's photo or name leads: their own My Space, or the public My Space of somebody else (each portal has its own pages). */
+export function profilePath(userId: number | undefined, isOwn: boolean, admin: boolean) {
+  if (isOwn || !userId) return admin ? '/admin/my-space' : '/profile'
+  return admin ? `/admin/people/${userId}` : `/people/${userId}`
+}
+
+/** An error from the server. Reacting and commenting need a verified account: then the message comes with a way to verify. */
+function failToast(e: any, fallback: string) {
+  if (e?.response?.data?.code === 'verify_first') {
+    toast.error(
+      t => (
+        <span className="text-sm">
+          {String(e.response.data.detail)}{' '}
+          <a href="/verify-identity" onClick={() => toast.dismiss(t.id)} className="font-bold underline">Verify my identity</a>
+        </span>
+      ),
+      { duration: 9000 },
+    )
+    return
+  }
+  toast.error(serverMsg(e, fallback))
+}
+
 // No everyday limit for a person; the server only keeps a safety net of the same size.
 const MAX_PHOTOS = 50
 
@@ -87,7 +110,7 @@ async function sendReport(postId: number, commentId: number | null, reason: stri
 export type FeedScope = 'all' | 'mine' | 'saved'
 
 /** The Community Feed. scope 'all' is the whole feed; 'mine' is the timeline of My Space (what I wrote and shared); 'saved' is what I saved. */
-export function CommunityFeed({ scope = 'all' }: { scope?: FeedScope }) {
+export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed', hideTitle = false }: { scope?: FeedScope; authorId?: number; title?: string; hideTitle?: boolean }) {
   const auth = useAuthStore()
   const queryClient = useQueryClient()
 
@@ -143,9 +166,9 @@ export function CommunityFeed({ scope = 'all' }: { scope?: FeedScope }) {
     hasNextPage,
     isFetchingNextPage,
   } = useInfiniteQuery<CommunityPostPage>({
-    queryKey: ['community-posts', selectedBarangay, scope],
+    queryKey: ['community-posts', selectedBarangay, scope, authorId ?? null],
     queryFn: ({ pageParam }) =>
-      communityApi.list(pageParam as number, selectedBarangay ?? undefined, scope === 'all' ? undefined : scope),
+      communityApi.list(pageParam as number, selectedBarangay ?? undefined, scope === 'all' ? undefined : scope, authorId),
     getNextPageParam: (last, pages) => last.next ? pages.length + 1 : undefined,
     initialPageParam: 1,
     refetchInterval: 10000, // new reactions and comments show up without a manual refresh
@@ -240,7 +263,7 @@ export function CommunityFeed({ scope = 'all' }: { scope?: FeedScope }) {
       queryClient.setQueryData(['community-post', id], (old: CommunityPost | undefined) => (old ? patch(old) : old))
       queryClient.invalidateQueries({ queryKey: ['post-reactors', id] })
     },
-    onError: (e) => toast.error(serverMsg(e, 'Could not save your reaction.')),
+    onError: (e) => failToast(e, 'Could not save your reaction.'),
   })
 
   /** Throw away the previews of photos that were added while editing. */
@@ -345,14 +368,14 @@ export function CommunityFeed({ scope = 'all' }: { scope?: FeedScope }) {
     <>
       {/* ── Community Feed ───────────────────────────────────────────────── */}
       <section className={cn('w-full', scope === 'all' && 'mx-auto max-w-3xl')}>
-        {scope === 'all' && <h2 className="section-title mb-5">Community Feed</h2>}
+        {scope === 'all' && !hideTitle && <h2 className="section-title mb-5">{title}</h2>}
         <div className="space-y-4">
 
           {/* Post creation form */}
-          {canPost && scope !== 'saved' && (
+          {canPost && scope !== 'saved' && !authorId && (
             <div className="rounded-2xl border border-ink-200 bg-white p-4 shadow-sm">
               <div className="flex items-center gap-3 cursor-pointer" onClick={() => setShowPostForm(true)}>
-                <Link to="/profile" title="My Space" aria-label="Open My Space" onClick={e => e.stopPropagation()}
+                <Link to={profilePath(undefined, true, isAdmin)} title="My Space" aria-label="Open My Space" onClick={e => e.stopPropagation()}
                   className="w-10 h-10 rounded-full bg-primary-100 overflow-hidden flex-shrink-0 flex items-center justify-center text-primary-600 font-semibold hover:ring-2 hover:ring-primary-300 transition">
                   {auth.user?.avatar_url
                     ? <img src={auth.user.avatar_url} alt="" className="w-full h-full object-cover" />
@@ -448,7 +471,7 @@ export function CommunityFeed({ scope = 'all' }: { scope?: FeedScope }) {
           )}
 
           {/* Barangay filter chips */}
-          {scope === 'all' && barangayOptions.length > 0 && (
+          {scope === 'all' && !authorId && barangayOptions.length > 0 && (
             <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible sm:pb-0">
               <button
                 onClick={() => setSelectedBarangay(null)}
@@ -494,25 +517,22 @@ export function CommunityFeed({ scope = 'all' }: { scope?: FeedScope }) {
                   const face = post.author_avatar
                     ? <img src={post.author_avatar} alt="" className="w-full h-full object-cover" />
                     : <div className="w-full h-full flex items-center justify-center text-primary-600 font-semibold text-sm">{post.author_name[0]}</div>
-                  return post.is_own
-                    ? <Link to="/profile" title="My Space" aria-label="Open My Space" className="w-10 h-10 rounded-full bg-primary-100 overflow-hidden flex-shrink-0 hover:ring-2 hover:ring-primary-300 transition">{face}</Link>
-                    : <div className="w-10 h-10 rounded-full bg-primary-100 overflow-hidden flex-shrink-0">{face}</div>
+                  return (
+                    <Link to={profilePath(post.author_id, post.is_own, isAdmin)} title={post.is_own ? 'My Space' : `Open ${post.author_name}'s My Space`} aria-label={`Open ${post.is_own ? 'your' : post.author_name + "'s"} My Space`}
+                      className="w-10 h-10 rounded-full bg-primary-100 overflow-hidden flex-shrink-0 hover:ring-2 hover:ring-primary-300 transition">{face}</Link>
+                  )
                 })()}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      {post.author_youth_type === 'sk' ? (
-                        <Link to="/sk-directory" className="font-display text-[15px] font-bold text-ink-900 hover:text-primary-700 transition-colors">
-                          {post.author_name}
-                        </Link>
-                      ) : post.is_own ? (
-                        <Link to="/profile" className="font-display text-[15px] font-bold text-ink-900 hover:text-primary-700 transition-colors">{post.author_name}</Link>
-                      ) : (
-                        <p className="font-display text-[15px] font-bold text-ink-900">{post.author_name}</p>
-                      )}
-                      {post.author_youth_type === 'sk' && <span className="rounded-full bg-primary-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-700">SK Official</span>}
-                      {post.author_youth_type === 'youth_org_leader' && <span className="rounded-full bg-accent-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-800">Org Leader</span>}
+                      <Link to={profilePath(post.author_id, post.is_own, isAdmin)} className="font-display text-[15px] font-bold text-ink-900 hover:text-primary-700 transition-colors">
+                        {post.author_name}
+                      </Link>
+                      {post.author_account_type === 'SK Official' && <span className="rounded-full bg-primary-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-700">SK Official</span>}
+                      {post.author_account_type === 'Youth Organization Leader' && <span className="rounded-full bg-accent-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-800">Org Leader</span>}
+                      {post.author_account_type === 'LYDO Admin' && <span className="rounded-full bg-primary-700 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-300">LYDO Admin</span>}
+                      {isAdmin && post.author_account_type === 'General Youth' && <span className="rounded-full bg-ink-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-ink-600">General Youth</span>}
                       </div>
                       <p className="flex flex-wrap items-center gap-x-1 text-xs text-ink-500">
                         {post.author_barangay && <span>{post.author_barangay} ·</span>}
@@ -670,7 +690,7 @@ export function CommunityFeed({ scope = 'all' }: { scope?: FeedScope }) {
                   ? 'You have not posted or shared anything yet.'
                   : selectedBarangay
                     ? `No posts from ${selectedBarangay} yet.`
-                    : 'No posts yet. Be the first to share something with the community.'}
+                    : authorId ? 'No public posts to show yet.' : 'No posts yet. Be the first to share something with the community.'}
             </p>
           )}
 
@@ -1435,6 +1455,7 @@ function ReactorsModal({ postId, onClose }: { postId: number; onClose: () => voi
 
 function CommentsSection({ postId, currentUser, showList, highlightCommentId = null }: { postId: number; currentUser: any; showList: boolean; highlightCommentId?: number | null }) {
   const queryClient = useQueryClient()
+  const viewerIsAdmin = currentUser?.role === 'lgu_admin' || currentUser?.role === 'super_admin'
   const [text, setText] = useState('')
   const [replyTo, setReplyTo] = useState<{ id: number; name: string } | null>(null)
   const [commentToDelete, setCommentToDelete] = useState<number | null>(null)
@@ -1458,7 +1479,7 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
   const addComment = useMutation({
     mutationFn: ({ content, parent, sticker }: { content: string; parent: number | null; sticker?: string }) => communityApi.createComment(postId, content, parent, sticker),
     onSuccess: () => { refresh(); setText(''); setReplyTo(null) },
-    onError: (e) => toast.error(serverMsg(e, 'Could not post comment.')),
+    onError: (e) => failToast(e, 'Could not post comment.'),
   })
 
   const deleteComment = useMutation({
@@ -1502,15 +1523,13 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
         const face = c.author_avatar
           ? <img src={c.author_avatar} alt="" className="w-full h-full object-cover" />
           : <div className="w-full h-full flex items-center justify-center text-primary-600 font-semibold text-[10px]">{c.author_name[0]}</div>
-        return c.is_own
-          ? <Link to="/profile" title="My Space" aria-label="Open My Space" className="w-7 h-7 rounded-full bg-primary-100 overflow-hidden flex-shrink-0 hover:ring-2 hover:ring-primary-300 transition">{face}</Link>
-          : <div className="w-7 h-7 rounded-full bg-primary-100 overflow-hidden flex-shrink-0">{face}</div>
+        return <Link to={profilePath(c.author_id, c.is_own, viewerIsAdmin)} title={c.is_own ? 'My Space' : `Open ${c.author_name}'s My Space`} aria-label={`Open ${c.is_own ? 'your' : c.author_name + "'s"} My Space`} className="w-7 h-7 rounded-full bg-primary-100 overflow-hidden flex-shrink-0 hover:ring-2 hover:ring-primary-300 transition">{face}</Link>
       })()}
       <div className="flex-1 min-w-0">
         <div className="flex items-start gap-1">
           <div className={cn('rounded-2xl px-3 py-2 min-w-0', c.is_hidden ? 'bg-amber-50 border border-dashed border-amber-300' : c.sticker && !c.is_deleted ? 'bg-transparent pl-0' : 'bg-ink-50')}>
             <p className="text-xs font-semibold text-ink-800 flex flex-wrap items-center gap-1.5">
-              {c.is_own ? <Link to="/profile" className="hover:text-primary-700">{c.author_name}</Link> : c.author_name}
+              <Link to={profilePath(c.author_id, c.is_own, viewerIsAdmin)} className="hover:text-primary-700">{c.author_name}</Link>
               {c.author_account_type && c.author_account_type !== 'General Youth' && (
                 <span className="rounded-full bg-primary-100 text-primary-700 px-1.5 py-px text-[9px] font-bold uppercase tracking-wide">{c.author_account_type}</span>
               )}

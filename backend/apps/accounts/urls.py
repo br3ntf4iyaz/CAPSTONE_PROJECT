@@ -18,6 +18,7 @@ router.register("admin/users", UserAdminViewSet, basename="admin-user")
 router.register("personal-events", PersonalEventViewSet, basename="personal-event")
 
 from .admin_todo import AdminTodoView
+from .public_profile import PublicProfileView
 
 urlpatterns = [
     path("login/", LoginView.as_view(), name="login"),
@@ -30,6 +31,7 @@ urlpatterns = [
     path("token/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
     path("logout/", TokenBlacklistView.as_view(), name="logout"),
     path("me/", MeView.as_view(), name="me"),
+    path("users/<int:pk>/public/", PublicProfileView.as_view(), name="public-profile"),
     path("me/profile/", ProfileView.as_view(), name="profile"),
     path("me/skills/", UserSkillView.as_view(), name="user-skills"),
     path("me/interests/", UserInterestView.as_view(), name="user-interests"),

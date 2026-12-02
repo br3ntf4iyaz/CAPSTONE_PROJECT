@@ -12,6 +12,7 @@ export interface CommunityComment {
   /** a sticker of the LYDO pack, instead of text */
   sticker?: string
   sticker_label?: string
+  author_id?: number
   author_name: string
   author_avatar: string | null
   is_own: boolean
@@ -30,7 +31,7 @@ export type PostVisibility = 'public' | 'sk' | 'org_leaders'
 /** The original post inside a share. `available: false` when it was deleted or this reader may not see it any more. */
 export type SharedPost =
   | { available: false }
-  | { available: true; id: number; content: string; images: CommunityPostImage[]; created_at: string; author_name: string; author_youth_type: string; author_barangay: string; author_avatar: string | null }
+  | { available: true; id: number; content: string; images: CommunityPostImage[]; created_at: string; author_id?: number; author_name: string; author_youth_type: string; author_barangay: string; author_avatar: string | null }
 
 export interface CommunityPost {
   id: number
@@ -46,6 +47,8 @@ export interface CommunityPost {
   images: CommunityPostImage[]
   is_pinned: boolean
   created_at: string
+  author_id?: number
+  author_account_type?: string
   author_name: string
   author_role: string
   author_youth_type: string
@@ -75,9 +78,9 @@ export interface CommunityPostPage {
 
 export const communityApi = {
   /** scope: 'mine' = my My Space (what I wrote and shared), 'saved' = the posts I saved; none = the whole feed */
-  list: (page = 1, barangay?: string, scope?: 'mine' | 'saved'): Promise<CommunityPostPage> =>
+  list: (page = 1, barangay?: string, scope?: 'mine' | 'saved', author?: number): Promise<CommunityPostPage> =>
     apiClient
-      .get('/community/posts/', { params: { page, ...(barangay ? { barangay } : {}), ...(scope ? { scope } : {}) } })
+      .get('/community/posts/', { params: { page, ...(barangay ? { barangay } : {}), ...(scope ? { scope } : {}), ...(author ? { author } : {}) } })
       .then(r => {
         const d = r.data as any
         return {

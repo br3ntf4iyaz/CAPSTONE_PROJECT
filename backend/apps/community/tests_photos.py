@@ -12,6 +12,7 @@ from rest_framework.test import APITestCase
 
 from apps.accounts.models import User
 from apps.community.models import CommunityPost, CommunityPostImage
+from .testing import verified_user
 
 TMP = tempfile.mkdtemp()
 
@@ -30,8 +31,8 @@ class EditPhotosTests(APITestCase):
         shutil.rmtree(TMP, ignore_errors=True)
 
     def setUp(self):
-        self.me = User.objects.create_user(email='me@t.local', password='x', role='youth', is_active=True, is_email_verified=True)
-        self.other = User.objects.create_user(email='o@t.local', password='x', role='youth', is_active=True, is_email_verified=True)
+        self.me = verified_user(email='me@t.local', password='x', role='youth', is_active=True, is_email_verified=True)
+        self.other = verified_user(email='o@t.local', password='x', role='youth', is_active=True, is_email_verified=True)
         self.post = CommunityPost.objects.create(author=self.me, content='hello')
         self.imgs = []
         for i, c in enumerate(['red', 'green', 'blue']):

@@ -85,7 +85,7 @@ const LUCENA_BARANGAYS = [
   'Mayao Silangan', 'Ransohan', 'Salinas', 'Talao-Talao',
 ]
 
-function AvatarUpload({ avatarUrl, name, big = false }: { avatarUrl: string | null; name: string; big?: boolean }) {
+export function AvatarUpload({ avatarUrl, name, big = false }: { avatarUrl: string | null; name: string; big?: boolean }) {
   const qc = useQueryClient()
   const fileRef = useRef<HTMLInputElement>(null)
   const [cropFile, setCropFile] = useState<File | null>(null) // the chosen photo, until the person has framed it
@@ -239,7 +239,7 @@ function CompletenessBar({ pct }: { pct: number }) {
 }
 
 /** The timeline of My Space: my own posts and the posts I shared, with what I pinned first; and, on the other tab, the posts I saved. */
-function MySpaceTimeline() {
+export function MySpaceTimeline() {
   const [tab, setTab] = useState<'timeline' | 'saved'>('timeline')
   return (
     <section className="space-y-4" aria-label="My timeline">

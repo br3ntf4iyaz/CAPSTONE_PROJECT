@@ -134,6 +134,8 @@ class MeSerializer(serializers.ModelSerializer):
             "role", "youth_type", "is_email_verified", "avatar_url", "onboarding_complete", "date_joined",
             "profile", "skills", "interests", "id_verification_status", "id_verified",
         ]
+        # A person edits their own name and photo here. Who they are to the system (role, type, email, verification) is never theirs to change.
+        read_only_fields = ["id", "email", "role", "youth_type", "is_email_verified", "onboarding_complete", "date_joined"]
 
     def get_id_verification_status(self, obj):
         from .verification import id_status
