@@ -171,6 +171,19 @@ def ready_activity_report(sub):
     sub.start_date, sub.end_date, sub.actual_participants = sub.actual_start_date, end, total
 
 
+def ready_policy(sub):
+    missing = [label for name, label in (('title', 'Title'), ('policy_type', 'Type of policy'), ('policy_date_passed', 'Date passed'), ('description', 'Brief description'))
+               if getattr(sub, name) in (None, '')]
+    if not (sub.file or sub.attachments.exists()):
+        missing.append('The policy document')
+    _need(not missing, 'Fill in before submitting: ' + ', '.join(missing) + '.')
+    _need(sub.policy_date_passed <= timezone.localdate(), 'The date passed cannot be in the future.')
+
+
+def kind_words(sub):
+    return 'policy report' if sub.submission_type == 'policy' else 'accomplishment report'
+
+
 # ── the proposal ─────────────────────────────────────────────────────────────
 
 REQUIRED = (('title', 'PPA title'), ('category', 'Category'), ('description', 'Description'), ('objectives', 'Objectives'),
@@ -427,7 +440,8 @@ def delete(sub, user, ip=None):
         'submitted_by': sub.submitted_by_id, 'program': sub.registry_program_id})
     if is_admin(user) and sub.submitted_by and sub.submitted_by_id != user.id:
         _send(sub.submitted_by, f'ppa:{sub.pk}:deleted', 'Record removed by LYDO', f'LYDO removed {_name(sub)} from your PPAs and reports.', '/submissions')
-    files = [a.private_file for a in sub.attachments.all() if a.private_file]
+    # the pictures of a program stay out of this list: a published program may show the same one
+    files = [f for f in (sub.file, sub.completion_report_file, *(f for a in sub.attachments.all() for f in (a.file, a.private_file))) if f]
     program = sub.registry_program
     sub.delete()
     if program is not None:

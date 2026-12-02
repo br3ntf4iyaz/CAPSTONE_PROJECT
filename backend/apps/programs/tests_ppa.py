@@ -230,9 +230,19 @@ class PPAWorkflowTests(APITestCase):
         self.assertEqual(self.call(self.admin, 'post', self.url(pk, 'complete'), {}, expect=200).data['status'], 'completed')
         self.assertEqual(YouthProgram.objects.count(), 0)
         policy = self.call(self.leader, 'post', '/api/programs/submissions/', {'title': 'Resolution 1', 'submission_type': 'policy', 'policy_type': 'Resolution'}, expect=201).data['id']
+        missing = self.call(self.leader, 'post', self.url(policy, 'submit'), {}, expect=400).data['detail']
+        for label in ('Date passed', 'Brief description', 'policy document'):
+            self.assertIn(label, missing)
+        self.call(self.leader, 'patch', self.url(policy), {'policy_date_passed': timezone.localdate().isoformat(), 'description': 'Curfew rules'}, expect=200)
+        self.upload(policy, self.leader, 'supporting', 'r1.pdf', PDF, 'application/pdf')
         self.call(self.leader, 'post', self.url(policy, 'submit'), {}, expect=200)
+        note = Notification.objects.filter(user=self.admin, title__startswith='New policy report').get()
+        self.assertEqual(note.link, f'/admin/projects?review={policy}')
         self.call(self.admin, 'post', self.url(policy, 'complete'), {}, expect=400)
-        self.call(self.admin, 'post', self.url(policy, 'approve'), {}, expect=200)
+        self.call(self.admin, 'post', self.url(policy, 'request-revision'), {'revision_notes': 'Attach the signed copy'}, expect=200)
+        self.call(self.leader, 'post', self.url(policy, 'submit'), {}, expect=200)
+        self.assertEqual(self.call(self.admin, 'post', self.url(policy, 'approve'), {}, expect=200).data['status_display'], 'Acknowledged')
+        self.call(self.leader, 'post', self.url(policy, 'mark-in-progress'), {}, expect=400)
 
     def test_scenario_3_admin_programs_and_monitoring(self):
         made = self.call(self.admin, 'post', '/api/programs/', {'title': 'Citywide Youth Day', 'category': 'governance', 'description': 'x',
@@ -275,6 +285,17 @@ class PPAWorkflowTests(APITestCase):
         self.call(self.admin, 'delete', self.url(pk), expect=204)
         self.assertEqual((ProgramSubmission.objects.count(), YouthProgram.objects.count()), (0, 0))
         self.assertTrue(Notification.objects.filter(user=self.sk, title='Record removed by LYDO').exists())
+
+    @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+    def test_deleting_removes_the_uploaded_files(self):
+        pk = self.call(self.sk, 'post', '/api/programs/submissions/', {'title': 'With files', 'submission_type': 'policy'}, expect=201).data['id']
+        sub = ProgramSubmission.objects.get(pk=pk)
+        sub.file.save('resolution.pdf', SimpleUploadedFile('resolution.pdf', b'%PDF-1.4'))
+        storage, name = sub.file.storage, sub.file.name
+        self.assertTrue(storage.exists(name))
+        with self.captureOnCommitCallbacks(execute=True):
+            self.call(self.sk, 'delete', self.url(pk), expect=204)
+        self.assertFalse(storage.exists(name))
 
     def test_a_reminder_goes_once(self):
         pk = self.propose(self.sk)

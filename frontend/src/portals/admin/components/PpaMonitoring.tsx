@@ -29,7 +29,7 @@ const FILTERS: Record<Stage, [string, string][]> = {
 
 type Sort = 'newest' | 'oldest' | 'title' | 'schedule' | 'budget'
 
-function download(name: string, rows: (string | number)[][]) {
+export function download(name: string, rows: (string | number)[][]) {
   // a leading =, +, - or @ would be run as a formula by a spreadsheet
   const safe = (v: string | number) => { const t = String(v); return `"${(/^[=+\-@]/.test(t) ? `'${t}` : t).replace(/"/g, '""')}"` }
   const url = URL.createObjectURL(new Blob(['﻿' + rows.map(r => r.map(safe).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' }))
@@ -215,7 +215,7 @@ export function PpaStatistics({ onOpen }: { onOpen: (id: number) => void }) {
           {data.years.map(y => <option key={y} value={y}>{y}</option>)}
         </select>
         <button type="button" className="btn-secondary btn-sm" onClick={exportAll}><Download size={14} /> Export summary</button>
-        <span className="text-xs text-ink-500">Counted from the records now. Drafts are not included. Other activity reports (without a proposal): {data.cards.unplanned_reports}.</span>
+        <span className="text-xs text-ink-500">Counted from the records now. Drafts are not included. Activities without a proposal: {data.cards.unplanned_reports}. Policies are listed under Policy.</span>
       </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <Bars title="PPAs per barangay (SK)" rows={data.by_barangay} />

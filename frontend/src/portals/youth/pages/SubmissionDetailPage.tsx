@@ -30,6 +30,7 @@ import toast from 'react-hot-toast'
 import { submissionsApi, type Submission, type SubmissionStatus } from '@/api/submissions'
 import { authStore } from '@/store/authStore'
 import ProposalView from '../components/ProposalView'
+import ReportView from '../components/ReportView'
 import { ActivityDone, DeleteRecord } from '../../ppa/shared'
 import { openPrivateFile } from '@/components/ui/SecureImage'
 import { PageSpinner } from '@/components/ui/Spinner'
@@ -345,6 +346,11 @@ export default function SubmissionDetailPage() {
   // a PPA proposal and everything after its approval has its own screen
   if (submission.submission_type === 'proposal') {
     return <ProposalView sub={submission} userId={authStore.user?.id} refresh={() => qc.invalidateQueries({ queryKey: ['submission', id] })} />
+  }
+
+  // policy and activity reports have a plain screen of their own; what follows is only for records left over from the older flow
+  if (!['in_progress', 'completion_submitted'].includes(submission.status) && (submission.submission_type === 'policy' || submission.actual_activities)) {
+    return <ReportView sub={submission} refresh={() => qc.invalidateQueries({ queryKey: ['submission', id] })} />
   }
 
   // a report of an activity already done: LYDO acknowledges and verifies it; there is nothing to "start"

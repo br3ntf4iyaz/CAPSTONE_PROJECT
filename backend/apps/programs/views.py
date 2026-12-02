@@ -284,6 +284,8 @@ class ProgramSubmissionViewSet(viewsets.ModelViewSet):
             )
         if submission.submission_type == 'ppa':
             ppa.ready_activity_report(submission)
+        elif submission.submission_type == 'policy':
+            ppa.ready_policy(submission)
         submission.status = 'pending'
         submission.save(update_fields=['status', 'start_date', 'end_date', 'actual_participants', 'updated_at'])
         SubmissionReviewLog.objects.create(
@@ -294,11 +296,9 @@ class ProgramSubmissionViewSet(viewsets.ModelViewSet):
         )
         submitter_name = getattr(request.user, 'full_name', None) or request.user.email
         _notify_admins(
-            title=f'New Report Submitted: {submission.title[:60]}',
-            message=(
-                f'{submitter_name} submitted an accomplishment report for review. '
-                f'Category: {submission.get_category_display()}.'
-            ),
+            title=f'New {ppa.kind_words(submission)}: {submission.title[:60]}',
+            message=f'{submitter_name} submitted a {ppa.kind_words(submission)} for review.'.replace('a accomplishment', 'an accomplishment'),
+            link=f'/admin/projects?review={submission.pk}',
         )
         serializer = SubmissionDetailSerializer(submission, context={'request': request})
         return Response(serializer.data)
@@ -331,10 +331,10 @@ class ProgramSubmissionViewSet(viewsets.ModelViewSet):
         SubmissionReviewLog.objects.create(
             submission=submission, action='approved', notes=notes, actor=request.user
         )
-        msg = f'Your accomplishment report "{submission.title[:60]}" has been approved.'
+        msg = f'LYDO acknowledged your {ppa.kind_words(submission)} "{submission.title[:60]}".'
         if notes:
             msg += f' Admin notes: {notes[:120]}'
-        _notify_submitter(submission, title='Report Approved ✓', message=msg)
+        _notify_submitter(submission, title='Report Acknowledged', message=msg)
         serializer = SubmissionDetailSerializer(submission, context={'request': request})
         return Response(serializer.data)
 
@@ -357,7 +357,7 @@ class ProgramSubmissionViewSet(viewsets.ModelViewSet):
         SubmissionReviewLog.objects.create(
             submission=submission, action='rejected', notes=notes, actor=request.user
         )
-        msg = f'Your accomplishment report "{submission.title[:60]}" was not approved.'
+        msg = f'Your {ppa.kind_words(submission)} "{submission.title[:60]}" was not accepted.'
         if notes:
             msg += f' Reason: {notes[:120]}'
         _notify_submitter(submission, title='Report Not Approved', message=msg)
@@ -380,7 +380,7 @@ class ProgramSubmissionViewSet(viewsets.ModelViewSet):
         SubmissionReviewLog.objects.create(
             submission=submission, action='revision_requested', notes=notes, actor=request.user
         )
-        msg = f'Your accomplishment report "{submission.title[:60]}" needs revision before it can be approved.'
+        msg = f'Your {ppa.kind_words(submission)} "{submission.title[:60]}" needs revision.'
         if notes:
             msg += f' What to revise: {notes[:120]}'
         _notify_submitter(submission, title='Revision Requested', message=msg)
@@ -394,6 +394,8 @@ class ProgramSubmissionViewSet(viewsets.ModelViewSet):
             return self._detail(ppa.update_progress(submission, request.user, {'implementation_status': 'ongoing'}))
         if submission.submitted_by != request.user:
             return Response({'detail': 'Forbidden.'}, status=status.HTTP_403_FORBIDDEN)
+        if submission.submission_type == 'policy' or submission.actual_activities:
+            return Response({'detail': 'There is nothing to start: this reports something already done.'}, status=status.HTTP_400_BAD_REQUEST)
         if submission.status != 'approved':
             return Response({'detail': 'Submission must be approved first.'}, status=status.HTTP_400_BAD_REQUEST)
         submission.status = 'in_progress'
@@ -457,7 +459,7 @@ class ProgramSubmissionViewSet(viewsets.ModelViewSet):
         SubmissionReviewLog.objects.create(
             submission=submission, action='completed', notes=notes, actor=request.user
         )
-        msg = f'Congratulations! Your project "{submission.title[:60]}" has been officially marked as completed.'
+        msg = f'LYDO verified "{submission.title[:60]}" and marked it completed.'
         if notes:
             msg += f' Admin notes: {notes[:120]}'
         _notify_submitter(submission, title='Project Completed 🎉', message=msg)

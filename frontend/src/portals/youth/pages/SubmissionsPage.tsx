@@ -145,6 +145,14 @@ function ProposalCard({ s }: { s: Submission }) {
   )
 }
 
+type View = 'proposals' | 'other' | 'policy'
+
+const VIEWS: Record<View, { label: string; hint: string; none: string; empty: string }> = {
+  proposals: { label: 'My PPAs', hint: 'Proposed activities, from review to accomplishment report.', none: 'No PPAs yet', empty: 'Press "New PPA Proposal" to plan your first activity.' },
+  other: { label: 'Other Activity Reports', hint: 'Activities done without an approved proposal.', none: 'No activity reports yet', empty: 'Press "New Accomplishment Report" for an activity you did without a proposal.' },
+  policy: { label: 'Policy Reports', hint: 'Policies passed by your SK or organization.', none: 'No policy reports yet', empty: 'Press "New Policy Report" to send a policy.' },
+}
+
 function SubmissionCard({ submission }: { submission: Submission }) {
   const navigate = useNavigate()
   const qc = useQueryClient()
@@ -186,7 +194,9 @@ function SubmissionCard({ submission }: { submission: Submission }) {
                 <span className="font-semibold">Revision needed:</span> {submission.revision_notes}
               </p>
             )}
-            <ReviewStatusBar status={submission.status} />
+            {submission.submission_type === 'policy'
+              ? <p className="mt-2 text-xs text-ink-500">{submission.policy_type}</p>
+              : <ReviewStatusBar status={submission.status} />}
           </div>
         </div>
         <div className="flex flex-shrink-0 flex-col items-end gap-1.5">
@@ -220,7 +230,8 @@ const CATEGORY_OPTS = [
 export default function SubmissionsPage() {
   const navigate = useNavigate()
   const [query, setQuery] = useSearchParams()
-  const view = query.get('view') === 'reports' ? 'reports' : 'proposals'
+  const asked = query.get('view')
+  const view: View = asked === 'policy' ? 'policy' : asked === 'other' || asked === 'reports' ? 'other' : 'proposals'
   const [activeTab, setActiveTab] = useState<TabFilter>('all')
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
@@ -231,15 +242,19 @@ export default function SubmissionsPage() {
   })
 
   const proposals = submissions.filter(s => s.submission_type === 'proposal')
-  const reports = submissions.filter(s => s.submission_type !== 'proposal')
-  const inView = view === 'proposals' ? proposals : reports
+  const lists: Record<View, Submission[]> = {
+    proposals,
+    other: submissions.filter(s => s.submission_type === 'ppa'),
+    policy: submissions.filter(s => s.submission_type === 'policy'),
+  }
+  const inView = lists[view]
   const tabs: { key: TabFilter; label: string }[] = view === 'proposals'
     ? [{ key: 'all', label: 'All' }, ...Object.entries(PROPOSAL_STATUS).map(([key, v]) => ({ key: key as TabFilter, label: v.label }))]
-    : TABS
+    : TABS.filter(t => view !== 'policy' || t.key !== 'completed')
   const filtered = inView
     .filter(s => activeTab === 'all' || s.status === activeTab)
     .filter(s => !search || s.title.toLowerCase().includes(search.toLowerCase()))
-    .filter(s => !categoryFilter || (s as any).category === categoryFilter)
+    .filter(s => view === 'policy' || !categoryFilter || (s as any).category === categoryFilter)
 
   if (isLoading) return <ListSkeleton />
   if (isError) return <QueryError onRetry={() => refetch()} />
@@ -253,8 +268,11 @@ export default function SubmissionsPage() {
           <p className="page-subtitle">Propose activities, follow them after approval, and report what was done</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button onClick={() => navigate('/submissions/new')} className="btn-secondary btn-sm flex items-center gap-1.5">
-            <Plus size={15} /> New Report
+          <button onClick={() => navigate('/submissions/new?type=policy')} className="btn-secondary btn-sm flex items-center gap-1.5">
+            <Plus size={15} /> New Policy Report
+          </button>
+          <button onClick={() => navigate('/submissions/new?type=ppa')} className="btn-secondary btn-sm flex items-center gap-1.5">
+            <Plus size={15} /> New Accomplishment Report
           </button>
           <button onClick={() => navigate('/submissions/proposal/new')} className="btn-primary btn-sm flex items-center gap-1.5">
             <Plus size={15} /> New PPA Proposal
@@ -262,13 +280,15 @@ export default function SubmissionsPage() {
         </div>
       </div>
 
-      <div role="tablist" aria-label="What to show" className="inline-flex rounded-xl bg-paper-100 p-1">
-        {([['proposals', `My PPAs (${proposals.length})`], ['reports', `Policy & Other Activity Reports (${reports.length})`]] as const).map(([key, label]) => (
-          <button key={key} role="tab" aria-selected={view === key} onClick={() => { setActiveTab('all'); setQuery(key === 'reports' ? { view: 'reports' } : {}, { replace: true }) }}
-            className={cn('rounded-lg px-3 py-2 text-xs font-bold sm:text-sm', view === key ? 'bg-white text-primary-700 shadow-sm' : 'text-ink-600')}>{label}</button>
-        ))}
+      <div className="space-y-2">
+        <div role="tablist" aria-label="What to show" className="flex flex-wrap gap-1 rounded-xl bg-paper-100 p-1 sm:inline-flex">
+          {(Object.keys(VIEWS) as View[]).map(key => (
+            <button key={key} role="tab" aria-selected={view === key} onClick={() => { setActiveTab('all'); setQuery(key === 'proposals' ? {} : { view: key }, { replace: true }) }}
+              className={cn('rounded-lg px-3 py-2 text-xs font-bold sm:text-sm', view === key ? 'bg-white text-primary-700 shadow-sm' : 'text-ink-600')}>{VIEWS[key].label} ({lists[key].length})</button>
+          ))}
+        </div>
+        <p className="text-sm text-ink-500">{VIEWS[view].hint}</p>
       </div>
-      {view === 'reports' && <p className="text-sm text-ink-500">Policies, and activities done without an approved proposal.</p>}
 
       <div className="flex flex-col lg:flex-row gap-6">
         {/* ── Left: Submissions ─────────────────────────────────────── */}
@@ -285,13 +305,13 @@ export default function SubmissionsPage() {
                 className="input pl-8 py-2 text-sm"
               />
             </div>
-            <select
+            {view !== 'policy' && <select
               value={categoryFilter}
               onChange={e => setCategoryFilter(e.target.value)}
               className="input py-2 text-sm sm:w-48"
             >
               {CATEGORY_OPTS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
+            </select>}
           </div>
 
           {/* Status filter tabs */}
@@ -322,9 +342,9 @@ export default function SubmissionsPage() {
             {filtered.length === 0 ? (
               <div className="card p-12 text-center text-ink-400">
                 <FileText size={36} className="mx-auto mb-3 opacity-30" />
-                <p className="font-medium text-ink-600">{inView.length ? 'Nothing matches this filter' : view === 'proposals' ? 'No PPAs yet' : 'No reports yet'}</p>
+                <p className="font-medium text-ink-600">{inView.length ? 'Nothing matches this filter' : VIEWS[view].none}</p>
                 <p className="text-sm mt-1">
-                  {inView.length ? 'Try another filter.' : view === 'proposals' ? 'Press "New PPA Proposal" to plan your first activity.' : 'Press "New Report" to report a policy or another activity.'}
+                  {inView.length ? 'Try another filter.' : VIEWS[view].empty}
                 </p>
               </div>
             ) : (

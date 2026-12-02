@@ -212,6 +212,7 @@ export default function SubmissionWizardPage() {
   const qc = useQueryClient()
   const [searchParams] = useSearchParams()
   const editId = searchParams.get('edit') ? Number(searchParams.get('edit')) : null
+  const wanted: 'policy' | 'ppa' = searchParams.get('type') === 'policy' ? 'policy' : 'ppa'
 
   const auth = useAuthStore()
   const youthType = (auth.user as any)?.youth_type ?? 'sk'
@@ -221,7 +222,7 @@ export default function SubmissionWizardPage() {
   const [submissionId, setSubmissionId] = useState<number | null>(editId)
 
   const wizardData = useRef<WizardData>({
-    submission_type: 'ppa',
+    submission_type: wanted,
     submitter_type: defaultSubmitterType,
     title: '',
     policy_type: '',
@@ -439,7 +440,7 @@ export default function SubmissionWizardPage() {
       qc.invalidateQueries({ queryKey: ['my-submissions'] })
       if (sub?.id) qc.invalidateQueries({ queryKey: ['submission', sub.id] })
       toast.success('Draft saved!', { position: 'top-center' })
-      navigate('/submissions')
+      navigate(`/submissions?view=${wizardData.current.submission_type === 'policy' ? 'policy' : 'other'}`)
     },
     onError: err => toast.error(problem(err, 'Failed to save draft. Please try again.'), { position: 'top-center' }),
   })
@@ -463,8 +464,9 @@ export default function SubmissionWizardPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['my-submissions'] })
       if (submissionId) qc.invalidateQueries({ queryKey: ['submission', submissionId] })
-      toast.success('Accomplishment report submitted!', { position: 'top-center' })
-      navigate('/submissions')
+      const policy = wizardData.current.submission_type === 'policy'
+      toast.success(policy ? 'Policy report sent to LYDO.' : 'Accomplishment report sent to LYDO.', { position: 'top-center' })
+      navigate(`/submissions?view=${policy ? 'policy' : 'other'}`)
     },
     onError: err => toast.error(problem(err, 'Failed to submit. Please try again.'), { position: 'top-center' }),
   })
@@ -524,11 +526,11 @@ export default function SubmissionWizardPage() {
     <div className="max-w-5xl mx-auto space-y-6">
       {/* Header */}
       <div>
-        <h1 className="page-title">{isEditing ? 'Edit Draft' : 'New Accomplishment Report'}</h1>
+        <h1 className="page-title">{isEditing ? (existingSubmission?.status === 'draft' ? 'Edit Draft' : 'Revise Report') : subType === 'policy' ? 'New Policy Report' : 'New Accomplishment Report'}</h1>
         <p className="page-subtitle">
           {isEditing
-            ? 'Update your draft and resubmit when ready'
-            : 'Report a completed policy or activity across the three steps below'}
+            ? (existingSubmission?.status === 'draft' ? 'Finish your draft and send it when ready' : 'Correct what LYDO asked for, then send it again')
+            : subType === 'policy' ? 'Send a policy your SK or organization passed' : 'Report an activity that was already done'}
         </p>
       </div>
 
@@ -678,7 +680,7 @@ export default function SubmissionWizardPage() {
 
                 <div>
                   <label className="label">Date Passed *</label>
-                  <input type="date" {...detailsForm.register('policy_date_passed', { required: 'Date is required' })} className="input" />
+                  <input type="date" max={new Date().toLocaleDateString('en-CA')} {...detailsForm.register('policy_date_passed', { required: 'Date is required' })} className="input" />
                   {detailsForm.formState.errors.policy_date_passed && <p className="error-msg">{detailsForm.formState.errors.policy_date_passed.message}</p>}
                 </div>
 
@@ -835,7 +837,7 @@ export default function SubmissionWizardPage() {
                 {/* Main report document */}
                 <div>
                   <label className="label">
-                    Monitoring Report
+                    {subType === 'policy' ? 'Policy Document' : 'Monitoring Report'}
                     {!existingSubmission?.file && subType === 'policy' && <span className="text-red-500 ml-0.5">*</span>}
                     {subType === 'ppa' && <span className="ml-2 text-xs font-normal text-ink-400">attach this or at least one file below</span>}
                     {existingSubmission?.file && (
@@ -991,7 +993,7 @@ export default function SubmissionWizardPage() {
                     // a policy needs its document; an activity report needs at least one file of any of these kinds
                     const attached = mainFile || existingSubmission?.file
                     if (wizardData.current.submission_type === 'policy' && !attached) {
-                      toast.error('Please attach the Monitoring Report before submitting')
+                      toast.error('Please attach the policy document before submitting')
                       return
                     }
                     if (!attached && !evidence.length && !supportingFiles.length && !existingSubmission?.attachments?.length) {

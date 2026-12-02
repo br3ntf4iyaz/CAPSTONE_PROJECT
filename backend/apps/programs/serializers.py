@@ -335,6 +335,8 @@ class SubmissionListSerializer(_Statuses, serializers.ModelSerializer):
             'actual_disbursement',
             'registry_program',
             'can_delete',
+            'policy_type',
+            'policy_date_passed',
         ]
 
     def get_thumbnail_url(self, obj):
