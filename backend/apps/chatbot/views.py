@@ -103,7 +103,8 @@ class ChatbotView(APIView):
 
         # Build message history (last 10 messages)
         recent_messages = list(session.messages.order_by('created_at'))[-10:]
-        live_data = build_context()
+        # the last few questions too, so a follow-up such as "and the public ones?" still carries the list it is about
+        live_data = build_context(' '.join(m.content for m in recent_messages if m.role == 'user')[-600:])
         system_content = SYSTEM_PROMPT
         if live_data:
             system_content += '\n\nLIVE PORTAL DATA (as of now):\n' + live_data
@@ -141,7 +142,7 @@ class ChatbotView(APIView):
                     reply = response.choices[0].message.content
                     break
                 except Exception as exc:  # noqa: BLE001
-                    if getattr(exc, 'status_code', None) in (400, 403, 404):
+                    if getattr(exc, 'status_code', None) in (400, 403, 404, 413, 429):   # 413/429: this model's budget is used up, another has its own
                         last_exc = exc
                         continue
                     raise

@@ -18,3 +18,34 @@ class AssistantStaysOnThePlatformTests(APITestCase):
         self.assertIn('SYSTEM GUIDE', system['content'])
         self.assertIn('Verify ID', system['content'])
         self.assertLessEqual(sent['temperature'], 0.3)
+
+
+class AssistantKnowsTheSchoolFinderTests(APITestCase):
+    def setUp(self):
+        from apps.schools.models import School
+        base = dict(address='x', province='Quezon', region='IV-A')
+        School.objects.create(name='Alpha University', acronym='ALU', school_type='private', municipality='Lucena City', offers_college=True, **base)
+        School.objects.create(name='Beta National High', school_type='public', municipality='Lucena City', offers_college=False, offers_senior_high=True, **base)
+        School.objects.create(name='Gamma College', school_type='private', municipality='Tayabas', offers_college=True, **base)
+        School.objects.create(name='Hidden College', school_type='private', municipality='Lucena City', is_active=False, **base)
+
+    def test_a_school_question_carries_the_counts_and_names(self):
+        from .context import build_context
+        text = build_context('ilang college school ang available dito sa buong lucena?')
+        self.assertIn('In Lucena City: 2 schools in all; 1 offer college; 1 offer Senior High School', text)
+        self.assertIn('Alpha University (ALU)', text)
+        self.assertNotIn('Gamma College', text)
+        self.assertNotIn('Hidden College', text)
+        self.assertIn('School Finder', text)
+
+    def test_only_the_asked_level_is_listed(self):
+        from .context import build_context
+        text = build_context('anong mga senior high school sa lucena?')
+        self.assertIn('Beta National High', text)
+        self.assertNotIn('Alpha University', text)
+
+    def test_a_short_name_counts_as_a_school_question_and_other_questions_stay_short(self):
+        from .context import build_context
+        self.assertIn('Alpha University', build_context('saan ang ALU?'))
+        self.assertNotIn('Alpha University', build_context('ano ang mga upcoming events?'))
+
