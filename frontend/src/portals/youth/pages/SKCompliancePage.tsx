@@ -275,7 +275,7 @@ function Category({ cat, year, barangayId, canSubmit }: { cat: Overview['categor
                 <div className="mt-5 rounded-xl border border-gray-200">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 bg-gray-50 px-4 py-2.5">
                     <p className="text-sm font-semibold text-gray-900">Programs, Projects and Activities (PPAs) from your submissions</p>
-                    {d.manage_ppa_url && <Link to={d.manage_ppa_url} className="text-xs font-semibold text-primary-700 hover:underline">Open Submissions</Link>}
+                    {d.manage_ppa_url && <Link to={d.manage_ppa_url} className="text-xs font-semibold text-primary-700 hover:underline">Open PPAs &amp; Reports</Link>}
                   </div>
                   {d.ppas.length === 0 ? <p className="px-4 py-3 text-sm text-gray-500">No PPAs submitted yet.</p> : (
                     <>

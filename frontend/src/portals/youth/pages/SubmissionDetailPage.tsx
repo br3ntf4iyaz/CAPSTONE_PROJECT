@@ -337,7 +337,7 @@ export default function SubmissionDetailPage() {
       <div className="card p-12 text-center">
         <p className="text-ink-500">Submission not found.</p>
         <button onClick={() => navigate('/submissions')} className="btn-secondary btn-sm mt-4">
-          Back to Submissions
+          Back to PPAs &amp; Reports
         </button>
       </div>
     )

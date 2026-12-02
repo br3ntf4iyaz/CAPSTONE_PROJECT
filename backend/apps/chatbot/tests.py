@@ -71,7 +71,7 @@ class AssistantKnowsTheFlowsTests(APITestCase):
             ('paano sumali sa organization', 'Joining a youth organization'),
             ('paano mag create ng isang organization', 'Registering (creating) an organization'),
             ('paano mag comply ng SK compliance', 'SK compliance (SK officials only'),
-            ('paano magsubmit ng project report', 'Submissions (SK officials'),
+            ('paano magsubmit ng project report', 'PPAs & Reports (SK officials'),
             ('paano mag register sa event', 'Events: open'),
             ('paano makakuha ng certificate sa course', 'Learn: sign in'),
             ('nakalimutan ko password ko', 'Forgot password'),
@@ -89,7 +89,7 @@ class AssistantKnowsTheFlowsTests(APITestCase):
 
     def test_look_alike_words_do_not_bring_the_wrong_flow(self):
         self.assertNotIn('SK compliance (SK officials only', self.build('paano magsubmit ng accomplishment report'))
-        self.assertNotIn('Submissions (SK officials', self.build('paano mag report ng post'))
+        self.assertNotIn('PPAs & Reports (SK officials', self.build('paano mag report ng post'))
 
     def test_a_follow_up_keeps_the_subject_and_a_new_subject_replaces_it(self):
         self.assertIn('Registering (creating) an organization', self.build('ano pa?', earlier='paano gumawa ng organization'))

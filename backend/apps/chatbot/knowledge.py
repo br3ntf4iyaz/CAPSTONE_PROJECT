@@ -91,9 +91,10 @@ TOPICS = [
     ('sk_compliance', r'compl(?:y|ie|ian)\w*|cbydp|abyip|\brcb\b|\bmil\b|purchase\s+request|annual\s+budget|sk\s+(requirement|document|report)\w*|disclosure|fpdpb|transparency|katitikan|kk\s+assembly|linggo\s+ng\s+kabataan',
      _sk_compliance),
     ('submissions', r'submi\w*|magpasa|ipasa|pagpasa|accomplishment|(activity|project|completion)\s+report|mag-?report\s+ng\s+(project|activity|program|policy|proyekto)|\bppa\b|proyekto|project',
-     _static('Submissions (SK officials and youth organization leaders): open "Submissions" and start a new one. Step 1: choose what you report, a policy passed by your SK or organization, or a Program, Project or Activity conducted. '
-             'Fill in the details (including the Center of Participation; for an activity also budget and actual disbursement), attach the document as PDF up to 10 MB plus any supporting files, review, and submit. '
-             'LYDO reviews it; follow its status and remarks on the "Submissions" page. SK compliance documents are separate and go through "SK Compliance".')),
+     _static('PPAs & Reports (SK officials and youth organization leaders): open "PPAs & Reports" and pick one of three. "New PPA Proposal" is for an activity not yet done; after LYDO approves it, update its progress and send its accomplishment report. '
+             '"New Accomplishment Report" is for an activity already done: choose PPA, then say whether it has an approved proposal. With one, pick it and write the report on it. Without one, fill in the details and attach at least one file; it is not counted as an approved PPA. '
+             '"New Policy Report" sends a policy your SK or organization passed, with the policy document as PDF up to 10 MB. '
+             'LYDO reviews each one; follow its status and remarks on the "PPAs & Reports" page. SK compliance documents are separate and go through "SK Compliance".')),
     ('learn', r'learn|course|kurso|lesson|aralin|quiz|assessment|exam|certificate|sertipiko|badge|\blms\b|training|enrol',
      _static('Learn: sign in, open "Learn", choose a course and enrol. Lessons unlock in order. Video progress counts only while the video plays; skipping ahead does not count. '
              'Pass a lesson\'s assessment to unlock the next one; questions are shuffled, you can retake it, and correct answers show once you pass. '

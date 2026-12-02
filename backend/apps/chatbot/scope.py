@@ -34,7 +34,7 @@ SYSTEM_GUIDE = """SYSTEM GUIDE (how LYDOP works)
 - Resources: laws (republic acts), policies, government materials, guides, templates and forms about leadership, governance, anti-corruption, youth and community, to read or download.
 - Participate: surveys, feedback to LYDO, and polls (sign in needed).
 - My Space: your profile, achievements, timeline and settings, from the menu under your photo. "My Digital ID" appears there once verified.
-- SK officials also have "SK Compliance" (upload and follow required documents), "Submissions" and a "Feedback Inbox".
-- Youth organization leaders also have "Member Applications" and "Submissions".
+- SK officials also have "SK Compliance" (upload and follow required documents), "PPAs & Reports" and a "Feedback Inbox".
+- Youth organization leaders also have "Member Applications" and "PPAs & Reports".
 - Help: open "Need Help?" for frequently asked questions and to send LYDO a support ticket.
 - Privacy: LYDOP never asks for your password or one-time codes in chat."""

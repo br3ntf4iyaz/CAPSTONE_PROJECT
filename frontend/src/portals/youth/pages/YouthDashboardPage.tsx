@@ -386,7 +386,7 @@ export default function YouthDashboardPage() {
               <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-purple-50 text-purple-700">
                 <FileText size={18} />
               </span>
-              <h2 className="section-title !mb-0">My Submissions</h2>
+              <h2 className="section-title !mb-0">My PPAs &amp; Reports</h2>
             </div>
             <div className="flex items-center gap-3">
               <Link to="/submissions/new" className="btn-primary btn-sm text-xs">
