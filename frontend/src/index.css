@@ -536,10 +536,11 @@
   transition: box-shadow 0.3s, backdrop-filter 0.3s;
 }
 .lyd-header.is-scrolled { box-shadow: 0 16px 36px -16px rgba(0, 18, 70, 0.85); }
-/* a thin gold light along the bottom edge */
+/* the colours of the Philippine flag as one thin, smooth line along the bottom edge, fading out at both ends (the blue is a lighter one,
+   so it still shows on the navy) */
 .lyd-header::after {
-  content: ''; position: absolute; inset: auto 0 0 0; height: 1px; pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgba(252, 209, 22, 0.65) 30%, rgba(255, 255, 255, 0.35) 50%, rgba(252, 209, 22, 0.65) 70%, transparent);
+  content: ''; position: absolute; inset: auto 0 0 0; height: 3px; pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, #5aa6ff 14%, #3f7dff 28%, #e0243a 50%, #fcd116 72%, #ffe367 86%, transparent 100%);
 }
 /* two slow, faint lights and a fine dot pattern, clipped to the bar (the menus themselves are not clipped) */
 .lyd-aura { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -550,10 +551,6 @@
 }
 .lyd-aura::after { content: ''; position: absolute; inset: 0; opacity: 0.07; background-image: radial-gradient(circle, #fff 1px, transparent 1px); background-size: 18px 18px; }
 @keyframes lyd-drift { from { transform: translateX(-6%); } to { transform: translateX(6%); } }
-/* a gleam that passes over the flag stripe now and then */
-.lyd-flag { position: relative; overflow: hidden; }
-.lyd-flag::after { content: ''; position: absolute; top: 0; bottom: 0; width: 18%; left: -20%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent); animation: lyd-gleam 7s ease-in-out infinite; }
-@keyframes lyd-gleam { 0%, 55% { left: -20%; } 85%, 100% { left: 110%; } }
 
 .lyd-word { color: #fff; text-shadow: 0 1px 12px rgba(120, 175, 255, 0.45); }
 .lyd-header img[alt='LYDO'] { border-radius: 9999px; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.92), 0 0 18px rgba(252, 209, 22, 0.35); transition: box-shadow 0.3s, transform 0.3s; }
@@ -598,8 +595,7 @@
 .lyd-cta:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .lyd-aura::before, .lyd-flag::after { animation: none; }
-  .lyd-flag::after { display: none; }
+  .lyd-aura::before { animation: none; }
   .lyd-glider.is-ready .lyd-pill, .lyd-tab > svg, .lyd-cta, .lyd-cta::after { transition: none; }
 }
 @media print { .lyd-header { background: #002477; box-shadow: none; } }

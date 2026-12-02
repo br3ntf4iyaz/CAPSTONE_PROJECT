@@ -90,9 +90,6 @@ export default function YouthPublicLayout({ contained = false }: { contained?: b
 
   return (
     <div className="min-h-screen flex flex-col bg-paper-50">
-      {/* PH flag accent stripe &mdash; pinned to top */}
-      <div className="ph-stripe lyd-flag h-1 w-full" />
-
       {/* ── Header ──────────────────────────────────────────────────── */}
       <header className={cn('lyd-header sticky top-0 z-50', scrolled && 'is-scrolled')}>
         <span aria-hidden className="lyd-aura" />
@@ -175,7 +172,7 @@ export default function YouthPublicLayout({ contained = false }: { contained?: b
         </div>
 
         {/* reading progress */}
-        <div aria-hidden className="absolute bottom-0 left-0 z-10 h-[3px] bg-gradient-to-r from-accent-500 via-accent-300 to-white transition-[width] duration-150 ease-out" style={{ width: `${progress}%`, opacity: progress > 0.5 ? 1 : 0 }} />
+        <div aria-hidden className="absolute -bottom-[3px] left-0 z-10 h-[3px] bg-gradient-to-r from-accent-500 via-accent-400 to-accent-300 transition-[width] duration-150 ease-out" style={{ width: `${progress}%`, opacity: progress > 0.5 ? 1 : 0 }} />
 
         {/* Mobile dropdown */}
         {mobileOpen && (

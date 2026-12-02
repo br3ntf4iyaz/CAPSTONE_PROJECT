@@ -858,9 +858,6 @@ export default function YouthLayout() {
 
   return (
     <div className="min-h-screen bg-paper-50 flex flex-col">
-      {/* PH flag accent stripe */}
-      <div className="ph-stripe lyd-flag h-1 w-full" />
-
       {/* ── Top Navbar ────────────────────────────────────────────────── */}
       <header className="lyd-header sticky top-0 z-50">
         <span aria-hidden className="lyd-aura" />
