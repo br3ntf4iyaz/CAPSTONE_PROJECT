@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Edit3, Send, Trash2 } from 'lucide-react'
+import { ArrowLeft, Edit3, Send } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { submissionsApi, type Submission } from '@/api/submissions'
-import { confirmDialog } from '@/components/ui/ConfirmDialog'
 import { cn, formatDate, formatDateTime } from '@/utils'
-import { Facts, Files, History, ImplementationBadge, ProposalBadge, peso, problem, schedule, submitterName } from '../../ppa/shared'
+import { DeleteRecord, Facts, Files, History, ImplementationBadge, ProposalBadge, peso, problem, schedule, submitterName } from '../../ppa/shared'
 
 const STEPS = ['Proposal', 'LYDO review', 'Implementation', 'Accomplishment', 'Verified']
 
@@ -130,11 +129,12 @@ export default function ProposalView({ sub, userId, refresh }: { sub: Submission
   const done = () => { refresh(); qc.invalidateQueries({ queryKey: ['my-submissions'] }) }
 
   const act = useMutation({
-    mutationFn: (what: 'submit' | 'cancel' | 'delete') =>
-      what === 'submit' ? submissionsApi.submitForReview(sub.id) : what === 'cancel' ? submissionsApi.cancel(sub.id, reason) : submissionsApi.remove(sub.id),
+    mutationFn: (what: 'submit' | 'cancel') =>
+      what === 'submit' ? submissionsApi.submitForReview(sub.id) : submissionsApi.cancel(sub.id, reason),
     onSuccess: (_r, what) => {
-      toast.success(what === 'submit' ? 'Sent to LYDO.' : what === 'cancel' ? 'PPA cancelled.' : 'Draft deleted.')
-      if (what === 'delete') { qc.invalidateQueries({ queryKey: ['my-submissions'] }); navigate('/submissions') } else { setCancelling(false); done() }
+      toast.success(what === 'submit' ? 'Sent to LYDO.' : 'PPA cancelled.')
+      setCancelling(false)
+      done()
     },
     onError: err => toast.error(problem(err)),
   })
@@ -205,9 +205,8 @@ export default function ProposalView({ sub, userId, refresh }: { sub: Submission
                 <button type="button" className="btn-primary w-full justify-center" disabled={act.isPending} onClick={() => act.mutate('submit')}><Send size={15} /> {sub.status === 'draft' ? 'Submit for Review' : 'Resubmit for Review'}</button>
               </>
             )}
-            {mine && sub.status === 'draft' && (
-              <button type="button" className="btn-sm w-full justify-center text-red-600 hover:bg-red-50" onClick={async () => { if (await confirmDialog({ title: 'Delete this draft?', description: 'It has not been sent to LYDO.', confirmLabel: 'Delete', tone: 'danger' })) act.mutate('delete') }}><Trash2 size={14} /> Delete draft</button>
-            )}
+            <DeleteRecord sub={sub} className="w-full justify-center" label={sub.status === 'draft' ? 'Delete draft' : 'Delete'}
+              onDone={() => { qc.invalidateQueries({ queryKey: ['my-submissions'] }); navigate('/submissions') }} />
             {mine && ['pending', 'resubmitted', 'revision_requested', 'approved'].includes(sub.status) && impl !== 'completed' && (
               cancelling ? (
                 <div className="space-y-2">

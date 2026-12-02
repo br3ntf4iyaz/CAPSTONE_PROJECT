@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   FileText,
@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { submissionsApi, type Submission, type SubmissionStatus } from '@/api/submissions'
 import PersonalCalendarWidget from '@/components/ui/PersonalCalendarWidget'
-import { ImplementationBadge, PROPOSAL_STATUS, ProposalBadge, peso, schedule, submitterName } from '../../ppa/shared'
+import { DeleteRecord, ImplementationBadge, PROPOSAL_STATUS, ProposalBadge, peso, schedule, submitterName } from '../../ppa/shared'
 import { formatDate, cn } from '@/utils'
 import { ListSkeleton } from '@/components/ui/Skeleton'
 import { QueryError } from '@/components/ui/QueryError'
@@ -147,6 +147,7 @@ function ProposalCard({ s }: { s: Submission }) {
 
 function SubmissionCard({ submission }: { submission: Submission }) {
   const navigate = useNavigate()
+  const qc = useQueryClient()
   const iconNode = STATUS_ICON[submission.status] ?? <FileText size={14} className="text-gray-400" />
   const colorClass = STATUS_COLORS[submission.status] ?? 'badge-gray'
   const hasRevisionNotes = submission.status === 'revision_requested' && submission.revision_notes
@@ -188,12 +189,15 @@ function SubmissionCard({ submission }: { submission: Submission }) {
             <ReviewStatusBar status={submission.status} />
           </div>
         </div>
-        <button
-          onClick={() => navigate(`/submissions/${submission.id}`)}
-          className="flex-shrink-0 btn-secondary btn-sm text-xs flex items-center gap-1"
-        >
-          View <ChevronRight size={12} />
-        </button>
+        <div className="flex flex-shrink-0 flex-col items-end gap-1.5">
+          <button
+            onClick={() => navigate(`/submissions/${submission.id}`)}
+            className="btn-secondary btn-sm text-xs flex items-center gap-1"
+          >
+            View <ChevronRight size={12} />
+          </button>
+          <DeleteRecord sub={submission} className="text-xs" onDone={() => qc.invalidateQueries({ queryKey: ['my-submissions'] })} />
+        </div>
       </div>
     </div>
   )

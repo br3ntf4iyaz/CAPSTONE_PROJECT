@@ -30,7 +30,7 @@ import toast from 'react-hot-toast'
 import { submissionsApi, type Submission, type SubmissionStatus } from '@/api/submissions'
 import { authStore } from '@/store/authStore'
 import ProposalView from '../components/ProposalView'
-import { ActivityDone } from '../../ppa/shared'
+import { ActivityDone, DeleteRecord } from '../../ppa/shared'
 import { openPrivateFile } from '@/components/ui/SecureImage'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { formatDate, formatDateTime, cn } from '@/utils'
@@ -745,6 +745,8 @@ export default function SubmissionDetailPage() {
         <div className="w-full lg:w-72 flex-shrink-0 space-y-4">
           <div className="card p-5 space-y-3">
             <h3 className="text-sm font-semibold text-ink-700">Actions</h3>
+            <DeleteRecord sub={submission} label="Delete this report" className="w-full justify-center border border-red-200"
+              onDone={() => { qc.invalidateQueries({ queryKey: ['my-submissions'] }); navigate('/submissions?view=reports') }} />
 
             {submission.status === 'draft' && (
               <>

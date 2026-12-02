@@ -259,15 +259,9 @@ class ProgramSubmissionViewSet(viewsets.ModelViewSet):
         serializer.save(**self._owned_fields(serializer, instance))
 
     def perform_destroy(self, instance):
-        is_admin = IsAdminRole().has_permission(self.request, self)
-        if not is_admin:
-            if instance.submitted_by != self.request.user:
-                raise PermissionDenied("You can only delete your own submissions.")
-            # a proposal that was ever sent keeps its history: it is cancelled, not deleted
-            editable = ('draft',) if instance.submission_type == 'proposal' else ('draft', 'revision_requested')
-            if instance.status not in editable:
-                raise PermissionDenied("Submitted submissions cannot be deleted.")
-        instance.delete()
+        from apps.accounts.views import get_client_ip
+
+        ppa.delete(instance, self.request.user, get_client_ip(self.request))
 
     def _detail(self, submission):
         fresh = ProgramSubmission.objects.get(pk=submission.pk)

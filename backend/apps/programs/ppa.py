@@ -400,6 +400,41 @@ def verify(sub, admin, notes=''):
     return sub
 
 
+# ── deleting ─────────────────────────────────────────────────────────────────
+
+def may_delete(user, sub):
+    """LYDO may remove any record. The author may remove their own report until LYDO has verified it, and a proposal only while
+    it was never part of the registry: a draft, or one that was rejected or cancelled before approval."""
+    if is_admin(user):
+        return True
+    if not (user and user.is_authenticated) or sub.submitted_by_id != user.id:
+        return False
+    if sub.submission_type == 'proposal':
+        return sub.status in ('draft', 'rejected', 'cancelled') and sub.registry_program_id is None
+    return sub.status != 'completed'
+
+
+@transaction.atomic
+def delete(sub, user, ip=None):
+    """Removes the record for good, with its files and (for LYDO) the program it created. What was removed, and by whom, stays in the audit log."""
+    from apps.accounts.models import AuditLog
+
+    sub = _locked(sub)
+    if not may_delete(user, sub):
+        raise PermissionDenied('This record can no longer be deleted. Ask LYDO if it has to be removed.')
+    AuditLog.objects.create(user=user, action='ppa_record_deleted', model_name='ProgramSubmission', object_id=sub.pk, ip_address=ip, details={
+        'title': sub.title[:200], 'type': sub.submission_type, 'status': sub.status, 'barangay': sub.barangay,
+        'submitted_by': sub.submitted_by_id, 'program': sub.registry_program_id})
+    if is_admin(user) and sub.submitted_by and sub.submitted_by_id != user.id:
+        _send(sub.submitted_by, f'ppa:{sub.pk}:deleted', 'Record removed by LYDO', f'LYDO removed {_name(sub)} from your PPAs and reports.', '/submissions')
+    files = [a.private_file for a in sub.attachments.all() if a.private_file]
+    program = sub.registry_program
+    sub.delete()
+    if program is not None:
+        program.delete()
+    transaction.on_commit(lambda: [f.delete(save=False) for f in files])
+
+
 def remind_approaching(user=None):
     """Tell the author once that an approved PPA starts within a week and has not been started. Returns how many are due."""
     today = timezone.localdate()

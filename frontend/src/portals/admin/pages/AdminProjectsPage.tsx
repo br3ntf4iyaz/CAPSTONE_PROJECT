@@ -13,7 +13,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { formatDate, formatDateTime, cn } from '@/utils'
 import { useSearchParams } from 'react-router-dom'
 import PpaReviewDialog from '../components/PpaReviewDialog'
-import { ActivityDone } from '../../ppa/shared'
+import { ActivityDone, DeleteRecord } from '../../ppa/shared'
 import PpaStage, { PpaStatistics, SummaryCards, useProposals } from '../components/PpaMonitoring'
 
 // ── Status helpers ─────────────────────────────────────────────────────────────
@@ -477,12 +477,15 @@ function ReportsSection() {
                   </td>
                   <td className="text-sm text-ink-500">{formatDate(sub.submitted_at)}</td>
                   <td>
-                    <button
-                      onClick={() => setReviewSubmission(sub)}
-                      className="btn-secondary btn-sm text-xs flex items-center gap-1"
-                    >
-                      <Eye size={12} /> Review
-                    </button>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        onClick={() => setReviewSubmission(sub)}
+                        className="btn-secondary btn-sm text-xs flex items-center gap-1"
+                      >
+                        <Eye size={12} /> Review
+                      </button>
+                      <DeleteRecord sub={sub} admin className="text-xs" onDone={() => qc.invalidateQueries({ queryKey: ['admin-submissions'] })} />
+                    </div>
                   </td>
                 </tr>
               ))}

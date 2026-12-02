@@ -251,6 +251,31 @@ class PPAWorkflowTests(APITestCase):
         listed = {p['id']: p for p in self.call(self.admin, 'get', '/api/programs/').data['results']}
         self.assertEqual(listed[ProgramSubmission.objects.get(pk=pk).registry_program_id]['proposal_id'], pk)
 
+    def test_who_may_delete(self):
+        from apps.accounts.models import AuditLog
+
+        report = self.call(self.sk, 'post', '/api/programs/submissions/', {'title': 'Made up', 'submission_type': 'ppa'}, expect=201).data['id']
+        ProgramSubmission.objects.filter(pk=report).update(status='in_progress')
+        self.assertTrue(self.get(report, self.sk)['can_delete'])
+        self.call(self.sk_same, 'delete', self.url(report), expect=403)
+        self.call(self.sk_other, 'delete', self.url(report), expect=404)
+        self.call(self.sk, 'delete', self.url(report), expect=204)
+        self.assertEqual(AuditLog.objects.filter(action='ppa_record_deleted').count(), 1)
+        # a verified report and an approved PPA stay, unless LYDO removes them
+        done = self.call(self.sk, 'post', '/api/programs/submissions/', {'title': 'Verified', 'submission_type': 'ppa'}, expect=201).data['id']
+        ProgramSubmission.objects.filter(pk=done).update(status='completed')
+        self.call(self.sk, 'delete', self.url(done), expect=403)
+        self.call(self.admin, 'delete', self.url(done), expect=204)
+        pk = self.propose(self.sk)
+        self.call(self.sk, 'post', self.url(pk, 'submit'), {}, expect=200)
+        self.call(self.admin, 'post', self.url(pk, 'approve'), {}, expect=200)
+        self.call(self.sk, 'delete', self.url(pk), expect=403)
+        self.call(self.sk, 'post', self.url(pk, 'cancel'), {'reason': 'x'}, expect=200)
+        self.call(self.sk, 'delete', self.url(pk), expect=403)   # it is in the registry: LYDO's to remove
+        self.call(self.admin, 'delete', self.url(pk), expect=204)
+        self.assertEqual((ProgramSubmission.objects.count(), YouthProgram.objects.count()), (0, 0))
+        self.assertTrue(Notification.objects.filter(user=self.sk, title='Record removed by LYDO').exists())
+
     def test_a_reminder_goes_once(self):
         pk = self.propose(self.sk)
         self.call(self.sk, 'post', self.url(pk, 'submit'), {}, expect=200)

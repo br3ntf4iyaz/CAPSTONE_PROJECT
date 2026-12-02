@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowUpDown, ClipboardList, Download, Eye, Search } from 'lucide-react'
 import { submissionsApi, type Submission } from '@/api/submissions'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { QueryError } from '@/components/ui/QueryError'
 import { cn, formatDate } from '@/utils'
-import { IMPLEMENTATION_STATUS, ImplementationBadge, PPA_CATEGORIES, PROPOSAL_STATUS, ProposalBadge, peso, schedule, submitterName } from '../../ppa/shared'
+import { DeleteRecord, IMPLEMENTATION_STATUS, ImplementationBadge, PPA_CATEGORIES, PROPOSAL_STATUS, ProposalBadge, peso, schedule, submitterName } from '../../ppa/shared'
 
 export type Stage = 'review' | 'implementation' | 'accomplishment'
 
@@ -43,6 +43,7 @@ function download(name: string, rows: (string | number)[][]) {
 /** One stage of the PPA workflow: search, filter, sort, export, and open any PPA. */
 export default function PpaStage({ stage, onOpen }: { stage: Stage; onOpen: (id: number) => void }) {
   const { data = [], isLoading, isError, refetch } = useProposals()
+  const qc = useQueryClient()
   const [status, setStatus] = useState('all')
   const [text, setText] = useState('')
   const [category, setCategory] = useState('')
@@ -129,7 +130,12 @@ export default function PpaStage({ stage, onOpen }: { stage: Stage; onOpen: (id:
                     {stage === 'implementation' && <span className="mt-1 block text-xs text-ink-500">{s.progress_percent ?? 0}%</span>}
                   </td>
                   <td className="whitespace-nowrap text-sm text-ink-500">{formatDate(stage === 'review' ? s.submitted_at : s.approved_at ?? s.submitted_at)}</td>
-                  <td><button type="button" onClick={() => onOpen(s.id)} className="btn-secondary btn-sm text-xs"><Eye size={12} /> Review</button></td>
+                  <td>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button type="button" onClick={() => onOpen(s.id)} className="btn-secondary btn-sm text-xs"><Eye size={12} /> Review</button>
+                      <DeleteRecord sub={s} admin className="text-xs" onDone={() => { qc.invalidateQueries({ queryKey: ['admin-ppas'] }); qc.invalidateQueries({ queryKey: ['ppa-monitoring'] }) }} />
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>

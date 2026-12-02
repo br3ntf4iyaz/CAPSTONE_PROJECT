@@ -31,6 +31,7 @@ export interface Submission {
   completion_submitted_at?: string | null
   completion_notes?: string
   can_work_on?: boolean
+  can_delete?: boolean
   description: string
   objectives: string
   target_beneficiaries: string

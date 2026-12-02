@@ -3,6 +3,7 @@ import toast from 'react-hot-toast'
 import { Download, Paperclip, Trash2, Upload } from 'lucide-react'
 import { submissionsApi, type Submission, type SubmissionAttachment } from '@/api/submissions'
 import { openPrivateFile } from '@/components/ui/SecureImage'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
 import { cn, formatDate, formatDateTime } from '@/utils'
 
 export const PPA_CATEGORIES = [
@@ -199,6 +200,37 @@ export function ActivityDone({ sub, withFiles = true }: { sub: Submission; withF
       ]} />
       {withFiles && files.length > 0 && <Files sub={sub} kinds={['completion_photo', 'attendance', 'completion_document']} onChange={() => {}} />}
     </div>
+  )
+}
+
+/** A delete button that asks first. Shown only where the server says this person may delete. */
+export function DeleteRecord({ sub, onDone, className, label = 'Delete', admin }: { sub: Submission; onDone: () => void; className?: string; label?: string; admin?: boolean }) {
+  const [busy, setBusy] = useState(false)
+  if (!sub.can_delete) return null
+  async function remove(e: React.MouseEvent) {
+    e.stopPropagation()
+    const ok = await confirmDialog({
+      title: `Delete "${sub.title.slice(0, 60)}"?`,
+      description: `This removes it for good, with its files.${admin && sub.registry_program ? ' The program it created in the Programs registry is removed too.' : ''}${admin ? ' The submitter will be told.' : ''}`,
+      confirmLabel: 'Delete', tone: 'danger',
+    })
+    if (!ok) return
+    setBusy(true)
+    try {
+      await submissionsApi.remove(sub.id)
+      toast.success('Deleted.')
+      onDone()
+    } catch (err) {
+      toast.error(problem(err, 'It could not be deleted.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <button type="button" onClick={remove} disabled={busy} aria-label={`Delete ${sub.title}`}
+      className={cn('btn-sm inline-flex items-center gap-1.5 text-red-600 hover:bg-red-50', className)}>
+      <Trash2 size={14} /> {label}
+    </button>
   )
 }
 

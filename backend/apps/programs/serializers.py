@@ -270,6 +270,11 @@ class _Statuses(serializers.Serializer):
     organization_name = serializers.CharField(source='organization.name', read_only=True, default=None)
     submitted_by_name = serializers.SerializerMethodField()
     submitted_by_email = serializers.SerializerMethodField()
+    can_delete = serializers.SerializerMethodField()
+
+    def get_can_delete(self, obj):
+        from . import ppa
+        return ppa.may_delete(getattr(self.context.get('request'), 'user', None), obj)
 
     def get_status_display(self, obj):
         if obj.submission_type != 'proposal':
@@ -329,6 +334,7 @@ class SubmissionListSerializer(_Statuses, serializers.ModelSerializer):
             'actual_participants',
             'actual_disbursement',
             'registry_program',
+            'can_delete',
         ]
 
     def get_thumbnail_url(self, obj):
@@ -430,6 +436,7 @@ class SubmissionDetailSerializer(_Statuses, serializers.ModelSerializer):
             'completion_submitted_at',
             'completion_notes',
             'can_work_on',
+            'can_delete',
         ]
         read_only_fields = ['submitted_at', 'updated_at', 'status', 'reviewed_by', 'reviewed_at', 'approved_at', 'completed_at']
 
