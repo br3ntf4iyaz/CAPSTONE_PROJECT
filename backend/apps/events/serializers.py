@@ -366,11 +366,21 @@ class SurveyResponseSerializer(serializers.ModelSerializer):
 
 class FeedbackSerializer(serializers.ModelSerializer):
     user = serializers.HiddenField(default=serializers.CurrentUserDefault())
+    # Who sent it and about what. Only LYDO and the sender can ever read a row (see FeedbackViewSet).
+    event_title = serializers.CharField(source='event.title', read_only=True, default='')
+    sender_name = serializers.CharField(source='user.full_name', read_only=True)
+    sender_type = serializers.CharField(source='user.youth_type', read_only=True)
+    sender_barangay = serializers.SerializerMethodField()
 
     class Meta:
         model = Feedback
-        fields = ['id', 'event', 'user', 'rating', 'comment', 'submitted_at']
+        fields = ['id', 'event', 'event_title', 'user', 'sender_name', 'sender_type', 'sender_barangay',
+                  'rating', 'comment', 'submitted_at']
         read_only_fields = ['submitted_at']
+
+    def get_sender_barangay(self, obj):
+        profile = getattr(obj.user, 'profile', None)
+        return profile.barangay if profile else ''
 
     def validate_comment(self, value):
         return sanitize(value)

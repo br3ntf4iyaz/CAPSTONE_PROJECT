@@ -3,7 +3,7 @@ import secrets
 import string
 
 from django.db import transaction
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Avg, Count, Prefetch, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import viewsets, status, filters
@@ -552,29 +552,68 @@ class SurveyViewSet(viewsets.ModelViewSet):
 
 class FeedbackViewSet(viewsets.ModelViewSet):
     """
-    create: authenticated users.
-    list/retrieve: owners see own; admins see all.
-    update/destroy: admin only.
+    create: authenticated users; every active LYDO admin is notified.
+    list/retrieve: owners see own; admins see all, and can filter by ?rating=1..5 and ?event=<id>|general.
+    summary/update/destroy: admin only.
     """
 
     serializer_class = FeedbackSerializer
 
     def get_queryset(self):
         user = self.request.user
-        qs = Feedback.objects.select_related('user', 'event')
-        if IsAdminRole().has_permission(self.request, self):
-            return qs
-        return qs.filter(user=user)
+        qs = Feedback.objects.select_related('user', 'user__profile', 'event').order_by('-submitted_at', '-id')
+        if not IsAdminRole().has_permission(self.request, self):
+            return qs.filter(user=user)
+        if self.action == 'list':
+            rating = self.request.query_params.get('rating', '')
+            if rating in ('1', '2', '3', '4', '5'):
+                qs = qs.filter(rating=int(rating))
+            event = self.request.query_params.get('event', '')
+            if event == 'general':
+                qs = qs.filter(event__isnull=True)
+            elif event.isdigit():
+                qs = qs.filter(event_id=int(event))
+        return qs
 
     def get_permissions(self):
         if self.action == 'create':
             return [IsAuthenticated()]
-        if self.action in ('update', 'partial_update', 'destroy'):
+        if self.action in ('update', 'partial_update', 'destroy', 'summary'):
             return [IsAuthenticated(), IsAdminRole()]
         return [IsAuthenticated()]
 
     def perform_create(self, serializer):
-        serializer.save(user=self.request.user)
+        notify_admins_of_feedback(serializer.save(user=self.request.user))
+
+    @action(detail=False, methods=['get'])
+    def summary(self, request):
+        """GET /events/feedback/summary/ - totals for the LYDO feedback page."""
+        everything = Feedback.objects.all()
+        totals = everything.aggregate(total=Count('id'), average=Avg('rating'))
+        by_rating = dict(everything.values_list('rating').annotate(n=Count('id')).order_by())
+        events = everything.filter(event__isnull=False).values('event_id', 'event__title').annotate(n=Count('id')).order_by('event__title')
+        return Response({
+            'total': totals['total'],
+            'average': round(totals['average'], 1) if totals['average'] else None,
+            'by_rating': {str(r): by_rating.get(r, 0) for r in range(1, 6)},
+            'events': [{'id': e['event_id'], 'title': e['event__title'], 'count': e['n']} for e in events],
+            'general': everything.filter(event__isnull=True).count(),
+        })
+
+
+def notify_admins_of_feedback(feedback):
+    """Tell every active LYDO admin that somebody sent feedback. The link opens that very message."""
+    from django.contrib.auth import get_user_model
+
+    about = feedback.event.title if feedback.event else 'the portal (general feedback)'
+    comment = ' '.join(feedback.comment.split())
+    if len(comment) > 140:
+        comment = comment[:139].rstrip() + '\u2026'
+    message = f'{feedback.user.full_name or "A member"} rated {about} {feedback.rating}/5.'
+    if comment:
+        message += f' \u201c{comment}\u201d'
+    for admin in get_user_model().objects.filter(role__in=['lgu_admin', 'super_admin'], is_active=True):
+        create_notification(admin, 'New youth feedback', message, 'system', f'/admin/feedback?feedback={feedback.pk}')
 
 
 # ---------------------------------------------------------------------------

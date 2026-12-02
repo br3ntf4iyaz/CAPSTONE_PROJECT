@@ -9,7 +9,7 @@ import {
   CalendarDays, BookOpen, ClipboardList, GraduationCap, UserCog, Library,
   Briefcase, Bell, Shield, LogOut, ChevronLeft, ChevronRight, Menu,
   Newspaper, FileText, CheckCheck, X, CheckCircle2, XCircle, Clock, History, UserCheck, LifeBuoy, Landmark, Scale, MoreVertical, Trash2, Flag,
-  ChevronDown, MessagesSquare, UserRound, CreditCard, Database,
+  ChevronDown, MessagesSquare, MessageSquare, UserRound, CreditCard, Database,
 } from 'lucide-react'
 import { useAuthStore, authStore } from '@/store/authStore'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -304,6 +304,7 @@ const NAV_GROUPS = [
     { label: 'Applications', icon: ClipboardList, to: '/admin/applications' },
     { label: 'Account Verification', icon: Shield, to: '/admin/verification' },
     { label: 'Support Inbox', icon: LifeBuoy, to: '/admin/support' },
+    { label: 'Youth Feedback', icon: MessageSquare, to: '/admin/feedback' },
     { label: 'Community Reports', icon: Flag, to: '/admin/community-reports' },
     { label: 'SK Compliance Monitoring', icon: Landmark, to: '/admin/sk-compliance' },
   ] },
