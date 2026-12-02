@@ -113,7 +113,12 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
             # one person's timeline (their public My Space): the visibility rules above still apply to every post
             qs = qs.filter(author_id=int(author))
         scope = self.request.query_params.get('scope')
-        if (self.request.query_params.get('mine') == 'true' or scope == 'mine') and user.is_authenticated:
+        mine = self.request.query_params.get('mine') == 'true' or scope == 'mine'
+        if self.action == 'list' and not mine and scope != 'saved' and not (author and author.isdigit()):
+            # The Community Feed shows original posts only. A share lives on the timeline of the person who shared it (their My Space),
+            # so one popular post cannot fill the feed with copies of itself. A share can still be opened directly.
+            qs = qs.filter(is_share=False)
+        if mine and user.is_authenticated:
             # My Space: everything I wrote or shared, what I pinned to my profile first
             qs = qs.filter(author=user).order_by('-profile_pinned', '-created_at')
         elif scope == 'saved' and user.is_authenticated:

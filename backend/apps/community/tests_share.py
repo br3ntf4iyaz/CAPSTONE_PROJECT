@@ -51,6 +51,22 @@ class ShareTests(APITestCase):
         self.share(self.owner)
         self.assertFalse(Notification.objects.filter(notification_type='community_share').exists())
 
+    def test_a_share_stays_off_the_community_feed_and_goes_to_my_space(self):
+        sid = self.share(self.fan, content='so true').data['id']
+
+        def ids(user, query=''):
+            data = self.as_(user).get(f'/api/community/posts/{query}').json()
+            return [x['id'] for x in data.get('results', data)]
+
+        for viewer in (self.owner, self.fan):
+            self.assertEqual(ids(viewer), [self.post.id])                      # the feed: the original only
+        self.assertEqual(ids(self.fan, '?scope=mine'), [sid])                  # my own timeline
+        self.assertEqual(ids(self.owner, f'?author={self.fan.id}'), [sid])     # what others see on my page
+        self.assertEqual(self.as_(self.owner).get(f'/api/community/posts/{sid}/').status_code, 200)
+        self.client.force_authenticate(None)
+        data = self.client.get('/api/community/posts/').json()
+        self.assertEqual([x['id'] for x in data.get('results', data)], [self.post.id])
+
     def test_a_share_of_a_share_shares_the_original(self):
         first = self.share(self.fan, content='one').data['id']
         other = make_user('other@x.com', 'Omar')

@@ -324,7 +324,7 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
   })
   const shareMutation = useMutation({
     mutationFn: ({ id, caption, visibility }: { id: number; caption: string; visibility: PostVisibility }) => communityApi.share(id, caption, visibility),
-    onSuccess: () => { refreshPosts(); setShareOf(null); toast.success('Shared. It is in your My Space too.') },
+    onSuccess: () => { refreshPosts(); setShareOf(null); toast.success('Shared to your My Space timeline.') },
     onError: e => toast.error(serverMsg(e, 'Could not share the post.')),
   })
 
@@ -1036,7 +1036,7 @@ function ShareDialog({ post, pending, onClose, onShare }: {
           <h2 className="font-display text-lg font-bold text-ink-900">Share this post</h2>
           <button type="button" onClick={onClose} disabled={pending} aria-label="Close" className="rounded-full p-1.5 text-ink-400 hover:bg-ink-100 hover:text-ink-700"><X size={18} /></button>
         </div>
-        <p className="mt-0.5 text-xs text-ink-500">It will show on your page in the feed, and in your My Space.</p>
+        <p className="mt-0.5 text-xs text-ink-500">It goes to your My Space timeline, where people who open your page can see it. It is not added to the Community Feed.</p>
         <textarea
           value={caption}
           onChange={e => setCaption(e.target.value.slice(0, 2000))}
