@@ -21,6 +21,7 @@ import { useStackedTables } from '@/hooks/useStackedTables'
 import FloatingChatbot from '../components/FloatingChatbot'
 import PolicyLinks from '@/components/PolicyLinks'
 import NavGlider from '@/components/ui/NavGlider'
+import { inSection } from '@/components/ui/navSection'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { ConfirmDialogHost, confirmDialog } from '@/components/ui/ConfirmDialog'
 
@@ -96,6 +97,7 @@ function useTabs(youthType?: string) {
 
 // ── Mobile bottom tab bar (top 5 only) ────────────────────────────────────────
 function MobileTabBar({ tabs }: { tabs: Tab[] }) {
+  const { pathname } = useLocation()
   const primary = BOTTOM_PATHS.map(to => tabs.find(t => t.to === to)).filter(Boolean) as Tab[]
   return (
     <nav aria-label="Main" className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-ink-100 flex md:hidden pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_2px_rgba(0,0,0,0.04)]">
@@ -104,14 +106,10 @@ function MobileTabBar({ tabs }: { tabs: Tab[] }) {
           key={to + label}
           to={to}
           end={to === '/dashboard'}
-          className={({ isActive }) =>
-            cn(
-              'flex-1 min-w-0 flex flex-col items-center justify-center px-0.5 py-2.5 text-[10px] font-semibold transition-colors gap-0.5',
-              isActive
-                ? 'text-primary-700'
-                : 'text-ink-500 hover:text-primary-700',
-            )
-          }
+          className={cn(
+            'flex-1 min-w-0 flex flex-col items-center justify-center px-0.5 py-2.5 text-[10px] font-semibold transition-colors gap-0.5',
+            inSection(to, pathname) ? 'text-primary-700' : 'text-ink-500 hover:text-primary-700',
+          )}
         >
           <Icon size={20} />
           <span className="max-w-full truncate text-center leading-tight tracking-tight [overflow-wrap:normal] max-[359px]:text-[9px] max-[329px]:text-[8px]">{label}</span>
@@ -128,7 +126,7 @@ function MoreMenu({ items }: { items: Tab[] }) {
   const { pathname } = useLocation()
   useCloseOnScroll(!!at, () => setAt(null))
   if (items.length === 0) return null
-  const current = items.find(t => pathname === t.to || pathname.startsWith(t.to + '/'))
+  const current = items.find(t => inSection(t.to, pathname))
   return (
     <>
       <button
@@ -154,7 +152,7 @@ function MoreMenu({ items }: { items: Tab[] }) {
                 to={to}
                 role="menuitem"
                 onClick={() => setAt(null)}
-                className={({ isActive }) => cn('flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold transition-colors', isActive ? 'bg-primary-50 text-primary-700' : 'text-ink-700 hover:bg-primary-50 hover:text-primary-700')}
+                className={cn('flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold transition-colors', inSection(to, pathname) ? 'bg-primary-50 text-primary-700' : 'text-ink-700 hover:bg-primary-50 hover:text-primary-700')}
               >
                 <Icon size={16} /> {label}
               </NavLink>
@@ -188,6 +186,7 @@ function VerifyBadge() {
 }
 
 function DesktopTabBar({ tabs, more, badges = {} }: { tabs: Tab[]; more: Tab[]; badges?: Record<string, number> }) {
+  const { pathname } = useLocation()
   const navRef = useRef<HTMLElement>(null)
   const [canScrollLeft, setCanScrollLeft]   = useState(false)
   const [canScrollRight, setCanScrollRight] = useState(false)
@@ -227,7 +226,7 @@ function DesktopTabBar({ tabs, more, badges = {} }: { tabs: Tab[]; more: Tab[]; 
             key={to + label}
             to={to}
             end={to === '/dashboard'}
-            className={({ isActive }) => cn('lyd-tab px-2.5 py-2 2xl:px-3.5', isActive && 'is-active')}
+            className={cn('lyd-tab px-2.5 py-2 2xl:px-3.5', inSection(to, pathname) && 'is-active')}
           >
             <Icon size={16} className="hidden 2xl:block" aria-hidden />   {/* the small icons only where there is room, so 8 tabs fit on a laptop */}
             {label}

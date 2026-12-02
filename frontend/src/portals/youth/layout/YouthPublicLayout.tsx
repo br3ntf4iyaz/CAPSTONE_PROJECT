@@ -4,12 +4,13 @@ import {
   Menu, X, LayoutDashboard, Home, Newspaper, BookOpen, CalendarDays, Briefcase, Users, Library, HandHeart,
   MessageSquareWarning, ChevronDown,
 } from 'lucide-react'
-import { LydoLogo, ViewableLogo } from '@/components/ui/LydoLogo'
+import { ViewableLogo } from '@/components/ui/LydoLogo'
+import { inSection } from '@/components/ui/navSection'
+import PublicFooter from '../components/PublicFooter'
 import { cn } from '@/utils'
 import { useAuthStore } from '@/store/authStore'
 import { useMe } from '@/hooks/useAuth'
 import FloatingChatbot from '../components/FloatingChatbot'
-import PolicyLinks from '@/components/PolicyLinks'
 import NavGlider from '@/components/ui/NavGlider'
 import { ConfirmDialogHost } from '@/components/ui/ConfirmDialog'
 
@@ -28,13 +29,13 @@ const MORE_LINKS = [
   { label: 'Need Help?', icon: MessageSquareWarning, to: '/help' },
 ]
 
-const navItemClass = ({ isActive }: { isActive: boolean }) => cn('lyd-tab px-2.5 2xl:px-3.5 min-h-[44px]', isActive && 'is-active')
+const navItemClass = (active: boolean) => cn('lyd-tab px-2.5 2xl:px-3.5 min-h-[44px]', active && 'is-active')
 
 /** The less used places, in one menu. The button shows the name of the page when the person is on one of them. */
 function PublicMore() {
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
-  const current = MORE_LINKS.find(l => pathname === l.to || pathname.startsWith(l.to + '/'))
+  const current = MORE_LINKS.find(l => inSection(l.to, pathname))
   useEffect(() => { setOpen(false) }, [pathname])
   useEffect(() => {
     if (!open) return
@@ -45,7 +46,7 @@ function PublicMore() {
   return (
     <div className="relative">
       <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)}
-        className={cn(navItemClass({ isActive: !!current }), !current && open && 'is-open')}>
+        className={cn(navItemClass(!!current), !current && open && 'is-open')}>
         {current ? current.label : 'More'} <ChevronDown size={14} className={cn('transition-transform', open && 'rotate-180')} />
       </button>
       {open && (
@@ -54,7 +55,7 @@ function PublicMore() {
           <div role="menu" className="absolute right-0 top-full z-[61] mt-2 w-56 rounded-2xl border border-ink-100 bg-white py-1.5 shadow-xl">
             {MORE_LINKS.map(({ label, icon: Icon, to }) => (
               <NavLink key={to} to={to} role="menuitem" onClick={() => setOpen(false)}
-                className={({ isActive }) => cn('flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold transition-colors', isActive ? 'bg-primary-50 text-primary-700' : 'text-ink-700 hover:bg-primary-50 hover:text-primary-700')}>
+                className={cn('flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold transition-colors', inSection(to, pathname) ? 'bg-primary-50 text-primary-700' : 'text-ink-700 hover:bg-primary-50 hover:text-primary-700')}>
                 <Icon size={16} /> {label}
               </NavLink>
             ))}
@@ -68,6 +69,7 @@ function PublicMore() {
 export default function YouthPublicLayout({ contained = false }: { contained?: boolean }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
+  const { pathname } = useLocation()
   useEffect(() => {
     let raf = 0
     const update = () => {
@@ -115,8 +117,9 @@ export default function YouthPublicLayout({ contained = false }: { contained?: b
                 from the left edge to the right edge of the page content, while the logo and Sign in stay at the edges (see .pub-head-row). */}
             <nav aria-label="Main" className="relative hidden min-w-0 flex-1 items-center justify-center gap-0.5 lg:flex min-[1280px]:w-full min-[1280px]:max-w-[76rem] min-[1280px]:justify-between min-[1280px]:justify-self-center">
               <NavGlider />
+              {/* Home is where everyone lands, so it is only underlined; the gold pill is for a place the person went to */}
               {MAIN_LINKS.map(({ label, icon: Icon, to }) => (
-                <NavLink key={to} to={to} end={to === '/'} className={navItemClass}>
+                <NavLink key={to} to={to} end={to === '/'} data-quiet={to === '/' ? '' : undefined} className={navItemClass(inSection(to, pathname))}>
                   <Icon size={16} className="hidden min-[1440px]:block" aria-hidden /> {label}
                 </NavLink>
               ))}
@@ -173,7 +176,7 @@ export default function YouthPublicLayout({ contained = false }: { contained?: b
           <div id="mobile-menu" className="lg:hidden max-h-[calc(100vh-4.5rem)] overflow-y-auto border-t border-ink-100 bg-white px-4 py-3 space-y-1">
             {[...MAIN_LINKS, ...MORE_LINKS].map(({ label, icon: Icon, to }) => (
               <NavLink key={to} to={to} end={to === '/'} onClick={() => setMobileOpen(false)}
-                className={({ isActive }) => cn('flex min-h-[44px] items-center gap-3 rounded-lg px-3 font-semibold', isActive ? 'bg-primary-50 text-primary-700' : 'text-ink-700 hover:bg-primary-50 hover:text-primary-700')}>
+                className={cn('flex min-h-[44px] items-center gap-3 rounded-lg px-3 font-semibold', inSection(to, pathname) ? 'bg-primary-50 text-primary-700' : 'text-ink-700 hover:bg-primary-50 hover:text-primary-700')}>
                 <Icon size={18} /> {label}
               </NavLink>
             ))}
@@ -208,62 +211,7 @@ export default function YouthPublicLayout({ contained = false }: { contained?: b
 
       <FloatingChatbot />
 
-      {/* ── Footer ──────────────────────────────────────────────────── */}
-      <footer className="bg-primary-900 text-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-10 mb-10">
-            <div>
-              <div className="flex items-center gap-2.5 mb-4">
-                <LydoLogo size={36} />
-                <span className="font-display font-extrabold text-xl tracking-tightish">LYDO</span>
-              </div>
-              <p className="text-sm text-primary-100/80 leading-relaxed max-w-xs">
-                The Local Youth Development Office portal &mdash; programs,
-                events, and opportunities for every young person in the city.
-              </p>
-            </div>
-
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent-300 mb-4">
-                Explore
-              </p>
-              <ul className="space-y-2.5 text-sm">
-                {[...MAIN_LINKS, ...MORE_LINKS].map(l => (
-                  <li key={l.to}><Link to={l.to} className="text-primary-100 hover:text-white transition-colors">{l.label}</Link></li>
-                ))}
-              </ul>
-            </div>
-
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent-300 mb-4">
-                LYDO Office
-              </p>
-              <p className="text-sm text-primary-100/80 leading-relaxed">
-                City Government of Lucena<br />
-                Quezon Province, Philippines
-              </p>
-              <Link
-                to="/login"
-                className="mt-4 inline-flex text-sm font-semibold text-accent-300 hover:text-accent-200 transition-colors"
-              >
-                Staff portal login →
-              </Link>
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-6 border-t border-white/10 text-xs text-primary-100/60">
-            <div className="space-y-2">
-              <p>&copy; 2025 City Government of Lucena · Youth Development Office</p>
-              <PolicyLinks disclosure className="text-primary-100/80" linkClassName="hover:text-white" />
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded-sm bg-primary-500" />
-              <span className="w-3 h-3 rounded-sm bg-alert-500" />
-              <span className="w-3 h-3 rounded-sm bg-accent-400" />
-            </div>
-          </div>
-        </div>
-      </footer>
+      <PublicFooter links={[...MAIN_LINKS, ...MORE_LINKS]} />
     </div>
   )
 }

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 
 interface Box { x: number; y: number; w: number; h: number }
 
-const ACTIVE = '.lyd-tab[aria-current="page"], .lyd-tab.is-active'
+// a tab marked data-quiet (Home on the landing page) shows where you are with an underline instead of the gold pill
+const ACTIVE = '.lyd-tab[aria-current="page"]:not([data-quiet]), .lyd-tab.is-active:not([data-quiet])'
 
 /**
  * The two pills that move behind the tabs of the header: a gold one that rests on the page you are on and glides to the next one you
@@ -42,13 +43,13 @@ export default function NavGlider() {
     const later = () => { if (!raf) raf = requestAnimationFrame(update) }
     const over = (e: Event) => {
       const tab = (e.target as HTMLElement).closest?.('.lyd-tab')
-      // in the space between two tabs it stays where it is: sending it anywhere else made it dart back before going forward
-      if (!tab || !box.contains(tab)) return
+      // off every tab (the space between two): it fades out where it is and never travels anywhere
+      if (!tab || !box.contains(tab)) { out(); return }
       const next = measure(tab)
       if (next) setHover(was => (was.on && same(was.box, next) ? was : { box: next, on: true, glide: was.on }))
     }
     // leaving the bar only fades it out, in place
-    const out = () => setHover(was => ({ ...was, on: false, glide: false }))
+    const out = () => setHover(was => (was.on ? { ...was, on: false, glide: false } : was))
 
     update()
     const settle = window.setTimeout(() => { update(); setReady(true) }, 120)
