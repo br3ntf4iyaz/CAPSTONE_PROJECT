@@ -1,6 +1,7 @@
 import AdminHero from '@/components/ui/AdminHero'
 import { ClipboardList as HeroIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   ClipboardList, Plus, BarChart2, X, ChevronDown, ChevronUp,
@@ -151,6 +152,7 @@ function AnalyticsPanel({ surveyId, onClose }: { surveyId: number; onClose: () =
   const { data, isLoading } = useQuery<Analytics>({
     queryKey: ['survey-analytics', surveyId],
     queryFn: () => apiClient.get(`/events/surveys/${surveyId}/analytics/`).then(r => r.data),
+    refetchInterval: 15_000,
   })
 
   return (
@@ -381,12 +383,33 @@ function CreateSurveyModal({ onClose }: { onClose: () => void }) {
 
 export default function AdminSurveysPage() {
   const [showCreate, setShowCreate] = useState(false)
-  const [openAnalytics, setOpenAnalytics] = useState<number | null>(null)
+  // a notification about an answered survey opens this page with ?survey=<id>
+  const [params, setParams] = useSearchParams()
+  const linked = Number(params.get('survey')) || null
+  const [openAnalytics, setOpenAnalytics] = useState<number | null>(linked)
+  const linkedRow = useRef<HTMLDivElement>(null)
 
-  const { data: surveys = [], isLoading } = useQuery<Survey[]>({
+  const { data: listed = [], isLoading } = useQuery<Survey[]>({
     queryKey: ['admin-surveys'],
     queryFn: () => apiClient.get('/events/surveys/').then(r => toArray<Survey>(r.data)),
+    refetchInterval: 15_000,
   })
+  // an older survey may not be in the list that was loaded, so the linked one is then asked for by itself
+  const missing = !!linked && !isLoading && !listed.some(s => s.id === linked)
+  const { data: extra } = useQuery<Survey>({
+    queryKey: ['admin-survey', linked], enabled: missing, retry: false,
+    queryFn: () => apiClient.get(`/events/surveys/${linked}/`).then(r => r.data),
+  })
+  const surveys = missing && extra ? [extra, ...listed] : listed
+  const found = !!linked && surveys.some(s => s.id === linked)
+
+  useEffect(() => { if (linked) setOpenAnalytics(linked) }, [linked])
+  useEffect(() => { if (found) linkedRow.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }, [found, linked])
+
+  const toggle = (id: number) => {
+    setOpenAnalytics(openAnalytics === id ? null : id)
+    if (linked) setParams({}, { replace: true })
+  }
 
   if (isLoading) return <PageSpinner />
 
@@ -425,7 +448,7 @@ export default function AdminSurveysPage() {
       ) : (
         <div className="space-y-3">
           {surveys.map(s => (
-            <div key={s.id} className="card p-0 overflow-hidden">
+            <div key={s.id} ref={s.id === linked ? linkedRow : undefined} className="card scroll-mt-24 p-0 overflow-hidden">
               {/* Survey row */}
               <div className="p-4 flex flex-wrap items-center gap-3 sm:flex-nowrap sm:gap-4">
                 <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
@@ -450,7 +473,7 @@ export default function AdminSurveysPage() {
                 </div>
 
                 <button
-                  onClick={() => setOpenAnalytics(openAnalytics === s.id ? null : s.id)}
+                  onClick={() => toggle(s.id)}
                   className={`btn-sm flex items-center justify-center gap-1.5 text-xs flex-shrink-0 max-sm:w-full transition-colors ${openAnalytics === s.id ? 'btn-primary' : 'btn-secondary'}`}
                 >
                   <BarChart2 size={13} />
@@ -462,7 +485,7 @@ export default function AdminSurveysPage() {
               {/* Inline analytics */}
               {openAnalytics === s.id && (
                 <div className="border-t border-gray-100 p-4 bg-gray-50">
-                  <AnalyticsPanel surveyId={s.id} onClose={() => setOpenAnalytics(null)} />
+                  <AnalyticsPanel surveyId={s.id} onClose={() => toggle(s.id)} />
                 </div>
               )}
             </div>

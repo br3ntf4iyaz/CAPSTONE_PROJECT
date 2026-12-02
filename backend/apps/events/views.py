@@ -391,6 +391,24 @@ class PollViewSet(viewsets.ModelViewSet):
 # SurveyViewSet
 # ---------------------------------------------------------------------------
 
+def notify_admins_of_survey_response(survey):
+    """Tell every active LYDO admin that a survey was answered.
+
+    One unread notice per survey: more answers update it, so a busy survey does not fill the bell.
+    No name is given, because LYDO reads survey results only as totals.
+    """
+    from django.contrib.auth import get_user_model
+    from apps.notifications.models import Notification
+
+    title = 'New survey response'
+    link = f'/admin/surveys?survey={survey.pk}'
+    n = SurveyResponse.objects.filter(survey=survey).count()
+    message = f'\u201c{survey.title}\u201d was answered. It now has {n} response{"" if n == 1 else "s"}.'
+    for admin in get_user_model().objects.filter(role__in=['lgu_admin', 'super_admin'], is_active=True):
+        waiting = Notification.objects.filter(user=admin, title=title, link=link, is_read=False)
+        if not waiting.update(message=message, created_at=timezone.now()):
+            create_notification(admin, title, message, 'system', link)
+
 class SurveyViewSet(viewsets.ModelViewSet):
     """
     list/retrieve: authenticated users see active surveys.
@@ -431,6 +449,7 @@ class SurveyViewSet(viewsets.ModelViewSet):
         serializer = SurveyResponseSerializer(data=data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         serializer.save()
+        notify_admins_of_survey_response(survey)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     @action(
