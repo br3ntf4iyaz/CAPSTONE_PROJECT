@@ -242,13 +242,16 @@ function DesktopTabBar({ tabs, more, badges = {} }: { tabs: Tab[]; more: Tab[]; 
             {badges[to] > 0 && <span className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold text-white">{badges[to]}</span>}
           </NavLink>
         ))}
+        {/* on a wide window "More" is one more item of the bar, so the space before it is the same as between all the others */}
+        <div className="hidden flex-shrink-0 xl:block"><MoreMenu items={more} /></div>
       </nav>
       {canScrollRight && (
         <button onClick={() => scroll('right')} className={arrowCls} aria-label="Scroll nav right">
           <ChevronRight size={14} />
         </button>
       )}
-      <MoreMenu items={more} />
+      {/* on a narrower window the tabs may scroll, so "More" stays outside where it is always reachable */}
+      <div className="flex-shrink-0 xl:hidden"><MoreMenu items={more} /></div>
     </div>
   )
 }
