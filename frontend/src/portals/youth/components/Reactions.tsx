@@ -29,7 +29,14 @@ const OPEN_DELAY = 350   // mouse: hover time before the picker opens
 const CLOSE_DELAY = 300  // mouse: grace time to move from the button into the picker
 const LONG_PRESS = 400   // touch: press time before the picker opens
 
-export function LikeButton({ value, onPick, disabled }: {
+/** 950 stays 950, 8800 reads 8.8K. */
+export const shortCount = (n: number) => (n < 1000 ? String(n) : new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n))
+
+/** The shape of the three buttons under a post: a soft pill with an icon and how many. */
+export const ACTION_PILL = 'flex min-h-[40px] w-full items-center justify-center gap-2 rounded-full bg-ink-100/70 px-3 text-sm font-semibold transition-colors hover:bg-primary-50'
+
+export function LikeButton({ value, onPick, disabled, count = 0 }: {
+  count?: number
   value: string | null | undefined
   onPick: (r: ReactionKey) => void
   disabled?: boolean
@@ -80,7 +87,7 @@ export function LikeButton({ value, onPick, disabled }: {
   return (
     <div
       ref={wrapRef}
-      className="relative"
+      className="relative min-w-0 flex-1"
       onPointerLeave={e => { if (e.pointerType === 'mouse' && open) { clear(); timer.current = window.setTimeout(close, CLOSE_DELAY) } }}
       onPointerEnter={e => { if (e.pointerType === 'mouse') clear() }}
       onKeyDown={e => {
@@ -174,14 +181,16 @@ export function LikeButton({ value, onPick, disabled }: {
           close()
           onPick((current?.key ?? 'like') as ReactionKey) // clicking your own reaction again removes it
         }}
+        aria-label={`${current ? current.label : 'Like'}${count > 0 ? `, ${count} reaction${count === 1 ? '' : 's'}` : ''}`}
         className={cn(
-          'flex items-center gap-1.5 text-sm font-semibold select-none [touch-action:none] [-webkit-touch-callout:none] rounded-lg px-3 py-1.5 -mx-1.5 transition-colors',
-          current ? current.text : 'text-ink-500 hover:text-primary-600',
-          disabled ? 'cursor-default' : 'cursor-pointer hover:bg-primary-50',
+          ACTION_PILL,
+          'select-none [touch-action:none] [-webkit-touch-callout:none]',
+          current ? cn(current.text, 'bg-primary-50') : 'text-ink-700 hover:text-primary-700',
+          disabled ? 'cursor-default' : 'cursor-pointer',
         )}
       >
-        {current ? <span className="text-base leading-none">{current.emoji}</span> : <ThumbsUp size={15} />}
-        {current ? current.label : 'Like'}
+        {current ? <span className="text-lg leading-none">{current.emoji}</span> : <ThumbsUp size={18} />}
+        <span className="truncate">{count > 0 ? shortCount(count) : current ? current.label : 'Like'}</span>
       </button>
     </div>
   )

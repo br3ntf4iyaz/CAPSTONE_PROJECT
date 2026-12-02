@@ -10,13 +10,13 @@ import {
   Users, Building2, ArrowRight, MapPin, CheckCircle2,
   TrendingUp, Shield, Heart, Pin, ImagePlus, X, MessageSquare,
   ChevronLeft, ChevronRight, Trash2, Trophy, MoreVertical, EyeOff, Eye, CornerDownRight, Flag, Pencil, ShieldAlert,
-  Globe, Share2, Bookmark, BookmarkCheck, Lock, Check,
+  Globe, Share2, Bookmark, BookmarkCheck, Lock, Check, MessageCircle, Forward,
 } from 'lucide-react'
 import MapLink from '@/components/ui/MapLink'
 import { compliancePercent, complianceTile } from '@/components/ui/ComplianceBadge'
 import apiClient from '@/api/client'
 import { communityApi } from '@/api/community'
-import { LikeButton, ReactionSummary, REACTIONS, REACTION_BY_KEY, type ReactionKey } from '../../components/Reactions'
+import { LikeButton, ReactionSummary, ACTION_PILL, shortCount, REACTIONS, REACTION_BY_KEY, type ReactionKey } from '../../components/Reactions'
 import type { CommunityPost, CommunityPostImage, CommunityPostPage, CommunityComment, CommunityReactor, PostVisibility, SharedPost } from '@/api/community'
 import { useAuthStore } from '@/store/authStore'
 import ReportDialog from '../../components/ReportDialog'
@@ -643,27 +643,30 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                     </div>
                   )}
 
-                  {/* Like (hover or long-press for all seven reactions) + Comment */}
-                  <div className="mt-2 pt-2 border-t border-ink-100 flex flex-wrap items-center gap-x-1 gap-y-0.5 sm:gap-x-3">
+                  {/* Like (hover or long-press for all seven reactions), Comment and Share: each shows how many */}
+                  <div className="mt-2 flex items-stretch gap-2 border-t border-ink-100 pt-2.5">
                     <LikeButton
                       value={post.my_reaction}
+                      count={post.like_count}
                       onPick={reaction => { if (requireSignIn('react to posts', '/community')) likeMutation.mutate({ id: post.id, reaction }) }}
                     />
                     <button
+                      type="button"
                       onClick={() => toggleComments(post.id)}
-                      className={cn(
-                        'flex items-center gap-1.5 text-sm font-semibold rounded-lg px-3 py-1.5 transition-colors hover:bg-primary-50',
-                        openCommentIds.has(post.id) ? 'text-primary-600' : 'text-ink-500 hover:text-primary-600'
-                      )}
+                      aria-label={`Comment${post.comment_count > 0 ? `, ${post.comment_count} comment${post.comment_count === 1 ? '' : 's'}` : ''}`}
+                      aria-expanded={openCommentIds.has(post.id)}
+                      className={cn(ACTION_PILL, 'min-w-0 flex-1', openCommentIds.has(post.id) ? 'bg-primary-50 text-primary-700' : 'text-ink-700 hover:text-primary-700')}
                     >
-                      <MessageSquare size={15} /> Comment
+                      <MessageCircle size={18} /> <span className="truncate">{post.comment_count > 0 ? shortCount(post.comment_count) : 'Comment'}</span>
                     </button>
                     {(auth.user ? post.can_share : post.visibility === 'public') && (
                       <button
+                        type="button"
                         onClick={() => { if (requireSignIn('share posts', '/community')) setShareOf(post) }}
-                        className="flex items-center gap-1.5 text-sm font-semibold rounded-lg px-3 py-1.5 text-ink-500 transition-colors hover:bg-primary-50 hover:text-primary-600"
+                        aria-label={`Share${post.share_count > 0 ? `, shared ${post.share_count} time${post.share_count === 1 ? '' : 's'}` : ''}`}
+                        className={cn(ACTION_PILL, 'min-w-0 flex-1 text-ink-700 hover:text-primary-700')}
                       >
-                        <Share2 size={15} /> Share
+                        <Forward size={18} /> <span className="truncate">{post.share_count > 0 ? shortCount(post.share_count) : 'Share'}</span>
                       </button>
                     )}
                   </div>
