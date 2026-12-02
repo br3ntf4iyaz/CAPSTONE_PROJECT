@@ -1,10 +1,11 @@
 import AdminHero from '@/components/ui/AdminHero'
-import { useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { LifeBuoy, Save, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
+import Pager, { fetchPage } from '@/components/ui/Pager'
 import { cn, formatDateTime } from '@/utils'
 
 interface Ticket {
@@ -84,12 +85,22 @@ export default function AdminSupportPage() {
   const [filter, setFilter] = useState('')
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const asking = useRef(false)
-  const { data = [], isLoading } = useQuery<Ticket[]>({
-    queryKey: ['admin-tickets', filter],
-    queryFn: () =>
-      apiClient.get('/support/tickets/', { params: filter ? { status: filter } : {} })
-        .then(r => (Array.isArray(r.data) ? r.data : r.data.results ?? [])),
+  const [page, setPage] = useState(1)
+  const list = useQuery({
+    queryKey: ['admin-tickets', filter, page],
+    queryFn: () => fetchPage<Ticket>('/support/tickets/', page, filter ? { status: filter } : {}),
+    placeholderData: keepPreviousData,
   })
+  const { isLoading, isPlaceholderData } = list
+  const data = list.data?.results ?? []
+  const total = list.data?.count ?? 0
+
+  useEffect(() => {
+    if (list.data?.gone) setPage(p => Math.max(1, p - 1))   // the last ticket of this page was removed
+  }, [list.data])
+
+  // Ticks never carry over to another page or filter: only what is on the screen can be selected.
+  const show = (nextFilter: string, nextPage: number) => { setFilter(nextFilter); setPage(nextPage); setSelected(new Set()) }
 
   // Only what is on the screen can ever be deleted: a ticked ticket that is no longer shown does not count.
   const picked = data.filter(t => selected.has(t.id)).map(t => t.id)
@@ -125,7 +136,7 @@ export default function AdminSupportPage() {
     onError: failed,
     onSettled: refresh,
   })
-  const deleting = removeOne.isPending || removeMany.isPending
+  const deleting = removeOne.isPending || removeMany.isPending || isPlaceholderData
 
   const ask = async (title: string, description: string, then: () => void) => {
     if (asking.current) return
@@ -155,7 +166,7 @@ export default function AdminSupportPage() {
           <button
             key={s.value}
             type="button"
-            onClick={() => { setFilter(s.value); setSelected(new Set()) }}
+            onClick={() => show(s.value, 1)}
             className={cn('px-3 py-1.5 rounded-lg text-sm font-semibold', filter === s.value ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200')}
           >
             {s.label}
@@ -163,7 +174,8 @@ export default function AdminSupportPage() {
         ))}
       </div>
       {isLoading && <p className="text-sm text-gray-500">Loading...</p>}
-      {!isLoading && data.length === 0 && <p className="text-sm text-gray-500">No tickets.</p>}
+      {list.isError && <p className="text-sm text-red-600">Could not load the tickets. Please refresh the page.</p>}
+      {list.data && !list.data.gone && total === 0 && <p className="text-sm text-gray-500">No tickets.</p>}
       {data.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-100 bg-white px-4 py-3">
           <label className="flex cursor-pointer items-center gap-3 text-sm font-semibold text-gray-700">
@@ -172,6 +184,7 @@ export default function AdminSupportPage() {
               checked={allPicked}
               ref={el => { if (el) el.indeterminate = picked.length > 0 && !allPicked }}
               onChange={e => setSelected(new Set(e.target.checked ? data.map(t => t.id) : []))}
+              disabled={isPlaceholderData}
               className="h-4 w-4 cursor-pointer"
             />
             Select All <span className="font-normal text-gray-500">({data.length} shown)</span>
@@ -198,6 +211,7 @@ export default function AdminSupportPage() {
           />
         ))}
       </div>
+      <Pager page={page} count={total} onChange={next => show(filter, next)} disabled={isPlaceholderData} />
     </div>
   )
 }

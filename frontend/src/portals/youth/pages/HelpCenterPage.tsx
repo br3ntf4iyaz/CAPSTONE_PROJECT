@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, LifeBuoy, Send, CheckCircle2, Clock, Search, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
+import Pager, { fetchPage } from '@/components/ui/Pager'
 import { useAuthStore } from '@/store/authStore'
 import { cn } from '@/utils'
 
@@ -39,7 +40,23 @@ export default function HelpCenterPage() {
     const all = faqs.data ?? []
     return term ? all.filter(f => `${f.question} ${f.answer}`.toLowerCase().includes(term)) : all
   }, [faqs.data, search])
-  const tickets = useQuery({ queryKey: ['my-tickets'], queryFn: () => apiClient.get('/support/tickets/').then(r => list<Ticket>(r.data)) })
+  const [page, setPage] = useState(1)
+  const tickets = useQuery({
+    queryKey: ['my-tickets', 'page', page],
+    queryFn: () => fetchPage<Ticket>('/support/tickets/', page),
+    placeholderData: keepPreviousData,
+  })
+  const mine = tickets.data?.results ?? []
+  const total = tickets.data?.count ?? 0
+
+  useEffect(() => {
+    if (tickets.data?.gone) setPage(p => Math.max(1, p - 1))   // the last concern of this page was deleted
+  }, [tickets.data])
+
+  const goTo = (next: number) => {
+    setPage(next)
+    document.getElementById('my-concerns')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   // Opened from "My support tickets" of Need Help: go straight to the person's own concerns
   useEffect(() => {
@@ -57,7 +74,7 @@ export default function HelpCenterPage() {
       }),
     onSuccess: () => {
       toast.success('Your concern was sent to LYDO.')
-      setSubject(''); setMessage('')
+      setSubject(''); setMessage(''); setPage(1)   // the newest concern is on the first page
       qc.invalidateQueries({ queryKey: ['my-tickets'] })
     },
     onError: () => toast.error('Could not send your concern. Please try again.'),
@@ -74,11 +91,11 @@ export default function HelpCenterPage() {
 
   const removeAll = useMutation({
     mutationFn: () => apiClient.post('/support/tickets/delete-mine/'),
-    onSuccess: () => { toast.success('All your concerns were deleted.') },
+    onSuccess: () => { toast.success('All your concerns were deleted.'); setPage(1) },
     onError: () => { toast.error('Could not delete your concerns. Please try again.') },
     onSettled: () => qc.invalidateQueries({ queryKey: ['my-tickets'] }),
   })
-  const deleting = removeOne.isPending || removeAll.isPending
+  const deleting = removeOne.isPending || removeAll.isPending || tickets.isPlaceholderData
 
   const ask = async (opts: Parameters<typeof confirmDialog>[0], then: () => void) => {
     if (asking.current) return
@@ -173,7 +190,7 @@ export default function HelpCenterPage() {
       <section id="my-concerns" className="scroll-mt-24 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display font-bold text-lg text-ink-900">My concerns</h2>
-          {!!tickets.data?.length && (
+          {total > 0 && (
             <button
               type="button"
               onClick={askDeleteAll}
@@ -186,14 +203,14 @@ export default function HelpCenterPage() {
         </div>
         {tickets.isLoading && <p className="text-sm text-ink-500">Loading...</p>}
         {tickets.isError && <p className="text-sm text-red-600">Could not load your concerns. Please refresh the page.</p>}
-        {tickets.data?.length === 0 && (
+        {tickets.data && !tickets.data.gone && total === 0 && (
           <div className="rounded-xl border border-dashed border-ink-200 bg-white px-4 py-8 text-center">
             <LifeBuoy size={28} className="mx-auto mb-2 text-ink-300" />
             <p className="text-sm font-semibold text-ink-700">You have no concerns.</p>
             <p className="text-xs text-ink-500">Concerns you send to LYDO will appear here.</p>
           </div>
         )}
-        {tickets.data?.map(t => (
+        {mine.map(t => (
           <div key={t.id} className="rounded-xl border border-ink-100 bg-white p-4 space-y-2">
             <div className="flex items-start justify-between gap-3">
               <p className="min-w-0 font-semibold text-sm text-ink-900 break-words">{t.subject}</p>
@@ -224,6 +241,7 @@ export default function HelpCenterPage() {
             )}
           </div>
         ))}
+        <Pager page={page} count={total} onChange={goTo} disabled={tickets.isPlaceholderData} />
       </section>
     </div>
   )
