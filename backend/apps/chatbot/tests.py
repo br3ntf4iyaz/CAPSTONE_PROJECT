@@ -38,6 +38,14 @@ class AssistantKnowsTheSchoolFinderTests(APITestCase):
         self.assertNotIn('Hidden College', text)
         self.assertIn('School Finder', text)
 
+    def test_short_words_for_a_level_work_too(self):
+        from .context import build_context
+        for question in ('may shs ba?', 'saan may STEM?'):
+            text = build_context(question)
+            self.assertIn('Beta National High', text, question)
+            self.assertNotIn('Alpha University', text, question)
+        self.assertNotIn('Alpha University', build_context('what is the system about?'))
+
     def test_only_the_asked_level_is_listed(self):
         from .context import build_context
         text = build_context('anong mga senior high school sa lucena?')

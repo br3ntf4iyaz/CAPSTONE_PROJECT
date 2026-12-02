@@ -125,8 +125,8 @@ def _school_facts(question=''):
     # only the list that was asked about goes in (the model has a small budget); with no level named, the colleges
     asked = {
         'college': bool(re.search(r'college|kolehiyo|kolehio|university|unibersidad', question, re.I)),
-        'shs': bool(re.search(r'senior\s*high|shs|strand|stem|abm|humss|tvl|high\s*school', question, re.I)),
-        'tesda': bool(re.search(r'tesda|tech[\s-]*voc|tvet|vocational', question, re.I)),
+        'shs': bool(re.search(r'senior\s*high|\bshs\b|strand|\bstem\b|\babm\b|humss|\btvl\b|high\s*school', question, re.I)),
+        'tesda': bool(re.search(r'tesda|tech[\s-]*voc|\btvet\b|vocational', question, re.I)),
     }
     if not any(asked.values()):
         asked['college'] = True
