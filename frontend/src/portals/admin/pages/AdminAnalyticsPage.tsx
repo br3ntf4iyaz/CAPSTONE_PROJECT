@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { BarChart3, Users, TrendingUp, Activity } from 'lucide-react'
 import PageHero from '@/components/ui/PageHero'
 import apiClient from '@/api/client'
+import { adminOverviewQuery } from '@/api/adminOverview'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { ChartCard, ChartEmpty, Donut, GradientBars, GroupedBars, KpiCard, RankedBars } from '@/components/charts'
 import { toArray } from '@/utils'
@@ -48,10 +49,7 @@ export default function AdminAnalyticsPage() {
     queryKey: ['analytics-orgs'],
     queryFn: () => apiClient.get('/youth-orgs/').then(r => toArray<Org>(r.data)),
   })
-  const programsQ = useQuery<Program[]>({
-    queryKey: ['analytics-programs'],
-    queryFn: () => apiClient.get('/programs/').then(r => toArray<Program>(r.data)),
-  })
+  const programsQ = useQuery(adminOverviewQuery)   // every program, not one page of the list
   const usersQ = useQuery<YouthTypeSummary>({
     queryKey: ['analytics-youth-summary'],
     queryFn: () => apiClient.get('/auth/admin/users/youth-type-counts/').then(r => r.data),
@@ -67,7 +65,7 @@ export default function AdminAnalyticsPage() {
   if (isLoading) return <PageSpinner />
 
   const orgs = orgsQ.data ?? []
-  const allPrograms = programsQ.data ?? []
+  const allPrograms = programsQ.data?.programs.rows ?? []
   const allSubmissions = submissionsQ.data ?? []
   const youthSummary = usersQ.data ?? {}
 

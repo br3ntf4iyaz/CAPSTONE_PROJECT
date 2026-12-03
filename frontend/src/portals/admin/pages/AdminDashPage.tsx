@@ -7,6 +7,8 @@ import {
   CheckCircle2, ArrowRight, ClipboardCheck, History, LifeBuoy, FileCheck2,
 } from 'lucide-react'
 import apiClient from '@/api/client'
+import { adminOverviewQuery } from '@/api/adminOverview'
+import { QueryError } from '@/components/ui/QueryError'
 import { ChartCard, Donut, GradientBars, KpiCard } from '@/components/charts'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -29,21 +31,9 @@ const STATUS_COLORS: Record<string, string> = {
   archived:     '#6b7280',
 }
 
-interface AdminUser { id: number; role: string; full_name: string; email: string }
-interface Program { id: number; title: string; status: string; category: string; submitted_at?: string; submitter_type?: string }
-interface Org { id: number; name: string; is_approved?: boolean }
-interface Event { id: number; title: string; start_datetime: string; is_published: boolean }
-interface Submission { id: number; title: string; submitter_type: string; submitted_at: string; status: string }
+interface Org { id: number; name: string }
 interface VerificationRecord { id: number; status: string; user?: { full_name: string; email: string } }
 interface SKBarangay { id: number; barangay_name: string; overdue_count: number; submitted_count: number; pending_count: number }
-
-function groupBy<T>(arr: T[], key: keyof T): Record<string, number> {
-  return arr.reduce((acc, item) => {
-    const k = String(item[key])
-    acc[k] = (acc[k] || 0) + 1
-    return acc
-  }, {} as Record<string, number>)
-}
 
 interface WorkItemProps {
   label: string
@@ -119,25 +109,10 @@ export default function AdminDashPage() {
   const navigate = useNavigate()
   const me = useAuthStore().user
 
-  const usersQ = useQuery({
-    queryKey: ['admin-users'],
-    queryFn: () => apiClient.get('/auth/admin/users/').then(r => toArray<AdminUser>(r.data)),
-  })
-  const programsQ = useQuery({
-    queryKey: ['admin-programs'],
-    queryFn: () => apiClient.get('/programs/').then(r => toArray<Program>(r.data)),
-  })
+  const overviewQ = useQuery(adminOverviewQuery)
   const orgsQ = useQuery({
     queryKey: ['admin-orgs'],
     queryFn: () => apiClient.get('/youth-orgs/').then(r => toArray<Org>(r.data)),
-  })
-  const eventsQ = useQuery({
-    queryKey: ['admin-events'],
-    queryFn: () => apiClient.get('/events/', { params: { page_size: 200 } }).then(r => toArray<Event>(r.data)),
-  })
-  const submissionsQ = useQuery({
-    queryKey: ['admin-submissions-all'],
-    queryFn: () => apiClient.get('/programs/submissions/').then(r => toArray<Submission>(r.data)),
   })
   const verificationsQ = useQuery({
     queryKey: ['admin-verifications-count'],
@@ -147,10 +122,10 @@ export default function AdminDashPage() {
         return Array.isArray(d) ? d : (d.results ?? []) as VerificationRecord[]
       }).catch(() => [] as VerificationRecord[]),
   })
-  const applicationsQ = useQuery({
-    queryKey: ['admin-applications'],
-    queryFn: () =>
-      apiClient.get('/applications/').then(r => toArray<{ status: string }>(r.data)).catch(() => [] as { status: string }[]),
+  // organization applications that really wait for LYDO (the same number as on the menu)
+  const orgWaitingQ = useQuery({
+    queryKey: ['admin-org-waiting'],
+    queryFn: () => apiClient.get('/youth-orgs/registry/stats/').then(r => Number(r.data?.todo?.applications_waiting ?? 0) + Number(r.data?.todo?.under_review ?? 0)).catch(() => 0),
   })
   const ticketsQ = useQuery({
     queryKey: ['admin-tickets', 'open-count'],
@@ -167,37 +142,33 @@ export default function AdminDashPage() {
       }).catch(() => [] as SKBarangay[]),
   })
 
-  const isLoading = usersQ.isLoading || programsQ.isLoading || orgsQ.isLoading || eventsQ.isLoading
+  const isLoading = overviewQ.isLoading || orgsQ.isLoading
   if (isLoading) return <PageSpinner />
+  if (overviewQ.isError || !overviewQ.data) return <QueryError onRetry={() => overviewQ.refetch()} />
 
-  const users         = usersQ.data ?? []
-  const programs      = programsQ.data ?? []
+  const totals        = overviewQ.data
   const orgs          = orgsQ.data ?? []
-  const events        = eventsQ.data ?? []
-  const allSubs       = submissionsQ.data ?? []
   const verifications = verificationsQ.data ?? []
   const skBarangays   = skQ.data ?? []
 
-  const now = new Date()
-  const upcomingEvents  = events.filter(e => new Date(e.start_datetime) > now)
-  const activePrograms  = programs.filter(p => p.status === 'active' || p.status === 'approved')
-  const pendingSubs     = allSubs.filter(s => ['pending', 'resubmitted', 'completion_submitted'].includes(s.status)
-    || ['completion_submitted', 'awaiting_verification'].includes((s as { implementation_status?: string }).implementation_status ?? ''))
+  const userCount       = totals.users.total
+  const programCount    = totals.programs.total
+  const activeCount     = totals.programs.active
+  const upcomingCount   = totals.upcoming_events
+  const reviewCount     = totals.submissions.needs_review
   const pendingVerifs   = verifications.filter(v => v.status === 'pending' || v.status === 'reviewing')
   const overdueSkCount  = skBarangays.filter(b => b.overdue_count > 0).length
-  const pendingOrgs     = orgs.filter(o => (o as any).is_approved === false).length
-  const pendingApps     = (applicationsQ.data ?? []).filter(a => a.status === 'submitted' || a.status === 'under_review').length
+  const pendingOrgs     = orgWaitingQ.data ?? 0
+  const pendingApps     = totals.applications.jobs_waiting + totals.applications.scholarships_waiting
   const openTickets     = ticketsQ.data ?? 0
 
-  const totalWorkItems = pendingSubs.length + pendingVerifs.length + overdueSkCount + pendingOrgs + pendingApps + openTickets
+  const totalWorkItems = reviewCount + pendingVerifs.length + overdueSkCount + pendingOrgs + pendingApps + openTickets
 
   // Table: recent submissions needing review
-  const actionableSubs = [...pendingSubs]
-    .sort((a, b) => new Date(b.submitted_at).getTime() - new Date(a.submitted_at).getTime())
-    .slice(0, 6)
+  const actionableSubs = totals.submissions.recent
 
   // Charts
-  const roleGroups = groupBy(users, 'role')
+  const roleGroups = totals.users.by_role
   const titleCase = (w: string) => w.split(/[_\s]+/).map(x => x.charAt(0).toUpperCase() + x.slice(1)).join(' ')
   const BRAND_ROLE: Record<string, string> = { youth: '#0038a8', lgu_admin: '#fcd116', super_admin: '#ce1126' }
   const roleChartData = Object.entries(roleGroups).map(([role, count]) => ({
@@ -206,7 +177,7 @@ export default function AdminDashPage() {
     color: BRAND_ROLE[role] ?? ROLE_COLORS[role] ?? '#64748b',
   }))
 
-  const statusGroups = groupBy(programs, 'status')
+  const statusGroups = totals.programs.by_status
   const BRAND_STATUS: Record<string, string> = { completed: '#10b981', ongoing: '#0038a8', upcoming: '#fcd116', cancelled: '#94a3b8' }
   const statusChartData = Object.entries(statusGroups).map(([status, count]) => ({
     name: titleCase(status),
@@ -283,9 +254,9 @@ export default function AdminDashPage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <WorkItem
-              label={plural(pendingSubs.length, 'Program submission pending review', 'Program submissions pending review')}
-              count={pendingSubs.length}
-              description={plural(pendingSubs.length, 'Submitted report waiting for admin action', 'Submitted reports waiting for admin action')}
+              label={plural(reviewCount, 'Program submission pending review', 'Program submissions pending review')}
+              count={reviewCount}
+              description={plural(reviewCount, 'Submitted report waiting for admin action', 'Submitted reports waiting for admin action')}
               to="/admin/projects"
               urgency="high"
               icon={ClipboardList}
@@ -342,20 +313,20 @@ export default function AdminDashPage() {
 
       {/* ── Numbers ────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <KpiCard label={plural(users.length, 'Total User')} value={users.length} icon={Users} tone="blue" onClick={() => navigate('/admin/users')} />
-        <KpiCard label={plural(activePrograms.length, 'Active Program')} value={activePrograms.length} icon={FolderOpen} tone="green" onClick={() => navigate('/admin/projects')} />
+        <KpiCard label={plural(userCount, 'Total User')} value={userCount} icon={Users} tone="blue" onClick={() => navigate('/admin/users')} />
+        <KpiCard label={plural(activeCount, 'Active Program')} value={activeCount} icon={FolderOpen} tone="green" hint="Ongoing now" onClick={() => navigate('/admin/programs')} />
         <KpiCard label={plural(orgs.length, 'Youth Organization')} value={orgs.length} icon={Building2} tone="violet" onClick={() => navigate('/admin/yorp')} />
-        <KpiCard label="Needs Review" value={pendingSubs.length} icon={ClipboardList} tone={pendingSubs.length > 0 ? 'gold' : 'slate'} hint={pendingSubs.length > 0 ? 'Waiting for your review' : 'Nothing waiting'} onClick={() => navigate('/admin/projects')} />
-        <KpiCard label={plural(upcomingEvents.length, 'Upcoming Event')} value={upcomingEvents.length} icon={CalendarDays} tone="red" onClick={() => navigate('/admin/calendar')} />
+        <KpiCard label="Needs Review" value={reviewCount} icon={ClipboardList} tone={reviewCount > 0 ? 'gold' : 'slate'} hint={reviewCount > 0 ? 'Waiting for your review' : 'Nothing waiting'} onClick={() => navigate('/admin/projects')} />
+        <KpiCard label={plural(upcomingCount, 'Upcoming Event')} value={upcomingCount} icon={CalendarDays} tone="red" onClick={() => navigate('/admin/calendar')} />
         <KpiCard label={plural(pendingVerifs.length, 'Pending Verification')} value={pendingVerifs.length} icon={Shield} tone={pendingVerifs.length > 0 ? 'gold' : 'slate'} hint={pendingVerifs.length > 0 ? plural(pendingVerifs.length, 'ID waiting to be checked', 'IDs waiting to be checked') : 'Nothing waiting'} onClick={() => navigate('/admin/verification')} />
       </div>
 
       {/* ── Charts ─────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <ChartCard title="Users by Role" note="Everyone with an account" total={countOf(users.length, 'user')}>
-          <Donut data={roleChartData} centerLabel={plural(users.length, 'User')} />
+        <ChartCard title="Users by Role" note="Everyone with an account" total={countOf(userCount, 'user')}>
+          <Donut data={roleChartData} centerLabel={plural(userCount, 'User')} />
         </ChartCard>
-        <ChartCard title="Programs by Status" note="Where every program stands" total={countOf(programs.length, 'program')}>
+        <ChartCard title="Programs by Status" note="Where every program stands" total={countOf(programCount, 'program')}>
           <GradientBars data={statusChartData} />
         </ChartCard>
       </div>
@@ -365,9 +336,9 @@ export default function AdminDashPage() {
         <div className="flex items-center justify-between mb-3">
           <h3 className="section-title mb-0 flex items-center gap-2">
             Reports Needing Action
-            {pendingSubs.length > 0 && (
+            {reviewCount > 0 && (
               <span className="ml-1 inline-flex items-center justify-center w-5 h-5 rounded-full bg-yellow-500 text-white text-[10px] font-bold">
-                {pendingSubs.length}
+                {reviewCount}
               </span>
             )}
           </h3>

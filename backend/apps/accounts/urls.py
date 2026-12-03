@@ -17,6 +17,7 @@ router.register("documents", DocumentViewSet, basename="document")
 router.register("admin/users", UserAdminViewSet, basename="admin-user")
 router.register("personal-events", PersonalEventViewSet, basename="personal-event")
 
+from .admin_overview import AdminOverviewView
 from .admin_todo import AdminTodoView
 from .public_profile import PublicProfileView
 
@@ -39,6 +40,7 @@ urlpatterns = [
     path("me/complete-onboarding/", CompleteOnboardingView.as_view(), name="complete-onboarding"),
     path("admin/audit-logs/", AuditLogListView.as_view(), name="audit-logs"),
     path("admin/todo/", AdminTodoView.as_view(), name="admin-todo"),
+    path("admin/overview/", AdminOverviewView.as_view(), name="admin-overview"),
     path("stats/", StatsView.as_view(), name="stats"),
     path("", include(router.urls)),
 ]

@@ -430,11 +430,12 @@ export default function AdminLayout() {
       const list = (url: string, params?: Record<string, string>) =>
         apiClient.get(url, { params }).then(r => (Array.isArray(r.data) ? r.data : r.data.results ?? []) as { status: string }[]).catch(() => [])
       const [apps, ver, openTickets] = await Promise.all([
-        list('/applications/'), list('/verification/admin/'),
+        // counted by the server: a list only gives its first page
+        apiClient.get('/auth/admin/overview/').then(r => r.data.applications as { jobs_waiting: number; scholarships_waiting: number }).catch(() => ({ jobs_waiting: 0, scholarships_waiting: 0 })),
+        list('/verification/admin/'),
         // the server's total, not the length of the first page
         apiClient.get('/support/tickets/', { params: { status: 'open' } }).then(r => Number(r.data?.count ?? 0)).catch(() => 0),
       ])
-      const sch = await list('/applications/scholarship/')
       // organization applications that really wait for LYDO (a draft that was not sent yet does not count)
       const orgWaiting = await apiClient.get('/youth-orgs/registry/stats/').then(r => Number(r.data?.todo?.applications_waiting ?? 0) + Number(r.data?.todo?.under_review ?? 0)).catch(() => 0)
       const reports = await apiClient.get('/community/reports/counts/').then(r => Number(r.data?.open ?? 0)).catch(() => 0)
@@ -442,9 +443,9 @@ export default function AdminLayout() {
       return {
         '/admin/sk-compliance': skq,
         // one menu entry for both lists: the badge adds them up, and the tabs inside show each one
-        '/admin/applications': apps.filter(a => a.status === 'submitted' || a.status === 'under_review').length + sch.filter(a => a.status === 'submitted').length,
-        '/admin/applications:jobs': apps.filter(a => a.status === 'submitted' || a.status === 'under_review').length,
-        '/admin/applications:scholarships': sch.filter(a => a.status === 'submitted').length,
+        '/admin/applications': apps.jobs_waiting + apps.scholarships_waiting,
+        '/admin/applications:jobs': apps.jobs_waiting,
+        '/admin/applications:scholarships': apps.scholarships_waiting,
         '/admin/verification': ver.filter(v => v.status === 'pending' || v.status === 'reviewing').length,
         // LYDO only verifies organizations; the members of an organization are decided by its own leader
         '/admin/yorp': orgWaiting,
