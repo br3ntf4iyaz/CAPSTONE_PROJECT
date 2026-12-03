@@ -434,11 +434,27 @@ def notify_admins_once(title, link, message):
 class SurveyViewSet(viewsets.ModelViewSet):
     """
     list/retrieve: authenticated users see active surveys.
-    create/update/destroy: admin only.
+    create/update/destroy: admin only. Deleting removes the questions and answers too, and is written in the audit log.
     submit_response: authenticated users.
     """
 
     serializer_class = SurveySerializer
+
+    def perform_destroy(self, survey):
+        from apps.accounts.models import AuditLog
+        from apps.accounts.views import get_client_ip
+        from apps.notifications.models import Notification
+
+        with transaction.atomic():
+            AuditLog.objects.create(
+                user=self.request.user, action='survey_deleted', model_name='Survey', object_id=survey.pk,
+                ip_address=get_client_ip(self.request),
+                details={'deleted_by': self.request.user.full_name or self.request.user.email, 'title': survey.title,
+                         'responses_removed': survey.responses.count()},
+            )
+            # a notification about it would only open an empty place
+            Notification.objects.filter(link=f'/admin/surveys?survey={survey.pk}').delete()
+            survey.delete()
 
     def get_queryset(self):
         qs = Survey.objects.select_related('created_by').prefetch_related('questions', 'responses')

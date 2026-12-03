@@ -5,12 +5,13 @@ import { useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   ClipboardList, Plus, BarChart2, X, ChevronDown, ChevronUp,
-  Users, Star, ToggleLeft, Hash, AlignLeft, Sliders,
+  Users, Star, ToggleLeft, Hash, AlignLeft, Sliders, Trash2,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { confirmDeletion } from '@/components/ui/ConfirmDialog'
 import { formatDate, toArray } from '@/utils'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -411,6 +412,28 @@ export default function AdminSurveysPage() {
     if (linked) setParams({}, { replace: true })
   }
 
+  const qc = useQueryClient()
+  const remove = useMutation({
+    mutationFn: (id: number) => apiClient.delete(`/events/surveys/${id}/`),
+    onSuccess: (_r, id) => {
+      toast.success('Survey deleted.')
+      if (openAnalytics === id) setOpenAnalytics(null)
+      if (linked === id) setParams({}, { replace: true })
+      qc.removeQueries({ queryKey: ['admin-survey', id] })
+      qc.removeQueries({ queryKey: ['survey-analytics', id] })
+    },
+    onError: (e: any) => toast.error(e?.response?.status === 404 ? 'Already deleted. The list has been refreshed.' : 'Could not delete the survey. Please try again.'),
+    onSettled: () => { qc.invalidateQueries({ queryKey: ['admin-surveys'] }); qc.invalidateQueries({ queryKey: ['admin-notifications-bell'] }) },
+  })
+  const askDelete = async (s: Survey) => {
+    const n = s.response_count ?? 0
+    const ok = await confirmDeletion({
+      what: 'survey', name: s.title,
+      note: n > 0 ? `Its ${n} response${n === 1 ? '' : 's'} and results will be removed too.` : 'Youth will no longer see it.',
+    })
+    if (ok) remove.mutate(s.id)
+  }
+
   if (isLoading) return <PageSpinner />
 
   return (
@@ -479,6 +502,15 @@ export default function AdminSurveysPage() {
                   <BarChart2 size={13} />
                   Analytics
                   {openAnalytics === s.id ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => askDelete(s)}
+                  disabled={remove.isPending}
+                  aria-label={`Delete survey ${s.title}`}
+                  className="btn-sm inline-flex flex-shrink-0 items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-white text-xs font-semibold text-red-600 transition-colors hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400 disabled:opacity-50 max-sm:w-full"
+                >
+                  <Trash2 size={13} /> Delete
                 </button>
               </div>
 
