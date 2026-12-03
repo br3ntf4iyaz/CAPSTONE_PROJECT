@@ -1,3 +1,4 @@
+import { countOf } from '@/utils/plural'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -119,7 +120,7 @@ function Registered({ scope, onOpen }: { scope: Scope; onOpen: (id: number) => v
                   <td className="p-2.5"><Applicant r={r} /></td>
                   <td className="p-2.5"><span className={r.org_kind === 'yo' ? 'badge-blue' : 'badge-purple'}>{r.org_kind.toUpperCase()}</span></td>
                   <td className="p-2.5 font-mono text-xs">{r.local_reg_number}</td>
-                  <td className="p-2.5 text-xs">{fmtDate(r.valid_until)}{r.days_left != null && <span className={cn('block', r.days_left < 0 ? 'font-bold text-red-700' : r.days_left <= 60 ? 'font-bold text-amber-700' : 'text-ink-500')}>{r.days_left >= 0 ? `${r.days_left} days left` : 'expired'}</span>}</td>
+                  <td className="p-2.5 text-xs">{fmtDate(r.valid_until)}{r.days_left != null && <span className={cn('block', r.days_left < 0 ? 'font-bold text-red-700' : r.days_left <= 60 ? 'font-bold text-amber-700' : 'text-ink-500')}>{r.days_left >= 0 ? `${countOf(r.days_left, 'day')} left` : 'expired'}</span>}</td>
                   <td className="p-2.5"><span className={LIFE[r.lifecycle]}>{r.lifecycle_display}</span></td>
                   <td className="p-2.5"><span className={NYC_STATUS[r.nyc_status]}>{r.nyc_status_display}</span></td>
                   <td className="p-2.5"><span className="inline-flex items-center gap-1 text-xs font-bold text-primary-700">Open <Go size={13} /></span></td>
@@ -262,7 +263,7 @@ function Applications({ scope, onOpen, rejectedOnly }: { scope: Scope; onOpen: (
         </table>
       </div>
       <div className="flex items-center justify-between text-xs text-ink-600">
-        <span>{q.data?.count ?? 0} application(s)</span>
+        <span>{countOf(q.data?.count ?? 0, 'application')}</span>
         <div className="flex items-center gap-2">
           <button disabled={f.page <= 1} onClick={() => setF(s => ({ ...s, page: s.page - 1 }))} className="btn-ghost btn-sm" aria-label="Previous page"><ChevronLeft size={14} /></button>
           <span>Page {f.page} of {pages}</span>
@@ -366,7 +367,7 @@ function ApplicationReview({ id, onBack, embedded }: { id: number; onBack: () =>
         <ul className="grid gap-2 text-sm sm:grid-cols-2">
           <li className="rounded-lg bg-ink-50 p-2.5"><strong>Classification:</strong> {d.org_kind_display}</li>
           <li className={cn('rounded-lg p-2.5', d.members_list.length >= d.min_members ? 'bg-emerald-50 text-emerald-900' : 'bg-red-50 text-red-900')}><strong>Members:</strong> {d.members_list.length} (minimum {d.min_members}) {d.members_list.length >= d.min_members ? 'qualified' : 'not enough'}</li>
-          <li className="rounded-lg bg-ink-50 p-2.5"><strong>Residency / school:</strong> {d.members_list.filter(m => m.residency === 'resident').length} residents, {d.members_list.filter(m => m.residency === 'student').length} students in Lucena City</li>
+          <li className="rounded-lg bg-ink-50 p-2.5"><strong>Residency / school:</strong> {countOf(d.members_list.filter(m => m.residency === 'resident').length, 'resident')}, {countOf(d.members_list.filter(m => m.residency === 'student').length, 'student')} in Lucena City</li>
           <li className="rounded-lg bg-ink-50 p-2.5"><strong>Centers of Participation:</strong> {d.center_labels.join(', ') || '-'}</li>
         </ul>
         {d.blockers.length > 0 && <ul className="list-disc pl-5 text-xs text-red-800">{d.blockers.map(b => <li key={b}>{b}</li>)}</ul>}

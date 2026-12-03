@@ -1,3 +1,4 @@
+import { countOf } from '@/utils/plural'
 import { useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -276,7 +277,7 @@ function EnrollmentCard({ enrollment }: { enrollment: Enrollment }) {
         )}
         <div className="space-y-2 mt-auto">
           <div className="flex items-center justify-between text-xs">
-            <span className="text-ink-500 font-semibold">{enrollment.completed_lessons} of {enrollment.total_lessons} lessons</span>
+            <span className="text-ink-500 font-semibold">{enrollment.completed_lessons} of {countOf(enrollment.total_lessons, 'lesson')}</span>
             <span className="text-ink-900 font-bold tabular-nums">{enrollment.progress_percent}%</span>
           </div>
           <div className="h-1.5 bg-ink-100 rounded-full overflow-hidden" role="progressbar" aria-valuenow={enrollment.progress_percent} aria-valuemin={0} aria-valuemax={100}>
@@ -357,7 +358,7 @@ function CourseCard({
           )}
           {!!course.total_lessons && (
             <span className="inline-flex items-center gap-1">
-              <Layers size={12} /> {course.total_lessons} lessons
+              <Layers size={12} /> {countOf(course.total_lessons, 'lesson')}
             </span>
           )}
           <span className="inline-flex items-center gap-1">

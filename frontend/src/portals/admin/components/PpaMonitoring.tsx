@@ -1,3 +1,4 @@
+import { plural } from '@/utils/plural'
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowUpDown, ClipboardList, Download, Eye, Search } from 'lucide-react'
@@ -154,9 +155,11 @@ interface Summary {
 }
 interface Row { name: string; count: number }
 
-const CARDS: [string, string][] = [
-  ['total_proposals', 'Total PPA proposals'], ['pending_reviews', 'Pending proposal reviews'], ['approved', 'Approved PPAs'], ['ongoing', 'Ongoing PPAs'],
-  ['pending_accomplishments', 'Pending accomplishment reviews'], ['completed', 'Completed and verified'], ['revision_requests', 'Revision requests'], ['rejected', 'Rejected proposals'],
+const CARDS: [key: string, many: string, one?: string][] = [
+  ['total_proposals', 'Total PPA proposals', 'Total PPA proposal'], ['pending_reviews', 'Pending proposal reviews', 'Pending proposal review'],
+  ['approved', 'Approved PPAs', 'Approved PPA'], ['ongoing', 'Ongoing PPAs', 'Ongoing PPA'],
+  ['pending_accomplishments', 'Pending accomplishment reviews', 'Pending accomplishment review'], ['completed', 'Completed and verified'],
+  ['revision_requests', 'Revision requests', 'Revision request'], ['rejected', 'Rejected proposals', 'Rejected proposal'],
 ]
 
 export const useMonitoring = (year = '') => useQuery<Summary>({ queryKey: ['ppa-monitoring', year], queryFn: () => submissionsApi.monitoring(year ? { year } : undefined) })
@@ -165,10 +168,10 @@ export function SummaryCards() {
   const { data, isLoading } = useMonitoring()
   return (
     <section aria-label="PPA summary" className="grid grid-cols-2 gap-3 md:grid-cols-4">
-      {CARDS.map(([key, label]) => (
+      {CARDS.map(([key, many, one]) => (
         <div key={key} className="card p-3.5">
           <p className="text-2xl font-extrabold text-ink-900">{isLoading ? '…' : data?.cards[key] ?? 0}</p>
-          <p className="text-xs leading-snug text-ink-500">{label}</p>
+          <p className="text-xs leading-snug text-ink-500">{plural(data?.cards[key], one ?? many, many)}</p>
         </div>
       ))}
     </section>

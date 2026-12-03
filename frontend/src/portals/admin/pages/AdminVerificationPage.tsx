@@ -1,3 +1,4 @@
+import { countOf } from '@/utils/plural'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import PageHero, { HeroPill } from '@/components/ui/PageHero'
@@ -538,7 +539,7 @@ export default function AdminVerificationPage() {
         admin_notes: notes,
       }).then(r => r.data),
     onSuccess: (data: any, { newStatus }) => {
-      toast.success(`${data.updated} verification(s) ${newStatus}.`)
+      toast.success(`${countOf(data.updated, 'verification')} ${newStatus}.`)
       setSelectedIds(new Set())
       setBulkNotes('')
       setBulkPendingAction(null)

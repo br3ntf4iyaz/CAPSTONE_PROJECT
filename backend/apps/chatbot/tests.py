@@ -32,7 +32,7 @@ class AssistantKnowsTheSchoolFinderTests(APITestCase):
     def test_a_school_question_carries_the_counts_and_names(self):
         from .context import build_context
         text = build_context('ilang college school ang available dito sa buong lucena?')
-        self.assertIn('In Lucena City: 2 schools in all; 1 offer college; 1 offer Senior High School', text)
+        self.assertIn('In Lucena City: 2 schools in all; 1 offers college; 1 offers Senior High School', text)
         self.assertIn('Alpha University (ALU)', text)
         self.assertNotIn('Gamma College', text)
         self.assertNotIn('Hidden College', text)

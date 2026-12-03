@@ -13,6 +13,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.accounts.permissions import IsAdminRole
+from apps.accounts.words import count_of
 from .models import BroadcastNotification, Notification
 from .serializers import (
     BroadcastCreateSerializer,
@@ -386,7 +387,7 @@ class NotificationViewSet(viewsets.ModelViewSet):
         if str(request.data.get('include_messages', '')).lower() not in ('true', '1'):
             mine = mine.exclude(notification_type='announcement')
         deleted, _ = mine.delete()
-        return Response({'detail': f'{deleted} notification(s) deleted.', 'deleted': deleted})
+        return Response({'detail': f'{count_of(deleted, "notification")} deleted.', 'deleted': deleted})
 
     @action(detail=False, methods=['post'], url_path='mark_all_read')
     def mark_all_read(self, request):
@@ -396,6 +397,6 @@ class NotificationViewSet(viewsets.ModelViewSet):
             .update(is_read=True, read_at=now)
         )
         return Response(
-            {'detail': f'{updated} notification(s) marked as read.'},
+            {'detail': f'{count_of(updated, "notification")} marked as read.'},
             status=status.HTTP_200_OK,
         )

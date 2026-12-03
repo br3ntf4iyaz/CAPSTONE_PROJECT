@@ -1,3 +1,4 @@
+import { countOf } from '@/utils/plural'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { UserCog, Download, Filter, X, CheckCircle, PauseCircle, Trash2, ShieldCheck, ShieldAlert } from 'lucide-react'
@@ -154,7 +155,7 @@ export default function AdminUsersPage() {
   return (
     <div className="space-y-5">
       <PageHero compact eyebrow="Youth and community" title="User Management" description="Accounts, roles and access of everyone on the platform." icon={UserCog}>
-        <HeroPill><UserCog size={15} className="text-accent-300" /> {filtered.length} of {users.length} users</HeroPill>
+        <HeroPill><UserCog size={15} className="text-accent-300" /> {filtered.length} of {countOf(users.length, 'user')}</HeroPill>
         <button onClick={() => setShowExportModal(true)} className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm transition-colors hover:bg-white/25 disabled:opacity-50">
           <Download size={14} /> Export Users
         </button>

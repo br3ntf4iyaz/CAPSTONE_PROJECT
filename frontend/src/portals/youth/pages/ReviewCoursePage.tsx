@@ -1,3 +1,4 @@
+import { countOf } from '@/utils/plural'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -201,7 +202,7 @@ function LessonReview({ lesson }: { lesson: ReviewLesson }) {
                   <div className={cn('flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 text-sm', attempt.passed ? 'bg-emerald-50 text-emerald-900' : 'bg-red-50 text-red-900')}>
                     <span className="font-bold">{attempt.score}/{attempt.max_score} correct ({attempt.percent}%)</span>
                     <span>{attempt.passed ? 'Passed' : 'Not passed'}</span>
-                    <span className="text-xs opacity-80">{fmtDate(attempt.attempted_at)}{wrong ? ` · ${wrong} mistake${wrong > 1 ? 's' : ''} to review` : ''}</span>
+                    <span className="text-xs opacity-80">{fmtDate(attempt.attempted_at)}{wrong ? ` · ${countOf(wrong, 'mistake')} to review` : ''}</span>
                   </div>
 
                   {attempt.answers.map((a, i) => {

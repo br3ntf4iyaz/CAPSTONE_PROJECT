@@ -1,3 +1,4 @@
+import { plural } from '@/utils/plural'
 import { useState, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, ChevronDown, Sparkles } from 'lucide-react'
@@ -163,9 +164,9 @@ export function HeroSection({ isAuthenticated, stats }: { isAuthenticated: boole
             >
               {[
                 { value: stats?.registered_youth, label: 'Registered youth' },
-                { value: stats?.barangay_sk_councils, label: 'Barangay SK councils' },
-                { value: stats?.youth_organizations, label: 'Youth organizations' },
-                { value: stats?.active_jobs, label: 'Open jobs' },
+                { value: stats?.barangay_sk_councils, label: plural(stats?.barangay_sk_councils, 'Barangay SK council') },
+                { value: stats?.youth_organizations, label: plural(stats?.youth_organizations, 'Youth organization') },
+                { value: stats?.active_jobs, label: plural(stats?.active_jobs, 'Open job') },
               ].map(({ value, label }) => (
                 <div key={label} className="rounded-2xl border border-white/15 bg-white/10 px-4 py-4 text-center backdrop-blur-sm">
                   <p className="font-display font-extrabold text-3xl sm:text-4xl text-accent-300 leading-none">

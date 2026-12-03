@@ -1,3 +1,4 @@
+import { countOf } from '@/utils/plural'
 import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -9,8 +10,6 @@ import Pager from '@/components/ui/Pager'
 import { QueryError } from '@/components/ui/QueryError'
 import { ListSkeleton } from '@/components/ui/Skeleton'
 import { formatDate } from '@/utils'
-
-const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`
 
 /** The signed-in person's own participation: every activity that gave them credits. */
 export default function MyParticipationPage() {
@@ -25,7 +24,7 @@ export default function MyParticipationPage() {
   return (
     <div className="space-y-6">
       <PageHero eyebrow="Participate" title="My Participation" description="The youth activities you took part in, and the credits you earned." icon={ListChecks}>
-        <HeroPill><Star size={15} className="text-accent-300" /> {plural(d.total_credits, 'credit')}</HeroPill>
+        <HeroPill><Star size={15} className="text-accent-300" /> {countOf(d.total_credits, 'credit')}</HeroPill>
         <HeroPill><ListChecks size={15} className="text-accent-300" /> {d.count.toLocaleString()} recorded</HeroPill>
       </PageHero>
 
@@ -49,7 +48,7 @@ export default function MyParticipationPage() {
         <ul className="flex flex-wrap gap-2" aria-label="Credits by activity">
           {d.by_type.map(t => (
             <li key={t.record_type} className="rounded-full border border-ink-100 bg-white px-3 py-1.5 text-xs text-ink-600">
-              <span className="font-semibold text-ink-900">{t.label}</span> · {plural(t.credits, 'credit')}
+              <span className="font-semibold text-ink-900">{t.label}</span> · {countOf(t.credits, 'credit')}
             </li>
           ))}
         </ul>

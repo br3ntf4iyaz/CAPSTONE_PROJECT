@@ -1,4 +1,5 @@
-﻿import { useState, useMemo } from 'react'
+﻿import { plural } from '@/utils/plural'
+import { useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -211,7 +212,7 @@ export default function YouthBadgesPage() {
             <div>
               <p className="eyebrow-on-dark mb-1">Progress</p>
               <p className="font-display font-extrabold text-4xl tabular-nums leading-none" style={{ color: '#fde047' }}>{earnedCount}</p>
-              <p className="text-blue-100/80 text-sm">badges earned</p>
+              <p className="text-blue-100/80 text-sm">{plural(earnedCount, 'badge earned', 'badges earned')}</p>
             </div>
           </aside>
         </div>

@@ -1,4 +1,5 @@
-﻿import { useEffect, useMemo, useRef, useState } from 'react'
+﻿import { countOf } from '@/utils/plural'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
@@ -200,7 +201,7 @@ export default function LessonPlayerPage() {
         </div>
         <div className="px-4 py-3 border-b border-ink-50">
           <div className="flex items-center justify-between text-[11px] font-semibold text-ink-500 mb-1">
-            <span>{state.completed_lessons} of {state.total_lessons} lessons</span><span>{state.progress_percent}%</span>
+            <span>{state.completed_lessons} of {countOf(state.total_lessons, 'lesson')}</span><span>{state.progress_percent}%</span>
           </div>
           <div className="h-1.5 rounded-full bg-ink-100 overflow-hidden"><div className="h-full bg-primary-600 transition-all" style={{ width: `${state.progress_percent}%` }} /></div>
         </div>
@@ -383,7 +384,7 @@ function StartCard({ count, passing, onStart }: { count: number; passing: number
         <div className="min-w-0">
           <h2 className="font-display text-xl font-bold text-ink-900">Ready for the assessment?</h2>
           <ul className="mt-2 space-y-1 text-sm text-ink-700">
-            <li>{count} question{count > 1 ? 's' : ''}. You need <strong>{passing}%</strong> to pass and unlock the next lesson.</li>
+            <li>{countOf(count, 'question')}. You need <strong>{passing}%</strong> to pass and unlock the next lesson.</li>
             <li><strong>Closed book:</strong> the notes, study links and video are hidden while you answer.</li>
             <li>Questions and choices are shuffled every attempt. You can retake it if you do not pass.</li>
           </ul>

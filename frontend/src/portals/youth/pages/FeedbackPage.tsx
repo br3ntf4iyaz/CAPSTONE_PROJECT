@@ -1,3 +1,4 @@
+import { countOf } from '@/utils/plural'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { MessageSquare, Star, Send, CheckCircle2, Clock } from 'lucide-react'
@@ -161,7 +162,7 @@ export default function FeedbackPage() {
             rows={4}
             className="input resize-none"
           />
-          <p className="text-xs text-ink-400 text-right">{comment.length} chars</p>
+          <p className="text-xs text-ink-400 text-right">{countOf(comment.length, 'char')}</p>
         </div>
 
         {submitted ? (

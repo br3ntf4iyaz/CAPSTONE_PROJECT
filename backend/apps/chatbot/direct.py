@@ -6,6 +6,7 @@ about counting or listing schools (a course, a place, a requirement and so on), 
 """
 import re
 
+from apps.accounts.words import plural
 from apps.knowledge.service import queryset
 
 SCHOOL = set('school schools skul paaralan eskwelahan eskuwelahan eskwela iskul college colleges kolehiyo kolehio university universities unibersidad shs senior high tesda tvet vocational voc tech technical'.split())
@@ -94,8 +95,8 @@ def school_answer(question, earlier=()):
         parts.append('Pasensya na sa kalituhan. Ito ang eksaktong bilang mula sa School Finder.' if tagalog else 'Sorry for the confusion. These are the exact figures from the School Finder.')
     if owner and not doubt:
         parts.append(f'**{chosen}** ang {owner} na paaralang {what} sa Lucena City, ayon sa School Finder.' if tagalog
-                     else f'There are **{chosen}** {owner} schools {what} in Lucena City, according to the School Finder.')
-    parts.append((f'**{total}** lahat ang paaralang {what} sa Lucena City:' if tagalog else f'**{total}** schools in all are {what} in Lucena City:') + '\n' + breakdown)
+                     else f'There {plural(chosen, "is", "are")} **{chosen}** {owner} {plural(chosen, "school")} {what} in Lucena City, according to the School Finder.')
+    parts.append((f'**{total}** lahat ang paaralang {what} sa Lucena City:' if tagalog else f'**{total}** {plural(total, "school in all is", "schools in all are")} {what} in Lucena City:') + '\n' + breakdown)
     if voc and (owner == 'private' or doubt):
         private = len(groups['private'])
         parts.append(f'Hiwalay ang uri na "technical-vocational" sa "private". Kapag pinagsama ang dalawa, **{private + voc}** ({private} + {voc}).' if tagalog

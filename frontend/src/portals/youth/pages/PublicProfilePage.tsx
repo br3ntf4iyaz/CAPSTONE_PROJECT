@@ -1,3 +1,4 @@
+import { plural } from '@/utils/plural'
 import { useParams, useNavigate, Navigate, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Award, Building2, Facebook, Mail, Heart, MapPin, MessageSquare, Shield, ShieldCheck, Tag, UserRound, CheckCircle2 } from 'lucide-react'
@@ -116,7 +117,7 @@ export default function PublicProfilePage() {
             </div>
           </div>
           <div className="flex flex-wrap gap-3">
-            {[...(p.is_staff_account ? [] : [{ label: 'Badges', value: p.badges.length }]), { label: 'Posts', value: p.posts_count }].map(st => (
+            {[...(p.is_staff_account ? [] : [{ label: plural(p.badges.length, 'Badge'), value: p.badges.length }]), { label: plural(p.posts_count, 'Post'), value: p.posts_count }].map(st => (
               <div key={st.label} className="min-w-[6.5rem] rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur-sm">
                 <p className="font-display text-3xl font-extrabold leading-none">{st.value}</p>
                 <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-wider text-primary-100">{st.label}</p>

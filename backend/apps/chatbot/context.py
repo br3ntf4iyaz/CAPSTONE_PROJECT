@@ -9,6 +9,7 @@ import re
 
 from django.utils import timezone
 
+from apps.accounts.words import count_of, plural
 from apps.knowledge.service import queryset
 
 from .knowledge import asks_about_laws, law_notes, library_lines, topic_sections
@@ -107,9 +108,9 @@ def _school_facts(question=''):
     shs = [s for s in here if s['offers_senior_high']]
     tesda = [s for s in here if s['tesda_provider'] or s['offers_tvet']]
     lines = [
-        f'These are the schools listed in the School Finder of the portal. In Lucena City: {len(here)} schools in all; '
-        f'{len(college)} offer college; {len(shs)} offer Senior High School; {len(tesda)} give TESDA / technical-vocational training. '
-        f'The School Finder also lists {len(active) - len(here)} schools outside Lucena City. Some schools offer more than one level.',
+        f'These are the schools listed in the School Finder of the portal. In Lucena City: {count_of(len(here), "school")} in all; '
+        f'{len(college)} {plural(len(college), "offers", "offer")} college; {len(shs)} {plural(len(shs), "offers", "offer")} Senior High School; {len(tesda)} {plural(len(tesda), "gives", "give")} TESDA / technical-vocational training. '
+        f'The School Finder also lists {count_of(len(active) - len(here), "school")} outside Lucena City. Some schools offer more than one level.',
     ]
     for title, rows in (('College', college), ('Senior High School', shs), ('TESDA / tech-voc', tesda)):
         counts = ', '.join(f'{sum(1 for s in rows if s["school_type"] == key)} {name}' for key, name in kinds.items())

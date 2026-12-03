@@ -1,4 +1,5 @@
-﻿import { useEffect, useMemo, useRef, useState } from 'react'
+﻿import { countOf } from '@/utils/plural'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ArrowLeft, ArrowRight, Building2, CheckCircle2, Clock, Eye, FileText, Loader2, Plus, Save, ShieldCheck, Trash2, Upload, X } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -100,7 +101,7 @@ function OrgCard({ row, onOpen }: { row: RegRow; onOpen: () => void }) {
         </details>
       )}
       {row.app_status === 'rejected' && d?.admin_notes && <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900"><strong>Reason:</strong> {d.admin_notes}</p>}
-      {(row.app_status === 'draft') && <p className="text-sm text-ink-700">Still missing: {(row.blockers ?? []).length ? `${row.blockers!.length} item(s)` : 'nothing; you can submit it'}.</p>}
+      {(row.app_status === 'draft') && <p className="text-sm text-ink-700">Still missing: {(row.blockers ?? []).length ? countOf(row.blockers!.length, 'item') : 'nothing; you can submit it'}.</p>}
       {['pending_review', 'submitted', 'under_evaluation', 'resubmitted'].includes(row.app_status) && <p className="flex items-center gap-1.5 text-sm text-ink-700"><Clock size={14} /> Waiting for LYDO. You will be notified of every update.</p>}
       {registered && <RegisteredPanel row={row} detail={d} />}
       <div className="flex flex-wrap gap-2 pt-1">
@@ -154,7 +155,7 @@ function RegisteredPanel({ row, detail }: { row: RegRow; detail?: RegDetail }) {
           <div className="rounded-lg bg-white p-3">
             <p className="text-[11px] font-bold uppercase text-ink-500">LYDO local registration</p>
             <p className="font-bold text-emerald-800">{row.lifecycle_display}: No. {row.local_reg_number}</p>
-            <p className="text-xs text-ink-600">Registered {fmtDate(row.local_reg_date)} · valid until {fmtDate(row.valid_until)}{row.days_left != null ? ` (${row.days_left >= 0 ? `${row.days_left} days left` : 'expired'})` : ''}</p>
+            <p className="text-xs text-ink-600">Registered {fmtDate(row.local_reg_date)} · valid until {fmtDate(row.valid_until)}{row.days_left != null ? ` (${row.days_left >= 0 ? `${countOf(row.days_left, 'day')} left` : 'expired'})` : ''}</p>
             <div className="mt-2 flex gap-2">
               <button onClick={() => openCertificate(row.id).catch(e => toast.error(errorText(e)))} className="btn-secondary btn-sm">View certificate</button>
               <button onClick={() => openCertificate(row.id, true).catch(e => toast.error(errorText(e)))} className="btn-ghost btn-sm">Print</button>
@@ -194,7 +195,7 @@ function RegisteredPanel({ row, detail }: { row: RegRow; detail?: RegDetail }) {
       )}
       {tab === 'renewal' && (
         <div className="space-y-2 rounded-lg bg-white p-3 text-sm">
-          <p>Registration valid until <strong>{fmtDate(row.valid_until)}</strong>{row.days_left != null && ` (${row.days_left >= 0 ? `${row.days_left} days remaining` : 'expired'})`}.</p>
+          <p>Registration valid until <strong>{fmtDate(row.valid_until)}</strong>{row.days_left != null && ` (${row.days_left >= 0 ? `${countOf(row.days_left, 'day')} remaining` : 'expired'})`}.</p>
           {row.renewal_state === 'due' || row.renewal_state === 'expired' ? (
             <>
               <textarea id="renew-note" className={field} rows={3} placeholder="What changed since your registration (new officers, address, activities)?" />
@@ -510,14 +511,14 @@ function MembershipStep(p: {
     }))
     p.setMembers([...p.members.filter(m => m.name.trim()), ...rows])
     setPaste('')
-    toast.success(`${rows.length} member(s) added`)
+    toast.success(`${countOf(rows.length, 'member')} added`)
   }
   const barangays = LUCENA_BARANGAYS
   return (
     <>
       <h2 className="font-display text-lg font-bold">Step 3: Qualifications and membership</h2>
       <div className={cn('flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm', ok ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-amber-300 bg-amber-50 text-amber-900')}>
-        <p className="font-bold">{count} of at least {p.min} active members</p>
+        <p className="font-bold">{count} of at least {countOf(p.min, 'active member')}</p>
         <p>{ok ? 'Minimum membership met' : `${p.min - count} more needed`}</p>
       </div>
       <p className="text-xs text-ink-600">Members must live in Lucena City or study in Lucena City. {p.kind === 'yo' ? 'A Youth Organization has members and officers aged 15 to 30 only.' : 'A Youth-Serving Organization may have older members, officers or advisers.'} Members aged 15 to 17 need the consent of a parent or guardian.</p>
@@ -616,7 +617,7 @@ function DocumentsStep({ showMissing, orgId, docs, editable, endorser, maxMb, on
       <h2 className="font-display text-lg font-bold">Step 5: Documentary requirements</h2>
       <p className="text-sm text-ink-600">PDF, JPG, JPEG or PNG, up to {maxMb} MB each. LYDO checks each document by hand.</p>
       <div className={cn('rounded-xl border p-3 text-sm font-bold', have === required.length ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : showMissing ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-ink-200 bg-ink-50 text-ink-800')}>
-        {have} of {required.length} required documents uploaded{have < required.length && showMissing ? ': the missing ones are marked below.' : '.'}
+        {have} of {countOf(required.length, 'required document')} uploaded{have < required.length && showMissing ? ': the missing ones are marked below.' : '.'}
       </div>
       <ul className="space-y-2">
         {docs.map(doc => {

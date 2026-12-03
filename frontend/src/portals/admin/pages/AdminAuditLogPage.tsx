@@ -1,3 +1,4 @@
+import { countOf } from '@/utils/plural'
 import AdminHero from '@/components/ui/AdminHero'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -100,7 +101,7 @@ function LedgerIntegrityPanel() {
               ? bad.length === 1
                 ? '1 past day of the audit log no longer matches the ledger'
                 : `${bad.length} past days of the audit log no longer match the ledger`
-              : `Audit log integrity: ${verified} of the last ${list.length} days verified`}
+              : `Audit log integrity: ${verified} of the last ${countOf(list.length, 'day')} verified`}
           </p>
           <p className="text-xs text-ink-500 mt-0.5">
             Each finished day is fingerprinted and recorded on <strong>{days.network}</strong>. Editing, deleting,
@@ -171,7 +172,7 @@ export default function AdminAuditLogPage() {
     <div className="space-y-5">
       {/* Header */}
       <AdminHero eyebrow="System" title="Audit Log" description="All admin-relevant actions recorded by the system" icon={History}
-        actions={totalCount > 0 ? <span className="rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm">{totalCount.toLocaleString()} total entries</span> : undefined} />
+        actions={totalCount > 0 ? <span className="rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm">{countOf(totalCount, 'total entry', 'total entries')}</span> : undefined} />
 
       <LedgerIntegrityPanel />
 
@@ -310,7 +311,7 @@ export default function AdminAuditLogPage() {
       {totalPages > 1 && (
         <div className="flex items-center justify-between pt-1">
           <p className="text-sm text-gray-500">
-            Page {page} of {totalPages} ({totalCount.toLocaleString()} entries)
+            Page {page} of {totalPages} ({countOf(totalCount, 'entry')})
           </p>
           <div className="flex items-center gap-2">
             <button

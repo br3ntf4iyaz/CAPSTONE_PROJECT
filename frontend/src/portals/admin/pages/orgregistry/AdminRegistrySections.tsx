@@ -1,3 +1,4 @@
+import { countOf, plural } from '@/utils/plural'
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Award, Building2, CalendarClock, CheckCircle2, Download, Eye, FileWarning, Loader2, PauseCircle, Plus, Printer, Send, Trash2, X } from 'lucide-react'
@@ -288,17 +289,17 @@ export function Analytics({ scope }: { scope: Scope }) {
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <KpiCard label="Locally Registered Organizations" value={a.registered ?? 0} icon={Building2} tone="blue" />
-        <KpiCard label="Active Organizations" value={active} icon={CheckCircle2} tone="green" hint="Registered and in good standing" />
+        <KpiCard label={plural(a.registered ?? 0, 'Locally Registered Organization')} value={a.registered ?? 0} icon={Building2} tone="blue" />
+        <KpiCard label={plural(active, 'Active Organization')} value={active} icon={CheckCircle2} tone="green" hint="Registered and in good standing" />
         <KpiCard label="Inactive or Suspended" value={a.inactive ?? 0} icon={PauseCircle} tone="slate" />
         <KpiCard label="Pending Renewal" value={a.pending_renewal ?? 0} icon={CalendarClock} tone="gold" hint="Ending soon or already ended" />
-        <KpiCard label={`Incomplete ${a.report_year ?? ''} Annual Reports`.replace('  ', ' ')} value={a.incomplete_reports ?? 0} icon={FileWarning} tone="red" />
+        <KpiCard label={`Incomplete ${a.report_year ?? ''} ${plural(a.incomplete_reports ?? 0, 'Annual Report')}`.replace('  ', ' ')} value={a.incomplete_reports ?? 0} icon={FileWarning} tone="red" />
         <KpiCard label="Endorsed to NYC" value={c.endorsed ?? 0} icon={Send} tone="violet" hint={`${c.nyc_registered ?? 0} confirmed by NYC / YORP`} />
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <ChartCard title="Youth Organizations and Youth-Serving Organizations" note="By classification" total={`${a.registered ?? 0} registered`}>
-          <Donut data={[{ name: 'Youth Organizations (YO)', value: a.yo ?? 0, color: '#0038a8' }, { name: 'Youth-Serving Organizations (YSO)', value: a.yso ?? 0, color: '#fcd116' }]} centerLabel="Registered" />
+          <Donut data={[{ name: plural(a.yo ?? 0, 'Youth Organization (YO)', 'Youth Organizations (YO)'), value: a.yo ?? 0, color: '#0038a8' }, { name: plural(a.yso ?? 0, 'Youth-Serving Organization (YSO)', 'Youth-Serving Organizations (YSO)'), value: a.yso ?? 0, color: '#fcd116' }]} centerLabel="Registered" />
         </ChartCard>
         <ChartCard title="Active and Inactive" note="Standing of every registered organization" total={`${a.registered ?? 0} registered`}>
           <Donut data={[{ name: 'Active', value: active, color: '#10b981' }, { name: 'Inactive or Suspended', value: a.inactive ?? 0, color: '#94a3b8' }]} centerLabel="Registered" />
@@ -456,7 +457,7 @@ export function ActivityPanel({ id }: { id: number }) {
         <h4 className="font-bold">Renewal</h4>
         {me ? (
           <>
-            <p className="mt-1">Valid until <strong>{fmtDate(me.valid_until)}</strong>{me.days_left != null && ` (${me.days_left >= 0 ? `${me.days_left} days left` : 'expired'})`}.</p>
+            <p className="mt-1">Valid until <strong>{fmtDate(me.valid_until)}</strong>{me.days_left != null && ` (${me.days_left >= 0 ? `${countOf(me.days_left, 'day')} left` : 'expired'})`}.</p>
             {me.renewal ? <p className="mt-1 text-xs">Last renewal application: <span className="badge-blue">{me.renewal.status_display}</span> {me.renewal.note}</p> : <p className="mt-1 text-xs text-ink-500">No renewal application yet.</p>}
             {me.renewal?.status === 'submitted' && <button onClick={() => setDecide(me)} className="btn-secondary btn-sm mt-2">Decide on the renewal</button>}
           </>

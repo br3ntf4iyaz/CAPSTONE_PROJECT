@@ -4,6 +4,7 @@ A youth who checks in to an event or finishes a course earns credits in Youth Pa
 Every automatic record has no "recorded_by" and points to what it came from (reference_id),
 so the same event or course can never be counted twice for the same person.
 """
+from apps.accounts.words import count_of
 from .models import ComplianceRecord
 
 # The credits for each kind of activity. Change them here.
@@ -37,7 +38,7 @@ def tell_youth(rec):
     """The person is told about credits they got, typed by LYDO or automatic. Never blocks the activity."""
     try:
         from apps.notifications.views import create_notification
-        credits = f'+{rec.value} credit{"" if rec.value == 1 else "s"}'
+        credits = f'+{count_of(rec.value, "credit")}'
         create_notification(rec.user, 'Participation credits added', f'{credits}: {rec.description or rec.get_record_type_display()}', 'system', link='/my-participation')
     except Exception:
         pass
@@ -49,7 +50,7 @@ def _tell_lydo(rec):
         from django.contrib.auth import get_user_model
         from apps.notifications.views import create_notification
         who = rec.user.full_name or rec.user.email
-        text = f'{who}: {rec.description} (+{rec.value} credits).'
+        text = f'{who}: {rec.description} (+{count_of(rec.value, "credit")}).'
         for admin in get_user_model().objects.filter(role__in=['lgu_admin', 'super_admin'], is_active=True):
             create_notification(admin, 'New participation recorded', text, 'system', link='/admin/participation')
     except Exception:

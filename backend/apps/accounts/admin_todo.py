@@ -6,6 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.words import plural
 from .permissions import IsAdminRole
 
 
@@ -30,10 +31,10 @@ class AdminTodoView(APIView):
         ids = IDVerification.objects.filter(status__in=['pending', 'reviewing']).count()
 
         items = [
-            {'key': 'reports', 'count': reports, 'label': 'Community posts or comments reported by members', 'to': '/admin/community-reports'},
-            {'key': 'ids', 'count': ids, 'label': 'ID verifications waiting for review', 'to': '/admin/verification'},
-            {'key': 'schools', 'count': schools, 'label': 'Schools with no published courses yet', 'to': '/admin/jobs-schools'},
-            {'key': 'policies', 'count': policies, 'label': 'Policy pages that still need review or have blanks to fill', 'to': '/admin/policies'},
-            {'key': 'councils', 'count': councils, 'label': 'SK councils without a chairperson photo', 'to': '/admin/sk-officials'},
+            {'key': 'reports', 'count': reports, 'label': plural(reports, 'Community post or comment reported by members', 'Community posts or comments reported by members'), 'to': '/admin/community-reports'},
+            {'key': 'ids', 'count': ids, 'label': plural(ids, 'ID verification waiting for review', 'ID verifications waiting for review'), 'to': '/admin/verification'},
+            {'key': 'schools', 'count': schools, 'label': plural(schools, 'School with no published courses yet', 'Schools with no published courses yet'), 'to': '/admin/jobs-schools'},
+            {'key': 'policies', 'count': policies, 'label': plural(policies, 'Policy page that still needs review or has blanks to fill', 'Policy pages that still need review or have blanks to fill'), 'to': '/admin/policies'},
+            {'key': 'councils', 'count': councils, 'label': plural(councils, 'SK council without a chairperson photo', 'SK councils without a chairperson photo'), 'to': '/admin/sk-officials'},
         ]
         return Response({'items': [i for i in items if i['count'] > 0]})

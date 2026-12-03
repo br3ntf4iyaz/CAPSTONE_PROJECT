@@ -13,6 +13,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from apps.accounts.permissions import IsAdminRole
+from apps.accounts.words import count_of
 from apps.notifications.views import create_notification
 
 from .throttles import CheckinThrottle
@@ -151,7 +152,7 @@ class EventViewSet(viewsets.ModelViewSet):
                     return Response({'detail': 'You are already registered for this event.'}, status=status.HTTP_400_BAD_REQUEST)
             # a pending request holds a seat too, so the event cannot be overbooked
             if locked_event.capacity and locked_event.registrations.exclude(status='declined').count() >= locked_event.capacity:
-                return Response({'detail': f'Sorry, this event is already full ({locked_event.capacity}/{locked_event.capacity} slots taken). '
+                return Response({'detail': f'Sorry, this event is already full ({locked_event.capacity}/{count_of(locked_event.capacity, "slot")} taken). '
                                            'Please check other events, or try again later in case someone cancels.', 'code': 'event_full'},
                                 status=status.HTTP_400_BAD_REQUEST)
             new_status = 'pending' if locked_event.requires_approval else 'approved'

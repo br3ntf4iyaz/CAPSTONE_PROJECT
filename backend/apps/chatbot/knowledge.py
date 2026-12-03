@@ -6,6 +6,7 @@ already keeps (organization documents, SK compliance categories, the Resources l
 """
 import re
 
+from apps.accounts.words import count_of
 from apps.knowledge.service import queryset
 
 MAX_TOPICS = 3
@@ -215,7 +216,7 @@ def library_lines(text):
     scored.sort(key=lambda pair: -pair[0])
     chosen = [r for _s, r in scored[:MAX_LIBRARY]] or [r for r in rows if r['law_number']][:MAX_LIBRARY]
     laws = sum(1 for r in rows if r['law_number'])
-    lines = [f'The Resources page (no sign-in needed) has {len(rows)} published materials, {laws} of them with a law or issuance number. Closest to the question:']
+    lines = [f'The Resources page (no sign-in needed) has {count_of(len(rows), "published material")}, {laws} of them with a law or issuance number. Closest to the question:']
     for r in chosen:
         number = f"{r['law_number']}: " if r['law_number'] else ''
         year = f" ({r['year_enacted']})" if r['year_enacted'] else ''

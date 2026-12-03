@@ -11,6 +11,7 @@ It uses the existing notification system, and the same text is not sent to the s
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
+from apps.accounts.words import count_of
 from apps.compliance import sk_compliance as sk
 from apps.compliance.models import SKComplianceRecord
 from apps.sk_requirements.models import SKBarangay
@@ -58,10 +59,10 @@ class Command(BaseCommand):
         if waiting or ready or overdue_by_barangay:
             parts = []
             if waiting:
-                parts.append(f'{waiting} document(s) waiting for verification')
+                parts.append(f'{count_of(waiting, "document")} waiting for verification')
             if ready:
-                parts.append(f'{ready} verified document(s) ready for publication')
+                parts.append(f'{count_of(ready, "verified document")} ready for publication')
             if overdue_by_barangay:
-                parts.append(f'{len(overdue_by_barangay)} barangay(s) with overdue documents')
+                parts.append(f'{count_of(len(overdue_by_barangay), "barangay")} with overdue documents')
             sent_admin = sk.notify(sk.admin_users(), 'SK compliance summary', '; '.join(parts) + '.', '/admin/sk-compliance', within_days=1)
         self.stdout.write(self.style.SUCCESS(f'Reminders sent: {sent_sk} to SK officials, {sent_admin} to LYDO administrators.'))

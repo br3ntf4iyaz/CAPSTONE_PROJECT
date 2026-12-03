@@ -1,3 +1,4 @@
+import { countOf } from '@/utils/plural'
 import AdminHero from '@/components/ui/AdminHero'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -155,7 +156,7 @@ export default function AdminLibraryPage() {
 
   return (
     <div className="space-y-5">
-      <AdminHero eyebrow="Programs and content" title="Library Management" description={`${filtered.length} of ${resources.length} resources`} icon={Library}
+      <AdminHero eyebrow="Programs and content" title="Library Management" description={`${filtered.length} of ${countOf(resources.length, 'resource')}`} icon={Library}
         actions={<button onClick={() => setShowModal(true)} className="btn-accent btn-sm"><Plus size={15} /> Add Resource</button>} />
 
       {/* Filters */}

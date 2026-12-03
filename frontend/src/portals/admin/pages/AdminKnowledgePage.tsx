@@ -1,3 +1,4 @@
+import { countOf, plural } from '@/utils/plural'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, CheckCircle2, Database, RefreshCw } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -74,11 +75,11 @@ export default function AdminKnowledgePage() {
         {behind > 0 || broken > 0 ? <AlertTriangle size={20} className="text-amber-600" /> : <CheckCircle2 size={20} className="text-emerald-600" />}
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-ink-900">
-            {broken > 0 ? `${broken} module(s) could not be read` : `All ${data.modules.length} modules can be read`}
+            {broken > 0 ? `${countOf(broken, 'module')} could not be read` : plural(data.modules.length, 'The module can be read', `All ${data.modules.length} modules can be read`)}
           </p>
           <p className="text-xs text-ink-500">
             {behind > 0
-              ? `${behind} change(s) were made outside the usual screens and are not yet in the history. Answers about current records are not affected.`
+              ? `${countOf(behind, 'change')} ${plural(behind, 'was', 'were')} made outside the usual screens and ${plural(behind, 'is', 'are')} not yet in the history. Answers about current records are not affected.`
               : 'The SK history and record versions are in step with the database.'}
           </p>
         </div>

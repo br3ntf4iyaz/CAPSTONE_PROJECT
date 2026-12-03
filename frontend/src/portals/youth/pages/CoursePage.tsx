@@ -1,4 +1,5 @@
-﻿import { useMemo, useState } from 'react'
+﻿import { countOf } from '@/utils/plural'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
@@ -271,7 +272,7 @@ function SideCard({
           </div>
           <div>
             <p className="font-bold text-ink-900">{done === 0 ? 'Not started' : 'In progress'}</p>
-            <p className="text-xs text-ink-500 mt-0.5">{done} of {total} lessons completed</p>
+            <p className="text-xs text-ink-500 mt-0.5">{done} of {countOf(total, 'lesson')} completed</p>
           </div>
         </div>
       )}

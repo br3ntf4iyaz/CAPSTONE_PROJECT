@@ -1,3 +1,4 @@
+import { countOf, plural } from '@/utils/plural'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { BarChart3, Users, TrendingUp, Activity } from 'lucide-react'
@@ -118,7 +119,7 @@ export default function AdminAnalyticsPage() {
   }
   const YOUTH_TYPE_COLORS = ['#0038a8', '#fcd116', '#10b981']
   const userRoleData = Object.entries(YOUTH_TYPE_LABELS).map(([key, label], i) => ({
-    name: label,
+    name: key === 'youth_org_leader' ? plural(youthSummary[key] ?? 0, 'Youth Leader') : label,
     value: youthSummary[key] ?? 0,
     color: YOUTH_TYPE_COLORS[i],
   })).filter(d => d.value > 0)
@@ -152,7 +153,7 @@ export default function AdminAnalyticsPage() {
 
       {/* Summary numbers */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <KpiCard label="Total Participants" value={totalParticipants} icon={Users} tone="blue" hint="From recent accomplishment reports" />
+        <KpiCard label={plural(totalParticipants, 'Total Participant')} value={totalParticipants} icon={Users} tone="blue" hint="From recent accomplishment reports" />
         <KpiCard label="Male Participants" value={totalParticipants > 0 ? `${malePct}%` : '—'} icon={TrendingUp} tone="sky" />
         <KpiCard label="Female Participants" value={totalParticipants > 0 ? `${femalePct}%` : '—'} icon={TrendingUp} tone="red" />
         <KpiCard label="Most Active Category" value={pretty(mostActiveCategory)} icon={Activity} tone="gold" />
@@ -160,17 +161,17 @@ export default function AdminAnalyticsPage() {
 
       {/* Organizations */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <ChartCard title="Organizations by Classification" note="School-based, community-based and faith-based" total={`${orgs.length} organizations`}>
+        <ChartCard title="Organizations by Classification" note="School-based, community-based and faith-based" total={countOf(orgs.length, 'organization')}>
           <GradientBars data={orgClassData} />
         </ChartCard>
-        <ChartCard title="Organizations by Registration Category" note="Registered locally with LYDO, with NYC, or not yet registered" total={`${orgs.length} organizations`}>
-          <Donut data={orgRegData} centerLabel="Organizations" />
+        <ChartCard title="Organizations by Registration Category" note="Registered locally with LYDO, with NYC, or not yet registered" total={countOf(orgs.length, 'organization')}>
+          <Donut data={orgRegData} centerLabel={plural(orgRegData.reduce((n, d) => n + d.value, 0), 'Organization')} />
         </ChartCard>
       </div>
 
       {/* Programs and participants */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <ChartCard title="Programs by Category" note="The ten centers of participation" total={`${programs.length} programs`}>
+        <ChartCard title="Programs by Category" note="The ten centers of participation" total={countOf(programs.length, 'program')}>
           <RankedBars data={programsByCat.map(c => ({ name: c.name, value: c.count }))} />
         </ChartCard>
         <ChartCard title="Gender Breakdown of Recent Accomplishment Reports" note="Male and female participants per report">
@@ -181,8 +182,8 @@ export default function AdminAnalyticsPage() {
       </div>
 
       {/* Users */}
-      <ChartCard title="Users by Role" note="Members of the youth portal" total={`${userRoleData.reduce((n, d) => n + d.value, 0)} users`} className="max-w-2xl">
-        <Donut data={userRoleData} centerLabel="Users" />
+      <ChartCard title="Users by Role" note="Members of the youth portal" total={countOf(userRoleData.reduce((n, d) => n + d.value, 0), 'user')} className="max-w-2xl">
+        <Donut data={userRoleData} centerLabel={plural(userRoleData.reduce((n, d) => n + d.value, 0), 'User')} />
       </ChartCard>
     </div>
   )

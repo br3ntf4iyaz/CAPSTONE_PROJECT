@@ -1,3 +1,4 @@
+import { plural } from '@/utils/plural'
 import CompletenessMeter from '../components/CompletenessMeter'
 import { useState, useRef } from 'react'
 import { authStore } from '@/store/authStore'
@@ -468,10 +469,10 @@ export default function YouthProfilePage() {
 
             <div className="flex flex-wrap items-center gap-3 xl:justify-end">
               {[
-                { label: 'Credits', value: myCredits, to: '/my-participation' },
-                { label: 'Badges', value: myBadges.length, to: '/badges' },
-                { label: 'Certificates', value: myCerts.length, to: '/certificates' },
-                { label: 'Posts', value: myPosts.length, to: '#my-posts' },
+                { label: plural(myCredits, 'Credit'), value: myCredits, to: '/my-participation' },
+                { label: plural(myBadges.length, 'Badge'), value: myBadges.length, to: '/badges' },
+                { label: plural(myCerts.length, 'Certificate'), value: myCerts.length, to: '/certificates' },
+                { label: plural(myPosts.length, 'Post'), value: myPosts.length, to: '#my-posts' },
               ].map(st => {
                 const cls = 'block min-w-[6.5rem] rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:border-accent-300/60 hover:bg-white/20'
                 const body = (
@@ -808,7 +809,7 @@ export default function YouthProfilePage() {
                 ))}
                 {myCerts.length > 3 && (
                   <Link to="/certificates" className="text-xs font-semibold text-primary-700 hover:text-primary-800 flex items-center gap-1 mt-1">
-                    View all {myCerts.length} certificates <ArrowRight size={11} />
+                    {plural(myCerts.length, 'View my certificate', `View all ${myCerts.length} certificates`)} <ArrowRight size={11} />
                   </Link>
                 )}
               </div>

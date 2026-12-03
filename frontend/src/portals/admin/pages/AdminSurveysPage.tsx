@@ -1,3 +1,4 @@
+import { countOf, plural } from '@/utils/plural'
 import AdminHero from '@/components/ui/AdminHero'
 import { ClipboardList as HeroIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -175,11 +176,11 @@ function AnalyticsPanel({ surveyId, onClose }: { surveyId: number; onClose: () =
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div className="bg-primary/5 rounded-xl p-3 text-center">
               <p className="text-2xl font-bold text-primary">{data.total_responses}</p>
-              <p className="text-xs text-gray-500 mt-0.5">Total Responses</p>
+              <p className="text-xs text-gray-500 mt-0.5">{plural(data.total_responses, 'Total Response')}</p>
             </div>
             <div className="bg-gray-50 rounded-xl p-3 text-center">
               <p className="text-2xl font-bold text-gray-700">{data.questions.length}</p>
-              <p className="text-xs text-gray-500 mt-0.5">Questions</p>
+              <p className="text-xs text-gray-500 mt-0.5">{plural(data.questions.length, 'Question')}</p>
             </div>
             <div className="bg-green-50 rounded-xl p-3 text-center">
               <p className="text-2xl font-bold text-green-600">
@@ -447,15 +448,15 @@ export default function AdminSurveysPage() {
         <div className="grid grid-cols-3 gap-3">
           <div className="card px-1.5 py-3 text-center sm:p-4">
             <p className="text-2xl font-bold text-gray-800">{surveys.length}</p>
-            <p className="text-xs text-gray-500 mt-0.5">Total Surveys</p>
+            <p className="text-xs text-gray-500 mt-0.5">{plural(surveys.length, 'Total Survey')}</p>
           </div>
           <div className="card px-1.5 py-3 text-center sm:p-4">
             <p className="text-2xl font-bold text-primary">{surveys.reduce((a, s) => a + (s.response_count ?? 0), 0)}</p>
-            <p className="text-xs text-gray-500 mt-0.5">Total Responses</p>
+            <p className="text-xs text-gray-500 mt-0.5">{plural(surveys.reduce((a, s) => a + (s.response_count ?? 0), 0), 'Total Response')}</p>
           </div>
           <div className="card px-1.5 py-3 text-center sm:p-4">
             <p className="text-2xl font-bold text-green-600">{surveys.filter(s => s.is_active).length}</p>
-            <p className="text-xs text-gray-500 mt-0.5">Active Surveys</p>
+            <p className="text-xs text-gray-500 mt-0.5">{plural(surveys.filter(s => s.is_active).length, 'Active Survey')}</p>
           </div>
         </div>
       )}
@@ -489,8 +490,8 @@ export default function AdminSurveysPage() {
                     <p className="text-xs text-gray-500 mt-0.5 line-clamp-1">{s.description}</p>
                   )}
                   <div className="flex items-center gap-3 mt-1.5 text-xs text-gray-400 flex-wrap">
-                    <span className="flex items-center gap-1"><ClipboardList size={11} />{s.questions.length} questions</span>
-                    <span className="flex items-center gap-1"><Users size={11} />{s.response_count ?? 0} responses</span>
+                    <span className="flex items-center gap-1"><ClipboardList size={11} />{countOf(s.questions.length, 'question')}</span>
+                    <span className="flex items-center gap-1"><Users size={11} />{countOf(s.response_count ?? 0, 'response')}</span>
                     <span>{formatDate(s.created_at)}</span>
                   </div>
                 </div>

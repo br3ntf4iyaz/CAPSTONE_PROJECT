@@ -1,5 +1,6 @@
 from django.contrib import admin
 
+from apps.accounts.words import count_of
 from .models import JobOpportunity
 
 
@@ -19,9 +20,9 @@ class JobOpportunityAdmin(admin.ModelAdmin):
     @admin.action(description='Mark selected jobs as featured')
     def mark_featured(self, request, queryset):
         updated = queryset.update(is_featured=True)
-        self.message_user(request, f'{updated} job(s) marked as featured.')
+        self.message_user(request, f'{count_of(updated, "job")} marked as featured.')
 
     @admin.action(description='Mark selected jobs as inactive')
     def mark_inactive(self, request, queryset):
         updated = queryset.update(is_active=False)
-        self.message_user(request, f'{updated} job(s) marked as inactive.')
+        self.message_user(request, f'{count_of(updated, "job")} marked as inactive.')

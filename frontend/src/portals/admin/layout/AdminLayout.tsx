@@ -1,3 +1,4 @@
+import { countOf } from '@/utils/plural'
 import { useState, useRef, useEffect } from 'react'
 import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import { createPortal } from 'react-dom'
@@ -590,7 +591,7 @@ export default function AdminLayout() {
                           <span
                             className={cn('inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-extrabold text-white shadow-[0_0_0_2px_rgba(0,20,80,0.9)]', collapsed && 'lg:hidden')}
                             title={`${skUnread} new SK submission${skUnread === 1 ? '' : 's'} not opened yet`}
-                            aria-label={`${skUnread} new SK submissions`}
+                            aria-label={countOf(skUnread, 'new SK submission')}
                           >
                             {skUnread > 99 ? '99+' : skUnread}
                           </span>

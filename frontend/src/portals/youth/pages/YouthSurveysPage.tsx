@@ -1,3 +1,4 @@
+import { countOf } from '@/utils/plural'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -384,7 +385,7 @@ function SurveyCard({ survey, onSelect }: { survey: Survey; onSelect: () => void
           <p className="text-xs text-gray-400 mt-1 line-clamp-2">{survey.description}</p>
         )}
         <div className="flex items-center gap-3 mt-3 text-xs text-gray-400">
-          <span className="flex items-center gap-1"><Users size={11} />{survey.response_count} responses</span>
+          <span className="flex items-center gap-1"><Users size={11} />{countOf(survey.response_count, 'response')}</span>
           <span className="ml-auto">{formatDate(survey.created_at)}</span>
         </div>
       </div>
@@ -407,8 +408,8 @@ function SurveyCard({ survey, onSelect }: { survey: Survey; onSelect: () => void
         <p className="text-xs text-gray-500 mt-1 line-clamp-2">{survey.description}</p>
       )}
       <div className="flex items-center gap-2 mt-3 text-xs text-gray-400 flex-wrap">
-        <span className="rounded-full bg-teal-50 px-2 py-0.5 font-semibold text-teal-700">{survey.questions.length} questions</span>
-        <span className="flex items-center gap-1"><Users size={11} />{survey.response_count} responses</span>
+        <span className="rounded-full bg-teal-50 px-2 py-0.5 font-semibold text-teal-700">{countOf(survey.questions.length, 'question')}</span>
+        <span className="flex items-center gap-1"><Users size={11} />{countOf(survey.response_count, 'response')}</span>
         <span className="ml-auto">{formatDate(survey.created_at)}</span>
       </div>
       <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-teal-700 transition-all group-hover:gap-2">

@@ -1,3 +1,4 @@
+import { countOf, plural } from '@/utils/plural'
 import AdminHero from '@/components/ui/AdminHero'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -280,7 +281,7 @@ export default function AdminSKOfficialsPage() {
               </div>
               {placeholders > 0 && (
                 <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5 flex items-center gap-1.5">
-                  <AlertTriangle size={13} /> {placeholders} seat{placeholders > 1 ? 's' : ''} still use placeholder names. Enter the verified names.
+                  <AlertTriangle size={13} /> {countOf(placeholders, 'seat')} still {plural(placeholders, 'uses a placeholder name. Enter the verified name.', 'use placeholder names. Enter the verified names.')}
                 </p>
               )}
             </div>
@@ -302,7 +303,7 @@ export default function AdminSKOfficialsPage() {
               return (
                 <div key={seat.position}>
                   <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
-                    {seat.label}{seat.count > 1 ? 's' : ''} ({have.length}/{seat.count})
+                    {plural(seat.count, seat.label)} ({have.length}/{seat.count})
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
                     {slots.map((o, i) => (

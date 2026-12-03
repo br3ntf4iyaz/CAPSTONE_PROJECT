@@ -1,3 +1,4 @@
+import { countOf } from '@/utils/plural'
 import GradCapIcon from '@/components/ui/GradCapIcon'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -654,7 +655,7 @@ export default function YouthSchoolsPage() {
         <p className="mt-1 text-sm font-medium text-gray-700">
           {level === 'senior_high' ? 'Senior High Schools in Lucena City' : level === 'tvl' ? 'Tech-Voc (TVL) Senior High Schools in Lucena City' : level === 'tesda' ? 'TESDA / TVET Schools in Lucena City' : 'Colleges in Lucena City'}
           {!isLoading && schools.length > 0 && (
-            <span className="ml-1 text-primary-700 font-medium">· {schools.length} schools</span>
+            <span className="ml-1 text-primary-700 font-medium">· {countOf(schools.length, 'school')}</span>
           )}
         </p>
       </div>

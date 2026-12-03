@@ -1,5 +1,6 @@
 from django.contrib import admin
 
+from apps.accounts.words import count_of
 from .models import OrgAccomplishment, OrgRequirement, YouthOrganization
 
 
@@ -30,7 +31,7 @@ class YouthOrganizationAdmin(admin.ModelAdmin):
     @admin.action(description='Mark selected organizations as compliant')
     def mark_compliant(self, request, queryset):
         updated = queryset.update(is_compliant=True)
-        self.message_user(request, f'{updated} organization(s) marked as compliant.')
+        self.message_user(request, f'{count_of(updated, "organization")} marked as compliant.')
 
 
 @admin.register(OrgAccomplishment)

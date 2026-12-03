@@ -1,3 +1,4 @@
+import { countOf } from '@/utils/plural'
 import { useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Briefcase, ClipboardCheck, GraduationCap } from 'lucide-react'
@@ -20,8 +21,8 @@ export default function AdminApplicationsHubPage() {
   return (
     <div className="space-y-5">
       <PageHero compact eyebrow="To review" title="Applications" description="Everything young people have applied for. The jobs and scholarships themselves are managed in Jobs, Scholarships & Schools." icon={ClipboardCheck}>
-        <HeroPill><Briefcase size={15} className="text-accent-300" /> {tabs[0].badge} new job applications</HeroPill>
-        <HeroPill><GraduationCap size={15} className="text-sky-300" /> {tabs[1].badge} new scholarship applications</HeroPill>
+        <HeroPill><Briefcase size={15} className="text-accent-300" /> {countOf(tabs[0].badge ?? 0, 'new job application')}</HeroPill>
+        <HeroPill><GraduationCap size={15} className="text-sky-300" /> {countOf(tabs[1].badge ?? 0, 'new scholarship application')}</HeroPill>
       </PageHero>
       <div className="flex gap-2" role="tablist">
         {tabs.map(t => (

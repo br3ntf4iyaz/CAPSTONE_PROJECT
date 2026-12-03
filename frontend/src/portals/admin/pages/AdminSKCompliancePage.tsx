@@ -1,3 +1,4 @@
+import { countOf, plural } from '@/utils/plural'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -74,7 +75,7 @@ const TIER_TEXT: Record<Tier, string> = { champion: 'Champion', silver: 'Top 2',
 function rankLabel(info: RankInfo) {
   if (info.rank === null) return 'Not ranked yet: no requirement is verified or published (0% compliance)'
   const head = info.tier === 'champion' ? 'Champion' : info.tier === 'silver' ? 'Top 2' : info.tier === 'bronze' ? 'Top 3' : `Rank ${info.rank}`
-  return `${head}: rank ${info.rank} with ${info.pct}% compliance (${Number(info.progress.toFixed(2))} of ${info.total} requirements verified; a part done requirement counts in part)`
+  return `${head}: rank ${info.rank} with ${info.pct}% compliance (${Number(info.progress.toFixed(2))} of ${countOf(info.total, 'requirement')} verified; a part done requirement counts in part)`
 }
 
 /** The icon of a barangay: a gold crown for the champion, silver and bronze medals, a blue or green number for the next ones, plain grey when nothing is done. */
@@ -159,13 +160,13 @@ function Podium({ rows, ranks, onPick }: { rows: Row[]; ranks: Map<number, RankI
                   <AnimatedPct id={`pod-${r.barangay_id}`} value={info.pct} className={cn('font-display text-3xl font-extrabold', tone.text)} />
                 </div>
                 <GrowBar id={`pod-${r.barangay_id}`} value={info.pct} barClass={tone.bar} className="mt-3 !h-2" />
-                <p className="mt-1.5 text-[11px] font-semibold text-ink-500">{Number(info.progress.toFixed(2))} of {info.total} requirements verified <span className="font-normal">(a part done one counts in part)</span></p>
+                <p className="mt-1.5 text-[11px] font-semibold text-ink-500">{Number(info.progress.toFixed(2))} of {countOf(info.total, 'requirement')} verified <span className="font-normal">(a part done one counts in part)</span></p>
               </button>
             )
           })}
         </div>
       )}
-      {top.length > shown.length && <p className="text-xs text-ink-500">+ {top.length - shown.length} more barangays share these ranks. Search a barangay below to see its rank.</p>}
+      {top.length > shown.length && <p className="text-xs text-ink-500">+ {countOf(top.length - shown.length, 'more barangay')} {plural(top.length - shown.length, 'shares', 'share')} these ranks. Search a barangay below to see its rank.</p>}
     </section>
   )
 }
@@ -282,7 +283,7 @@ export default function AdminSKCompliancePage() {
   const kpis: { label: string; value: number; icon: React.ReactNode; tone: Tone; hint?: string }[] = [
     { label: 'Total required', value: s.total, icon: <FileText size={16} />, tone: 'ink' },
     { label: 'Completed', value: s.completed, icon: <CheckCircle2 size={16} />, tone: 'green', hint: 'every period verified (verified + published)' },
-    { label: 'Drafts in progress', value: s.pending, icon: <Clock size={16} />, tone: 'yellow', hint: 'saved by the SK, not sent yet' },
+    { label: plural(s.pending, 'Draft in progress', 'Drafts in progress'), value: s.pending, icon: <Clock size={16} />, tone: 'yellow', hint: 'saved by the SK, not sent yet' },
     { label: 'Overdue', value: s.overdue, icon: <AlertTriangle size={16} />, tone: 'red' },
     { label: 'Submitted for verification', value: s.for_verification, icon: <FileCheck2 size={16} />, tone: 'sky' },
     { label: 'Returned for correction', value: s.returned, icon: <RotateCcw size={16} />, tone: 'orange' },
@@ -314,7 +315,7 @@ export default function AdminSKCompliancePage() {
             <ComplianceDial percent={o.percent} size={112} />
             <div>
               <p className="font-display text-base font-bold">Compliance</p>
-              <p className="text-xs text-primary-100">{s.completed} of {s.total} documents</p>
+              <p className="text-xs text-primary-100">{s.completed} of {countOf(s.total, 'document')}</p>
               <p className="mt-1 text-[11px] text-primary-200">{o.year}{o.rows.length ? ` · ${o.rows.length} barangay${o.rows.length === 1 ? '' : 's'}` : ''}</p>
             </div>
           </div>
@@ -555,7 +556,7 @@ function BarangayCell({ name, info, overdue }: { name: string; info: RankInfo; o
   return (
     <div className="flex items-center gap-3">
       <RankBadge info={info} />
-      <div className="min-w-0 flex-1" title={`${info.done} of ${info.total} requirements done`}>
+      <div className="min-w-0 flex-1" title={`${info.done} of ${countOf(info.total, 'requirement')} done`}>
         <div className="flex items-center gap-1.5">
           <p className="truncate font-extrabold text-ink-900">{name}</p>
           {info.rank !== null && info.rank <= 3 && <span className={cn('shrink-0 rounded-full px-1.5 py-px text-[9px] font-extrabold uppercase tracking-wide', info.tier === 'champion' ? 'bg-amber-400 text-amber-950' : info.tier === 'silver' ? 'bg-slate-300 text-slate-800' : 'bg-orange-400 text-white')}>{TIER_TEXT[info.tier]}</span>}

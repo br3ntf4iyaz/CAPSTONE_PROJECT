@@ -1,3 +1,4 @@
+import { plural } from '@/utils/plural'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -735,9 +736,9 @@ export default function OrgDirectoryPage() {
             <p className="mt-2 text-base text-primary-100">Find a group, join it, or register your own.</p>
             <div className="mt-5 flex flex-wrap gap-3">
               {[
-                [directoryOrgs.length, 'Registered organizations'],
+                [directoryOrgs.length, plural(directoryOrgs.length, 'Registered organization')],
                 [directoryOrgs.filter(isOpen).length, 'Open for members'],
-                [new Set(directoryOrgs.map(o => o.barangay).filter(Boolean)).size, 'Barangays reached'],
+                [new Set(directoryOrgs.map(o => o.barangay).filter(Boolean)).size, plural(new Set(directoryOrgs.map(o => o.barangay).filter(Boolean)).size, 'Barangay reached', 'Barangays reached')],
               ].map(([n, l]) => (
                 <div key={String(l)} className="rounded-2xl border border-white/15 bg-white/10 px-4 py-2.5 backdrop-blur">
                   <p className="font-display text-2xl font-extrabold leading-none text-accent-300">{n}</p>

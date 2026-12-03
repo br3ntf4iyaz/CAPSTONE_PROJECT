@@ -1,3 +1,4 @@
+import { countOf, plural } from '@/utils/plural'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -137,9 +138,9 @@ export default function OpportunitiesHubPage() {
           {/* Live numbers: the same pills as the other page banners, and each one opens the list it counts */}
           <div className="flex flex-wrap gap-3">
             {[
-              { to: '/jobs', Icon: Briefcase, value: openJobs.length, label: 'open jobs' },
-              { to: '/scholarships', Icon: Award, value: openScholarships.length, label: 'scholarships' },
-              ...(schools.length > 0 ? [{ to: '/schools', Icon: School, value: schools.length, label: 'schools' }] : []),
+              { to: '/jobs', Icon: Briefcase, value: openJobs.length, label: plural(openJobs.length, 'open job') },
+              { to: '/scholarships', Icon: Award, value: openScholarships.length, label: plural(openScholarships.length, 'scholarship') },
+              ...(schools.length > 0 ? [{ to: '/schools', Icon: School, value: schools.length, label: plural(schools.length, 'school') }] : []),
             ].map(({ to, Icon, value, label }) => (
               <Link key={label} to={to}
                 className="group inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm transition-colors hover:bg-white/20">
@@ -225,7 +226,7 @@ export default function OpportunitiesHubPage() {
             image="/images/icons/school-finder.png"
             to="/schools"
             accent="neutral"
-            badge={schools.length > 0 ? `${schools.length} schools` : undefined}
+            badge={schools.length > 0 ? countOf(schools.length, 'school') : undefined}
             samples={['College & university programs', 'TESDA tech-voc courses', 'Admission requirements']}
           />
         </div>

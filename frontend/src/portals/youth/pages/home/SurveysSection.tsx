@@ -1,3 +1,4 @@
+import { countOf } from '@/utils/plural'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Users, ClipboardList } from 'lucide-react'
 import type { PublicSurvey } from './types'
@@ -68,7 +69,7 @@ export function SurveysSection({ surveys, isLoading, gated }: { surveys?: Public
 
                 <div className="flex items-center justify-between mt-auto pt-2 border-t border-ink-100">
                   <div className="flex items-center gap-3 text-xs text-ink-400">
-                    <span>{survey.questions.length} questions</span>
+                    <span>{countOf(survey.questions.length, 'question')}</span>
                     <span className="flex items-center gap-1"><Users size={10} /> {survey.response_count}</span>
                   </div>
                   <Link

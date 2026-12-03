@@ -1,3 +1,4 @@
+import { countOf } from '@/utils/plural'
 import { useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -362,10 +363,10 @@ export default function PublicSurveyDetailPage() {
             )}
             <div className="flex items-center gap-4 mt-4 text-sm text-ink-400">
               <span className="flex items-center gap-1.5">
-                <ClipboardList size={13} /> {questions.length} questions
+                <ClipboardList size={13} /> {countOf(questions.length, 'question')}
               </span>
               <span className="flex items-center gap-1.5">
-                <Users size={13} /> {survey.response_count} responses
+                <Users size={13} /> {countOf(survey.response_count, 'response')}
               </span>
               {survey.has_responded && (
                 <span className="flex items-center gap-1.5 text-green-600 font-semibold">
@@ -455,7 +456,7 @@ export default function PublicSurveyDetailPage() {
               <p className="text-xs text-ink-500 mt-0.5">
                 {answeredCount === 0
                   ? 'Answer at least one question to submit.'
-                  : `You've answered ${answeredCount} of ${questions.length} questions.`}
+                  : `You've answered ${answeredCount} of ${countOf(questions.length, 'question')}.`}
               </p>
             </div>
             <button

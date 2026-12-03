@@ -1,3 +1,4 @@
+import { countOf } from '@/utils/plural'
 import { useState, useRef, useEffect } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
@@ -843,7 +844,7 @@ export default function SubmissionWizardPage() {
                     </div>
                   </div>
                   <p className="text-xs text-ink-400 mt-2">
-                    Total: {participantTotal} participants
+                    Total: {countOf(participantTotal, 'participant')}
                   </p>
                 </div>
 

@@ -1,3 +1,4 @@
+import { plural } from '@/utils/plural'
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -156,7 +157,7 @@ export default function AdminMySpacePage() {
             </div>
             <div className="flex flex-wrap items-center gap-3 xl:justify-end">
               {[
-                { label: 'Posts', value: postCount, to: '#my-posts' },
+                { label: plural(postCount, 'Post'), value: postCount, to: '#my-posts' },
                 { label: 'Profile', value: `${pct}%`, to: '#personal' },
               ].map(st => (
                 <a key={st.label} href={st.to} onClick={e => { e.preventDefault(); document.getElementById(st.to.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}

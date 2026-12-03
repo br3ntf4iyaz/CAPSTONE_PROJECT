@@ -1,4 +1,5 @@
-﻿import { useState } from 'react'
+﻿import { countOf } from '@/utils/plural'
+import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
@@ -161,7 +162,7 @@ function CompletionModal({ submission, onClose, onSuccess }: CompletionModalProp
           />
           {submission.expected_participants && (
             <p className="text-xs text-ink-400 mt-1">
-              Originally planned: {submission.expected_participants} participants
+              Originally planned: {countOf(submission.expected_participants ?? 0, 'participant')}
             </p>
           )}
         </div>
@@ -502,7 +503,7 @@ export default function SubmissionDetailPage() {
                 <div className="flex items-center gap-2 text-ink-600">
                   <Users size={14} className="text-ink-400 flex-shrink-0" />
                   <span className="font-medium">Expected:</span>
-                  <span>{submission.expected_participants} participants</span>
+                  <span>{countOf(submission.expected_participants ?? 0, 'participant')}</span>
                 </div>
               )}
               {submission.estimated_budget && (

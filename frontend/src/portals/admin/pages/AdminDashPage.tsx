@@ -1,3 +1,4 @@
+import { countOf, plural } from '@/utils/plural'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -282,16 +283,16 @@ export default function AdminDashPage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <WorkItem
-              label="Program submissions pending review"
+              label={plural(pendingSubs.length, 'Program submission pending review', 'Program submissions pending review')}
               count={pendingSubs.length}
-              description="Submitted reports waiting for admin action"
+              description={plural(pendingSubs.length, 'Submitted report waiting for admin action', 'Submitted reports waiting for admin action')}
               to="/admin/projects"
               urgency="high"
               icon={ClipboardList}
               onClick={() => navigate('/admin/projects')}
             />
             <WorkItem
-              label="Identity verifications pending"
+              label={plural(pendingVerifs.length, 'Identity verification pending', 'Identity verifications pending')}
               count={pendingVerifs.length}
               description="Youth waiting for ID verification approval"
               to="/admin/verification"
@@ -300,36 +301,36 @@ export default function AdminDashPage() {
               onClick={() => navigate('/admin/verification')}
             />
             <WorkItem
-              label="SK councils with overdue reports"
+              label={plural(overdueSkCount, 'SK council with overdue reports', 'SK councils with overdue reports')}
               count={overdueSkCount}
-              description="Barangays with at least one overdue requirement"
+              description={plural(overdueSkCount, 'Barangay with at least one overdue requirement', 'Barangays with at least one overdue requirement')}
               to="/admin/sk-compliance"
               urgency="medium"
               icon={AlertTriangle}
               onClick={() => navigate('/admin/sk-compliance')}
             />
             <WorkItem
-              label="Youth org registrations pending"
+              label={plural(pendingOrgs, 'Youth org registration pending', 'Youth org registrations pending')}
               count={pendingOrgs}
-              description="YORP applications awaiting approval"
+              description={plural(pendingOrgs, 'YORP application awaiting approval', 'YORP applications awaiting approval')}
               to="/admin/yorp"
               urgency="medium"
               icon={Building2}
               onClick={() => navigate('/admin/yorp')}
             />
             <WorkItem
-              label="Job and scholarship applications"
+              label={plural(pendingApps, 'Job or scholarship application', 'Job and scholarship applications')}
               count={pendingApps}
-              description="Applications waiting for a decision"
+              description={plural(pendingApps, 'Application waiting for a decision', 'Applications waiting for a decision')}
               to="/admin/applications"
               urgency="high"
               icon={FileCheck2}
               onClick={() => navigate('/admin/applications')}
             />
             <WorkItem
-              label="Open support requests"
+              label={plural(openTickets, 'Open support request', 'Open support requests')}
               count={openTickets}
-              description="Concerns from youth that need a reply"
+              description={plural(openTickets, 'Concern from youth that needs a reply', 'Concerns from youth that need a reply')}
               to="/admin/support"
               urgency="medium"
               icon={LifeBuoy}
@@ -341,20 +342,20 @@ export default function AdminDashPage() {
 
       {/* ── Numbers ────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <KpiCard label="Total Users" value={users.length} icon={Users} tone="blue" onClick={() => navigate('/admin/users')} />
-        <KpiCard label="Active Programs" value={activePrograms.length} icon={FolderOpen} tone="green" onClick={() => navigate('/admin/projects')} />
-        <KpiCard label="Youth Organizations" value={orgs.length} icon={Building2} tone="violet" onClick={() => navigate('/admin/yorp')} />
+        <KpiCard label={plural(users.length, 'Total User')} value={users.length} icon={Users} tone="blue" onClick={() => navigate('/admin/users')} />
+        <KpiCard label={plural(activePrograms.length, 'Active Program')} value={activePrograms.length} icon={FolderOpen} tone="green" onClick={() => navigate('/admin/projects')} />
+        <KpiCard label={plural(orgs.length, 'Youth Organization')} value={orgs.length} icon={Building2} tone="violet" onClick={() => navigate('/admin/yorp')} />
         <KpiCard label="Needs Review" value={pendingSubs.length} icon={ClipboardList} tone={pendingSubs.length > 0 ? 'gold' : 'slate'} hint={pendingSubs.length > 0 ? 'Waiting for your review' : 'Nothing waiting'} onClick={() => navigate('/admin/projects')} />
-        <KpiCard label="Upcoming Events" value={upcomingEvents.length} icon={CalendarDays} tone="red" onClick={() => navigate('/admin/calendar')} />
-        <KpiCard label="Pending Verifications" value={pendingVerifs.length} icon={Shield} tone={pendingVerifs.length > 0 ? 'gold' : 'slate'} hint={pendingVerifs.length > 0 ? 'IDs waiting to be checked' : 'Nothing waiting'} onClick={() => navigate('/admin/verification')} />
+        <KpiCard label={plural(upcomingEvents.length, 'Upcoming Event')} value={upcomingEvents.length} icon={CalendarDays} tone="red" onClick={() => navigate('/admin/calendar')} />
+        <KpiCard label={plural(pendingVerifs.length, 'Pending Verification')} value={pendingVerifs.length} icon={Shield} tone={pendingVerifs.length > 0 ? 'gold' : 'slate'} hint={pendingVerifs.length > 0 ? plural(pendingVerifs.length, 'ID waiting to be checked', 'IDs waiting to be checked') : 'Nothing waiting'} onClick={() => navigate('/admin/verification')} />
       </div>
 
       {/* ── Charts ─────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <ChartCard title="Users by Role" note="Everyone with an account" total={`${users.length} users`}>
-          <Donut data={roleChartData} centerLabel="Users" />
+        <ChartCard title="Users by Role" note="Everyone with an account" total={countOf(users.length, 'user')}>
+          <Donut data={roleChartData} centerLabel={plural(users.length, 'User')} />
         </ChartCard>
-        <ChartCard title="Programs by Status" note="Where every program stands" total={`${programs.length} programs`}>
+        <ChartCard title="Programs by Status" note="Where every program stands" total={countOf(programs.length, 'program')}>
           <GradientBars data={statusChartData} />
         </ChartCard>
       </div>

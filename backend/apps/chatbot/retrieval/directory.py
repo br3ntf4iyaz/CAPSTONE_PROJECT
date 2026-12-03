@@ -4,6 +4,7 @@ import re
 
 from django.utils import timezone
 
+from apps.accounts.words import count_of, plural
 from apps.knowledge.service import queryset
 from apps.knowledge.sources import SOURCES, barangay_label
 from apps.sk_requirements.models import SKOfficialSocial, SKOfficialTerm
@@ -176,8 +177,9 @@ def officials(q):
             rows = list(queryset('sk_officials', None))
             people = sum(1 for b in rows for p, _n in current_officials(b) if not q.positions or p in q.positions)
             what = ', '.join(LABEL[p] for p in q.positions) if q.positions else 'SK officials'
+            english = ', '.join(plural(people, LABEL[p]) for p in q.positions) if q.positions else plural(people, 'SK official')
             return join(say(q, f'**{people}** ang nakarehistrong {what} sa {len(rows)} barangay sa SK Directory.',
-                            f'The SK Directory has **{people}** registered {what} across {len(rows)} barangays.'),
+                            f'The SK Directory has **{people}** registered {english} across {count_of(len(rows), "barangay")}.'),
                         source(q, 'SK Directory', page=('SK Directory', '/sk-directory')))
         return say(q, 'Aling barangay ang tinutukoy mo? Halimbawa: "Sino ang SK Chairperson ng Barangay Ilayang Talim?"',
                    'Which barangay do you mean? For example: "Who is the SK Chairperson of Barangay Ilayang Talim?"')

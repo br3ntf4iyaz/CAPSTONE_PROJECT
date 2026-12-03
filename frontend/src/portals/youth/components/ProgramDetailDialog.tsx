@@ -1,3 +1,4 @@
+import { countOf } from '@/utils/plural'
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -99,7 +100,7 @@ export default function ProgramDetailDialog({ id, onClose }: { id: number; onClo
                 {dates && <li className="flex items-start gap-2"><CalendarDays size={16} className="mt-0.5 shrink-0 text-primary-600" /> {dates}</li>}
                 {place && <li className="flex items-start gap-2"><MapPin size={16} className="mt-0.5 shrink-0 text-primary-600" /> <MapLink place={place} className="text-primary-700" /></li>}
                 {p.organization_name && <li className="flex items-start gap-2"><Building2 size={16} className="mt-0.5 shrink-0 text-primary-600" /> {p.organization_name}</li>}
-                {!!p.total_participants && <li className="flex items-start gap-2"><Users size={16} className="mt-0.5 shrink-0 text-primary-600" /> {p.total_participants} participants</li>}
+                {!!p.total_participants && <li className="flex items-start gap-2"><Users size={16} className="mt-0.5 shrink-0 text-primary-600" /> {countOf(p.total_participants, 'participant')}</li>}
               </ul>
               <Section title="About" text={p.description} />
               <Section title="Objectives" text={p.objectives} />

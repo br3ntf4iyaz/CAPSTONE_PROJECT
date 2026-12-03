@@ -1,3 +1,4 @@
+import { countOf } from '@/utils/plural'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { CalendarDays, Mail, MapPin, Phone, Target, Users, X, Sparkles } from 'lucide-react'
@@ -118,7 +119,7 @@ export function YouthOrgProgramsSection() {
       )}
 
       {filtered.length > shown.length && (
-        <p className="mt-6 text-sm text-ink-500">Showing {shown.length} of {filtered.length} programs. Create an account to see them all.</p>
+        <p className="mt-6 text-sm text-ink-500">Showing {shown.length} of {countOf(filtered.length, 'program')}. Create an account to see them all.</p>
       )}
 
       {open && (

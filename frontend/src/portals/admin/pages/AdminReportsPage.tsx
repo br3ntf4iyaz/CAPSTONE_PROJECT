@@ -1,3 +1,4 @@
+import { plural } from '@/utils/plural'
 import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -203,13 +204,13 @@ export default function AdminReportsPage() {
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-              <Stat label="Accomplishment reports" value={s.activity_reports} tone="text-primary-700" />
-              <Stat label="Policy reports" value={s.policy_reports} tone="text-purple-600" />
+              <Stat label={plural(s.activity_reports, 'Accomplishment report')} value={s.activity_reports} tone="text-primary-700" />
+              <Stat label={plural(s.policy_reports, 'Policy report')} value={s.policy_reports} tone="text-purple-600" />
               <Stat label="Accepted by LYDO" value={s.accepted} tone="text-emerald-600" />
               <Stat label="Waiting for LYDO" value={s.waiting} tone={s.waiting ? 'text-amber-600' : undefined} />
-              <Stat label="Participants" value={s.participants.toLocaleString()} tone="text-blue-600"
+              <Stat label={plural(s.participants, 'Participant')} value={s.participants.toLocaleString()} tone="text-blue-600"
                 sub={s.participants ? `${s.male_participants}M · ${s.female_participants}F · ${s.lgbtq_participants} LGBTQ+ · ${s.prefer_not_say_participants} not said` : undefined} />
-              <Stat label="Barangays reached" value={s.barangays_reached} />
+              <Stat label={plural(s.barangays_reached, 'Barangay reached', 'Barangays reached')} value={s.barangays_reached} />
             </div>
 
             {(s.spent > 0 || s.budget > 0) && (

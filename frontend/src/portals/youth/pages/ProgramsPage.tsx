@@ -1,3 +1,4 @@
+import { countOf } from '@/utils/plural'
 import { useState } from 'react'
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import ProgramDetailDialog from '../components/ProgramDetailDialog'
@@ -142,7 +143,7 @@ function FeaturedProgramCard({ prog, onOpen, onCategory, onStatus, onType }: { p
         <div className="mt-3 pt-3 border-t border-ink-100 flex flex-wrap gap-3 text-[11px] text-ink-500">
           {!!prog.total_participants && (
             <span className="flex items-center gap-1">
-              <Users size={10} /> {prog.total_participants} participants
+              <Users size={10} /> {countOf(prog.total_participants, 'participant')}
             </span>
           )}
           {prog.barangay && (
@@ -342,7 +343,7 @@ export default function ProgramsPage() {
                       <div className="flex flex-wrap gap-3 text-xs text-ink-500">
                         {!!prog.total_participants && (
                           <span className="flex items-center gap-1">
-                            <Users size={12} /> {prog.total_participants} participants
+                            <Users size={12} /> {countOf(prog.total_participants, 'participant')}
                           </span>
                         )}
                         {prog.barangay && (

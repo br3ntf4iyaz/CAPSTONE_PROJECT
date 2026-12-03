@@ -1,4 +1,5 @@
-﻿import { useState, useMemo } from 'react'
+﻿import { plural } from '@/utils/plural'
+import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   BookOpen, Search, ExternalLink, Download, Star, Scale,
@@ -457,8 +458,8 @@ export default function LibraryPage() {
           {/* The numbers of the library: the same pills as the other banners, and each one opens its list */}
           <div className="mt-5 flex flex-wrap gap-3">
             {[
-              { key: 'all' as CategoryKey, Icon: BookOpen, value: resources.filter(r => r.is_published).length, label: 'materials' },
-              { key: 'legal' as CategoryKey, Icon: Scale, value: countByCategory['legal'] ?? 0, label: 'laws & acts' },
+              { key: 'all' as CategoryKey, Icon: BookOpen, value: resources.filter(r => r.is_published).length, label: plural(resources.filter(r => r.is_published).length, 'material') },
+              { key: 'legal' as CategoryKey, Icon: Scale, value: countByCategory['legal'] ?? 0, label: plural(countByCategory['legal'] ?? 0, 'law or act', 'laws & acts') },
               { key: 'governance' as CategoryKey, Icon: Landmark, value: countByCategory['governance'] ?? 0, label: 'on governance' },
             ].filter(x => x.value > 0).map(({ key, Icon, value, label }) => (
               <button key={key} type="button" onClick={() => { setSearch(''); setActiveCategory(key) }}

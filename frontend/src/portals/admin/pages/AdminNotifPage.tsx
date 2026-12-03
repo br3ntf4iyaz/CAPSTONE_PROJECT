@@ -1,3 +1,4 @@
+import { countOf } from '@/utils/plural'
 import AdminHero from '@/components/ui/AdminHero'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -206,7 +207,7 @@ export default function AdminNotifPage() {
               <FileText size={18} className="text-primary-700" />
               <h2 className="text-base font-semibold text-gray-800">Submission Activity</h2>
               {submissionNotifs.length > 0 && (
-                <span className="text-xs text-gray-500">{submissionNotifs.length} reminders</span>
+                <span className="text-xs text-gray-500">{countOf(submissionNotifs.length, 'reminder')}</span>
               )}
             </div>
             {unreadSubmissionCount > 0 && (

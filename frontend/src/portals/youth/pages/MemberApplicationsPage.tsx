@@ -1,3 +1,4 @@
+import { countOf } from '@/utils/plural'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -88,7 +89,7 @@ export default function MemberApplicationsPage() {
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-sm font-semibold"><Clock size={14} className="text-accent-300" /> {all.filter(a => a.status === 'pending' || a.status === 'reviewing').length} waiting for you</span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-sm font-semibold"><Users size={14} className="text-accent-300" /> {all.filter(a => a.status === 'accepted').length} members</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-sm font-semibold"><Users size={14} className="text-accent-300" /> {countOf(all.filter(a => a.status === 'accepted').length, 'member')}</span>
         </div>
       </header>
 

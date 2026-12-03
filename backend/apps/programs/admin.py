@@ -1,5 +1,6 @@
 from django.contrib import admin
 
+from apps.accounts.words import count_of
 from .models import ProgramSubmission, YouthProgram
 
 
@@ -28,12 +29,12 @@ class YouthProgramAdmin(admin.ModelAdmin):
     @admin.action(description='Mark selected programs as featured')
     def mark_featured(self, request, queryset):
         updated = queryset.update(is_featured=True)
-        self.message_user(request, f'{updated} program(s) marked as featured.')
+        self.message_user(request, f'{count_of(updated, "program")} marked as featured.')
 
     @admin.action(description='Mark selected programs as completed')
     def mark_completed(self, request, queryset):
         updated = queryset.update(status='completed')
-        self.message_user(request, f'{updated} program(s) marked as completed.')
+        self.message_user(request, f'{count_of(updated, "program")} marked as completed.')
 
 
 @admin.register(ProgramSubmission)
@@ -51,9 +52,9 @@ class ProgramSubmissionAdmin(admin.ModelAdmin):
     @admin.action(description='Approve selected submissions')
     def approve_submissions(self, request, queryset):
         updated = queryset.update(status='approved')
-        self.message_user(request, f'{updated} submission(s) approved.')
+        self.message_user(request, f'{count_of(updated, "submission")} approved.')
 
     @admin.action(description='Reject selected submissions')
     def reject_submissions(self, request, queryset):
         updated = queryset.update(status='rejected')
-        self.message_user(request, f'{updated} submission(s) rejected.')
+        self.message_user(request, f'{count_of(updated, "submission")} rejected.')

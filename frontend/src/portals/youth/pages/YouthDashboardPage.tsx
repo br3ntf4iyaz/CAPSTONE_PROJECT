@@ -1,3 +1,4 @@
+import { plural } from '@/utils/plural'
 import { ShuffleGrid } from '@/components/ui/ShuffleGrid'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -223,8 +224,8 @@ export default function YouthDashboardPage() {
 
   // the numbers shown in the greeting
   const heroStats = [
-    enrollmentsQ.isSuccess ? { label: 'Courses', value: String((enrollmentsQ.data ?? []).length) } : null,
-    eventsQ.isSuccess ? { label: 'Events joined', value: String(myEvents.length) } : null,
+    enrollmentsQ.isSuccess ? { label: plural((enrollmentsQ.data ?? []).length, 'Course'), value: String((enrollmentsQ.data ?? []).length) } : null,
+    eventsQ.isSuccess ? { label: plural(myEvents.length, 'Event joined', 'Events joined'), value: String(myEvents.length) } : null,
     completeness !== null ? { label: 'Profile', value: `${completeness}%` } : null,
   ].filter(Boolean) as { label: string; value: string }[]
 

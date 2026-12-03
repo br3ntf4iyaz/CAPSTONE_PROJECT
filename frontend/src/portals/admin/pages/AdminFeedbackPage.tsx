@@ -1,3 +1,4 @@
+import { plural } from '@/utils/plural'
 import { useEffect, useRef, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
@@ -97,7 +98,7 @@ export default function AdminFeedbackPage() {
         <div className="grid grid-cols-2 gap-3 sm:max-w-md">
           <div className="rounded-2xl border border-ink-100 bg-white px-4 py-3">
             <p className="font-display text-2xl font-extrabold text-ink-900">{s.total.toLocaleString()}</p>
-            <p className="text-xs font-semibold text-ink-500">Messages received</p>
+            <p className="text-xs font-semibold text-ink-500">{plural(s.total, 'Message received', 'Messages received')}</p>
           </div>
           <div className="rounded-2xl border border-ink-100 bg-white px-4 py-3">
             <p className="flex items-center gap-1.5 font-display text-2xl font-extrabold text-ink-900">{s.average ?? '—'} <Star size={18} aria-hidden className="fill-amber-400 text-amber-400" /></p>

@@ -1,4 +1,5 @@
-﻿import { useQuery } from '@tanstack/react-query'
+﻿import { plural } from '@/utils/plural'
+import { useQuery } from '@tanstack/react-query'
 import { CalendarDays, MapPin, Clock, ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react'
 import MapLink from '@/components/ui/MapLink'
 import { useState } from 'react'
@@ -189,7 +190,7 @@ export default function OrgCalendarWidget({ title = 'Calendar', className, admin
       {selectedDay != null && dayEvents.length > 0 && (
         <div className={cn('rounded-xl border p-3', selectedIsPast ? 'border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800/60' : 'border-primary-200 bg-primary-50/60 dark:border-primary-900 dark:bg-primary-900/20')} role="status">
           <p className={cn('mb-2 text-xs font-bold', selectedIsPast ? 'text-gray-600 dark:text-gray-300' : 'text-primary-800 dark:text-primary-200')}>
-            {selectedIsPast ? 'Past' : selectedIsToday ? "Today's" : 'Upcoming'} event{dayEvents.length > 1 ? 's' : ''} on {MONTH_NAMES[cursor.month]} {selectedDay}, {cursor.year}
+            {selectedIsPast ? 'Past' : selectedIsToday ? "Today's" : 'Upcoming'} {plural(dayEvents.length, 'event')} on {MONTH_NAMES[cursor.month]} {selectedDay}, {cursor.year}
           </p>
           <div className="space-y-2">
             {dayEvents.map(ev => (

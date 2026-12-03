@@ -1,3 +1,4 @@
+import { countOf, plural } from '@/utils/plural'
 import { StickerImage, StickerPicker, SendIcon } from '@/components/stickers'
 import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import { requireSignIn } from '@/utils/requireSignIn'
@@ -783,14 +784,14 @@ export default function CommunityHubPage() {
             {visibleOrgs.length > 0 && (
               <Link to="/organizations" className="group inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm transition-colors hover:bg-white/20">
                 <Building2 size={15} className="text-accent-300" />
-                <span><span className="font-extrabold">{visibleOrgs.length}</span> youth organizations</span>
+                <span><span className="font-extrabold">{visibleOrgs.length}</span> {plural(visibleOrgs.length, 'youth organization')}</span>
                 <ChevronRight size={14} className="-mr-1 text-white/60 transition-transform group-hover:translate-x-0.5 group-hover:text-white" aria-hidden />
               </Link>
             )}
             {barangays.length > 0 && (
               <Link to="/sk-directory" className="group inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm transition-colors hover:bg-white/20">
                 <Users size={15} className="text-accent-300" />
-                <span><span className="font-extrabold">{barangays.length}</span> SK barangays</span>
+                <span><span className="font-extrabold">{barangays.length}</span> {plural(barangays.length, 'SK barangay')}</span>
                 <ChevronRight size={14} className="-mr-1 text-white/60 transition-transform group-hover:translate-x-0.5 group-hover:text-white" aria-hidden />
               </Link>
             )}
@@ -816,7 +817,7 @@ export default function CommunityHubPage() {
             image="/images/icons/sk-logo.png"
             to="/sk-directory"
             accent="primary"
-            badge={barangays.length > 0 ? `${barangays.length} barangays` : undefined}
+            badge={barangays.length > 0 ? countOf(barangays.length, 'barangay') : undefined}
             samples={['SK Chairpersons & contacts', 'Compliance status by barangay', 'Events & deadlines calendar']}
           />
           <HubCard
@@ -827,7 +828,7 @@ export default function CommunityHubPage() {
             imageClass="scale-[1.65]"
             to="/organizations"
             accent="accent"
-            badge={visibleOrgs.length > 0 ? `${visibleOrgs.length} organizations` : undefined}
+            badge={visibleOrgs.length > 0 ? countOf(visibleOrgs.length, 'organization') : undefined}
             samples={['School-, community- & faith-based orgs', 'Activities & accomplishments', 'Register your own organization']}
           />
           <HubCard

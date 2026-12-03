@@ -1,3 +1,4 @@
+import { countOf, plural } from '@/utils/plural'
 import { useEffect, useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, CalendarClock, CheckCircle2, ClipboardList, MessageSquare, Search, Sparkles, Trophy, Users } from 'lucide-react'
@@ -95,7 +96,7 @@ export function DirectoryHero({ barangays, loading }: { barangays: DirBarangay[]
           <p className="mt-2 text-base text-primary-100">The SK council of every barangay of Lucena, and how complete their requirements are.</p>
           {!loading && barangays.length > 0 && (
             <div className="mt-5 flex flex-wrap gap-3">
-              {([[barangays.length, 'Barangays'], [full, 'Fully compliant'], [submitted, 'Already submitted']] as [number, string][]).map(([n, l]) => (
+              {([[barangays.length, plural(barangays.length, 'Barangay')], [full, 'Fully compliant'], [submitted, 'Already submitted']] as [number, string][]).map(([n, l]) => (
                 <div key={l} className="rounded-2xl border border-white/15 bg-white/10 px-4 py-2.5 backdrop-blur">
                   <AnimatedNumber value={n} className="block font-display text-2xl font-extrabold leading-none text-accent-300" />
                   <p className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-primary-100">{l}</p>
@@ -109,7 +110,7 @@ export function DirectoryHero({ barangays, loading }: { barangays: DirBarangay[]
             <WaveRing pct={avg} size={104} status={avg >= 100 ? 'full' : avg > 0 ? 'progress' : 'notstarted'} />
             <div className="max-w-[10rem]">
               <p className="font-display text-base font-bold leading-tight">City average</p>
-              <p className="mt-1 text-xs leading-5 text-primary-100">{submitted === 0 ? 'No barangay has submitted a requirement yet.' : `${submitted} of ${barangays.length} barangays have submitted something.`}</p>
+              <p className="mt-1 text-xs leading-5 text-primary-100">{submitted === 0 ? 'No barangay has submitted a requirement yet.' : `${submitted} of ${countOf(barangays.length, 'barangay')} ${plural(submitted, 'has', 'have')} submitted something.`}</p>
             </div>
           </div>
         )}

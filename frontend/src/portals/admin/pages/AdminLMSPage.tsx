@@ -1,3 +1,4 @@
+import { countOf } from '@/utils/plural'
 import AdminHero from '@/components/ui/AdminHero'
 import { GraduationCap as HeroIcon } from 'lucide-react'
 import { useState, useRef } from 'react'
@@ -137,7 +138,7 @@ export default function AdminLMSPage() {
       qc.invalidateQueries({ queryKey: ['admin-courses'] })
       const hidden = res?.data?.audience_change?.hidden_enrollments ?? 0
       toast.success(hidden > 0
-        ? `Course updated. The new audience hides it from ${hidden} learner${hidden > 1 ? 's' : ''} who joined earlier (their records are kept).`
+        ? `Course updated. The new audience hides it from ${countOf(hidden, 'learner')} who joined earlier (their records are kept).`
         : 'Course updated', hidden > 0 ? { duration: 7000 } : undefined)
       closeCourseModal()
     },
