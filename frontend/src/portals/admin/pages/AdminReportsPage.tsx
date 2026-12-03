@@ -1,112 +1,120 @@
-import AdminHero from '@/components/ui/AdminHero'
-import { BarChart3 as HeroIcon } from 'lucide-react'
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import {
-  FileText, BarChart2, MapPin, Tag, Download, ChevronDown,
-  TrendingUp, Users, Building2, Layers, AlertCircle,
-} from 'lucide-react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
+import { BarChart2, BarChart3 as HeroIcon, Building2, Download, FileText, Layers, MapPin, Printer, Tag, Users } from 'lucide-react'
 import apiClient from '@/api/client'
+import AdminHero from '@/components/ui/AdminHero'
+import { QueryError } from '@/components/ui/QueryError'
 import { PageSpinner } from '@/components/ui/Spinner'
+import { cn, formatDate } from '@/utils'
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+interface Tally { label: string; count: number }
 
-interface ReportSummary {
-  total_submissions: number
-  approved: number
-  completed: number
-  pending: number
-  total_male_participants: number
-  total_female_participants: number
-  total_lgbtq_participants: number
-  total_prefer_not_say_participants: number
-  total_participants: number
-  total_budget: number
-  barangays_reached: number
-}
-
-interface BreakdownItem {
-  category?: string
-  barangay?: string
-  submitter_type?: string
-  label?: string
-  count: number
+interface Item {
+  id: number
+  title: string
+  type: 'proposal' | 'ppa' | 'policy'
+  kind: string
+  accepted: boolean
+  submitter: string
+  submitter_type: string
+  barangay: string
+  category: string
+  reported_on: string
+  participants: number
+  spent: number
 }
 
 interface Report {
   period_label: string
-  period: string
-  year: number
-  filters: { barangay: string; category: string }
-  summary: ReportSummary
-  by_category: BreakdownItem[]
-  by_barangay: BreakdownItem[]
-  by_submitter_type: BreakdownItem[]
+  filters: { barangay: string; category: string; category_label: string }
+  summary: {
+    total: number; activity_reports: number; policy_reports: number; accepted: number; waiting: number
+    participants: number; male_participants: number; female_participants: number; lgbtq_participants: number; prefer_not_say_participants: number
+    budget: number; spent: number; barangays_reached: number
+  }
+  by_category: Tally[]
+  by_barangay: Tally[]
+  by_submitter_type: Tally[]
+  items: Item[]
   narrative: string
+  options: { categories: { value: string; label: string }[]; barangays: string[] }
 }
 
-const CATEGORIES = [
-  { value: '', label: 'All Categories' },
-  { value: 'livelihood', label: 'Livelihood' },
-  { value: 'education', label: 'Education' },
-  { value: 'health', label: 'Health' },
-  { value: 'environment', label: 'Environment' },
-  { value: 'sports', label: 'Sports & Recreation' },
-  { value: 'arts', label: 'Arts & Culture' },
-  { value: 'governance', label: 'Governance' },
-  { value: 'other', label: 'Other' },
-]
-
-const MONTHS = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-]
-
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const CURRENT_YEAR = new Date().getFullYear()
 const YEARS = Array.from({ length: 5 }, (_, i) => CURRENT_YEAR - i)
+const peso = (n: number) => `₱${n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+const state = (i: Item) => (i.accepted ? 'Accepted' : 'Waiting for LYDO')
 
-// ─── Bar row ─────────────────────────────────────────────────────────────────
-
-function BarRow({ label, count, max }: { label: string; count: number; max: number }) {
-  const pct = max > 0 ? Math.round((count / max) * 100) : 0
-  return (
-    <div className="grid grid-cols-[1fr_120px_40px] items-center gap-3 text-sm">
-      <span className="text-gray-700 truncate" title={label}>{label}</span>
-      <div className="h-4 bg-gray-100 rounded overflow-hidden">
-        <div
-          className="h-full bg-primary/70 rounded transition-all duration-700"
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-      <span className="text-right text-gray-500 font-medium tabular-nums">{count}</span>
-    </div>
-  )
+/** The report as a spreadsheet. A cell that a spreadsheet would run as a formula is kept as plain text. */
+function downloadCsv(r: Report) {
+  const s = r.summary
+  const rows: (string | number)[][] = [
+    ['Report Period', r.period_label],
+    ...(r.filters.barangay ? [['Barangay', r.filters.barangay]] : []),
+    ...(r.filters.category_label ? [['Category', r.filters.category_label]] : []),
+    [],
+    ['Summary'],
+    ['Reports received', s.total], ['Accomplishment reports', s.activity_reports], ['Policy reports', s.policy_reports],
+    ['Accepted by LYDO', s.accepted], ['Waiting for LYDO', s.waiting], ['Barangays reached', s.barangays_reached],
+    ['Participants', s.participants], ['Male', s.male_participants], ['Female', s.female_participants], ['LGBTQ+', s.lgbtq_participants], ['Prefer not to say', s.prefer_not_say_participants],
+    ['Budget allotted', s.budget], ['Actual spending', s.spent],
+    [],
+    ['Date reported', 'Title', 'Type', 'Submitted by', 'Barangay', 'Category', 'Participants', 'Actual spending', 'Status'],
+    ...r.items.map(i => [i.reported_on, i.title, i.kind, i.submitter, i.barangay, i.category, i.participants, i.spent, state(i)]),
+  ]
+  const cell = (v: string | number) => {
+    const text = typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ? `'${v}` : String(v)
+    return `"${text.replace(/"/g, '""')}"`
+  }
+  const blob = new Blob(['﻿' + rows.map(row => row.map(cell).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `lydo-report-${r.period_label.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.csv`
+  a.click()
+  URL.revokeObjectURL(url)
 }
 
-// ─── Stat card ───────────────────────────────────────────────────────────────
-
-function StatCard({
-  label, value, sub, accent,
-}: { label: string; value: string | number; sub?: string; accent?: string }) {
+function Stat({ label, value, sub, tone }: { label: string; value: string | number; sub?: string; tone?: string }) {
   return (
     <div className="card p-4 text-center">
-      <p className={`text-3xl font-bold ${accent ?? 'text-gray-800'}`}>{value}</p>
-      <p className="text-xs text-gray-500 mt-0.5">{label}</p>
-      {sub && <p className="text-[11px] text-gray-400 mt-0.5">{sub}</p>}
+      <p className={cn('break-words text-3xl font-bold', tone ?? 'text-gray-800')}>{value}</p>
+      <p className="mt-0.5 text-xs text-gray-500">{label}</p>
+      {sub && <p className="mt-0.5 text-[11px] text-gray-400">{sub}</p>}
     </div>
   )
 }
 
-// ─── Main page ────────────────────────────────────────────────────────────────
+function Breakdown({ title, icon: Icon, rows }: { title: string; icon: React.ElementType; rows: Tally[] }) {
+  if (rows.length === 0) return null
+  const max = Math.max(...rows.map(r => r.count))
+  return (
+    <div className="card space-y-3 p-5">
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-700"><Icon size={14} className="text-primary" /> {title}</h3>
+      <div className="space-y-2">
+        {rows.map(r => (
+          <div key={r.label} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.5rem] items-center gap-3 text-sm">
+            <span className="truncate text-gray-700" title={r.label}>{r.label}</span>
+            <div className="h-3 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full bg-primary-600" style={{ width: `${Math.round((r.count / max) * 100)}%` }} /></div>
+            <span className="text-right font-medium tabular-nums text-gray-600">{r.count}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
 
+/** A summary of what SK councils and youth organizations sent from "PPAs & Reports". */
 export default function AdminReportsPage() {
+  const now = new Date()
   const [period, setPeriod] = useState<'monthly' | 'quarterly' | 'annual'>('monthly')
   const [year, setYear] = useState(CURRENT_YEAR)
-  const [month, setMonth] = useState(new Date().getMonth() + 1)
-  const [quarter, setQuarter] = useState(Math.ceil((new Date().getMonth() + 1) / 3))
+  const [month, setMonth] = useState(now.getMonth() + 1)
+  const [quarter, setQuarter] = useState(Math.ceil((now.getMonth() + 1) / 3))
   const [barangay, setBarangay] = useState('')
   const [category, setCategory] = useState('')
-  const [enabled, setEnabled] = useState(false)
 
   const params: Record<string, string | number> = { period, year }
   if (period === 'monthly') params.month = month
@@ -114,341 +122,144 @@ export default function AdminReportsPage() {
   if (barangay) params.barangay = barangay
   if (category) params.category = category
 
-  const { data: report, isLoading, isError } = useQuery<Report>({
+  const query = useQuery<Report>({
     queryKey: ['admin-report', params],
     queryFn: () => apiClient.get('/programs/submissions/report/', { params }).then(r => r.data),
-    enabled,
+    placeholderData: keepPreviousData,
+    refetchInterval: 30_000,
   })
-
-  const handleGenerate = () => setEnabled(true)
-
-  const handlePrint = () => window.print()
-
-  const handleReportCSV = () => {
-    if (!report) return
-    const sections: string[][] = []
-
-    sections.push(['Report Period', report.period_label])
-    if (report.filters.barangay) sections.push(['Filter: Barangay', report.filters.barangay])
-    if (report.filters.category) sections.push(['Filter: Category', report.filters.category])
-    sections.push([])
-
-    sections.push(['Summary'])
-    sections.push(['Total Submissions', String(report.summary.total_submissions)])
-    sections.push(['Approved / Active', String(report.summary.approved)])
-    sections.push(['Completed', String(report.summary.completed)])
-    sections.push(['Pending', String(report.summary.pending)])
-    sections.push(['Total Participants', String(report.summary.total_participants)])
-    sections.push(['Male Participants', String(report.summary.total_male_participants)])
-    sections.push(['Female Participants', String(report.summary.total_female_participants)])
-    sections.push(['LGBTQ+ Participants', String(report.summary.total_lgbtq_participants ?? 0)])
-    sections.push(['Prefer Not to Say', String(report.summary.total_prefer_not_say_participants ?? 0)])
-    sections.push(['Barangays Reached', String(report.summary.barangays_reached)])
-    if (report.summary.total_budget > 0) {
-      sections.push(['Total Budget', String(report.summary.total_budget)])
-    }
-    sections.push([])
-
-    if (report.by_category.length > 0) {
-      sections.push(['By Category', 'Count'])
-      report.by_category.forEach(item => {
-        sections.push([item.label ?? item.category ?? '—', String(item.count)])
-      })
-      sections.push([])
-    }
-
-    if (report.by_barangay.length > 0) {
-      sections.push(['By Barangay', 'Count'])
-      report.by_barangay.forEach(item => {
-        sections.push([item.barangay ?? '—', String(item.count)])
-      })
-      sections.push([])
-    }
-
-    if (report.by_submitter_type.length > 0) {
-      sections.push(['By Submitter Type', 'Count'])
-      report.by_submitter_type.forEach(item => {
-        sections.push([item.submitter_type ?? '—', String(item.count)])
-      })
-    }
-
-    const csv = sections.map(r => r.map(cell => `"${cell.replace(/"/g, '""')}"`).join(',')).join('\n')
-    const blob = new Blob([csv], { type: 'text/csv' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `report-${report.period_label.replace(/\s+/g, '-').toLowerCase()}.csv`
-    a.click()
-    URL.revokeObjectURL(url)
-  }
+  const report = query.data
+  const s = report?.summary
+  const stale = query.isPlaceholderData
 
   return (
-    <div className="space-y-6 print:space-y-4">
-      {/* Header */}
-      <AdminHero eyebrow="Insights" title="Reports" description="Generate descriptive summaries of program submissions by period." icon={HeroIcon}
+    <div className="space-y-5 print:space-y-4">
+      <AdminHero eyebrow="Insights" title="Reports" description="What SK councils and youth organizations reported in PPAs & Reports, by month, quarter or year." icon={HeroIcon}
         actions={report ? (
           <>
-            <button onClick={handleReportCSV} className="btn-on-dark btn-sm"><Download size={14} /> Download CSV</button>
-            <button onClick={handlePrint} className="btn-accent btn-sm"><Download size={14} /> Print / Export</button>
+            <button type="button" onClick={() => downloadCsv(report)} disabled={stale} className="btn-on-dark btn-sm print:hidden"><Download size={14} /> Download CSV</button>
+            <button type="button" onClick={() => window.print()} disabled={stale} className="btn-accent btn-sm print:hidden"><Printer size={14} /> Print / Save PDF</button>
           </>
         ) : undefined} />
 
-      {/* Filters */}
-      <div className="card p-5 space-y-4 print:hidden">
-        <h2 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
-          <ChevronDown size={14} className="text-primary" /> Report Parameters
-        </h2>
-
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {/* Period */}
-          <div>
-            <label className="label">Report Period</label>
-            <select
-              className="input"
-              value={period}
-              onChange={e => { setPeriod(e.target.value as any); setEnabled(false) }}
-            >
-              <option value="monthly">Monthly</option>
-              <option value="quarterly">Quarterly</option>
-              <option value="annual">Annual</option>
-            </select>
-          </div>
-
-          {/* Year */}
-          <div>
-            <label className="label">Year</label>
-            <select
-              className="input"
-              value={year}
-              onChange={e => { setYear(+e.target.value); setEnabled(false) }}
-            >
-              {YEARS.map(y => <option key={y} value={y}>{y}</option>)}
-            </select>
-          </div>
-
-          {/* Month (monthly only) */}
-          {period === 'monthly' && (
-            <div>
-              <label className="label">Month</label>
-              <select
-                className="input"
-                value={month}
-                onChange={e => { setMonth(+e.target.value); setEnabled(false) }}
-              >
-                {MONTHS.map((m, i) => <option key={i + 1} value={i + 1}>{m}</option>)}
-              </select>
-            </div>
-          )}
-
-          {/* Quarter */}
-          {period === 'quarterly' && (
-            <div>
-              <label className="label">Quarter</label>
-              <select
-                className="input"
-                value={quarter}
-                onChange={e => { setQuarter(+e.target.value); setEnabled(false) }}
-              >
-                <option value={1}>Q1 (Jan–Mar)</option>
-                <option value={2}>Q2 (Apr–Jun)</option>
-                <option value={3}>Q3 (Jul–Sep)</option>
-                <option value={4}>Q4 (Oct–Dec)</option>
-              </select>
-            </div>
-          )}
-
-          {/* Barangay filter */}
-          <div>
-            <label className="label">Barangay (optional)</label>
-            <input
-              className="input"
-              value={barangay}
-              onChange={e => { setBarangay(e.target.value); setEnabled(false) }}
-              placeholder="e.g., Barangay 1"
-            />
-          </div>
-
-          {/* Category filter */}
-          <div>
-            <label className="label">Category (optional)</label>
-            <select
-              className="input"
-              value={category}
-              onChange={e => { setCategory(e.target.value); setEnabled(false) }}
-            >
-              {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
-            </select>
-          </div>
+      <div className="card grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3 print:hidden">
+        <div>
+          <label className="label" htmlFor="rep-period">Report period</label>
+          <select id="rep-period" className="input" value={period} onChange={e => setPeriod(e.target.value as typeof period)}>
+            <option value="monthly">Monthly</option>
+            <option value="quarterly">Quarterly</option>
+            <option value="annual">Annual</option>
+          </select>
         </div>
-
-        <div className="flex justify-end">
-          <button onClick={handleGenerate} className="btn-primary">
-            <FileText size={15} /> Generate Report
-          </button>
+        <div>
+          <label className="label" htmlFor="rep-year">Year</label>
+          <select id="rep-year" className="input" value={year} onChange={e => setYear(+e.target.value)}>
+            {YEARS.map(y => <option key={y} value={y}>{y}</option>)}
+          </select>
+        </div>
+        {period === 'monthly' && (
+          <div>
+            <label className="label" htmlFor="rep-month">Month</label>
+            <select id="rep-month" className="input" value={month} onChange={e => setMonth(+e.target.value)}>
+              {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+            </select>
+          </div>
+        )}
+        {period === 'quarterly' && (
+          <div>
+            <label className="label" htmlFor="rep-quarter">Quarter</label>
+            <select id="rep-quarter" className="input" value={quarter} onChange={e => setQuarter(+e.target.value)}>
+              <option value={1}>Q1 (Jan–Mar)</option>
+              <option value={2}>Q2 (Apr–Jun)</option>
+              <option value={3}>Q3 (Jul–Sep)</option>
+              <option value={4}>Q4 (Oct–Dec)</option>
+            </select>
+          </div>
+        )}
+        <div>
+          <label className="label" htmlFor="rep-barangay">Barangay</label>
+          <select id="rep-barangay" className="input" value={barangay} onChange={e => setBarangay(e.target.value)}>
+            <option value="">All barangays</option>
+            {report?.options.barangays.map(b => <option key={b} value={b}>{b}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="rep-category">Category</label>
+          <select id="rep-category" className="input" value={category} onChange={e => setCategory(e.target.value)}>
+            <option value="">All categories</option>
+            {report?.options.categories.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+          </select>
         </div>
       </div>
 
-      {/* Results */}
-      {isLoading && <PageSpinner />}
+      {query.isLoading ? <PageSpinner />
+        : query.isError || !report || !s ? <QueryError onRetry={() => query.refetch()} />
+        : (
+          <div className={cn('space-y-5 transition-opacity print:space-y-4', stale && 'opacity-50')} aria-busy={stale}>
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="text-xl font-bold text-gray-800">{report.period_label}</h2>
+              {report.filters.barangay && <span className="chip-primary flex items-center gap-1 text-xs"><MapPin size={10} /> {report.filters.barangay}</span>}
+              {report.filters.category_label && <span className="chip-primary flex items-center gap-1 text-xs"><Tag size={10} /> {report.filters.category_label}</span>}
+            </div>
 
-      {isError && (
-        <div className="card p-6 flex items-center gap-3 text-red-600 border-red-200">
-          <AlertCircle size={18} />
-          <p className="text-sm">Failed to generate report. Please try again.</p>
-        </div>
-      )}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+              <Stat label="Accomplishment reports" value={s.activity_reports} tone="text-primary-700" />
+              <Stat label="Policy reports" value={s.policy_reports} tone="text-purple-600" />
+              <Stat label="Accepted by LYDO" value={s.accepted} tone="text-emerald-600" />
+              <Stat label="Waiting for LYDO" value={s.waiting} tone={s.waiting ? 'text-amber-600' : undefined} />
+              <Stat label="Participants" value={s.participants.toLocaleString()} tone="text-blue-600"
+                sub={s.participants ? `${s.male_participants}M · ${s.female_participants}F · ${s.lgbtq_participants} LGBTQ+ · ${s.prefer_not_say_participants} not said` : undefined} />
+              <Stat label="Barangays reached" value={s.barangays_reached} />
+            </div>
 
-      {report && !isLoading && (
-        <div className="space-y-5 print:space-y-4" id="report-output">
-          {/* Period label */}
-          <div className="flex items-center gap-3 print:mb-2">
-            <h2 className="text-xl font-bold text-gray-800">{report.period_label}</h2>
-            {report.filters.barangay && (
-              <span className="chip-primary text-xs flex items-center gap-1">
-                <MapPin size={10} /> {report.filters.barangay}
-              </span>
-            )}
-            {report.filters.category && (
-              <span className="chip-primary text-xs flex items-center gap-1">
-                <Tag size={10} /> {report.filters.category}
-              </span>
-            )}
-          </div>
-
-          {/* Summary stats */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-            <StatCard
-              label="Total Submissions"
-              value={report.summary.total_submissions}
-              accent="text-gray-800"
-            />
-            <StatCard
-              label="Approved / Active"
-              value={report.summary.approved}
-              accent="text-primary"
-            />
-            <StatCard
-              label="Completed"
-              value={report.summary.completed}
-              accent="text-green-600"
-            />
-            <StatCard
-              label="Participants Served"
-              value={report.summary.total_participants.toLocaleString()}
-              sub={report.summary.total_participants > 0
-                ? `${report.summary.total_male_participants}M / ${report.summary.total_female_participants}F / ${report.summary.total_lgbtq_participants ?? 0} LGBTQ+ / ${report.summary.total_prefer_not_say_participants ?? 0} PNS`
-                : undefined}
-              accent="text-blue-600"
-            />
-            <StatCard
-              label="Barangays Reached"
-              value={report.summary.barangays_reached}
-              accent="text-purple-600"
-            />
-          </div>
-
-          {/* Budget */}
-          {report.summary.total_budget > 0 && (
-            <div className="card p-4 flex items-center gap-3">
-              <TrendingUp size={20} className="text-green-500 flex-shrink-0" />
-              <div>
-                <p className="text-xs text-gray-500">Total Estimated Budget</p>
-                <p className="text-xl font-bold text-gray-800">
-                  ₱{report.summary.total_budget.toLocaleString('en-PH', { minimumFractionDigits: 2 })}
-                </p>
+            {(s.spent > 0 || s.budget > 0) && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="card p-4"><p className="text-xs text-gray-500">Budget allotted</p><p className="text-xl font-bold text-gray-800">{peso(s.budget)}</p></div>
+                <div className="card p-4"><p className="text-xs text-gray-500">Actual spending reported</p><p className="text-xl font-bold text-gray-800">{peso(s.spent)}</p></div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Narrative */}
-          <div className="card p-5 bg-primary/3 border-l-4 border-primary/40">
-            <div className="flex items-center gap-2 mb-2">
-              <FileText size={16} className="text-primary" />
-              <h3 className="text-sm font-semibold text-gray-700">Auto-Generated Summary</h3>
+            <div className="card border-l-4 border-primary/40 p-5">
+              <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-700"><FileText size={16} className="text-primary" /> Summary</h3>
+              <p className="text-sm leading-relaxed text-gray-700">{report.narrative}</p>
             </div>
-            <p className="text-sm text-gray-700 leading-relaxed">{report.narrative}</p>
-          </div>
 
-          {/* Breakdowns */}
-          <div className="grid md:grid-cols-2 gap-5">
-            {/* By category */}
-            {report.by_category.length > 0 && (
-              <div className="card p-5 space-y-3">
-                <h3 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
-                  <Layers size={14} className="text-primary" /> By Category
-                </h3>
-                <div className="space-y-2">
-                  {report.by_category.map((item, i) => (
-                    <BarRow
-                      key={i}
-                      label={item.label ?? item.category ?? '—'}
-                      count={item.count}
-                      max={Math.max(...report.by_category.map(b => b.count))}
-                    />
-                  ))}
+            {s.total === 0 ? (
+              <div className="card p-10 text-center">
+                <BarChart2 size={40} className="mx-auto mb-3 text-gray-300" />
+                <p className="text-sm text-gray-500">No reports for this period.</p>
+                <p className="mt-1 text-xs text-gray-400">Choose another period or clear the filters. Reports arrive from PPAs &amp; Reports in the youth portal.</p>
+              </div>
+            ) : (
+              <>
+                <div className="grid gap-5 lg:grid-cols-3">
+                  <Breakdown title="By category" icon={Layers} rows={report.by_category} />
+                  <Breakdown title="By barangay (top 10)" icon={Building2} rows={report.by_barangay} />
+                  <Breakdown title="By submitter" icon={Users} rows={report.by_submitter_type} />
                 </div>
-              </div>
-            )}
 
-            {/* By barangay */}
-            {report.by_barangay.length > 0 && (
-              <div className="card p-5 space-y-3">
-                <h3 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
-                  <Building2 size={14} className="text-primary" /> By Barangay (Top 10)
-                </h3>
-                <div className="space-y-2">
-                  {report.by_barangay.map((item, i) => (
-                    <BarRow
-                      key={i}
-                      label={item.barangay ?? '—'}
-                      count={item.count}
-                      max={Math.max(...report.by_barangay.map(b => b.count))}
-                    />
-                  ))}
+                <div className="card overflow-hidden">
+                  <h3 className="border-b border-gray-100 px-5 py-3 text-sm font-semibold text-gray-700">Reports in this period ({report.items.length})</h3>
+                  <ul className="divide-y divide-gray-100">
+                    {report.items.map(i => (
+                      <li key={i.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3 print:break-inside-avoid">
+                        <div className="min-w-0 flex-1 basis-60">
+                          <Link to={`/admin/projects?review=${i.id}`} className="break-words text-sm font-semibold text-primary-700 hover:underline">{i.title}</Link>
+                          <p className="mt-0.5 text-xs text-gray-500">{i.kind} · {i.submitter}{i.category && ` · ${i.category}`}</p>
+                          <p className="text-xs text-gray-400">
+                            Reported {formatDate(i.reported_on)}
+                            {i.type !== 'policy' && ` · ${i.participants.toLocaleString()} participant${i.participants === 1 ? '' : 's'} · spent ${peso(i.spent)}`}
+                          </p>
+                        </div>
+                        <span className={cn('shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold', i.accepted ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800')}>{state(i)}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-              </div>
-            )}
-
-            {/* By submitter type */}
-            {report.by_submitter_type.length > 0 && (
-              <div className="card p-5 space-y-3 md:col-span-2 lg:col-span-1">
-                <h3 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
-                  <Users size={14} className="text-primary" /> By Submitter Type
-                </h3>
-                <div className="space-y-2">
-                  {report.by_submitter_type.map((item, i) => (
-                    <BarRow
-                      key={i}
-                      label={item.submitter_type ?? '—'}
-                      count={item.count}
-                      max={Math.max(...report.by_submitter_type.map(b => b.count))}
-                    />
-                  ))}
-                </div>
-              </div>
+              </>
             )}
           </div>
-
-          {/* Pending note */}
-          {report.summary.pending > 0 && (
-            <div className="card p-4 border-amber-200 bg-amber-50 flex items-center gap-3 text-amber-700">
-              <AlertCircle size={16} className="flex-shrink-0" />
-              <p className="text-sm">
-                <strong>{report.summary.pending}</strong> submission{report.summary.pending !== 1 ? 's are' : ' is'} still pending admin review.
-              </p>
-            </div>
-          )}
-
-          {/* Empty state */}
-          {report.summary.total_submissions === 0 && (
-            <div className="card p-10 text-center">
-              <BarChart2 size={40} className="text-gray-300 mx-auto mb-3" />
-              <p className="text-gray-500 text-sm">No submissions found for this period.</p>
-              <p className="text-gray-400 text-xs mt-1">Try adjusting the filters or selecting a different period.</p>
-            </div>
-          )}
-        </div>
-      )}
+        )}
     </div>
   )
 }

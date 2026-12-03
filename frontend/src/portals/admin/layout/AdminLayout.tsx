@@ -534,7 +534,7 @@ export default function AdminLayout() {
   }
 
   return (
-    <div className="flex h-screen bg-paper-50 overflow-hidden">
+    <div className="flex h-screen bg-paper-50 overflow-hidden print:block print:h-auto print:overflow-visible">
       {/* Backdrop for the phone drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setMobileOpen(false)} aria-hidden />
@@ -544,7 +544,7 @@ export default function AdminLayout() {
       <aside
         aria-label="Admin navigation"
         className={cn(
-          'flex flex-col bg-gradient-to-b from-primary-900 via-primary-900 to-slate-950 text-white flex-shrink-0 transition-transform duration-300',
+          'flex flex-col bg-gradient-to-b from-primary-900 via-primary-900 to-slate-950 text-white flex-shrink-0 transition-transform duration-300 print:hidden',
           'fixed inset-y-0 left-0 z-50 w-72 lg:static lg:z-auto lg:translate-x-0 lg:transition-all',
           mobileOpen ? 'translate-x-0' : '-translate-x-full',
           collapsed ? 'lg:w-[4.5rem]' : 'lg:w-72'
@@ -646,7 +646,7 @@ export default function AdminLayout() {
       {/* Main content */}
       <div className="flex flex-col flex-1 min-w-0">
         {/* Topbar */}
-        <header className="relative z-30 flex items-center justify-between gap-3 px-4 sm:px-8 py-3.5 bg-white/90 backdrop-blur border-b border-ink-100">
+        <header className="relative z-30 flex items-center justify-between gap-3 px-4 sm:px-8 py-3.5 bg-white/90 backdrop-blur border-b border-ink-100 print:hidden">
           <div className="flex min-w-0 items-center gap-3">
             <button
               onClick={() => setMobileOpen(true)}
@@ -671,7 +671,7 @@ export default function AdminLayout() {
         </header>
 
         {/* Page content */}
-        <main className="admin-main flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+        <main className="admin-main flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 print:overflow-visible print:p-0">
           {/* on a very wide screen the page keeps a comfortable width instead of stretching across the whole monitor */}
           <div className="mx-auto w-full max-w-[110rem]">
             <Outlet />
