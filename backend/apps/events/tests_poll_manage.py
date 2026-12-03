@@ -3,8 +3,9 @@ from datetime import timedelta
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
-from apps.accounts.models import User
-from apps.events.models import Poll
+from apps.accounts.models import AuditLog, User
+from apps.events.models import Poll, PollOption, PollResponse
+from apps.notifications.models import Notification
 
 URL = '/api/events/polls/'
 
@@ -113,3 +114,28 @@ class LydoEditsAClosedPollTests(APITestCase):
         self.patch(is_active=False)
         self.client.force_authenticate(self.youth)
         self.assertIn(self.patch(question='Hacked?').status_code, (403, 404))
+
+
+class LydoDeletesPollsTests(APITestCase):
+    def setUp(self):
+        self.admin = person('boss@example.com', 'lgu_admin')
+        self.youth = person('mark@example.com')
+        self.client.force_authenticate(self.admin)
+        self.poll, self.other = (self.client.post(URL, {'question': q, 'choices': ['a', 'b']}, format='json').data for q in ('Sample?', 'Keep?'))
+        self.client.force_authenticate(self.youth)
+        for p in (self.poll, self.other):
+            self.client.post(f"{URL}{p['id']}/vote/", {'option': p['options'][0]['id']}, format='json')
+
+    def test_the_admin_deletes_one_poll_with_its_votes_and_notices(self):
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.client.delete(f"{URL}{self.poll['id']}/").status_code, 204)
+        self.assertEqual(list(Poll.objects.values_list('question', flat=True)), ['Keep?'])
+        self.assertEqual((PollOption.objects.count(), PollResponse.objects.count()), (2, 1))
+        self.assertEqual(list(Notification.objects.filter(title='New poll vote').values_list('link', flat=True)), [f"/admin/polls?poll={self.other['id']}"])
+        log = AuditLog.objects.get(action='poll_deleted')
+        self.assertEqual((log.user, log.details['question'], log.details['votes_removed']), (self.admin, 'Sample?', 1))
+
+    def test_youth_cannot_delete(self):
+        self.assertEqual(self.client.delete(f"{URL}{self.poll['id']}/").status_code, 403)
+        self.assertEqual(Poll.objects.count(), 2)
+        self.assertFalse(AuditLog.objects.filter(action='poll_deleted').exists())

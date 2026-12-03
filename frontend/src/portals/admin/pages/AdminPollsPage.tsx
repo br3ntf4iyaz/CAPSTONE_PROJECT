@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { Lock, LockOpen, Pencil, Plus, Vote, X } from 'lucide-react'
+import { Lock, LockOpen, Pencil, Plus, Trash2, Vote, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import AdminHero from '@/components/ui/AdminHero'
-import { confirmDialog } from '@/components/ui/ConfirmDialog'
+import { confirmDeletion, confirmDialog } from '@/components/ui/ConfirmDialog'
 import { EmptyState } from '@/components/ui/EmptyState'
 import Pager, { fetchPage } from '@/components/ui/Pager'
 import { QueryError } from '@/components/ui/QueryError'
@@ -135,6 +135,20 @@ function PollCard({ poll, highlighted }: { poll: Poll; highlighted?: boolean }) 
   const close = async () => {
     if (await confirmDialog({ title: 'Close this poll?', description: 'Youth will no longer see it or vote on it. The results stay here. While it is closed you can edit it, then reopen it.', confirmLabel: 'Close poll', tone: 'primary' })) setActive.mutate(false)
   }
+  const remove = useMutation({
+    mutationFn: () => apiClient.delete(`/events/polls/${poll.id}/`),
+    onSuccess: () => toast.success('Poll deleted.'),
+    onError: (e: any) => toast.error(e?.response?.status === 404 ? 'Already deleted. The list has been refreshed.' : reason(e, 'Could not delete the poll. Please try again.')),
+    onSettled: refresh,
+  })
+  const askDelete = async () => {
+    const n = poll.total_votes
+    const ok = await confirmDeletion({
+      what: 'poll', name: poll.question,
+      note: n > 0 ? `Its ${n} vote${n === 1 ? '' : 's'} and results will be removed too.` : 'Youth will no longer see it.',
+    })
+    if (ok) remove.mutate()
+  }
   const ended = !!poll.ends_at && new Date(poll.ends_at).getTime() <= Date.now()
   const open = poll.is_active && !ended
   const most = Math.max(...poll.options.map(o => o.vote_count), 0)
@@ -169,13 +183,17 @@ function PollCard({ poll, highlighted }: { poll: Poll; highlighted?: boolean }) 
         {poll.options.length === 0 && <li className="text-sm italic text-ink-400">This poll has no choices.</li>}
       </ul>
       <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-ink-100 pt-3">
+        <button type="button" onClick={askDelete} disabled={remove.isPending} aria-label={`Delete poll ${poll.question}`}
+          className="btn-sm mr-auto inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white text-xs font-semibold text-red-600 transition-colors hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400 disabled:opacity-50">
+          <Trash2 size={13} /> Delete
+        </button>
         {poll.is_active ? (
           <button type="button" onClick={close} disabled={setActive.isPending} className="btn-secondary btn-sm inline-flex items-center gap-1.5 disabled:opacity-50">
             <Lock size={13} /> {ended ? 'Close to edit' : 'Close poll'}
           </button>
         ) : (
           <>
-            {ended && <p className="mr-auto text-xs text-ink-500">To reopen, edit the last day first.</p>}
+            {ended && <p className="order-first w-full text-xs text-ink-500">To reopen, edit the last day first.</p>}
             <button type="button" onClick={() => setEditing(true)} className="btn-secondary btn-sm inline-flex items-center gap-1.5"><Pencil size={13} /> Edit</button>
             {!ended && (
               <button type="button" onClick={() => setActive.mutate(true)} disabled={setActive.isPending} className="btn-primary btn-sm inline-flex items-center gap-1.5 disabled:opacity-50"><LockOpen size={13} /> Reopen</button>
@@ -221,7 +239,7 @@ export default function AdminPollsPage() {
             <p className="text-xs font-bold uppercase tracking-wide text-primary-700">From your notification</p>
             <button type="button" onClick={() => setParams({}, { replace: true })} className="inline-flex items-center gap-1 text-xs font-semibold text-ink-500 hover:text-ink-800"><X size={13} /> Close</button>
           </div>
-          {one.data && <PollCard poll={one.data} highlighted />}
+          {one.data && !one.isError && <PollCard poll={one.data} highlighted />}
           {one.isError && <p className="text-sm text-ink-500">This poll is no longer available.</p>}
         </section>
       )}

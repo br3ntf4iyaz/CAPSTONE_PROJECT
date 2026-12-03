@@ -345,6 +345,22 @@ class EventViewSet(viewsets.ModelViewSet):
         return Response({'detail': 'Checked in successfully!', 'attended': True})
 
 
+def delete_and_record(request, thing, action, link, details):
+    """Delete a survey or poll for good: written in the audit log, and the notices that pointed to it go with it."""
+    from apps.accounts.models import AuditLog
+    from apps.accounts.views import get_client_ip
+    from apps.notifications.models import Notification
+
+    with transaction.atomic():
+        AuditLog.objects.create(
+            user=request.user, action=action, model_name=type(thing).__name__, object_id=thing.pk,
+            ip_address=get_client_ip(request),
+            details={'deleted_by': request.user.full_name or request.user.email, **details},
+        )
+        Notification.objects.filter(link=link).delete()   # a notice about it would only open an empty place
+        thing.delete()
+
+
 # ---------------------------------------------------------------------------
 # PollViewSet
 # ---------------------------------------------------------------------------
@@ -385,6 +401,10 @@ class PollViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         poll = serializer.save()
         serializer.instance = self._with_counts().get(pk=poll.pk)
+
+    def perform_destroy(self, poll):
+        delete_and_record(self.request, poll, 'poll_deleted', f'/admin/polls?poll={poll.pk}',
+                          {'question': poll.question, 'votes_removed': poll.responses.count()})
 
     @action(detail=True, methods=['post'], url_path='vote', permission_classes=[IsAuthenticated])
     def vote(self, request, pk=None, **kwargs):
@@ -441,20 +461,8 @@ class SurveyViewSet(viewsets.ModelViewSet):
     serializer_class = SurveySerializer
 
     def perform_destroy(self, survey):
-        from apps.accounts.models import AuditLog
-        from apps.accounts.views import get_client_ip
-        from apps.notifications.models import Notification
-
-        with transaction.atomic():
-            AuditLog.objects.create(
-                user=self.request.user, action='survey_deleted', model_name='Survey', object_id=survey.pk,
-                ip_address=get_client_ip(self.request),
-                details={'deleted_by': self.request.user.full_name or self.request.user.email, 'title': survey.title,
-                         'responses_removed': survey.responses.count()},
-            )
-            # a notification about it would only open an empty place
-            Notification.objects.filter(link=f'/admin/surveys?survey={survey.pk}').delete()
-            survey.delete()
+        delete_and_record(self.request, survey, 'survey_deleted', f'/admin/surveys?survey={survey.pk}',
+                          {'title': survey.title, 'responses_removed': survey.responses.count()})
 
     def get_queryset(self):
         qs = Survey.objects.select_related('created_by').prefetch_related('questions', 'responses')
