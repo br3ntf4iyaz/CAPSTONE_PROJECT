@@ -8,6 +8,8 @@ import { cn } from '@/utils'
  *   if (await confirmDeletion({ what: 'event', name: e.title })) deleteEvent.mutate(e.id)
  *
  * <ConfirmDialogHost /> is mounted once (in the admin layout) and shows the dialog.
+ * With `onConfirm`, the dialog runs the action itself: the buttons wait (so it cannot be sent twice), it closes when the
+ * action worked, and it stays open with the reason when it did not.
  * If the host is not mounted, the browser's own confirm box is used, so a delete is never silent.
  */
 
@@ -18,6 +20,8 @@ export interface ConfirmOptions {
   cancelLabel?: string
   tone?: 'danger' | 'primary'
   icon?: 'trash' | 'warning' | 'send'
+  onConfirm?: () => Promise<unknown>
+  busyLabel?: string
 }
 
 type Pending = ConfirmOptions & { resolve: (ok: boolean) => void }
@@ -48,12 +52,14 @@ export function confirmDeletion(o: { what: string; name?: string; note?: string;
 export function ConfirmDialogHost() {
   const [current, setCurrent] = useState<Pending | null>(null)
   const [closing, setClosing] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
   const timer = useRef<number>()
 
   useEffect(() => {
     show = (p: Pending) => {
       window.clearTimeout(timer.current)
-      setClosing(false)
+      setClosing(false); setBusy(false); setError('')
       setCurrent(prev => { prev?.resolve(false); return p })
     }
     return () => { show = null; window.clearTimeout(timer.current) }
@@ -61,9 +67,26 @@ export function ConfirmDialogHost() {
 
   // The answer is given at once; the box stays a moment longer so it can fade out.
   const close = (ok: boolean) => {
-    if (!current || closing) return
+    if (!current || closing || busy) return
     current.resolve(ok)
     setClosing(true)
+    timer.current = window.setTimeout(() => { setCurrent(null); setClosing(false) }, CLOSE_MS)
+  }
+
+  const confirm = async () => {
+    if (!current?.onConfirm) return close(true)
+    if (busy || closing) return
+    setBusy(true); setError('')
+    try {
+      await current.onConfirm()
+    } catch (e: any) {
+      const detail = e?.response?.data?.detail
+      setError(typeof detail === 'string' ? detail : 'That did not work. Check your connection and try again.')
+      setBusy(false)
+      return
+    }
+    current.resolve(true)
+    setBusy(false); setClosing(true)
     timer.current = window.setTimeout(() => { setCurrent(null); setClosing(false) }, CLOSE_MS)
   }
 
@@ -78,7 +101,7 @@ export function ConfirmDialogHost() {
   const danger = (current.tone ?? 'danger') === 'danger'
 
   return (
-    <div className={cn('confirm-overlay fixed inset-0 z-[70] flex items-center justify-center bg-black/50 px-4', closing && 'is-closing')} onClick={() => close(false)}>
+    <div data-confirm className={cn('confirm-overlay fixed inset-0 z-[70] flex items-center justify-center bg-black/50 px-4', closing && 'is-closing')} onClick={() => close(false)}>
       <div
         key={current.title}
         role="alertdialog"
@@ -92,20 +115,22 @@ export function ConfirmDialogHost() {
           {current.icon === 'trash' ? <Trash2 size={22} /> : current.icon === 'send' ? <Send size={22} /> : <AlertTriangle size={22} />}
         </div>
         <h2 id="confirm-title" className="text-center text-base font-bold text-gray-900">{current.title}</h2>
-        {current.description && <p id="confirm-desc" className="mt-2 text-center text-sm text-gray-500">{current.description}</p>}
+        {current.description && <p id="confirm-desc" className="mt-2 break-words text-center text-sm text-gray-500">{current.description}</p>}
+        {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-center text-sm font-medium text-red-700">{error}</p>}
         <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-center">
-          <button type="button" autoFocus onClick={() => close(false)} className="btn-secondary sm:min-w-[110px]">
+          <button type="button" autoFocus onClick={() => close(false)} disabled={busy} className="btn-secondary disabled:opacity-60 sm:min-w-[110px]">
             {current.cancelLabel ?? 'Cancel'}
           </button>
           <button
             type="button"
-            onClick={() => close(true)}
+            onClick={confirm}
+            disabled={busy}
             className={cn(
-              'inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 sm:min-w-[110px]',
+              'inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-60 sm:min-w-[110px]',
               danger ? 'bg-red-600 hover:bg-red-700 focus-visible:ring-red-500' : 'bg-primary-600 hover:bg-primary-700 focus-visible:ring-primary-500',
             )}
           >
-            {current.confirmLabel ?? 'Confirm'}
+            {busy ? current.busyLabel ?? 'Deleting…' : current.confirmLabel ?? 'Confirm'}
           </button>
         </div>
       </div>

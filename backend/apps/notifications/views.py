@@ -2,10 +2,12 @@ import logging
 
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
-from django.db.models import Q
+from django.db import transaction
+from django.db.models import Count, Q
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -16,6 +18,7 @@ from .serializers import (
     BroadcastCreateSerializer,
     BroadcastNotificationSerializer,
     NotificationSerializer,
+    may_delete_broadcast,
 )
 
 logger = logging.getLogger(__name__)
@@ -191,6 +194,13 @@ def _send_broadcast_emails(recipients, title: str, message: str, attachment=None
 # ViewSet
 # ---------------------------------------------------------------------------
 
+class NotificationPagination(PageNumberPagination):
+    """20 a page, and the screens may ask for more (?page_size=50), so older messages are not cut off."""
+    page_size = 20
+    page_size_query_param = 'page_size'
+    max_page_size = 200
+
+
 class NotificationViewSet(viewsets.ModelViewSet):
     """
     User-facing endpoints (authentication required):
@@ -198,19 +208,23 @@ class NotificationViewSet(viewsets.ModelViewSet):
       GET  /notifications/{id}/        – single notification
       POST /notifications/{id}/mark_read/
       POST /notifications/mark_all_read/
+      DELETE /notifications/{id}/      – remove one item from the caller's own inbox
+      POST /notifications/delete_all/  – remove the caller's updates; {"include_messages": true} removes messages too
 
     Admin-only endpoints (IsAdminRole required):
-      POST /notifications/             – broadcast to target audience
+      POST /notifications/             – broadcast to target audience (never to the sender)
       GET  /notifications/admin-history/ – list past broadcasts
+      DELETE /notifications/broadcasts/{id}/ – take back a broadcast: it leaves every recipient's inbox
     """
 
     serializer_class = NotificationSerializer
+    pagination_class = NotificationPagination
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
     http_method_names = ['get', 'post', 'delete', 'head', 'options']
 
     def get_permissions(self):
-        if self.action in ('create', 'admin_history'):
+        if self.action in ('create', 'admin_history', 'delete_broadcast'):
             return [IsAuthenticated(), IsAdminRole()]
         return [IsAuthenticated()]
 
@@ -239,7 +253,10 @@ class NotificationViewSet(viewsets.ModelViewSet):
         ser.is_valid(raise_exception=True)
         data = ser.validated_data
 
-        recipients = list(_resolve_recipients(data['target_audience']))
+        # the sender never receives their own reminder (decided here, by account id)
+        recipients = list(_resolve_recipients(data['target_audience']).exclude(pk=request.user.pk))
+        if not recipients:
+            return Response({'detail': 'There is nobody else in this audience, so nothing was sent.'}, status=status.HTTP_400_BAD_REQUEST)
 
         # 1. Send emails first (attachment still in memory; _send_broadcast_emails
         #    resets the file pointer afterward so Django can still save it to disk)
@@ -250,34 +267,36 @@ class NotificationViewSet(viewsets.ModelViewSet):
                 attachment=data.get('attachment'),
             )
 
-        # 2. Record the broadcast (saves attachment to disk)
-        broadcast = BroadcastNotification.objects.create(
-            title=data['title'],
-            message=data['message'],
-            target_audience=data['target_audience'],
-            via_email=data['send_email'],
-            recipient_count=len(recipients),
-            email_sent_count=email_sent_count,
-            sent_by=request.user,
-            attachment=data.get('attachment'),
-        )
-
-        # 3. Create inbox Notification for each recipient, linking to the
-        #    attachment so users can open the document from their inbox
-        attachment_link = ''
-        if broadcast.attachment:
-            attachment_link = request.build_absolute_uri(broadcast.attachment.url)
-
-        Notification.objects.bulk_create([
-            Notification(
-                user=r,
+        with transaction.atomic():
+            # 2. Record the broadcast (saves attachment to disk)
+            broadcast = BroadcastNotification.objects.create(
                 title=data['title'],
                 message=data['message'],
-                notification_type='announcement',
-                link=attachment_link,
+                target_audience=data['target_audience'],
+                via_email=data['send_email'],
+                recipient_count=len(recipients),
+                email_sent_count=email_sent_count,
+                sent_by=request.user,
+                attachment=data.get('attachment'),
             )
-            for r in recipients
-        ])
+
+            # 3. Create inbox Notification for each recipient, linking to the
+            #    attachment so users can open the document from their inbox
+            attachment_link = ''
+            if broadcast.attachment:
+                attachment_link = request.build_absolute_uri(broadcast.attachment.url)
+
+            Notification.objects.bulk_create([
+                Notification(
+                    user=r,
+                    title=data['title'],
+                    message=data['message'],
+                    notification_type='announcement',
+                    link=attachment_link,
+                    broadcast=broadcast,
+                )
+                for r in recipients
+            ])
 
         return Response(
             BroadcastNotificationSerializer(broadcast, context={'request': request}).data,
@@ -289,27 +308,47 @@ class NotificationViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'], url_path='admin-history')
     def admin_history(self, request):
         """GET /notifications/admin-history/ — returns past broadcasts."""
-        broadcasts = BroadcastNotification.objects.select_related('sent_by').all()
+        broadcasts = BroadcastNotification.objects.select_related('sent_by').annotate(in_inboxes=Count('deliveries')).order_by('-sent_at', '-id')
         serializer = BroadcastNotificationSerializer(broadcasts, many=True, context={'request': request})
         return Response(serializer.data)
 
-    # ── User: delete one update ───────────────────────────────────────────
+    # ── Admin: take back a broadcast ──────────────────────────────────────
+
+    @action(detail=False, methods=['delete'], url_path=r'broadcasts/(?P<broadcast_id>\d+)')
+    def delete_broadcast(self, request, broadcast_id=None):
+        """Delete a sent reminder and every inbox copy made from it. Emails already sent cannot be taken back."""
+        from apps.accounts.models import AuditLog
+        from apps.accounts.views import get_client_ip
+
+        with transaction.atomic():
+            broadcast = BroadcastNotification.objects.select_for_update().filter(pk=broadcast_id).first()
+            if not broadcast:
+                return Response({'detail': 'This reminder was already deleted.'}, status=status.HTTP_404_NOT_FOUND)
+            if not may_delete_broadcast(request.user, broadcast):
+                return Response({'detail': 'Only the admin who sent this reminder, or a super admin, can delete it.'}, status=status.HTTP_403_FORBIDDEN)
+            removed = broadcast.deliveries.count()
+            AuditLog.objects.create(
+                user=request.user, action='broadcast_deleted', model_name='BroadcastNotification', object_id=broadcast.pk,
+                ip_address=get_client_ip(request),
+                details={'deleted_by': request.user.full_name or request.user.email, 'title': broadcast.title,
+                         'audience': broadcast.target_audience, 'inbox_copies_removed': removed},
+            )
+            attachment = broadcast.attachment
+            broadcast.delete()   # the inbox copies go with it (cascade); nothing else points to it
+        if attachment:
+            attachment.delete(save=False)
+        return Response({'detail': 'Reminder deleted.', 'inbox_copies_removed': removed})
+
+    # ── User: delete one item of their own inbox ──────────────────────────
 
     def destroy(self, request, *args, **kwargs):
         """
-        DELETE /notifications/{id}/ — remove ONE of the caller's own update notifications.
+        DELETE /notifications/{id}/ — remove ONE item (an update or a message) from the caller's own inbox.
 
         get_queryset() only contains the caller's rows, so someone else's notification is a 404
-        (it is never confirmed to exist). Admin announcements (the Messages tab) are not deletable
-        here, and nothing else (messages, broadcasts, other users' rows) is touched.
+        (it is never confirmed to exist). Only that row goes: the broadcast and the other people's copies stay.
         """
-        notification = self.get_object()
-        if notification.notification_type == 'announcement':
-            return Response(
-                {'detail': 'Messages cannot be deleted from here.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        notification.delete()
+        self.get_object().delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     # ── User: mark read ───────────────────────────────────────────────────
@@ -342,8 +381,11 @@ class NotificationViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['post'], url_path='delete_all')
     def delete_all(self, request):
-        """POST /notifications/delete_all/ — remove ALL of the caller's own update notifications. Messages (announcements) are kept."""
-        deleted, _ = Notification.objects.filter(user=request.user).exclude(notification_type='announcement').delete()
+        """POST /notifications/delete_all/ — empty the caller's own updates. Messages are kept unless include_messages is true."""
+        mine = Notification.objects.filter(user=request.user)
+        if str(request.data.get('include_messages', '')).lower() not in ('true', '1'):
+            mine = mine.exclude(notification_type='announcement')
+        deleted, _ = mine.delete()
         return Response({'detail': f'{deleted} notification(s) deleted.', 'deleted': deleted})
 
     @action(detail=False, methods=['post'], url_path='mark_all_read')

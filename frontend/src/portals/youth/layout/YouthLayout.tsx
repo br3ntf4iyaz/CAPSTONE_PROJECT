@@ -293,16 +293,15 @@ function NotificationPanel() {
   const [expandedId, setExpandedId] = useState<number | null>(null)
   const [menu, setMenu] = useState<{ id: number; top: number; right: number } | null>(null)
   useCloseOnScroll(!!menu, () => setMenu(null))
-  const [confirmId, setConfirmId] = useState<number | null>(null)
   const ref = useRef<HTMLDivElement>(null)
   const qc  = useQueryClient()
   const navigate = useNavigate()
 
-  useEffect(() => { if (!open) { setMenu(null); setConfirmId(null) } }, [open])
+  useEffect(() => { if (!open) setMenu(null) }, [open])
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node) && !(e.target as HTMLElement).closest?.('[data-notif-portal]')) setOpen(false)
+      if (ref.current && !ref.current.contains(e.target as Node) && !(e.target as HTMLElement).closest?.('[data-notif-portal], [data-confirm]')) setOpen(false)
     }
     document.addEventListener('mousedown', handler)
     return () => document.removeEventListener('mousedown', handler)
@@ -332,19 +331,31 @@ function NotificationPanel() {
     },
   })
 
-  // Delete ONE update the user owns (the server refuses other users' notifications and announcements)
-  const deleteNotif = useMutation({
-    mutationFn: (id: number) => apiClient.delete(`/notifications/${id}/`),
-    onSuccess: () => {
-      setConfirmId(null)
-      qc.invalidateQueries({ queryKey: ['notifications'] })
-      qc.invalidateQueries({ queryKey: ['notifications-unread-count'] })
-      toast.success('Notification deleted successfully.')
-    },
-    onError: (e: any) => {
-      toast.error(e?.response?.data?.detail ?? 'Could not delete the notification. Please try again.')
-    },
-  })
+  const refreshInbox = () => ['notifications', 'notifications-unread-count', 'dashboard-activity'].forEach(key => qc.invalidateQueries({ queryKey: [key] }))
+
+  // Delete ONE item of the person's own inbox. Only their copy goes: other recipients keep theirs.
+  const askDeleteOne = (id: number, isMessage: boolean) => {
+    const what = isMessage ? 'Message' : 'Notification'
+    confirmDialog({
+      title: `Delete ${what}?`,
+      description: isMessage
+        ? 'This message from LYDO will be removed from your inbox only. This cannot be undone.'
+        : 'This notification will be removed. This cannot be undone.',
+      confirmLabel: `Delete ${what}`,
+      tone: 'danger',
+      icon: 'trash',
+      onConfirm: async () => {
+        try {
+          await apiClient.delete(`/notifications/${id}/`)
+        } catch (e: any) {
+          if (e?.response?.status !== 404) throw e   // already gone: just refresh
+        }
+        qc.setQueryData<{ count: number; results: Notification[] }>(['notifications'], old => old && { ...old, results: old.results.filter(n => n.id !== id) })
+        refreshInbox()
+        toast.success(`${what} deleted.`)
+      },
+    })
+  }
 
   const markAll = useMutation({
     mutationFn: () => apiClient.post('/notifications/mark_all_read/'),
@@ -354,23 +365,19 @@ function NotificationPanel() {
     },
   })
 
-  const deleteAll = useMutation({
-    mutationFn: () => apiClient.post('/notifications/delete_all/'),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['notifications'] })
-      qc.invalidateQueries({ queryKey: ['notifications-unread-count'] })
+  const askDeleteAll = () => confirmDialog({
+    title: 'Delete all notifications?',
+    description: 'All your updates will be permanently removed. This cannot be undone. Your messages from LYDO are kept.',
+    confirmLabel: 'Yes, delete all',
+    cancelLabel: 'Keep them',
+    tone: 'danger',
+    icon: 'trash',
+    onConfirm: async () => {
+      await apiClient.post('/notifications/delete_all/')
+      refreshInbox()
+      toast.success('Your updates were deleted.')
     },
   })
-  const askDeleteAll = async () => {
-    if (await confirmDialog({
-      title: 'Delete all notifications?',
-      description: 'All your updates will be permanently removed. This cannot be undone. Your messages from LYDO are kept.',
-      confirmLabel: 'Yes, delete all',
-      cancelLabel: 'Keep them',
-      tone: 'danger',
-      icon: 'trash',
-    })) deleteAll.mutate()
-  }
 
   const all: Notification[]      = data?.results ?? []
   const updates                  = all.filter(n => n.notification_type !== 'announcement')
@@ -441,7 +448,7 @@ function NotificationPanel() {
               <button onClick={() => markAll.mutate()} disabled={!hasUnreadUpdates || markAll.isPending} className="flex items-center gap-1.5 text-xs font-semibold text-primary-700 hover:text-primary-900 disabled:cursor-default disabled:text-ink-300">
                 <CheckCheck size={14} /> Mark all as read
               </button>
-              <button onClick={askDeleteAll} disabled={deleteAll.isPending} className="flex items-center gap-1.5 text-xs font-semibold text-red-600 hover:text-red-800 disabled:opacity-50">
+              <button onClick={askDeleteAll} className="flex items-center gap-1.5 text-xs font-semibold text-red-600 hover:text-red-800 disabled:opacity-50">
                 <Trash2 size={14} /> Delete all
               </button>
             </div>
@@ -548,14 +555,23 @@ function NotificationPanel() {
                   const isExpanded    = expandedId === n.id
                   const hasAttachment = !!n.link
                   return (
-                    <div key={n.id}>
+                    <div key={n.id} className="relative">
+                      <button
+                        type="button"
+                        onClick={() => askDeleteOne(n.id, true)}
+                        aria-label={`Delete message: ${n.title}`}
+                        title="Delete message"
+                        className="absolute right-2 top-7 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-400 transition-colors hover:bg-red-50 hover:text-red-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+                      >
+                        <Trash2 size={15} />
+                      </button>
                       <button
                         onClick={() => {
                           if (!n.is_read) markRead.mutate(n.id)
                           setExpandedId(isExpanded ? null : n.id)
                         }}
                         className={cn(
-                          'w-full text-left px-4 py-3 hover:bg-primary-50 transition-colors',
+                          'w-full text-left pl-4 pr-12 py-3 hover:bg-primary-50 transition-colors',
                           !n.is_read && 'bg-primary-50/60',
                         )}
                       >
@@ -623,7 +639,7 @@ function NotificationPanel() {
               >
                 <button
                   role="menuitem"
-                  onClick={() => { setConfirmId(menu.id); setMenu(null) }}
+                  onClick={() => { const id = menu.id; setMenu(null); askDeleteOne(id, false) }}
                   className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 transition-colors"
                 >
                   <Trash2 size={14} /> Delete this notification
@@ -632,45 +648,6 @@ function NotificationPanel() {
             </div>
           , document.body)}
 
-          {/* Confirmation before anything is deleted */}
-          {confirmId !== null && createPortal(
-            <div data-notif-portal
-              className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-primary-950/60 backdrop-blur-sm"
-              onMouseDown={e => { e.stopPropagation(); if (!deleteNotif.isPending) setConfirmId(null) }}
-            >
-              <div
-                role="alertdialog"
-                aria-modal="true"
-                aria-labelledby="del-notif-title"
-                onMouseDown={e => e.stopPropagation()}
-                className="w-full max-w-sm rounded-2xl bg-white shadow-2xl p-6 text-center"
-              >
-                <span className="mx-auto mb-3 inline-flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-red-600">
-                  <Trash2 size={22} />
-                </span>
-                <h3 id="del-notif-title" className="font-display font-bold text-lg text-ink-900">Delete Notification?</h3>
-                <p className="mt-1.5 text-sm text-ink-600">
-                  Are you sure you want to delete this notification? This action cannot be undone.
-                </p>
-                <div className="mt-5 flex flex-col-reverse sm:flex-row gap-2 sm:justify-center">
-                  <button
-                    onClick={() => setConfirmId(null)}
-                    disabled={deleteNotif.isPending}
-                    className="px-4 py-2 rounded-xl border border-ink-200 text-sm font-semibold text-ink-700 hover:bg-paper-50 disabled:opacity-60"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={() => deleteNotif.mutate(confirmId)}
-                    disabled={deleteNotif.isPending}
-                    className="px-4 py-2 rounded-xl bg-red-600 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
-                  >
-                    {deleteNotif.isPending ? 'Deleting…' : 'Delete Notification'}
-                  </button>
-                </div>
-              </div>
-            </div>
-          , document.body)}
         </div>
       )}
     </div>

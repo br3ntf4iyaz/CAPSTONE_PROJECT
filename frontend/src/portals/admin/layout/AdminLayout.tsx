@@ -88,10 +88,9 @@ function AdminNotificationBell() {
   const [open, setOpen] = useState(false)
   const [menu, setMenu] = useState<{ id: number; top: number; right: number } | null>(null)
   useCloseOnScroll(!!menu, () => setMenu(null))
-  const [confirmId, setConfirmId] = useState<number | null>(null)
   const ref = useRef<HTMLDivElement>(null)
 
-  useEffect(() => { if (!open) { setMenu(null); setConfirmId(null) } }, [open])
+  useEffect(() => { if (!open) setMenu(null) }, [open])
 
   const { data: notifications = [] } = useAdminNotifs()
 
@@ -107,29 +106,40 @@ function AdminNotificationBell() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-notifications-bell'] }); qc.invalidateQueries({ queryKey: ['admin-sk-unread'] }) },
   })
 
-  const deleteAll = useMutation({
-    mutationFn: () => apiClient.post('/notifications/delete_all/'),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-notifications-bell'] }); qc.invalidateQueries({ queryKey: ['admin-sk-unread'] }) },
-  })
-  const askDeleteAll = async () => {
-    if (await confirmDialog({ title: 'Delete all notifications?', description: 'All your notifications will be permanently removed. This cannot be undone.', confirmLabel: 'Yes, delete all', cancelLabel: 'Keep them', tone: 'danger', icon: 'trash' })) deleteAll.mutate()
-  }
+  const refreshReminders = () => ['admin-notifications-bell', 'admin-sk-unread', 'admin-notif-inbox', 'admin-notifications'].forEach(key => qc.invalidateQueries({ queryKey: [key] }))
 
-  // delete ONE notification of the signed-in admin (the server refuses anyone else's and the announcements)
-  const deleteNotif = useMutation({
-    mutationFn: (id: number) => apiClient.delete(`/notifications/${id}/`),
-    onSuccess: () => {
-      setConfirmId(null)
-      qc.invalidateQueries({ queryKey: ['admin-notifications-bell'] }); qc.invalidateQueries({ queryKey: ['admin-sk-unread'] })
-      qc.invalidateQueries({ queryKey: ['admin-notifications'] })
-      toast.success('Notification deleted successfully.')
+  const askDeleteAll = () => confirmDialog({
+    title: 'Delete all reminders?',
+    description: 'Everything in your own list is removed, including reminders from other admins. Reminders you sent stay in other people\u2019s inboxes: delete those under Reminder, Broadcast, Sent history.',
+    confirmLabel: 'Delete All', cancelLabel: 'Cancel', tone: 'danger', icon: 'trash',
+    onConfirm: async () => {
+      await apiClient.post('/notifications/delete_all/', { include_messages: true })
+      qc.setQueryData(['admin-notifications-bell'], [])
+      refreshReminders()
+      toast.success('All your reminders were deleted.')
     },
-    onError: (e: any) => toast.error(e?.response?.data?.detail ?? 'Could not delete the notification. Please try again.'),
+  })
+
+  // delete ONE item of the signed-in admin's own list (the server refuses anyone else's)
+  const askDeleteOne = (id: number) => confirmDialog({
+    title: 'Delete Reminder?',
+    description: 'It is removed from your own list. This cannot be undone.',
+    confirmLabel: 'Delete Reminder', tone: 'danger', icon: 'trash',
+    onConfirm: async () => {
+      try {
+        await apiClient.delete(`/notifications/${id}/`)
+      } catch (e: any) {
+        if (e?.response?.status !== 404) throw e
+      }
+      qc.setQueryData<AdminNotification[]>(['admin-notifications-bell'], old => old?.filter(n => n.id !== id))
+      refreshReminders()
+      toast.success('Reminder deleted.')
+    },
   })
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node) && !(e.target as HTMLElement).closest?.('[data-notif-portal]')) setOpen(false)
+      if (ref.current && !ref.current.contains(e.target as Node) && !(e.target as HTMLElement).closest?.('[data-notif-portal], [data-confirm]')) setOpen(false)
     }
     document.addEventListener('mousedown', handler)
     return () => document.removeEventListener('mousedown', handler)
@@ -140,7 +150,7 @@ function AdminNotificationBell() {
       <button
         onClick={() => setOpen(v => !v)}
         className="relative p-2 rounded-lg text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors"
-        aria-label="Admin notifications"
+        aria-label="Admin reminders"
       >
         <Bell size={20} />
         {unreadCount > 0 && (
@@ -155,10 +165,10 @@ function AdminNotificationBell() {
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3.5 border-b border-gray-100 bg-gradient-to-r from-primary-50/70 to-white">
             <p className="font-display font-bold text-base text-gray-900 flex items-center gap-2">
-              Notifications
+              Reminders
               {unreadCount > 0 && <span className="rounded-full bg-primary-600 px-2 py-0.5 text-[11px] font-bold text-white">{unreadCount} new</span>}
             </p>
-            <button onClick={() => setOpen(false)} aria-label="Close notifications" className="rounded-full p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><X size={16} /></button>
+            <button onClick={() => setOpen(false)} aria-label="Close reminders" className="rounded-full p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><X size={16} /></button>
           </div>
 
           {/* What can be done with all of them at once */}
@@ -167,7 +177,7 @@ function AdminNotificationBell() {
               <button onClick={() => markAll.mutate()} disabled={unreadCount === 0 || markAll.isPending} className="flex items-center gap-1.5 text-xs font-semibold text-primary-700 hover:text-primary-900 disabled:cursor-default disabled:text-gray-300">
                 <CheckCheck size={14} /> Mark all as read
               </button>
-              <button onClick={askDeleteAll} disabled={deleteAll.isPending} className="flex items-center gap-1.5 text-xs font-semibold text-red-600 hover:text-red-800 disabled:opacity-50">
+              <button onClick={askDeleteAll} className="flex items-center gap-1.5 text-xs font-semibold text-red-600 hover:text-red-800 disabled:opacity-50">
                 <Trash2 size={14} /> Delete all
               </button>
             </div>
@@ -177,8 +187,8 @@ function AdminNotificationBell() {
             {notifications.length === 0 ? (
               <div className="p-8 text-center">
                 <Bell size={28} className="mx-auto mb-2 text-gray-300" />
-                <p className="text-sm font-semibold text-gray-700">No notifications yet.</p>
-                <p className="text-xs text-gray-400 mt-1">You&apos;re all caught up! New notifications will appear here.</p>
+                <p className="text-sm font-semibold text-gray-700">No reminders yet.</p>
+                <p className="text-xs text-gray-400 mt-1">You&apos;re all caught up! New reminders will appear here.</p>
               </div>
             ) : (
               (['New', 'Earlier'] as const).map(group => {
@@ -204,7 +214,7 @@ function AdminNotificationBell() {
                             {!n.is_read && <span className="absolute inset-y-0 left-0 w-1 bg-primary-500" aria-hidden />}
                             <button
                               type="button"
-                              aria-label="Notification options"
+                              aria-label="Reminder options"
                               aria-haspopup="menu"
                               onClick={e => {
                                 e.stopPropagation()
@@ -249,32 +259,11 @@ function AdminNotificationBell() {
               <div role="menu" className="fixed z-[61] min-w-[11rem] rounded-xl border border-gray-100 bg-white py-1 shadow-xl" style={{ top: menu.top, right: menu.right }}>
                 <button
                   role="menuitem"
-                  onClick={() => { setConfirmId(menu.id); setMenu(null) }}
+                  onClick={() => { const id = menu.id; setMenu(null); askDeleteOne(id) }}
                   className="flex w-full items-center gap-2 px-3 py-2 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50"
                 >
-                  <Trash2 size={14} /> Delete this notification
+                  <Trash2 size={14} /> Delete this reminder
                 </button>
-              </div>
-            </div>,
-            document.body,
-          )}
-
-          {confirmId !== null && createPortal(
-            <div data-notif-portal className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4"
-              onMouseDown={e => { e.stopPropagation(); if (!deleteNotif.isPending) setConfirmId(null) }}>
-              <div role="alertdialog" aria-modal="true" aria-labelledby="admin-del-notif-title" onMouseDown={e => e.stopPropagation()}
-                className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-2xl">
-                <span className="mx-auto mb-3 inline-flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-red-600"><Trash2 size={22} /></span>
-                <h3 id="admin-del-notif-title" className="text-lg font-bold text-gray-900">Delete Notification?</h3>
-                <p className="mt-1.5 text-sm text-gray-600">Are you sure you want to delete this notification? This action cannot be undone.</p>
-                <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-center">
-                  <button onClick={() => setConfirmId(null)} disabled={deleteNotif.isPending}
-                    className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60">Cancel</button>
-                  <button onClick={() => deleteNotif.mutate(confirmId)} disabled={deleteNotif.isPending}
-                    className="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60">
-                    {deleteNotif.isPending ? 'Deleting…' : 'Delete Notification'}
-                  </button>
-                </div>
               </div>
             </div>,
             document.body,
@@ -286,7 +275,7 @@ function AdminNotificationBell() {
               onClick={() => setOpen(false)}
               className="text-xs text-primary-600 hover:text-primary-700 font-semibold"
             >
-              Manage all notifications →
+              Manage all reminders →
             </Link>
           </div>
         </div>
@@ -323,7 +312,7 @@ const NAV_GROUPS = [
     { label: 'Library', icon: Library, to: '/admin/library' },
     { label: 'Surveys', icon: ClipboardList, to: '/admin/surveys' },
     { label: 'Polls', icon: Vote, to: '/admin/polls' },
-    { label: 'Notifications', icon: Bell, to: '/admin/notifications' },
+    { label: 'Reminder', icon: Bell, to: '/admin/notifications' },
   ] },
   { title: 'Learning and opportunities', items: [
     { label: 'Learning & Recognition', icon: BookOpen, to: '/admin/lms' },

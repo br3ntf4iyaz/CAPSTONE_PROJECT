@@ -2,11 +2,12 @@ import AdminHero from '@/components/ui/AdminHero'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Bell, Send, Clock, Users, CheckCircle, X, FileText, CheckCheck, Inbox, Paperclip } from 'lucide-react'
+import { Bell, Send, Clock, Users, CheckCircle, X, FileText, CheckCheck, Inbox, Paperclip, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
 import { formatDateTime, toArray, cn } from '@/utils'
 
 interface SentNotification {
@@ -18,6 +19,9 @@ interface SentNotification {
   recipient_count: number
   via_email: boolean
   attachment?: string | null
+  sent_by_name: string
+  in_inboxes: number
+  can_delete: boolean
 }
 
 interface InboxNotification {
@@ -101,6 +105,27 @@ export default function AdminNotifPage() {
     },
   })
 
+  const refreshAll = () => ['admin-notif-history', 'admin-notif-inbox', 'admin-notifications-bell'].forEach(key => qc.invalidateQueries({ queryKey: [key] }))
+
+  /** Runs a delete from inside the confirmation, so a failure is shown there and nothing is sent twice. */
+  const askDelete = (title: string, description: string, url: string, done: (data: any) => string) => confirmDialog({
+    title, description, confirmLabel: 'Delete Reminder', tone: 'danger', icon: 'trash',
+    onConfirm: async () => {
+      const res = await apiClient.delete(url).catch(e => { if (e?.response?.status === 404) return { data: null }; throw e })
+      refreshAll()
+      toast.success(res.data ? done(res.data) : 'It was already deleted.')
+    },
+  })
+
+  const askDeleteSent = (n: SentNotification) => askDelete(
+    'Delete Sent Reminder?',
+    `"${n.title}" ${n.in_inboxes > 0
+      ? `will be removed from the inbox of ${n.in_inboxes} ${n.in_inboxes === 1 ? 'person' : 'people'} and from your sent history.`
+      : 'has no inbox copies left, so only the sent history entry is removed.'}${n.via_email ? ' Emails already sent cannot be taken back.' : ''} This cannot be undone.`,
+    `/notifications/broadcasts/${n.id}/`,
+    d => `Reminder deleted${d.inbox_copies_removed ? ` from ${d.inbox_copies_removed} inbox${d.inbox_copies_removed === 1 ? '' : 'es'}` : ''}.`,
+  )
+
   const sendNotif = useMutation({
     mutationFn: (payload: { form: NotifForm; file: File | null }) => {
       const { form: data, file } = payload
@@ -120,14 +145,15 @@ export default function AdminNotifPage() {
         send_email: data.send_email,
       })
     },
-    onSuccess: () => {
+    onSuccess: res => {
       qc.invalidateQueries({ queryKey: ['admin-notif-history'] })
-      toast.success('Notification sent successfully!')
+      const n = res.data?.recipient_count ?? 0
+      toast.success(`Reminder sent to ${n} ${n === 1 ? 'person' : 'people'}.`)
       setForm({ ...initialForm })
       setAttachmentFile(null)
       setPreview(false)
     },
-    onError: () => toast.error('Failed to send notification. Check your email settings.'),
+    onError: (e: any) => toast.error(e?.response?.data?.detail ?? 'Could not send the reminder. Please try again.'),
   })
 
   const handleSend = () => {
@@ -141,7 +167,7 @@ export default function AdminNotifPage() {
 
   return (
     <div className="space-y-6">
-      <AdminHero eyebrow="Programs and content" title="Notifications" description="Monitor submission activity and broadcast messages to users" icon={Bell} />
+      <AdminHero eyebrow="Programs and content" title="Reminder" description="Send reminders, announcements and important updates to LYDOP users, and see new submissions." icon={Bell} />
 
       {/* Tab switcher */}
       <div className="flex gap-1 bg-gray-100 p-1 rounded-xl w-fit">
@@ -180,7 +206,7 @@ export default function AdminNotifPage() {
               <FileText size={18} className="text-primary-700" />
               <h2 className="text-base font-semibold text-gray-800">Submission Activity</h2>
               {submissionNotifs.length > 0 && (
-                <span className="text-xs text-gray-500">{submissionNotifs.length} notifications</span>
+                <span className="text-xs text-gray-500">{submissionNotifs.length} reminders</span>
               )}
             </div>
             {unreadSubmissionCount > 0 && (
@@ -199,7 +225,7 @@ export default function AdminNotifPage() {
           ) : submissionNotifs.length === 0 ? (
             <EmptyState
               icon={Inbox}
-              title="No submission notifications yet"
+              title="No submission reminders yet"
               description="You'll be notified here when users submit or update accomplishment reports."
             />
           ) : (
@@ -232,6 +258,15 @@ export default function AdminNotifPage() {
                   {!n.is_read && (
                     <span className="w-2.5 h-2.5 rounded-full bg-primary-500 flex-shrink-0 mt-1.5" />
                   )}
+                  <button
+                    type="button"
+                    aria-label={`Delete reminder: ${n.title}`}
+                    title="Delete reminder"
+                    onClick={e => { e.stopPropagation(); askDelete('Delete Reminder?', 'It is removed from your own list. This cannot be undone.', `/notifications/${n.id}/`, () => 'Reminder deleted.') }}
+                    className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600"
+                  >
+                    <Trash2 size={14} />
+                  </button>
                 </div>
               ))}
             </div>
@@ -246,7 +281,7 @@ export default function AdminNotifPage() {
         <div className="lg:col-span-3 card p-6">
           <div className="flex items-center gap-2 mb-5">
             <Bell size={18} className="text-primary-700" />
-            <h2 className="text-base font-semibold text-gray-800">Compose Notification</h2>
+            <h2 className="text-base font-semibold text-gray-800">Compose Reminder</h2>
           </div>
 
           <div className="space-y-5">
@@ -256,7 +291,7 @@ export default function AdminNotifPage() {
                 className="input"
                 value={form.title}
                 onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
-                placeholder="Notification title…"
+                placeholder="Reminder title…"
                 maxLength={120}
               />
               <p className="text-xs text-gray-400 mt-1">{form.title.length}/120 characters</p>
@@ -325,7 +360,7 @@ export default function AdminNotifPage() {
               </div>
               <div>
                 <p className="text-sm font-medium text-gray-700">Also send via Email</p>
-                <p className="text-xs text-gray-400">Sends an email notification to the target audience</p>
+                <p className="text-xs text-gray-400">Also emails the reminder to the target audience</p>
               </div>
             </label>
 
@@ -344,7 +379,7 @@ export default function AdminNotifPage() {
                 {sendNotif.isPending ? (
                   <>Sending…</>
                 ) : (
-                  <><Send size={16} /> Send Notification</>
+                  <><Send size={16} /> Send Reminder</>
                 )}
               </button>
             </div>
@@ -374,9 +409,9 @@ export default function AdminNotifPage() {
         {/* Side info */}
         <div className="lg:col-span-2 space-y-4">
           <div className="card p-4">
-            <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2"><Clock size={15} /> Scheduled Notifications</h3>
+            <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2"><Clock size={15} /> Scheduled Reminders</h3>
             <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
-              <p className="text-xs text-yellow-700">Scheduled notification feature coming soon. Currently only instant notifications are supported.</p>
+              <p className="text-xs text-yellow-700">Scheduled reminders are coming soon. For now, a reminder is sent at once.</p>
             </div>
           </div>
 
@@ -385,8 +420,8 @@ export default function AdminNotifPage() {
             <ul className="text-xs text-gray-500 space-y-1.5 list-disc list-inside">
               <li>Keep titles short and action-oriented</li>
               <li>Use clear, plain language</li>
-              <li>Email notifications may go to spam &mdash; remind users to check</li>
-              <li>Test with "LGU Admins" audience before broadcasting</li>
+              <li>Email may go to spam &mdash; remind users to check</li>
+              <li>You do not receive your own reminder; check it under Sent history</li>
             </ul>
           </div>
         </div>
@@ -394,11 +429,11 @@ export default function AdminNotifPage() {
 
         {/* History */}
         <div>
-          <h2 className="text-base font-semibold text-gray-800 mb-3">Sent Notifications History</h2>
+          <h2 className="text-base font-semibold text-gray-800 mb-3">Sent Reminders History</h2>
           {historyLoading ? (
             <PageSpinner />
           ) : history.length === 0 ? (
-            <EmptyState icon={Bell} title="No notifications sent yet" description="Sent notifications will appear here." />
+            <EmptyState icon={Bell} title="No reminders sent yet" description="Sent reminders will appear here." />
           ) : (
             <div className="table-wrap">
               <table>
@@ -411,6 +446,8 @@ export default function AdminNotifPage() {
                     <th>Email</th>
                     <th>File</th>
                     <th>Sent At</th>
+                    <th>Sent By</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -443,6 +480,17 @@ export default function AdminNotifPage() {
                         )}
                       </td>
                       <td className="text-xs text-gray-500">{formatDateTime(n.sent_at)}</td>
+                      <td className="text-xs text-gray-500">{n.sent_by_name}</td>
+                      <td>
+                        {n.can_delete ? (
+                          <button type="button" onClick={() => askDeleteSent(n)} aria-label={`Delete sent reminder: ${n.title}`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50">
+                            <Trash2 size={13} /> Delete
+                          </button>
+                        ) : (
+                          <span className="text-xs text-gray-400" title="Only the admin who sent it, or a super admin, can delete it">&mdash;</span>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

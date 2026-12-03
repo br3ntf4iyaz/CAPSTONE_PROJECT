@@ -43,6 +43,12 @@ class Notification(models.Model):
     # An SK compliance submission this notification is about, e.g. 'rec:123' (a compliance record) or 'req:45:1733100000' (an SK requirement
     # sent at that moment). Together with the person it is UNIQUE, so one submission can never notify the same admin twice, whatever retries happen.
     submission_key = models.CharField(max_length=60, null=True, blank=True, default=None)
+    # The reminder LYDO broadcast that this inbox copy came from. Deleting the broadcast deletes every copy;
+    # a person deleting their copy leaves the broadcast and everyone else's copy alone.
+    broadcast = models.ForeignKey(
+        'notifications.BroadcastNotification', null=True, blank=True,
+        on_delete=models.CASCADE, related_name='deliveries',
+    )
 
     class Meta:
         ordering = ['-created_at']

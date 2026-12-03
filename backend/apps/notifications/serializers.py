@@ -54,14 +54,23 @@ class BroadcastCreateSerializer(serializers.Serializer):
     attachment = serializers.FileField(required=False, allow_null=True)
 
 
+def may_delete_broadcast(user, broadcast):
+    """The admin who sent it; a super admin may also remove any other."""
+    return user.role == 'super_admin' or (user.role == 'lgu_admin' and broadcast.sent_by_id == user.pk)
+
+
 class BroadcastNotificationSerializer(serializers.ModelSerializer):
     """Used for the admin-history response (mirrors SentNotification TS interface)."""
     sent_at = serializers.DateTimeField(read_only=True)
     sent_by_name = serializers.SerializerMethodField()
+    in_inboxes = serializers.SerializerMethodField()   # how many people still have it
+    can_delete = serializers.SerializerMethodField()
 
     class Meta:
         model = BroadcastNotification
         fields = [
+            'in_inboxes',
+            'can_delete',
             'id',
             'title',
             'message',
@@ -73,6 +82,14 @@ class BroadcastNotificationSerializer(serializers.ModelSerializer):
             'sent_at',
             'attachment',
         ]
+
+    def get_in_inboxes(self, obj):
+        counted = getattr(obj, 'in_inboxes', None)
+        return obj.deliveries.count() if counted is None else counted
+
+    def get_can_delete(self, obj):
+        request = self.context.get('request')
+        return bool(request) and may_delete_broadcast(request.user, obj)
 
     def get_sent_by_name(self, obj):
         if obj.sent_by:

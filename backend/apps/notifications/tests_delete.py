@@ -42,12 +42,15 @@ class DeleteNotificationTests(APITestCase):
         self.assertIn(r.status_code, (401, 403))
         self.assertTrue(Notification.objects.filter(id=self.mine[0].id).exists())
 
-    def test_messages_tab_is_protected(self):
-        BroadcastNotification.objects.create(title='b', message='m', target_audience='all')
+    def test_a_message_can_be_deleted_and_the_broadcast_stays(self):
+        sent = BroadcastNotification.objects.create(title='b', message='m', target_audience='all')
+        Notification.objects.filter(pk=self.announcement.pk).update(broadcast=sent)
+        copy = Notification.objects.create(user=self.other, title='ann', message='m', notification_type='announcement', broadcast=sent)
         self.client.force_authenticate(self.user)
-        r = self.client.delete(self.url(self.announcement))
-        self.assertEqual(r.status_code, 400)
-        self.assertTrue(Notification.objects.filter(id=self.announcement.id).exists())
+        self.assertEqual(self.client.delete(self.url(copy)).status_code, 404)
+        self.assertEqual(self.client.delete(self.url(self.announcement)).status_code, 204)
+        self.assertFalse(Notification.objects.filter(id=self.announcement.id).exists())
+        self.assertTrue(Notification.objects.filter(id=copy.id).exists())
         self.assertEqual(BroadcastNotification.objects.count(), 1)
 
     def test_unread_count_follows(self):

@@ -114,7 +114,7 @@ export default function YouthDashboardPage() {
   })
 
   const { data: notifData } = useQuery({
-    queryKey: ['notifications-unread-count'],
+    queryKey: ['notifications-unread-count', 'dashboard'],   // its own entry: the bell keeps a plain number under the shorter key
     queryFn: () =>
       apiClient.get('/notifications/unread_count/').then(r => ({ unread_count: r.data?.count ?? 0 })).catch(() => ({ unread_count: 0 })),
   })
