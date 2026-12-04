@@ -162,7 +162,18 @@
   .admin-main .page-title { font-family: 'Bricolage Grotesque', 'Manrope', system-ui, sans-serif; font-size: 1.875rem; line-height: 1.1; font-weight: 800; letter-spacing: -0.025em; position: relative; padding-bottom: 0.6rem; }
   .admin-main .page-title::after { content: ''; position: absolute; left: 0; bottom: 0; width: 2.5rem; height: 4px; border-radius: 9999px; background: #fcd34d; }
   .admin-main .page-subtitle { margin-top: 0.4rem; font-size: 1rem; }
-  tbody tr:hover { @apply bg-paper-50 dark:bg-gray-800/50; }
+  /* ── Zebra striping: every second row is slightly tinted, so the eye can follow a row across a wide table.
+     :where() keeps the tint weak on purpose: a row or cell that has its own colour (a warning, a selection) keeps it. */
+  :where(tbody tr:nth-child(even)) { background-color: #f4f7fc; }
+  :where(html.dark tbody tr:nth-child(even)) { background-color: rgba(31, 41, 55, 0.45); }
+  /* the pointed-at row is a clearer blue than the tint, the same in every table */
+  table tbody tr:hover:nth-child(n) { background-color: #e7effd; }
+  html.dark table tbody tr:hover:nth-child(n) { background-color: rgba(55, 65, 81, 0.7); }
+  /* a first column that stays in place while scrolling sideways is painted by itself: tint it with its row */
+  table tbody tr:nth-child(even) > td.sticky.bg-white { background-color: #f4f7fc; }
+  /* the same for lists of record cards that are read like a table */
+  .zebra-list > :nth-child(even) { background-color: #f4f7fc; }
+  html.dark .zebra-list > :nth-child(even) { background-color: rgba(31, 41, 55, 0.45); }
 
   /* ── Hide scrollbar ──────────────────────────────────────────────── */
   .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -309,6 +320,7 @@
   table[data-stack] tbody td[colspan]::before { display: none; }
   /* a cell with many things (buttons, badges) keeps them together on the right */
   table[data-stack] tbody td > div, table[data-stack] tbody td > span { min-width: 0; }
+  table[data-stack] tbody tr:nth-child(even) { background: #f4f7fc; }
   html.dark table[data-stack] tbody tr { background: #111827; border-color: #1f2937; box-shadow: none; }
   html.dark table[data-stack] tbody td { border-bottom-color: #1f2937; }
   html.dark table[data-stack] tbody td[data-label]::before { color: #94a3b8; }

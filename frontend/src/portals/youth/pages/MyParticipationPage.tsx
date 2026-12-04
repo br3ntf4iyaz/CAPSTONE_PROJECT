@@ -58,7 +58,7 @@ export default function MyParticipationPage() {
         <EmptyState icon={ListChecks} title="No activities yet" description="Your first credits appear here after you check in to an event or finish a course." className="py-12" />
       ) : (
         <div className="card overflow-hidden">
-          <ul className="divide-y divide-ink-100">
+          <ul className="zebra-list divide-y divide-ink-100">
             {d.results.map(r => (
               <li key={r.id} className="flex items-start justify-between gap-3 p-4">
                 <div className="min-w-0">

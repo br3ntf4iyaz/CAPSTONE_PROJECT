@@ -199,7 +199,7 @@ export default function AdminSupportPage() {
           </button>
         </div>
       )}
-      <div className="space-y-3">
+      <div className="zebra-list space-y-3">
         {data.map(t => (
           <TicketCard
             key={t.id + t.status + t.admin_response}

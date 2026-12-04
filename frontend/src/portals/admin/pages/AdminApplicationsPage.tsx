@@ -501,7 +501,7 @@ export default function AdminApplicationsPage({ embedded = false }: { embedded?:
 
       {isLoading && <p className="text-sm text-gray-500">Loading...</p>}
       {!isLoading && shown.length === 0 && <p className="text-sm text-gray-500">No applications match.</p>}
-      <div className="space-y-3">{shown.map(a => <Card key={a.id} a={a} />)}</div>
+      <div className="zebra-list space-y-3">{shown.map(a => <Card key={a.id} a={a} />)}</div>
     </div>
   )
 }

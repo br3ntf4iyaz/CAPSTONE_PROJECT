@@ -96,7 +96,7 @@ export default function MyApplicationsPage() {
         </div>
       )}
 
-      <div className="space-y-3">
+      <div className="zebra-list space-y-3">
         {data.map(a => {
           if (a.scholarship_app) return <ScholarshipApplicationCard key={`s${a.id}`} app={a.scholarship_app} />
           const st = APPLICATION_STATUS[a.status]

@@ -172,13 +172,12 @@ export default function ChatbotPage() {
   }
 
   const handleSuggestionOrFAQ = (text: string) => {
+    if (sendMessage.isPending) return   // one question at a time
     setMessages(prev => [...prev, { role: 'user', content: text, timestamp: new Date() }])
     sendMessage.mutate(text)
     // Scroll chat into view
     setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 100)
   }
-
-  const showSuggestions = messages.length === 1
 
   return (
     <div className="flex flex-col" style={{ height: 'calc(100vh - 8rem)' }}>
@@ -234,30 +233,32 @@ export default function ChatbotPage() {
 
         {sendMessage.isPending && <TypingIndicator />}
 
-        {showSuggestions && !sendMessage.isPending && (
-          <div className="pt-2">
-            <p className="text-xs text-gray-400 mb-2 flex items-center gap-1">
-              <Sparkles size={11} /> Suggested questions
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {SUGGESTIONS.map((s) => (
-                <button
-                  key={s}
-                  onClick={() => handleSuggestionOrFAQ(s)}
-                  className="text-xs px-3 py-1.5 rounded-full border border-primary/30 text-primary bg-primary/5 hover:bg-primary/10 transition-colors"
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
         <div ref={bottomRef} />
       </div>
 
-      {/* Input */}
+      {/* Sample questions: always here, before and after asking */}
       <div className="mt-3 flex-shrink-0">
+        <p className="text-xs text-gray-400 mb-1.5 flex items-center gap-1">
+          <Sparkles size={11} /> Sample questions
+        </p>
+        <div role="group" aria-label="Sample questions" onWheel={e => { e.currentTarget.scrollLeft += e.deltaY }}
+          className="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
+          {SUGGESTIONS.map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => handleSuggestionOrFAQ(s)}
+              disabled={sendMessage.isPending}
+              className="flex-shrink-0 whitespace-nowrap text-xs px-3 py-1.5 rounded-full border border-primary/30 text-primary bg-primary/5 hover:bg-primary/10 transition-colors disabled:opacity-50 sm:whitespace-normal sm:text-left"
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Input */}
+      <div className="mt-2 flex-shrink-0">
         <div className="flex items-end gap-2 bg-white border border-gray-200 rounded-2xl px-4 py-3 shadow-sm focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10 transition-all">
           <textarea
             ref={inputRef}

@@ -138,7 +138,7 @@ export default function AdminFeedbackPage() {
           <EmptyState icon={MessageSquare} title={filtering ? 'No feedback matches this filter' : 'No feedback yet'}
             description={filtering ? 'Choose another rating or topic.' : 'When a youth sends feedback, it shows up here and you get a notification.'} className="py-12" />
         ) : (
-          <div className="space-y-3">
+          <div className="zebra-list space-y-3">
             {rows.map(f => <FeedbackCard key={f.id} f={f} />)}
           </div>
         )}

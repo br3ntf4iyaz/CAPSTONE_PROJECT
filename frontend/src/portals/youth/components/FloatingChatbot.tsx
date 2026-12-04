@@ -61,11 +61,15 @@ function useScrollStaysInside(win: React.RefObject<HTMLDivElement | null>, list:
       if (!listCanMove(e.target, e.deltaY)) e.preventDefault()
     }
     let lastY = 0
-    const start = (e: TouchEvent) => { lastY = e.touches[0].clientY }
+    let lastX = 0
+    const start = (e: TouchEvent) => { lastY = e.touches[0].clientY; lastX = e.touches[0].clientX }
     const move = (e: TouchEvent) => {
       if (e.touches.length > 1) return
       const down = lastY - e.touches[0].clientY
+      const across = lastX - e.touches[0].clientX
       lastY = e.touches[0].clientY
+      lastX = e.touches[0].clientX
+      if (Math.abs(across) > Math.abs(down)) return   // a sideways swipe through the sample questions
       if (down !== 0 && !listCanMove(e.target, down) && e.cancelable) e.preventDefault()
     }
     box.addEventListener('wheel', wheel, { passive: false })
@@ -121,7 +125,7 @@ function FloatingChatbotInner({ owner }: { owner: number }) {
   const handleSend = async (override?: string) => {
     const text = (override ?? input).trim()
     if (!text || loading) return
-    setInput('')
+    if (override === undefined) setInput('')
     setMessages(prev => [...prev, { role: 'user', content: text }])
     setLoading(true)
     try {
@@ -204,21 +208,6 @@ function FloatingChatbotInner({ owner }: { owner: number }) {
             </div>
           ))}
 
-          {/* Quick suggestions: only before the first user message */}
-          {messages.length === 1 && !loading && (
-            <div className="flex flex-wrap gap-1.5 pl-8">
-              {SUGGESTIONS.map(s => (
-                <button
-                  key={s}
-                  onClick={() => handleSend(s)}
-                  className="rounded-full border border-primary-200 bg-white px-3 py-1.5 text-left text-xs font-semibold text-primary-700 transition-colors hover:border-accent-400 hover:bg-accent-50"
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          )}
-
           {/* Typing indicator */}
           {loading && (
             <div className="flex gap-2 items-end">
@@ -234,8 +223,25 @@ function FloatingChatbotInner({ owner }: { owner: number }) {
           )}
         </div>
 
+        {/* Sample questions: always here, before and after asking. One line that slides sideways, so the chat keeps its room. */}
+        <div role="group" aria-label="Sample questions"
+          onWheel={e => { e.currentTarget.scrollLeft += e.deltaY }}
+          className="flex flex-shrink-0 gap-1.5 overflow-x-auto border-t border-gray-100 bg-white px-3 pt-2 pb-1 [scrollbar-width:thin]">
+          {SUGGESTIONS.map(s => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => handleSend(s)}
+              disabled={loading}
+              className="flex-shrink-0 whitespace-nowrap rounded-full border border-primary-200 bg-white px-3 py-1.5 text-xs font-semibold text-primary-700 transition-colors hover:border-accent-400 hover:bg-accent-50 disabled:opacity-50"
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+
         {/* Input */}
-        <div className="bg-white border-t border-gray-100 px-3 py-2.5 flex items-center gap-2 flex-shrink-0">
+        <div className="bg-white px-3 py-2.5 flex items-center gap-2 flex-shrink-0">
           <input
             ref={inputRef}
             type="text"

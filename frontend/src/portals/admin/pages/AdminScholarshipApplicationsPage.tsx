@@ -242,7 +242,7 @@ export default function AdminScholarshipApplicationsPage({ embedded = false }: {
       {isLoading && <p className="text-sm text-gray-500">Loading...</p>}
       {isError && <p className="text-sm text-red-600">Could not load the applications.</p>}
       {!isLoading && !isError && data.length === 0 && <p className="text-sm text-gray-500 rounded-2xl border border-gray-100 bg-white p-8 text-center">No applications found.</p>}
-      <div className="space-y-3">{data.map(a => <Row key={a.id} a={a} />)}</div>
+      <div className="zebra-list space-y-3">{data.map(a => <Row key={a.id} a={a} />)}</div>
     </div>
   )
 }
