@@ -5,7 +5,7 @@ import { BarChart3, Users, TrendingUp, Activity } from 'lucide-react'
 import PageHero from '@/components/ui/PageHero'
 import apiClient from '@/api/client'
 import { adminOverviewQuery } from '@/api/adminOverview'
-import ParticipantsByMonth, { monthlyQuery } from '@/portals/admin/components/ParticipantsByMonth'
+import ParticipantsByMonth, { monthlyQuery, NO_FILTERS } from '@/portals/admin/components/ParticipantsByMonth'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { ChartCard, ChartEmpty, Donut, GradientBars, GroupedBars, KpiCard, RankedBars } from '@/components/charts'
 import { toArray } from '@/utils'
@@ -46,7 +46,8 @@ export default function AdminAnalyticsPage() {
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [year, setYear] = useState(new Date().getFullYear())
-  const monthly = useQuery({ ...monthlyQuery(year), placeholderData: keepPreviousData })
+  const [filters, setFilters] = useState(NO_FILTERS)
+  const monthly = useQuery({ ...monthlyQuery(year, filters), placeholderData: keepPreviousData, refetchInterval: 30_000 })
 
   const orgsQ = useQuery<Org[]>({
     queryKey: ['analytics-orgs'],
@@ -150,13 +151,13 @@ export default function AdminAnalyticsPage() {
 
       {/* Summary numbers */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <KpiCard label={plural(totalParticipants, 'Total Participant')} value={totalParticipants} icon={Users} tone="blue" hint={inYear} />
+        <KpiCard label={plural(totalParticipants, 'Total Participation')} value={totalParticipants} icon={Users} tone="blue" hint={inYear} />
         <KpiCard label="Male Participants" value={share(figures?.male ?? 0)} icon={TrendingUp} tone="sky" hint={inYear} />
         <KpiCard label="Female Participants" value={share(figures?.female ?? 0)} icon={TrendingUp} tone="red" hint={inYear} />
         <KpiCard label="Most Active Category" value={monthly.data?.top_category || '—'} icon={Activity} tone="gold" hint={inYear} />
       </div>
 
-      <ParticipantsByMonth data={monthly.data} year={year} onYear={setYear} />
+      <ParticipantsByMonth data={monthly.data} year={year} onYear={setYear} filters={filters} onFilters={setFilters} />
 
       {/* Organizations */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">

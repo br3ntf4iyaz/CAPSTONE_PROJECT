@@ -4,6 +4,7 @@ from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from apps.accounts.models import User
+from apps.events.models import Event, EventRegistration
 from apps.programs.models import ProgramSubmission, YouthProgram
 
 URL = '/api/programs/submissions/participants-monthly/'
@@ -51,6 +52,33 @@ class ParticipantsByMonthTests(APITestCase):
         d = self.read()
         self.assertEqual((d['months'][5]['total'], d['months'][6]['total'], d['totals']['total']), (5, 20, 25))
         self.assertIsNone(d['months'][6]['rows'][0]['id'])
+
+    def test_filters_by_program_and_participant_category(self):
+        a = self.report('Drive', date(2026, 3, 10))
+        self.report('Talk', date(2026, 3, 12), male_participants=0, female_participants=7)
+        d = self.client.get(URL, {'year': 2026, 'participant': 'female'}).data
+        self.assertEqual((d['totals']['total'], d['totals']['male'], d['months'][2]['activities']), (10, 0, 2))
+        d = self.client.get(URL, {'year': 2026, 'participant': 'male'}).data
+        self.assertEqual((d['totals']['total'], d['months'][2]['activities']), (2, 1))
+        d = self.client.get(URL, {'year': 2026, 'activity': f's{a.pk}'}).data
+        self.assertEqual((d['totals']['total'], [o['title'] for o in d['activity_options']]), (5, ['Drive', 'Talk']))
+        self.assertEqual(self.client.get(URL, {'participant': 'aliens'}).status_code, 400)
+
+    def test_unique_people_are_told_apart_from_check_ins(self):
+        mark = User.objects.create_user(email='m@t.local', password='x', role='youth', youth_type='general_youth')
+
+        def event(month, day):
+            when = timezone.make_aware(timezone.datetime(2026, month, day, 9))
+            return Event.objects.create(title=f'e{month}-{day}', description='d', start_datetime=when, end_datetime=when)
+
+        for who, e in ((mark, event(3, 1)), (mark, event(3, 2)), (self.sk, event(3, 3)), (mark, event(5, 1))):
+            EventRegistration.objects.create(user=who, event=e, status='approved', attended=True)
+        EventRegistration.objects.create(user=self.sk, event=event(6, 1), status='approved', attended=False)
+        a = self.read()['attendance']
+        self.assertEqual((a['participations'], a['unique']), (4, 2))
+        self.assertEqual((a['months'][2]['participations'], a['months'][2]['unique'], a['months'][5]['participations']), (3, 2, 0))
+        only_sk = self.client.get(URL, {'year': 2026, 'account': 'sk'}).data['attendance']
+        self.assertEqual((only_sk['participations'], only_sk['unique']), (1, 1))
 
     def test_only_lydo_and_a_real_year(self):
         self.assertEqual(self.client.get(URL, {'year': 'x'}).status_code, 400)

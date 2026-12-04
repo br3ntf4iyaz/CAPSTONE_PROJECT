@@ -164,7 +164,7 @@ def _activities():
             continue
         held = sub.actual_start_date or sub.start_date or timezone.localtime(sub.reported_at).date()
         yield {
-            'id': sub.pk, 'title': sub.title, 'held_on': held, 'category': categories.get(sub.category, ''),
+            'key': f's{sub.pk}', 'id': sub.pk, 'title': sub.title, 'held_on': held, 'category': categories.get(sub.category, ''),
             'by': sub.organization.name if sub.organization else (f'SK {sub.barangay}' if sub.barangay else ''),
             'accepted': sub.pk not in waiting, **people,
         }
@@ -173,7 +173,7 @@ def _activities():
         if not (program.male_participants or program.female_participants):
             continue
         yield {
-            'id': None, 'title': program.title, 'held_on': program.start_date, 'category': categories.get(program.category, ''),
+            'key': f'p{program.pk}', 'id': None, 'title': program.title, 'held_on': program.start_date, 'category': categories.get(program.category, ''),
             'by': program.organization.name if program.organization else (f'Barangay {program.barangay}' if program.barangay else 'LYDO'),
             'accepted': True, 'male_participants': program.male_participants, 'female_participants': program.female_participants,
             'lgbtq_participants': 0, 'prefer_not_say_participants': 0,
@@ -186,13 +186,26 @@ def monthly_participants(params):
     year = _number(params, 'year', this_year, 2000, 2100)
     everything = list(_activities())
     keys = dict(zip(('male', 'female', 'lgbtq', 'prefer_not_say'), PARTICIPANTS))
+    group = params.get('participant') or ''
+    if group and group not in keys:
+        raise ValidationError({'detail': 'The participant category is male, female, lgbtq or prefer_not_say.'})
+    chosen = params.get('activity') or ''
+    # the activities of the year, for the "program" filter (listed before any filter, so another one can be picked)
+    options = [{'key': a['key'], 'title': a['title']} for a in sorted(everything, key=lambda a: a['title'].lower()) if a['held_on'].year == year]
+    if chosen:
+        everything_shown = [a for a in everything if a['key'] == chosen]
+    else:
+        everything_shown = everything
+    if group:   # only that category is counted; an activity with nobody of it drops out
+        field = keys[group]
+        everything_shown = [{**a, **{f: (a[f] if f == field else 0) for f in PARTICIPANTS}} for a in everything_shown if a[field]]
 
     def empty():
         return {**dict.fromkeys(keys, 0), 'total': 0, 'waiting': 0, 'activities': 0}
 
     months = [{'month': m, 'label': calendar.month_name[m], **empty(), 'rows': []} for m in range(1, 13)]
     totals, by_category = empty(), {}
-    for item in sorted((a for a in everything if a['held_on'].year == year), key=lambda a: (a['held_on'], a['title'])):
+    for item in sorted((a for a in everything_shown if a['held_on'].year == year), key=lambda a: (a['held_on'], a['title'])):
         people = sum(item[field] for field in PARTICIPANTS)
         for bucket in (months[item['held_on'].month - 1], totals):
             for key, field in keys.items():
@@ -212,4 +225,38 @@ def monthly_participants(params):
         'months': months,
         'totals': totals,
         'top_category': max(sorted(by_category), key=by_category.get) if by_category else '',
+        'activity_options': options,
+        'attendance': attendance_by_month(year, params.get('account') or ''),
+    }
+
+
+def attendance_by_month(year, account=''):
+    """Event check-ins, which belong to accounts, so one person can be told apart from many visits.
+
+    The accomplishment reports above only give numbers, so "unique people" can never be worked out from them.
+    """
+    from apps.events.models import EventRegistration
+
+    if account and account not in ('general_youth', 'sk', 'youth_org_leader'):
+        raise ValidationError({'detail': 'The account type is general_youth, sk or youth_org_leader.'})
+    rows = EventRegistration.objects.filter(attended=True, status='approved')
+    if account:
+        rows = rows.filter(user__youth_type=account)
+    months = [{'month': m, 'label': calendar.month_name[m], 'participations': 0, 'people': set()} for m in range(1, 13)]
+    everyone, total = set(), 0
+    for user_id, start in rows.values_list('user_id', 'event__start_datetime'):
+        if not start:
+            continue
+        when = timezone.localtime(start)
+        if when.year != year:
+            continue
+        month = months[when.month - 1]
+        month['participations'] += 1
+        month['people'].add(user_id)
+        everyone.add(user_id)
+        total += 1
+    return {
+        'months': [{'month': m['month'], 'label': m['label'], 'participations': m['participations'], 'unique': len(m['people'])} for m in months],
+        'participations': total,
+        'unique': len(everyone),
     }
