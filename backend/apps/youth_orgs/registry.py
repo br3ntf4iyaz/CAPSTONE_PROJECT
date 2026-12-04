@@ -709,8 +709,30 @@ class RegistryViewSet(viewsets.ViewSet):
             'incomplete_reports': owed.exclude(pk__in=done).count(),
             'waiting_for_applicants': sub.filter(app_status='returned').count(),
         }
+        def of_kind(kind):
+            mine, registered = sub.filter(org_kind=kind), reg.filter(org_kind=kind)
+            return {
+                'registered': registered.count(),
+                'waiting': mine.filter(app_status__in=PENDING_STATES + ('under_evaluation',)).count(),
+                'returned': mine.filter(app_status='returned').count(),
+                'rejected': mine.filter(app_status='rejected').count(),
+                'active': registered.filter(lifecycle='active', registration_valid_until__gte=today).count(),
+                'nyc_registered': registered.filter(nyc_status='registered').count(),
+                'organizations': [{
+                    'id': o.pk, 'name': o.name, 'barangay': o.barangay, 'application': o.get_app_status_display(),
+                    'approved': o.app_status == 'approved', 'standing': o.get_lifecycle_display() if o.app_status == 'approved' else '',
+                    'registration_number': o.local_reg_number or '', 'valid_until': o.registration_valid_until,
+                    'nyc': o.get_nyc_status_display() if o.app_status == 'approved' else '',
+                } for o in mine.order_by('name')],
+            }
+
+        older = YouthOrganization.objects.exclude(REGISTRY)   # entries made before registration asked for the kind
+        if request.query_params.get('scope') == 'actual':
+            older = older.filter(is_demo=False)
+
         return Response({
             'scope': request.query_params.get('scope', 'all'),
+            'kinds': {'yo': of_kind('yo'), 'yso': of_kind('yso'), 'unclassified': older.count()},
             'todo': todo,
             'cards': {
                 'total': sub.count(), 'pending': sub.filter(app_status__in=PENDING_STATES).count(), 'under_review': sub.filter(app_status='under_evaluation').count(),

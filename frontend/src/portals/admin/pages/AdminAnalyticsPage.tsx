@@ -5,6 +5,8 @@ import { BarChart3, Users, TrendingUp, Activity } from 'lucide-react'
 import PageHero from '@/components/ui/PageHero'
 import apiClient from '@/api/client'
 import { adminOverviewQuery } from '@/api/adminOverview'
+import OrganizationKinds from '@/portals/admin/components/OrganizationKinds'
+import { SKAnalytics } from '@/portals/admin/pages/AdminSKCompliancePage'
 import ParticipantsByMonth, { monthlyQuery, NO_FILTERS } from '@/portals/admin/components/ParticipantsByMonth'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { ChartCard, ChartEmpty, Donut, GradientBars, GroupedBars, KpiCard, RankedBars } from '@/components/charts'
@@ -168,6 +170,10 @@ export default function AdminAnalyticsPage() {
           <Donut data={orgRegData} centerLabel={plural(orgRegData.reduce((n, d) => n + d.value, 0), 'Organization')} />
         </ChartCard>
       </div>
+
+      <OrganizationKinds />
+
+      <SKAnalytics />
 
       {/* Programs and participants */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">

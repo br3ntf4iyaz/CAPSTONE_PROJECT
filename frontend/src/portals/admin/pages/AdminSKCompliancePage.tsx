@@ -1,6 +1,6 @@
 import { countOf, plural } from '@/utils/plural'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, BellRing, CheckCircle2, ChevronRight, Clock, Crown, Download, FileCheck2, FileText, Globe2, History, Info, Landmark, Medal, MousePointerClick, RotateCcw, Search, ShieldCheck, Trash2, Trophy, X } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -171,6 +171,81 @@ function Podium({ rows, ranks, onPick }: { rows: Row[]; ranks: Map<number, RankI
   )
 }
 
+/** The SK figures of the whole city, shown inside LYDO's Analytics page. Same records and same rules as Monitoring. */
+export function SKAnalytics() {
+  const navigate = useNavigate()
+  const [year, setYear] = useState('')
+  const [barangay, setBarangay] = useState('')
+  const params = Object.fromEntries(Object.entries({ year, barangay }).filter(([, v]) => v))
+  const q = useQuery({
+    queryKey: ['sk-compliance-overview', 'analytics', params],
+    queryFn: () => apiClient.get('/compliance/sk/overview/', { params }).then(r => r.data as Overview),
+    placeholderData: prev => prev,
+    refetchInterval: 60_000,
+  })
+  if (q.isError) return <p className="text-sm text-red-600">Could not load the SK compliance records.</p>
+  if (!q.data) return <p className="text-sm text-ink-500">Loading SK figures…</p>
+  const o = q.data
+  const s = o.summary
+  const ranks = computeRanks(o.rows)
+  const documents = o.categories.map(c => {
+    let done = 0, total = 0
+    for (const r of o.rows) { const cell = r.cells[c.key]; if (cell && cell.total) { done += cell.completed; total += cell.total } }
+    return { key: c.key, label: c.short, done, total }
+  }).filter(d => d.total > 0)
+  const kpis: { label: string; value: number; icon: React.ReactNode; tone: Tone; hint?: string }[] = [
+    { label: 'Total required', value: s.total, icon: <FileText size={16} />, tone: 'ink' },
+    { label: 'Completed', value: s.completed, icon: <CheckCircle2 size={16} />, tone: 'green', hint: 'every period verified (verified + published)' },
+    { label: plural(s.pending, 'Draft in progress', 'Drafts in progress'), value: s.pending, icon: <Clock size={16} />, tone: 'yellow', hint: 'saved by the SK, not sent yet' },
+    { label: 'Overdue', value: s.overdue, icon: <AlertTriangle size={16} />, tone: 'red' },
+    { label: 'Submitted for verification', value: s.for_verification, icon: <FileCheck2 size={16} />, tone: 'sky' },
+    { label: 'Returned for correction', value: s.returned, icon: <RotateCcw size={16} />, tone: 'orange' },
+    { label: 'Verified, not yet published', value: s.verified, icon: <ShieldCheck size={16} />, tone: 'teal', hint: 'approved by LYDO · ready to publish' },
+    { label: 'Published', value: s.published, icon: <Globe2 size={16} />, tone: 'blue', hint: 'on the public FPDPB' },
+  ]
+
+  return (
+    <section id="sk-analytics" aria-label="SK analytics" className="scroll-mt-24 space-y-4 rounded-3xl border-2 border-primary-100 bg-primary-50/30 p-4 sm:p-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-64">
+          <h2 className="section-title !mb-1 flex items-center gap-2"><Landmark size={18} className="text-primary-700" /> SK Analytics</h2>
+          <p className="text-sm text-ink-500">Sangguniang Kabataan compliance only: {countOf(o.rows.length, 'barangay')}, {o.percent}% compliance in {o.year}.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Sel label="Year" value={year || String(o.year)} onChange={setYear}>{o.years.map(y => <option key={y} value={y}>{y}</option>)}</Sel>
+          <Sel label="Barangay" value={barangay} onChange={setBarangay}><option value="">All barangays</option>{o.barangays.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</Sel>
+        </div>
+      </div>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {kpis.map(c => <KpiCard key={c.label} {...c} />)}
+          </div>
+
+          <div className="rounded-2xl border border-ink-100 bg-white p-4 shadow-sm">
+            <div className="mb-2 flex items-center justify-between text-xs font-semibold text-ink-600"><span>Compliance for the selected year and barangay</span><span className="text-primary-700">{o.percent}% · {s.completed} of {s.total} requirements verified · {s.not_submitted} not yet submitted</span></div>
+            <div className="h-2.5 overflow-hidden rounded-full bg-ink-100"><div className="h-full rounded-full bg-gradient-to-r from-primary-600 to-emerald-500 transition-all duration-700" style={{ width: `${o.percent}%` }} /></div>
+            <div className="mt-3"><StatusLegend /></div>
+            <p className="mt-3 rounded-xl bg-primary-50/60 px-3 py-2 text-[11px] leading-relaxed text-ink-600"><strong className="text-primary-800">How the stages work:</strong> a document is <em>Submitted</em> by the SK, LYDO reviews it (<em>Under verification</em>) and either <em>Returns</em> it for correction or <em>Verifies</em> it, and a verified document can then be <em>Published</em>. Only <strong>Verified and Published</strong> count as <strong>Completed</strong>: a submitted, draft, under-review or returned document does not.</p>
+          </div>
+
+          <div className="rounded-2xl border border-ink-100 bg-white p-4 shadow-sm">
+            <h3 className="mb-3 text-sm font-bold text-ink-900">Progress by document</h3>
+            <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+              {documents.map(d => (
+                <li key={d.key}>
+                  <div className="flex justify-between text-xs"><span className="font-semibold text-ink-700">{d.label}</span><span className="tabular-nums text-ink-500">{d.done} of {d.total} verified</span></div>
+                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-ink-100"><div className="h-full rounded-full bg-primary-600" style={{ width: `${Math.round((d.done / d.total) * 100)}%` }} /></div>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <Podium rows={o.rows} ranks={ranks} onPick={name => navigate(`/admin/sk-compliance?find=${encodeURIComponent(name)}`)} />
+
+          <Link to="/admin/sk-compliance" className="btn-secondary btn-sm inline-flex">Open SK Compliance Monitoring</Link>
+    </section>
+  )
+}
+
 /** New submissions that are not opened yet: who sent what, and a button to review each one. */
 function IncomingPanel({ rows, onOpen, onQueue }: { rows: QueueRow[]; onOpen: (r: QueueRow) => void; onQueue: () => void }) {
   if (rows.length === 0) return null
@@ -207,7 +282,7 @@ export default function AdminSKCompliancePage() {
   const qc = useQueryClient()
   const [otherOpen, setOtherOpen] = useState<{ barangay: string; label: string; id: number | null; status: ComplianceStatus } | null>(null)
   const [sort, setSort] = useState<'name' | 'behind' | 'best' | 'rank'>('name')
-  const [find, setFind] = useState('')
+  const [find, setFind] = useState(search.get('find') ?? '')
   const params = Object.fromEntries(Object.entries(f).filter(([, v]) => v))
   const q = useQuery({
     queryKey: ['sk-compliance-overview', 'admin', params],
@@ -280,16 +355,6 @@ export default function AdminSKCompliancePage() {
     else setOpen({ barangay_id: r.barangay_id, barangay: r.barangay, category: c.key, year: o.year })
   }
   const waiting = (queue.data?.to_verify.length ?? 0) + (queue.data?.ready_to_publish.length ?? 0)
-  const kpis: { label: string; value: number; icon: React.ReactNode; tone: Tone; hint?: string }[] = [
-    { label: 'Total required', value: s.total, icon: <FileText size={16} />, tone: 'ink' },
-    { label: 'Completed', value: s.completed, icon: <CheckCircle2 size={16} />, tone: 'green', hint: 'every period verified (verified + published)' },
-    { label: plural(s.pending, 'Draft in progress', 'Drafts in progress'), value: s.pending, icon: <Clock size={16} />, tone: 'yellow', hint: 'saved by the SK, not sent yet' },
-    { label: 'Overdue', value: s.overdue, icon: <AlertTriangle size={16} />, tone: 'red' },
-    { label: 'Submitted for verification', value: s.for_verification, icon: <FileCheck2 size={16} />, tone: 'sky' },
-    { label: 'Returned for correction', value: s.returned, icon: <RotateCcw size={16} />, tone: 'orange' },
-    { label: 'Verified, not yet published', value: s.verified, icon: <ShieldCheck size={16} />, tone: 'teal', hint: 'approved by LYDO · ready to publish' },
-    { label: 'Published', value: s.published, icon: <Globe2 size={16} />, tone: 'blue', hint: 'on the public FPDPB' },
-  ]
   const tabs = [['monitor', 'Monitoring (10 requirements)'], ['queue', `Verification queue${waiting ? ` (${waiting})` : ''}`], ['setup', 'Deadlines & guidance'], ['other', 'LYDO manual records'], ['office', 'LYDO office documents']] as const
 
   return (
@@ -346,16 +411,12 @@ export default function AdminSKCompliancePage() {
             <Sel label="Publication" value={f.publication} onChange={v => set('publication', v)}><option value="">Published or not</option><option value="published">Published</option><option value="unpublished">Not published</option></Sel>
           </section>
 
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {kpis.map(c => <KpiCard key={c.label} {...c} />)}
-          </div>
+          <Link to="/admin/analytics#sk-analytics" className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary-100 bg-primary-50/60 px-4 py-3 text-sm text-primary-900 hover:bg-primary-50">
+            <span><strong>SK analytics</strong> (totals, progress and the barangay leaderboard) are now in <strong>Analytics</strong>, with the rest of the platform.</span>
+            <span className="inline-flex items-center gap-1 font-semibold">Open <ChevronRight size={14} /></span>
+          </Link>
 
-          <div className="rounded-2xl border border-ink-100 bg-white p-4 shadow-sm">
-            <div className="mb-2 flex items-center justify-between text-xs font-semibold text-ink-600"><span>Compliance for the selected filters</span><span className="text-primary-700">{o.percent}% · {s.completed} of {s.total} requirements verified · {s.not_submitted} not yet submitted</span></div>
-            <div className="h-2.5 overflow-hidden rounded-full bg-ink-100"><div className="h-full rounded-full bg-gradient-to-r from-primary-600 to-emerald-500 transition-all duration-700" style={{ width: `${o.percent}%` }} /></div>
-            <div className="mt-3"><StatusLegend /></div>
-            <p className="mt-3 rounded-xl bg-primary-50/60 px-3 py-2 text-[11px] leading-relaxed text-ink-600"><strong className="text-primary-800">How the stages work:</strong> a document is <em>Submitted</em> by the SK, LYDO reviews it (<em>Under verification</em>) and either <em>Returns</em> it for correction or <em>Verifies</em> it, and a verified document can then be <em>Published</em>. Only <strong>Verified and Published</strong> count as <strong>Completed</strong>: a submitted, draft, under-review or returned document does not.</p>
-          </div>
+          <div className="rounded-2xl border border-ink-100 bg-white p-4 shadow-sm"><StatusLegend /></div>
 
           <details className="group relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 to-primary-900 text-sm text-white shadow-lg">
             <div className="ph-stripe h-1 w-full" />
@@ -376,7 +437,6 @@ export default function AdminSKCompliancePage() {
           </details>
           <IncomingPanel rows={newRows} onQueue={() => setTab('queue')} onOpen={r => { setOpen({ barangay_id: r.barangay_id, barangay: r.barangay, category: r.category, year: r.year, focusRecord: r.id }); markSeen(`rec:${r.id}`) }} />
 
-          <Podium rows={o.rows} ranks={ranks} onPick={name => { setFind(name); document.getElementById('sk-matrix')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }} />
 
           {/* Quick filters: one press shows only the cells in that status (it uses the same Status filter as above) */}
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Quick status filter">
