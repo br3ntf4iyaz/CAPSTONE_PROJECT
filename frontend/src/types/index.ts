@@ -5,6 +5,8 @@ export type YouthType = 'general_youth' | 'sk' | 'youth_org_leader'
 export interface User {
   id: number
   email: string
+  username?: string | null
+  must_change_password?: boolean
   first_name: string
   last_name: string
   full_name: string

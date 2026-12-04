@@ -2,6 +2,7 @@ import bleach
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 from .models import User, Profile, Skill, Interest, UserSkill, UserInterest, Document, PersonalEvent, AuditLog
+from .usernames import clean_username
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -12,10 +13,11 @@ class RegisterSerializer(serializers.ModelSerializer):
     barangay = serializers.CharField(write_only=True, required=False, allow_blank=True, default='')
     # The person must actively confirm they read the Terms of Use and Privacy Policy. Never assumed.
     accepted_terms = serializers.BooleanField(write_only=True, required=True)
+    username = serializers.CharField(required=False, allow_blank=True, allow_null=True, default=None, max_length=30)
 
     class Meta:
         model = User
-        fields = ["email", "first_name", "last_name", "barangay", "role", "youth_type", "password", "password2", "organization", "job_title", "accepted_terms"]
+        fields = ["email", "username", "first_name", "last_name", "barangay", "role", "youth_type", "password", "password2", "organization", "job_title", "accepted_terms"]
 
     def validate_accepted_terms(self, value):
         if value is not True:
@@ -43,6 +45,9 @@ class RegisterSerializer(serializers.ModelSerializer):
         if User.objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError("A user with this email already exists.")
         return value
+
+    def validate_username(self, value):
+        return clean_username(value)
 
     def validate_first_name(self, value):
         return bleach.clean(value.strip(), tags=[], strip=True)
@@ -126,16 +131,20 @@ class MeSerializer(serializers.ModelSerializer):
     interests = serializers.SerializerMethodField()
     id_verification_status = serializers.SerializerMethodField()
     id_verified = serializers.SerializerMethodField()
+    username = serializers.CharField(required=False, allow_blank=True, allow_null=True, max_length=30)
 
     class Meta:
         model = User
         fields = [
-            "id", "email", "first_name", "last_name", "full_name",
+            "id", "email", "username", "must_change_password", "first_name", "last_name", "full_name",
             "role", "youth_type", "is_email_verified", "avatar_url", "onboarding_complete", "date_joined",
             "profile", "skills", "interests", "id_verification_status", "id_verified",
         ]
         # A person edits their own name and photo here. Who they are to the system (role, type, email, verification) is never theirs to change.
-        read_only_fields = ["id", "email", "role", "youth_type", "is_email_verified", "onboarding_complete", "date_joined"]
+        read_only_fields = ["id", "email", "must_change_password", "role", "youth_type", "is_email_verified", "onboarding_complete", "date_joined"]
+
+    def validate_username(self, value):
+        return clean_username(value, self.instance)
 
     def get_id_verification_status(self, obj):
         from .verification import id_status
@@ -162,15 +171,30 @@ class UserAdminSerializer(serializers.ModelSerializer):
     profile = ProfileSerializer(read_only=True)
     full_name = serializers.CharField(read_only=True)
     is_verified = serializers.SerializerMethodField()
+    email = serializers.EmailField()
+    username = serializers.CharField(required=False, allow_blank=True, allow_null=True, max_length=30)
 
+    # Passwords are deliberately absent: neither the password nor its hash is ever read or written through this serializer.
     class Meta:
         model = User
         fields = [
-            "id", "email", "first_name", "last_name", "full_name",
+            "id", "email", "username", "must_change_password", "is_email_verified", "first_name", "last_name", "full_name",
             "role", "youth_type", "is_active", "date_joined", "onboarding_complete", "profile",
             "is_verified",
         ]
-        read_only_fields = ["date_joined"]
+        read_only_fields = ["date_joined", "must_change_password", "is_email_verified"]
+
+    def validate_email(self, value):
+        value = value.strip().lower()
+        taken = User.objects.filter(email__iexact=value)
+        if self.instance is not None:
+            taken = taken.exclude(pk=self.instance.pk)
+        if taken.exists():
+            raise serializers.ValidationError("A user with this email already exists.")
+        return value
+
+    def validate_username(self, value):
+        return clean_username(value, self.instance)
 
     def validate(self, attrs):
         # Only a Super Admin may grant or change roles; an LGU Admin can only manage youth accounts.
@@ -188,6 +212,12 @@ class UserAdminSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({"is_active": "You cannot deactivate your own account."})
             if "role" in attrs and attrs["role"] != self.instance.role:
                 raise serializers.ValidationError({"role": "You cannot change your own role."})
+        # Changing how a staff account signs in is as powerful as taking it over.
+        if (actor is not None and self.instance is not None and self.instance.pk != actor.pk
+                and self.instance.role != User.Role.YOUTH and actor.role != User.Role.SUPER_ADMIN):
+            for field in ("email", "username"):
+                if field in attrs and (attrs[field] or "").lower() != (getattr(self.instance, field) or "").lower():
+                    raise serializers.ValidationError({field: "Only a Super Admin can change how a staff account signs in."})
         return attrs
 
     def get_is_verified(self, obj):

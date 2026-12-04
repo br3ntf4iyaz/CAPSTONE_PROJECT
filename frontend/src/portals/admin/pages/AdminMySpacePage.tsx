@@ -6,6 +6,7 @@ import { Edit3, Mail, MessageSquare, Phone, Save, Shield, ShieldCheck, User, X, 
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { authStore } from '@/store/authStore'
+import SignInSettings from '@/components/account/SignInSettings'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { QueryError } from '@/components/ui/QueryError'
 import { cn } from '@/utils'
@@ -27,6 +28,7 @@ interface AdminProfile {
 interface Me {
   id: number
   email: string
+  username?: string | null
   first_name: string
   last_name: string
   full_name: string
@@ -272,6 +274,7 @@ export default function AdminMySpacePage() {
               <div className="min-w-0"><span className="block text-xs text-gray-400">Email</span>{me.is_email_verified ? <span className="inline-flex items-center gap-1 text-emerald-700"><ShieldCheck size={13} /> Verified</span> : <span className="text-amber-700">Not verified</span>}</div>
               <div className="col-span-2 min-w-0"><span className="block text-xs text-gray-400">Login email</span><span className="break-all">{me.email}</span></div>
             </div>
+            <SignInSettings username={me.username} />
             <p className="mt-4 rounded-lg bg-ink-50 px-3 py-2 text-xs leading-relaxed text-ink-500">
               Your role and permissions are managed by a Super Admin in <Link to="/admin/users" className="font-semibold text-primary-700 hover:underline">User Management</Link>. They cannot be changed from here.
             </p>

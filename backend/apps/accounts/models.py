@@ -40,6 +40,10 @@ class User(AbstractBaseUser, PermissionsMixin):
         YOUTH_ORG = "youth_org_leader", "Youth Organization Leader"
 
     email = models.EmailField(unique=True)
+    # Optional second way to sign in. Stored lower-cased, so no two accounts can differ only by capital letters.
+    username = models.CharField(max_length=30, unique=True, null=True, blank=True)
+    # Set when an administrator gave the account a temporary password: the owner must choose their own before using anything else.
+    must_change_password = models.BooleanField(default=False)
     first_name = models.CharField(max_length=100)
     last_name = models.CharField(max_length=100)
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.YOUTH)

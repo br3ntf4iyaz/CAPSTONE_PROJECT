@@ -20,6 +20,8 @@ from .serializers import (
 )
 from .permissions import IsAdminRole, IsSuperAdmin
 from .throttles import EmailSendThrottle, FriendlyThrottleMixin, LoginThrottle
+from .passwords import sign_out_everywhere, temporary_password
+from .usernames import find_by_identifier
 
 logger = logging.getLogger(__name__)
 
@@ -137,26 +139,28 @@ class LoginView(FriendlyThrottleMixin, TokenObtainPairView):
     throttle_classes = [LoginThrottle]
 
     def post(self, request, *args, **kwargs):
-        # Emails are matched case-insensitively: "Juan@Gmail.com" logs in the same
-        # account as "juan@gmail.com" (mobile keyboards often capitalise the first letter).
-        email = str(request.data.get("email", "")).strip()
-        candidate = User.objects.filter(email__iexact=email).first() if email else None
+        # The one box takes an email address or a username, both matched regardless of capital letters
+        # (mobile keyboards often capitalise the first letter).
+        identifier = str(request.data.get("email", "")).strip()
+        password = request.data.get("password", "")
+        candidate = find_by_identifier(identifier)
 
-        # Check email verification BEFORE authenticating.
-        # Only block users who exist AND haven't verified yet.
-        if candidate and not candidate.is_email_verified:
+        # Say "verify your email" only to someone who already knows the password. Anyone else gets the same
+        # answer as for an account that does not exist.
+        if candidate and not candidate.is_email_verified and candidate.check_password(str(password)):
             return Response(
                 {
                     "detail": "Please verify your email address before logging in. "
                               "Check your inbox for the verification link.",
                     "code": "email_not_verified",
+                    "email": candidate.email,
                 },
                 status=status.HTTP_403_FORBIDDEN,
             )
 
         serializer = self.get_serializer(data={
-            "email": candidate.email if candidate else email,
-            "password": request.data.get("password", ""),
+            "email": candidate.email if candidate else identifier,
+            "password": password,
         })
         try:
             serializer.is_valid(raise_exception=True)
@@ -523,6 +527,8 @@ def _send_password_reset_email(user, token):
         msg.send()
     except Exception as exc:
         logger.error("Failed to send password reset email to %s: %s", user.email, exc)
+        return False
+    return True
 
 
 class ForgotPasswordView(FriendlyThrottleMixin, generics.GenericAPIView):
@@ -597,14 +603,13 @@ class ResetPasswordView(generics.GenericAPIView):
         except DjangoValidationError as exc:
             return Response({"detail": " ".join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
         user.set_password(password)
-        user.save(update_fields=["password"])
+        user.must_change_password = False
+        user.save(update_fields=["password", "must_change_password"])
         token_obj.delete()
 
         # Sign out every existing session: whoever had the old password (or a stolen
         # refresh token) must not stay logged in after a reset.
-        from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
-        for outstanding in OutstandingToken.objects.filter(user=user):
-            BlacklistedToken.objects.get_or_create(token=outstanding)
+        sign_out_everywhere(user)
 
         AuditLog.objects.create(
             action="password_reset",
@@ -712,8 +717,11 @@ class ChangePasswordView(generics.GenericAPIView):
         user = request.user
         if not user.check_password(serializer.validated_data["old_password"]):
             return Response({"old_password": "Incorrect password."}, status=400)
+        if serializer.validated_data["new_password"] == serializer.validated_data["old_password"]:
+            return Response({"new_password": "Choose a password different from the current one."}, status=400)
         user.set_password(serializer.validated_data["new_password"])
-        user.save()
+        user.must_change_password = False
+        user.save(update_fields=["password", "must_change_password"])
         return Response({"detail": "Password changed successfully."})
 
 
@@ -734,7 +742,7 @@ class UserAdminViewSet(viewsets.ModelViewSet):
     queryset = User.objects.select_related("profile").all()
     serializer_class = UserAdminSerializer
     permission_classes = [IsAdminRole]
-    search_fields = ["email", "first_name", "last_name"]
+    search_fields = ["email", "username", "first_name", "last_name"]
     filterset_fields = ["role", "is_active"]
     ordering_fields = ["date_joined", "first_name"]
 
@@ -750,6 +758,11 @@ class UserAdminViewSet(viewsets.ModelViewSet):
             return Response({"detail": "Only a Super Admin can manage Super Admin accounts."}, status=403)
         if verb in ("deactivate", "activate", "delete") and user.role != User.Role.YOUTH and request.user.role != User.Role.SUPER_ADMIN:
             return Response({"detail": "Only a Super Admin can suspend or delete staff accounts."}, status=403)
+        if verb == "reset the password of":
+            if user.pk == request.user.pk:
+                return Response({"detail": "Change your own password in My Space."}, status=403)
+            if user.role != User.Role.YOUTH and request.user.role != User.Role.SUPER_ADMIN:
+                return Response({"detail": "Only a Super Admin can reset the password of a staff account."}, status=403)
         return None
 
     def update(self, request, *args, **kwargs):
@@ -758,7 +771,17 @@ class UserAdminViewSet(viewsets.ModelViewSet):
         if blocked:
             return blocked
         old_type = target.youth_type
+        old_email, old_username = target.email, target.username
         response = super().update(request, *args, **kwargs)
+        if response.status_code == 200:
+            target.refresh_from_db()
+            if target.email.lower() != old_email.lower():
+                # links already sent to the old address must not open the account any more
+                PasswordResetToken.objects.filter(user=target).delete()
+                EmailVerificationToken.objects.filter(user=target).delete()
+                self._record(request, "user_email_changed", target, {"from": old_email, "to": target.email})
+            if target.username != old_username:
+                self._record(request, "user_username_changed", target, {"from": old_username, "to": target.username})
         if response.status_code == 200 and "youth_type" in request.data:
             target.refresh_from_db()
             if target.youth_type != old_type:
@@ -781,6 +804,62 @@ class UserAdminViewSet(viewsets.ModelViewSet):
             details={**details, "files_removed": files},
         )
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    def _record(self, request, action_name, target, details):
+        AuditLog.objects.create(
+            user=request.user, action=action_name, model_name="User", object_id=target.pk,
+            ip_address=get_client_ip(request),
+            details={"target_email": target.email, **details},
+        )
+
+    @action(detail=True, methods=["post"], url_path="reset-password")
+    def reset_password(self, request, pk=None):
+        """LYDO gives someone a way back into their account. The old password is never read or shown.
+
+        method "email_link": the owner gets the usual reset link and chooses a password themselves.
+        method "temporary": a temporary password (generated, or typed by the administrator) that the owner
+        must replace at their next sign-in. It is returned once, in this response, and stored only hashed.
+        """
+        user = self.get_object()
+        blocked = self._guard_target(request, user, "reset the password of")
+        if blocked:
+            return blocked
+        method = request.data.get("method")
+        if method == "email_link":
+            if not user.is_active:
+                return Response({"detail": "Reactivate the account before sending a reset link."}, status=400)
+            PasswordResetToken.objects.filter(user=user).delete()
+            token = PasswordResetToken.objects.create(user=user)
+            if not _send_password_reset_email(user, token):
+                token.delete()
+                return Response({"detail": "The email could not be sent. Try again later, or set a temporary password."}, status=502)
+            self._record(request, "user_password_reset", user, {"method": method})
+            return Response({"detail": f"A password reset link was sent to {user.email}."})
+        if method != "temporary":
+            return Response({"detail": "Choose how to reset the password."}, status=400)
+
+        chosen = request.data.get("password") or ""
+        if chosen:
+            if not isinstance(chosen, str) or len(chosen) > 128:
+                return Response({"password": "Password must be 128 characters or fewer."}, status=400)
+            try:
+                validate_password(chosen, user)
+            except DjangoValidationError as exc:
+                return Response({"password": " ".join(exc.messages)}, status=400)
+        password = chosen or temporary_password(user)
+        user.set_password(password)
+        user.must_change_password = True
+        user.save(update_fields=["password", "must_change_password"])
+        PasswordResetToken.objects.filter(user=user).delete()
+        sign_out_everywhere(user)
+        self._record(request, "user_password_reset", user, {"method": method})
+        response = Response({
+            "detail": "Temporary password set. They will be asked to choose their own when they sign in.",
+            "temporary_password": password,
+            "email_verified": user.is_email_verified,
+        })
+        response["Cache-Control"] = "no-store"
+        return response
 
     @action(detail=False, methods=["get"], url_path="youth-type-counts")
     def youth_type_counts(self, request):

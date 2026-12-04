@@ -10,6 +10,7 @@ export const authApi = {
 
   register: (data: {
     email: string
+    username?: string
     first_name: string
     last_name: string
     barangay?: string

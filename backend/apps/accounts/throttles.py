@@ -18,6 +18,14 @@ class EmailRateThrottle(SimpleRateThrottle):
 class LoginThrottle(EmailRateThrottle):
     scope = "auth_login"
 
+    def get_cache_key(self, request, view):
+        # A username and an email of the same account share one allowance, or guessing would get twice the tries.
+        from .usernames import find_by_identifier
+        typed = str(request.data.get("email", "")).strip().lower() if hasattr(request, "data") else ""
+        account = find_by_identifier(typed)
+        ident = (account.email.lower() if account else typed) or self.get_ident(request)
+        return self.cache_format % {"scope": self.scope, "ident": ident}
+
 
 class EmailSendThrottle(EmailRateThrottle):
     """Forgot-password and resend-verification (each one sends an email)."""

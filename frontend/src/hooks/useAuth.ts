@@ -23,13 +23,15 @@ export function loginErrorMessage(err: any): string {
   const res = err?.response
   const detail = res?.data?.detail
   if (!res) return 'Cannot reach the server. Check your internet connection and try again.'
+  // the same words whether the account exists or not
+  if (res.status === 401) return 'Incorrect email/username or password.'
   if (typeof detail === 'string' && detail) return detail
   if (res.status >= 500) return 'The server had a problem signing you in. Please try again in a moment. If it keeps happening, contact LYDO.'
   if (res.status === 429) return 'Too many attempts. Please wait a minute and try again.'
   const body = res.data && typeof res.data === 'object'
     ? Object.values(res.data).flat().filter(v => typeof v === 'string').join(' ')
     : ''
-  return `Sign in failed (code ${res.status}${body ? `: ${body.slice(0, 120)}` : ''}). Check your email and password and try again.`
+  return `Sign in failed (code ${res.status}${body ? `: ${body.slice(0, 120)}` : ''}). Check your email or username and password, then try again.`
 }
 
 interface LoginOptions {
@@ -100,6 +102,7 @@ export function useRegister() {
   return useMutation({
     mutationFn: async (payload: {
       email: string
+      username?: string
       first_name: string
       last_name: string
       barangay?: string

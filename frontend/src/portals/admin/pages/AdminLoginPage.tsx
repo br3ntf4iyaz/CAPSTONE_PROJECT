@@ -14,7 +14,7 @@ import { Spinner } from '@/components/ui/Spinner'
 import { LydoLogo } from '@/components/ui/LydoLogo'
 
 const schema = z.object({
-  email: z.string().email('Enter a valid email'),
+  email: z.string().trim().min(1, 'Enter your email or username'),
   password: z.string().min(1, 'Password is required'),
 })
 type FormData = z.infer<typeof schema>
@@ -118,19 +118,19 @@ export default function AdminLoginPage() {
             <div className="h-1.5 bg-gradient-to-r from-primary-700 via-primary-500 to-accent-400" />
             <form onSubmit={handleSubmit(data => login.mutate(data))} className="space-y-5 p-7 sm:p-8">
               <div>
-                <label htmlFor="admin-email" className="mb-1.5 block text-sm font-semibold text-ink-800">Email address</label>
+                <label htmlFor="admin-email" className="mb-1.5 block text-sm font-semibold text-ink-800">Email or username</label>
                 <div className="relative">
                   <Mail size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-400" />
                   <input
                     id="admin-email"
-                    type="email"
-                    autoComplete="email"
+                    type="text"
+                    autoComplete="username"
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck={false}
                     {...register('email')}
                     className={cn(inputBase, errors.email ? 'border-red-400' : 'border-ink-200')}
-                    placeholder="admin@lucenacity.gov.ph"
+                    placeholder="Email or username"
                   />
                 </div>
                 {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>}

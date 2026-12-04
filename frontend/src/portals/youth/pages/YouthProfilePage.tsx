@@ -1,4 +1,5 @@
 import { plural } from '@/utils/plural'
+import SignInSettings from '@/components/account/SignInSettings'
 import CompletenessMeter from '../components/CompletenessMeter'
 import { useState, useRef } from 'react'
 import { authStore } from '@/store/authStore'
@@ -50,6 +51,7 @@ interface Profile {
 interface Me {
   id: number
   email: string
+  username?: string | null
   first_name: string
   last_name: string
   full_name: string
@@ -880,6 +882,7 @@ export default function YouthProfilePage() {
           {/* the email is long: it gets the whole row and breaks inside the box */}
           <div className="col-span-2 min-w-0"><span className="text-gray-400 text-xs block">Email</span><span className="break-all">{me.email}</span></div>
         </div>
+        <SignInSettings username={me.username} />
       </div>
 
       {/* Identity Verification */}

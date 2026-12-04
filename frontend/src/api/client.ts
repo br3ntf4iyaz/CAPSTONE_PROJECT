@@ -36,6 +36,10 @@ apiClient.interceptors.response.use(
       await new Promise(r => setTimeout(r, 400 * original._tries))
       return apiClient(original)
     }
+    // the password was made temporary while this tab was open: show the screen that replaces it
+    if (error.response?.data?.code === 'password_change_required' && authStore.user && !authStore.user.must_change_password) {
+      authStore.setUser({ ...authStore.user, must_change_password: true })
+    }
     if (error.response?.status === 401 && !original._retry) {
       original._retry = true
       const refresh = authStore.refresh

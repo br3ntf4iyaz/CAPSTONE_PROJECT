@@ -36,6 +36,9 @@ const ACTION_LABELS: Record<string, { label: string; color: string }> = {
   user_deactivated:  { label: 'Suspended',       color: 'bg-amber-100 text-amber-700' },
   user_activated:    { label: 'Reactivated',     color: 'bg-green-100 text-green-700' },
   user_deleted:      { label: 'Account Deleted', color: 'bg-red-100 text-red-700' },
+  user_password_reset:   { label: 'Password Reset by Admin', color: 'bg-orange-100 text-orange-700' },
+  user_email_changed:    { label: 'Email Changed', color: 'bg-orange-100 text-orange-700' },
+  user_username_changed: { label: 'Username Changed', color: 'bg-sky-100 text-sky-700' },
   community_content_removed:   { label: 'Community: Removed', color: 'bg-red-100 text-red-700' },
   community_report_dismissed:  { label: 'Community: Dismissed', color: 'bg-emerald-100 text-emerald-700' },
   sk_compliance_withdrawn:        { label: 'SK Withdrew Document', color: 'bg-amber-100 text-amber-700' },
@@ -65,6 +68,8 @@ const ACTION_FILTER_OPTIONS = [
   { value: 'user_deleted', label: 'Deleted accounts' },
   { value: 'community', label: 'Community moderation' },
   { value: 'role_changed', label: 'Role changes' },
+  { value: 'user_email_changed', label: 'Email changes' },
+  { value: 'user_username_changed', label: 'Username changes' },
   { value: 'support_ticket_deleted', label: 'Deleted support tickets' },
 ]
 

@@ -14,7 +14,7 @@ import { peekRememberedNext } from '../components/OrgJoin'
 const GOOGLE_ENABLED = !!import.meta.env.VITE_GOOGLE_CLIENT_ID
 
 const schema = z.object({
-  email: z.string().email('Enter a valid email address'),
+  email: z.string().trim().min(1, 'Enter your email or username'),
   password: z.string().min(1, 'Password is required'),
 })
 type FormData = z.infer<typeof schema>
@@ -127,26 +127,26 @@ export default function YouthLoginPage() {
             {GOOGLE_ENABLED ? (
               <div className="relative flex items-center gap-3 my-6">
                 <div className="flex-1 h-px bg-ink-100" />
-                <span className="text-xs font-semibold text-ink-400 uppercase tracking-wider">or sign in with email</span>
+                <span className="text-xs font-semibold text-ink-400 uppercase tracking-wider">or sign in with your account</span>
                 <div className="flex-1 h-px bg-ink-100" />
               </div>
             ) : <div className="mt-6" />}
 
             <form onSubmit={handleSubmit(data => login.mutate(data))} className="space-y-5">
               <div>
-                <label htmlFor="email" className="label">Email address</label>
+                <label htmlFor="email" className="label">Email or username</label>
                 <div className="relative">
                   <Mail size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-ink-400 pointer-events-none" />
                   <input
                     id="email"
-                    type="email"
-                    autoComplete="email"
+                    type="text"
+                    autoComplete="username"
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck={false}
                     {...register('email')}
                     className={cn('input pl-11', errors.email && 'input-error')}
-                    placeholder="you@example.com"
+                    placeholder="you@example.com or username"
                   />
                 </div>
                 {errors.email && <p className="error-msg">{errors.email.message}</p>}

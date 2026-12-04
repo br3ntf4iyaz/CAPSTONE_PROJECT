@@ -1,7 +1,7 @@
 import { countOf } from '@/utils/plural'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { UserCog, Download, Filter, X, CheckCircle, PauseCircle, Trash2, ShieldCheck, ShieldAlert } from 'lucide-react'
+import { UserCog, Download, Filter, X, CheckCircle, PauseCircle, Trash2, ShieldCheck, ShieldAlert, Pencil, KeyRound } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { PageSpinner } from '@/components/ui/Spinner'
@@ -10,10 +10,13 @@ import { formatDate, cn, toArray } from '@/utils'
 import { useAuthStore } from '@/store/authStore'
 import PageHero, { HeroPill } from '@/components/ui/PageHero'
 import { confirmDialog, confirmDeletion } from '@/components/ui/ConfirmDialog'
+import { EditSignInDialog, ResetPasswordDialog } from '../components/UserSignInDialogs'
 
 interface AdminUser {
   id: number
   email: string
+  username?: string | null
+  is_email_verified?: boolean
   full_name: string
   first_name: string
   last_name: string
@@ -45,6 +48,16 @@ const YOUTH_TYPES = [
   { value: 'youth_org_leader', label: 'Youth Org Leader' },
 ]
 
+/** Every account, page after page: the list answers 20 at a time. */
+async function fetchAllUsers(): Promise<AdminUser[]> {
+  const all: AdminUser[] = []
+  for (let page = 1; ; page++) {
+    const { data } = await apiClient.get('/auth/admin/users/', { params: { page } })
+    all.push(...toArray<AdminUser>(data))
+    if (!data?.next) return all
+  }
+}
+
 function apiError(e: any, fallback: string): string {
   const d = e?.response?.data
   if (!d) return fallback
@@ -63,13 +76,15 @@ export default function AdminUsersPage() {
   const [filters, setFilters] = useState({ role: '', barangay: '', is_active: '', is_verified: '' })
   const [search, setSearch] = useState('')
   const [showExportModal, setShowExportModal] = useState(false)
+  const [editing, setEditing] = useState<AdminUser | null>(null)
+  const [resetting, setResetting] = useState<AdminUser | null>(null)
   const [exportColumns, setExportColumns] = useState({
     name: true, email: true, role: true, barangay: true, active: true, date_joined: true,
   })
 
   const { data: users = [], isLoading } = useQuery<AdminUser[]>({
     queryKey: ['admin-users-full'],
-    queryFn: () => apiClient.get('/auth/admin/users/').then(r => toArray<AdminUser>(r.data)),
+    queryFn: fetchAllUsers,
   })
 
   // Suspend / reactivate use their own endpoints, so each one is written in the audit log.
@@ -95,6 +110,9 @@ export default function AdminUsersPage() {
   // Only a Super Admin can act on staff accounts; nobody can act on their own account.
   const cannotManage = (u: AdminUser) => u.id === myId || (u.role !== 'youth' && !isSuperAdmin)
   const whyNot = (u: AdminUser) => u.id === myId ? 'You cannot do this to your own account' : (u.role !== 'youth' && !isSuperAdmin) ? 'Only a Super Admin can manage staff accounts' : undefined
+
+  // one may edit one's own sign-in details, but a staff account of somebody else needs a Super Admin
+  const cannotEditSignIn = (u: AdminUser) => u.id !== myId && u.role !== 'youth' && !isSuperAdmin
 
   const changeType = useMutation({
     mutationFn: ({ id, youth_type }: { id: number; youth_type: string }) =>
@@ -123,7 +141,7 @@ export default function AdminUsersPage() {
     if (filters.is_active === 'false' && u.is_active) return false
     if (filters.is_verified === 'true' && !u.is_verified) return false
     if (filters.is_verified === 'false' && u.is_verified) return false
-    if (search && !u.full_name?.toLowerCase().includes(search.toLowerCase()) && !u.email?.toLowerCase().includes(search.toLowerCase())) return false
+    if (search && ![u.full_name, u.email, u.username].some(v => v?.toLowerCase().includes(search.toLowerCase()))) return false
     return true
   })
 
@@ -175,7 +193,7 @@ export default function AdminUsersPage() {
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
           <input
             className="input"
-            placeholder="Search name or email…"
+            placeholder="Search name, email or username…"
             value={search}
             onChange={e => setSearch(e.target.value)}
           />
@@ -249,6 +267,9 @@ export default function AdminUsersPage() {
         </div>
       )}
 
+      {editing && <EditSignInDialog user={editing} onClose={() => setEditing(null)} />}
+      {resetting && <ResetPasswordDialog user={resetting} onClose={() => setResetting(null)} />}
+
       {/* Table */}
       <div className="table-wrap">
         {filtered.length === 0 ? (
@@ -271,7 +292,10 @@ export default function AdminUsersPage() {
               {filtered.map(u => (
                 <tr key={u.id}>
                   <td className="whitespace-nowrap font-medium">{u.full_name}</td>
-                  <td className="max-w-[9.5rem] truncate text-gray-500 text-xs" title={u.email}>{u.email}</td>
+                  <td className="max-w-[9.5rem] text-gray-500 text-xs">
+                    <span className="block truncate" title={u.email}>{u.email}</span>
+                    {u.username && <span className="block truncate text-[11px] text-gray-400" title={u.username}>@{u.username}</span>}
+                  </td>
                   <td>
                     {isSuperAdmin && u.id !== myId ? (
                       <select
@@ -334,6 +358,26 @@ export default function AdminUsersPage() {
                   </td>
                   <td>
                     <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditing(u)}
+                        disabled={cannotEditSignIn(u)}
+                        title={cannotEditSignIn(u) ? 'Only a Super Admin can manage staff accounts' : 'Edit email and username'}
+                        aria-label={`Edit the email and username of ${u.full_name}`}
+                        className="rounded-lg border border-ink-200 bg-white p-1.5 text-ink-700 transition-colors hover:bg-ink-50 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Pencil size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setResetting(u)}
+                        disabled={cannotManage(u)}
+                        title={u.id === myId ? 'Change your own password in My Space' : whyNot(u) ?? 'Reset password'}
+                        aria-label={`Reset the password of ${u.full_name}`}
+                        className="rounded-lg border border-ink-200 bg-white p-1.5 text-ink-700 transition-colors hover:bg-ink-50 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <KeyRound size={14} />
+                      </button>
                       <button
                         onClick={async () => {
                           if (u.is_active && !(await confirmDialog({

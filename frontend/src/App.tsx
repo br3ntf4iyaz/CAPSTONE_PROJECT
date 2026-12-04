@@ -2,7 +2,8 @@
 import { lazy, Suspense } from 'react'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { RouteErrorBoundary } from '@/components/RouteErrorBoundary'
-import { authStore } from '@/store/authStore'
+import { authStore, useAuthStore } from '@/store/authStore'
+import ForcePasswordChange from '@/components/account/ForcePasswordChange'
 
 // ─── Youth Portal layouts ──────────────────────────────────────────────────────
 import YouthLayout from '@/portals/youth/layout/YouthLayout'
@@ -171,6 +172,10 @@ function YORPGuard() {
 }
 
 export default function App() {
+  // a temporary password from an administrator opens only the screen that replaces it
+  const auth = useAuthStore()
+  if (auth.user?.must_change_password) return <ForcePasswordChange />
+
   return (
     <>
     <Routes>

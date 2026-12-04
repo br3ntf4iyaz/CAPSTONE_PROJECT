@@ -30,6 +30,7 @@ const schema = z.object({
   first_name:   z.string().min(2, 'First name is required'),
   last_name:    z.string().min(2, 'Last name is required'),
   email:        z.string().email('Enter a valid email address'),
+  username:     z.string().trim().regex(/^$|^[A-Za-z0-9][A-Za-z0-9._-]{2,29}$/, 'Use 3 to 30 letters, numbers, dots, underscores or hyphens').optional(),
   barangay:     z.string().min(1, 'Please select your barangay'),
   youth_type:   z.enum(['general_youth', 'sk', 'youth_org_leader'], { required_error: 'Select your role' }),
   organization: z.string().max(200).optional(),
@@ -80,6 +81,7 @@ export default function YouthRegisterPage() {
       first_name: data.first_name,
       last_name:  data.last_name,
       email:      data.email,
+      ...(data.username?.trim() ? { username: data.username.trim() } : {}),
       barangay:   data.barangay,
       youth_type: data.youth_type,
       role:       'youth',
@@ -294,6 +296,25 @@ export default function YouthRegisterPage() {
                   />
                 </div>
                 {errors.email && <p className="error-msg">{errors.email.message}</p>}
+              </div>
+
+              <div>
+                <label htmlFor="username" className="label">Username <span className="font-normal text-ink-400">(optional)</span></label>
+                <input
+                  id="username"
+                  type="text"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  maxLength={30}
+                  {...register('username')}
+                  className={cn('input', errors.username && 'input-error')}
+                  placeholder="e.g. juan.delacruz"
+                />
+                {errors.username
+                  ? <p className="error-msg">{errors.username.message}</p>
+                  : <p className="mt-1 text-xs text-ink-500">You can sign in with this or with your email.</p>}
               </div>
 
               {/* ── Barangay ─────────────────────────────────────── */}

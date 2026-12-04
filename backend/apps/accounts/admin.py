@@ -24,12 +24,12 @@ class UserInterestInline(admin.TabularInline):
 class UserAdmin(BaseUserAdmin):
     list_display = ("email", "first_name", "last_name", "role", "is_active", "is_staff", "onboarding_complete", "date_joined")
     list_filter = ("role", "is_active", "is_staff", "onboarding_complete")
-    search_fields = ("email", "first_name", "last_name")
+    search_fields = ("email", "username", "first_name", "last_name")
     ordering = ("-date_joined",)
     date_hierarchy = "date_joined"
     readonly_fields = ("date_joined",)
     fieldsets = (
-        (None, {"fields": ("email", "password")}),
+        (None, {"fields": ("email", "username", "password", "must_change_password")}),
         ("Personal Info", {"fields": ("first_name", "last_name", "avatar")}),
         ("Role & Status", {"fields": ("role", "is_active", "is_staff", "is_superuser", "onboarding_complete")}),
         ("Permissions", {"fields": ("groups", "user_permissions")}),
