@@ -1,6 +1,7 @@
 import bleach
 from rest_framework import serializers
 from apps.accounts.uploads import IMAGE_EXTS, DOC_EXTS, check_upload
+from apps.accounts.video import check_video
 
 from .models import FeaturedSlide, ProgramSubmission, SubmissionAttachment, SubmissionReviewLog, YouthProgram
 
@@ -34,11 +35,27 @@ def validate_pdf(file):
 # YouthProgram — List
 # ---------------------------------------------------------------------------
 
+class _Video(serializers.Serializer):
+    """The optional video of a program or slide."""
+    video_url = serializers.SerializerMethodField()
+
+    def get_video_url(self, obj):
+        if not obj.video:
+            return None
+        request = self.context.get('request')
+        return request.build_absolute_uri(obj.video.url) if request else obj.video.url
+
+    def validate_video(self, value):
+        if value:
+            check_video(value, replacing=getattr(self.instance, 'video', None), field=None)
+        return value
+
+
 # ---------------------------------------------------------------------------
 # FeaturedSlide
 # ---------------------------------------------------------------------------
 
-class FeaturedSlideSerializer(serializers.ModelSerializer):
+class FeaturedSlideSerializer(_Video, serializers.ModelSerializer):
     tag_label = serializers.ReadOnlyField()
     tag_color = serializers.ReadOnlyField()
     image_url = serializers.SerializerMethodField()
@@ -48,7 +65,7 @@ class FeaturedSlideSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'title', 'description', 'organizer',
             'tag_type', 'tag_label', 'tag_color',
-            'image', 'image_url',
+            'image', 'image_url', 'video', 'video_url',
             'order', 'is_active',
             'created_at', 'updated_at',
         ]
@@ -83,7 +100,7 @@ class _Categories(serializers.Serializer):
         return [{'key': key, 'label': label} for key, label in zip(obj.category_keys, obj.category_labels)]
 
 
-class ProgramListSerializer(_Categories, _FromProposal, serializers.ModelSerializer):
+class ProgramListSerializer(_Video, _Categories, _FromProposal, serializers.ModelSerializer):
     category_display = serializers.CharField(source='get_category_display', read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     submitter_type_display = serializers.CharField(source='get_submitter_type_display', read_only=True)
@@ -118,6 +135,7 @@ class ProgramListSerializer(_Categories, _FromProposal, serializers.ModelSeriali
             'is_published',
             'total_participants',
             'thumbnail_url',
+            'video_url',
             'contact_person',
             'contact_email',
             'contact_phone',
@@ -135,7 +153,7 @@ class ProgramListSerializer(_Categories, _FromProposal, serializers.ModelSeriali
 # YouthProgram — Detail
 # ---------------------------------------------------------------------------
 
-class ProgramDetailSerializer(_Categories, _FromProposal, serializers.ModelSerializer):
+class ProgramDetailSerializer(_Video, _Categories, _FromProposal, serializers.ModelSerializer):
     category_display = serializers.CharField(source='get_category_display', read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     submitter_type_display = serializers.CharField(source='get_submitter_type_display', read_only=True)
@@ -180,6 +198,8 @@ class ProgramDetailSerializer(_Categories, _FromProposal, serializers.ModelSeria
             'is_published',
             'thumbnail',
             'thumbnail_url',
+            'video',
+            'video_url',
             'contact_person',
             'contact_email',
             'contact_phone',
@@ -644,7 +664,7 @@ class CompletionReportSerializer(serializers.ModelSerializer):
 ProgramSubmissionSerializer = SubmissionListSerializer
 
 
-class ProgramHomeSerializer(_Categories, serializers.ModelSerializer):
+class ProgramHomeSerializer(_Video, _Categories, serializers.ModelSerializer):
     """What a visitor sees on the public homepage. Only fields meant for the public: no submitter account details."""
     category_display = serializers.CharField(source='get_category_display', read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
@@ -656,7 +676,7 @@ class ProgramHomeSerializer(_Categories, serializers.ModelSerializer):
         fields = [
             'id', 'title', 'category', 'category_display', 'categories', 'status', 'status_display', 'organization_name', 'barangay',
             'description', 'objectives', 'target_beneficiaries', 'start_date', 'end_date', 'location',
-            'contact_person', 'contact_email', 'contact_phone', 'thumbnail_url',
+            'contact_person', 'contact_email', 'contact_phone', 'thumbnail_url', 'video_url',
         ]
 
     def get_thumbnail_url(self, obj):

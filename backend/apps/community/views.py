@@ -7,6 +7,7 @@ from .models import CommunityPost, CommunityPostImage, PostReaction, CommunityCo
 from .visibility import VISIBILITY_LABELS, visible_filter, can_view
 from .serializers import CommunityPostSerializer, CommunityCommentSerializer
 from . import notify
+from apps.accounts.video import check_video
 
 
 ALLOWED_IMAGE_TYPES = {'JPEG', 'PNG', 'WEBP', 'GIF'}
@@ -137,6 +138,7 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
     def create(self, request, *args, **kwargs):
         # Validate attachments first so a bad file never leaves a half-created post behind
         self._images = validate_images(request.FILES.getlist('images'))
+        self._video = check_video(request.FILES.get('video'))
         if not (request.data.get('content') or '').strip():
             return Response({'content': ['This field is required.']}, status=status.HTTP_400_BAD_REQUEST)
         return super().create(request, *args, **kwargs)
@@ -145,6 +147,9 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
         post = serializer.save(author=self.request.user)
         for i, f in enumerate(getattr(self, '_images', [])):
             CommunityPostImage.objects.create(post=post, image=f, order=i)
+        if getattr(self, '_video', None):
+            post.video = self._video
+            post.save(update_fields=['video'])
 
     def partial_update(self, request, *args, **kwargs):
         post = self.get_object()
@@ -156,13 +161,23 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
             return Response({'detail': 'Content is required.'}, status=status.HTTP_400_BAD_REQUEST)
         if len(content) > MAX_POST_CHARS:
             return Response({'detail': f'Post too long (max {MAX_POST_CHARS} characters).'}, status=status.HTTP_400_BAD_REQUEST)
+        new_video = request.FILES.get('video')
+        drop_video = str(request.data.get('remove_video', '')).lower() in ('1', 'true')
+        if new_video:
+            if post.is_share:
+                return Response({'detail': 'A shared post cannot carry a video of its own.'}, status=status.HTTP_400_BAD_REQUEST)
+            check_video(new_video, replacing=post.video)   # checked before anything is changed
         order_raw = request.data.get('order')
         if order_raw is not None:
             error = self._apply_photo_order(post, order_raw, request.FILES.getlist('images'))
             if error:
                 return error
         post.content = content
-        post.save(update_fields=['content'])
+        changed = ['content']
+        if new_video or drop_video:
+            post.video = new_video or None   # the old file leaves the disk
+            changed.append('video')
+        post.save(update_fields=changed)
         return Response(self.get_serializer(self.get_queryset().get(pk=post.pk)).data)
 
     @staticmethod

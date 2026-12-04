@@ -1,4 +1,5 @@
 import { countOf, plural } from '@/utils/plural'
+import { UploadProgress, VideoPicker, VideoPlayer, uploadPercent } from '@/components/ui/Video'
 import { StickerImage, StickerPicker, SendIcon } from '@/components/stickers'
 import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import { requireSignIn } from '@/utils/requireSignIn'
@@ -230,14 +231,20 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
     return () => obs.disconnect()
   }, [hasNextPage, isFetchingNextPage, fetchNextPage])
 
+  const [postVideo, setPostVideo] = useState<File | null>(null)
+  const [editVideo, setEditVideo] = useState<{ file: File | null; removed: boolean }>({ file: null, removed: false })
+  const [uploading, setUploading] = useState<number | null>(null)
+
   const createPostMutation = useMutation({
-    mutationFn: (data: FormData | { content: string }) => communityApi.create(data),
+    mutationFn: (data: FormData | { content: string }) => communityApi.create(data, postVideo || postImages.length ? uploadPercent(setUploading) : undefined),
+    onSettled: () => setUploading(null),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['community-posts'] })
       toast.success('Post shared!')
       setShowPostForm(false)
       setPostContent('')
       setPostImages([])
+      setPostVideo(null)
       setPhotosOk(false)
       setPostVisibility('public')
     },
@@ -276,19 +283,26 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
     setEditingPostId(null)
     setEditContent('')
     setEditPhotos([])
+    setEditVideo({ file: null, removed: false })
   }
 
   const editPostMutation = useMutation({
     mutationFn: ({ id, content, photos, original, share }: { id: number; content: string; photos: PhotoItem[]; original: number[]; share?: boolean }) => {
-      const sameAsBefore = share || (photos.length === original.length && photos.every((p, i) => p.id === original[i]))
-      if (sameAsBefore) return communityApi.update(id, content)   // only the words changed (the caption of a share has no photos)
+      const samePhotos = share || (photos.length === original.length && photos.every((p, i) => p.id === original[i]))
+      const sameVideo = share || (!editVideo.file && !editVideo.removed)
+      if (samePhotos && sameVideo) return communityApi.update(id, content)   // only the words changed (the caption of a share has no media)
       const form = new FormData()
       form.append('content', content)
-      let n = 0
-      form.append('order', JSON.stringify(photos.map(p => (p.id !== undefined ? `e:${p.id}` : `n:${n++}`))))
-      photos.forEach(p => { if (p.file) form.append('images', p.file) })
-      return communityApi.updateWithPhotos(id, form)
+      if (!samePhotos) {
+        let n = 0
+        form.append('order', JSON.stringify(photos.map(p => (p.id !== undefined ? `e:${p.id}` : `n:${n++}`))))
+        photos.forEach(p => { if (p.file) form.append('images', p.file) })
+      }
+      if (editVideo.file) form.append('video', editVideo.file)
+      else if (editVideo.removed) form.append('remove_video', '1')
+      return communityApi.updateWithPhotos(id, form, uploadPercent(setUploading))
     },
+    onSettled: () => setUploading(null),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['community-posts'] })
       queryClient.invalidateQueries({ queryKey: ['community-post'] })
@@ -353,11 +367,12 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
   }
 
   const handleSubmit = () => {
-    if (!postContent.trim() || (postImages.length > 0 && !photosOk)) return
+    if (!postContent.trim() || ((postImages.length > 0 || postVideo) && !photosOk)) return
     const fd = new FormData()
     fd.append('content', postContent)
     fd.append('visibility', postVisibility)
     postImages.forEach(f => fd.append('images', f))
+    if (postVideo) fd.append('video', postVideo)
     createPostMutation.mutate(fd)
   }
 
@@ -365,6 +380,7 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
     setShowPostForm(false)
     setPostContent('')
     setPostImages([])
+    setPostVideo(null)
     setPhotosOk(false)
   }
 
@@ -432,18 +448,24 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                     />
                   )}
 
-                  {postImages.length > 0 && (
+                  <div className="mt-3">
+                    <VideoPicker file={postVideo} onFile={setPostVideo} onRemove={() => setPostVideo(null)} />
+                  </div>
+
+                  {(postImages.length > 0 || postVideo) && (
                     <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
                       <input type="checkbox" checked={photosOk} onChange={e => setPhotosOk(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-amber-600" />
                       <span>
-                        <span className="flex items-center gap-1 font-bold"><ShieldAlert size={13} /> Before you post photos</span>
-                        I took these photos or I have permission to share them, and every person in them agreed to be posted.
+                        <span className="flex items-center gap-1 font-bold"><ShieldAlert size={13} /> Before you post photos or videos</span>
+                        I made these or I have permission to share them, and every person in them agreed to be posted.
                         Do not post photos of children or of other people without their (or their parent's) permission.
                       </span>
                     </label>
                   )}
 
-                  <div className="flex items-center justify-between mt-2">
+                  <UploadProgress percent={createPostMutation.isPending ? uploading : null} />
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
                     <button
                       onClick={() => fileInputRef.current?.click()}
                       disabled={postImages.length >= MAX_PHOTOS}
@@ -462,7 +484,7 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                       </button>
                       <button
                         onClick={handleSubmit}
-                        disabled={!postContent.trim() || createPostMutation.isPending || (postImages.length > 0 && !photosOk)}
+                        disabled={!postContent.trim() || createPostMutation.isPending || ((postImages.length > 0 || !!postVideo) && !photosOk)}
                         className="bg-primary-600 text-white text-sm px-4 py-1.5 rounded-lg hover:bg-primary-700 disabled:opacity-50"
                       >
                         Post
@@ -591,6 +613,7 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                             setEditingPostId(post.id)
                             setEditContent(post.content)
                             setEditPhotos(post.images.map(im => ({ key: `e${im.id}`, url: im.url, id: im.id })))
+                            setEditVideo({ file: null, removed: false })
                           }}
                           onDelete={() => setPostToDelete(post.id)}
                           onPin={() => pinMutation.mutate(post.id)}
@@ -626,7 +649,12 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                           return [...prev, ...added.slice(0, room)]
                         })}
                       />
+                      <div className="mt-3">
+                        <VideoPicker existing={post.video_url} file={editVideo.file} removed={editVideo.removed}
+                          onFile={file => setEditVideo({ file, removed: false })} onRemove={() => setEditVideo({ file: null, removed: true })} />
                       </div>
+                      </div>
+                      <UploadProgress percent={editPostMutation.isPending ? uploading : null} />
                       <div className="flex gap-2 mt-3">
                         <button
                           onClick={() => editPostMutation.mutate({ id: post.id, content: editContent, photos: editPhotos, original: post.images.map(im => im.id), share: post.is_share })}
@@ -650,6 +678,7 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                   {post.is_share && <SharedCard shared={post.shared} />}
 
                   <PhotoGrid images={post.images} />
+                  {post.video_url && editingPostId !== post.id && <VideoPlayer src={post.video_url} className="mt-3 max-h-[70vh] rounded-xl" />}
 
                   {/* Reaction summary (opens the list of people) and comment count, under a thin line */}
                   <div className="mt-3 border-t border-ink-200">
@@ -1036,7 +1065,8 @@ function SharedCard({ shared }: { shared: SharedPost | null }) {
       </div>
       <div className="px-4 pb-1"><PostContent content={shared.content} /></div>
       {shared.images.length > 0 && <div className="px-3 pb-3"><PhotoGrid images={shared.images} /></div>}
-      {shared.images.length === 0 && <div className="pb-3" />}
+      {shared.video_url && <div className="px-3 pb-3"><VideoPlayer src={shared.video_url} className="max-h-[60vh] rounded-xl" /></div>}
+      {shared.images.length === 0 && !shared.video_url && <div className="pb-3" />}
     </div>
   )
 }

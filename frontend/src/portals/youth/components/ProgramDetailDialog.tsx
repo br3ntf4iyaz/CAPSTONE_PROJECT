@@ -1,4 +1,5 @@
 import { countOf } from '@/utils/plural'
+import { VideoPlayer } from '@/components/ui/Video'
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -28,6 +29,7 @@ interface ProgramDetail {
   start_date?: string
   end_date?: string
   thumbnail_url?: string | null
+  video_url?: string | null
   contact_person?: string
   contact_email?: string
   contact_phone?: string
@@ -87,9 +89,13 @@ export default function ProgramDetailDialog({ id, onClose }: { id: number; onClo
           </div>
         ) : (
           <div className="overflow-y-auto overscroll-contain">
-            <div className="relative h-44 w-full overflow-hidden bg-primary-900 sm:h-56">
-              <TopicCover image={p.thumbnail_url ?? undefined} title={p.title} category={p.category} alt={p.title} labelClass="left-3 bottom-3" />
-            </div>
+            {p.video_url ? (
+              <VideoPlayer src={p.video_url} poster={p.thumbnail_url} className="aspect-video max-h-[50vh]" />
+            ) : (
+              <div className="relative h-44 w-full overflow-hidden bg-primary-900 sm:h-56">
+                <TopicCover image={p.thumbnail_url ?? undefined} title={p.title} category={p.category} alt={p.title} labelClass="left-3 bottom-3" />
+              </div>
+            )}
             <div className="px-5 py-5 sm:px-7 sm:py-6">
               <div className="flex flex-wrap gap-1.5">
                 {p.categories?.length ? p.categories.map(c => <span key={c.key} className="badge-blue">{c.label}</span>) : <span className="badge-blue">{p.category_display ?? p.category}</span>}

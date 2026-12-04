@@ -47,6 +47,7 @@ export interface ApiSlide {
   tag_label: string
   tag_color: string
   image_url?: string
+  video_url?: string | null
   is_active: boolean
   order: number
 }
@@ -55,6 +56,7 @@ export interface ApiSlide {
 export interface Slide {
   id: number
   image: string
+  video?: string | null
   tag: string
   tagColor: string
   title: string
@@ -75,6 +77,7 @@ export function apiSlidesToSlides(apiSlides: ApiSlide[]): Slide[] {
   return apiSlides.map(s => ({
     id: s.id,
     image: s.image_url ?? '',
+    video: s.video_url ?? null,
     tag: s.tag_label,
     tagColor: s.tag_color,
     title: s.title,

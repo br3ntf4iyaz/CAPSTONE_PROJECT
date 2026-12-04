@@ -2,6 +2,8 @@ from django.db import models
 from django.conf import settings
 from django.utils import timezone
 
+from apps.accounts.video import community_video_path, remove_with_record
+
 from .visibility import VISIBILITY_CHOICES
 
 
@@ -14,6 +16,7 @@ class CommunityPost(models.Model):
     # a post that only shares another one may have no words of its own (the caption is optional)
     content = models.TextField(max_length=2000, blank=True)
     image = models.ImageField(upload_to='community_posts/', null=True, blank=True)
+    video = models.FileField(upload_to=community_video_path, null=True, blank=True)
     is_pinned = models.BooleanField(default=False)
     # LYDO highlights it on the homepage; only public posts are ever shown there
     is_featured = models.BooleanField(default=False)
@@ -169,3 +172,6 @@ def _remove_post_cover_file(sender, instance, **kwargs):
     if instance.image:
         storage, name = instance.image.storage, instance.image.name
         transaction.on_commit(lambda: _delete_file(storage, name))
+
+
+remove_with_record(CommunityPost)

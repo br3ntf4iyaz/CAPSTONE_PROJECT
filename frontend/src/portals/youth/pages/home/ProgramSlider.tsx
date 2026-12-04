@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
 import { cn } from '@/utils'
+import { VideoDialog } from '@/components/ui/Video'
 import type { Slide } from './types'
 
 export function ProgramSlider({
@@ -15,6 +16,7 @@ export function ProgramSlider({
   const [paused, setPaused] = useState(false)
   const [imgErrors, setImgErrors] = useState<Record<number, boolean>>({})
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const [watching, setWatching] = useState<Slide | null>(null)
 
   const total = slides.length
 
@@ -23,10 +25,10 @@ export function ProgramSlider({
 
   // Auto-advance
   useEffect(() => {
-    if (paused) return
+    if (paused || watching) return
     timerRef.current = setInterval(next, 5000)
     return () => { if (timerRef.current) clearInterval(timerRef.current) }
-  }, [paused, next])
+  }, [paused, watching, next])
 
   // Keyboard navigation
   useEffect(() => {
@@ -57,8 +59,10 @@ export function ProgramSlider({
             i === current ? 'opacity-100 z-10' : 'opacity-0 z-0'
           )}
         >
-          {/* Background image or gradient fallback */}
-          {!imgErrors[s.id] ? (
+          {/* Background: a picture, the first frame of a video, or a gradient */}
+          {s.video && (!s.image || imgErrors[s.id]) ? (
+            <video src={`${s.video}#t=0.1`} muted playsInline preload="metadata" tabIndex={-1} className="absolute inset-0 h-full w-full bg-black object-cover" />
+          ) : !imgErrors[s.id] ? (
             <img
               src={s.image}
               alt={s.title}
@@ -74,6 +78,14 @@ export function ProgramSlider({
           <div className="absolute inset-0 bg-gradient-to-r from-black/40 to-transparent" />
         </div>
       ))}
+
+      {slide.video && (
+        <button type="button" onClick={() => setWatching(slide)} aria-label={`Play the video: ${slide.title}`}
+          className="absolute left-1/2 top-[34%] z-30 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white ring-2 ring-white/70 transition-transform hover:scale-110">
+          <Play size={26} fill="currentColor" className="ml-1" />
+        </button>
+      )}
+      {watching?.video && <VideoDialog src={watching.video} poster={watching.image || null} title={watching.title} onClose={() => setWatching(null)} />}
 
       {/* Text content */}
       <div className="absolute bottom-0 left-0 right-0 z-20 px-6 sm:px-10 pb-8 sm:pb-10 max-w-2xl">

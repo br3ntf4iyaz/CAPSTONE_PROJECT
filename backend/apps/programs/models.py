@@ -2,6 +2,7 @@ from django.db import models
 from django.conf import settings
 
 from apps.accounts.storage import private_storage
+from apps.accounts.video import program_video_path, remove_with_record, slide_video_path
 
 
 CATEGORY_CHOICES = [
@@ -82,6 +83,8 @@ class YouthProgram(models.Model):
     # Only published programs are shown to the public (homepage and /programs). Drafts stay admin-only.
     is_published = models.BooleanField(default=True)
     thumbnail = models.ImageField(upload_to='program_thumbnails/', null=True, blank=True)
+    # a short video shown instead of the picture; the picture, when there is one, is its cover
+    video = models.FileField(upload_to=program_video_path, null=True, blank=True)
     contact_person = models.CharField(max_length=150, blank=True, default='')
     contact_email = models.EmailField(blank=True, default='')
     contact_phone = models.CharField(max_length=30, blank=True, default='')
@@ -303,6 +306,7 @@ class FeaturedSlide(models.Model):
     organizer   = models.CharField(max_length=200)
     tag_type    = models.CharField(max_length=20, choices=TAG_CHOICES, default='lydo_program')
     image       = models.ImageField(upload_to='featured_slides/', null=True, blank=True)
+    video       = models.FileField(upload_to=slide_video_path, null=True, blank=True)
     order       = models.PositiveIntegerField(default=0, db_index=True)
     is_active   = models.BooleanField(default=True, db_index=True)
     created_at  = models.DateTimeField(auto_now_add=True)
@@ -352,3 +356,7 @@ class SubmissionReviewLog(models.Model):
 
     class Meta:
         ordering = ['created_at']
+
+
+remove_with_record(YouthProgram)
+remove_with_record(FeaturedSlide)

@@ -69,6 +69,11 @@ class CommunityCommentSerializer(serializers.ModelSerializer):
         return False
 
 
+def video_url(context, obj):
+    request = context.get('request')
+    return request.build_absolute_uri(obj.video.url) if obj.video and request else None
+
+
 class CommunityPostImageSerializer(serializers.ModelSerializer):
     url = serializers.SerializerMethodField()
 
@@ -91,10 +96,14 @@ class SharedPostSerializer(serializers.ModelSerializer):
     author_barangay = serializers.SerializerMethodField()
     author_avatar = serializers.SerializerMethodField()
     images = CommunityPostImageSerializer(many=True, read_only=True)
+    video_url = serializers.SerializerMethodField()
+
+    def get_video_url(self, obj):
+        return video_url(self.context, obj)
 
     class Meta:
         model = CommunityPost
-        fields = ['id', 'content', 'images', 'created_at', 'author_id', 'author_name', 'author_youth_type', 'author_barangay', 'author_avatar']
+        fields = ['id', 'content', 'images', 'video_url', 'created_at', 'author_id', 'author_name', 'author_youth_type', 'author_barangay', 'author_avatar']
 
     def get_author_name(self, obj):
         return obj.author.get_full_name() or obj.author.email
@@ -134,11 +143,15 @@ class CommunityPostSerializer(serializers.ModelSerializer):
     is_saved = serializers.BooleanField(read_only=True)
     can_share = serializers.SerializerMethodField()
     tagged = serializers.SerializerMethodField()
+    video_url = serializers.SerializerMethodField()
+
+    def get_video_url(self, obj):
+        return video_url(self.context, obj)
 
     class Meta:
         model = CommunityPost
         fields = [
-            'id', 'content', 'images', 'is_pinned', 'is_featured', 'created_at',
+            'id', 'content', 'images', 'video_url', 'is_pinned', 'is_featured', 'created_at',
             'visibility', 'visibility_label', 'is_share', 'shared', 'share_count', 'is_saved', 'profile_pinned', 'can_share',
             'author_id', 'author_account_type', 'author_name', 'author_role', 'author_youth_type',
             'author_barangay', 'author_avatar',

@@ -39,12 +39,16 @@ export function ActivitiesSection({ slides }: { slides: Slide[] }) {
                 : 'border-transparent opacity-55 hover:opacity-80 hover:border-primary-300',
             )}
           >
-            <img
-              src={s.image}
-              alt=""
-              className="w-full h-full object-cover"
-              onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}
-            />
+            {s.video && !s.image ? (
+              <video src={`${s.video}#t=0.1`} muted playsInline preload="metadata" tabIndex={-1} className="w-full h-full object-cover" />
+            ) : (
+              <img
+                src={s.image}
+                alt=""
+                className="w-full h-full object-cover"
+                onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}
+              />
+            )}
             <div className="absolute inset-0 bg-gradient-to-br from-primary-700/50 to-primary-900/50" />
             <span className="absolute bottom-1 left-1 right-1 text-white text-[9px] font-semibold leading-tight line-clamp-1 drop-shadow">
               {s.title}

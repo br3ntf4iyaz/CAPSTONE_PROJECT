@@ -1,4 +1,5 @@
 import { countOf } from '@/utils/plural'
+import { MediaCover } from '@/components/ui/Video'
 import { useState } from 'react'
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import ProgramDetailDialog from '../components/ProgramDetailDialog'
@@ -24,7 +25,6 @@ import { formatDate, getStatusColor, cn, toArray } from '@/utils'
 import { ListSkeleton } from '@/components/ui/Skeleton'
 import { QueryError } from '@/components/ui/QueryError'
 import { EmptyState } from '@/components/ui/EmptyState'
-import TopicCover from '@/components/ui/TopicCover'
 
 interface Program {
   id: number
@@ -34,6 +34,7 @@ interface Program {
   categories: { key: string; label: string }[]
   status: string
   thumbnail_url?: string | null
+  video_url?: string | null
   total_participants?: number
   is_featured: boolean
   start_date?: string
@@ -113,7 +114,7 @@ function FeaturedProgramCard({ prog, onOpen, onCategory, onStatus, onType }: { p
       <button type="button" onClick={() => onOpen(prog.id)} aria-label={`Open ${prog.title}`} className="absolute inset-0 z-[1] rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500" />
       {/* Image block */}
       <div className="relative w-full overflow-hidden flex-shrink-0" style={{ aspectRatio: '4/3' }}>
-        <TopicCover image={prog.thumbnail_url ?? undefined} title={prog.title} category={prog.category} alt={prog.title} labelClass="left-3 top-3" />
+        <MediaCover image={prog.thumbnail_url} video={prog.video_url} title={prog.title} category={prog.category} labelClass="left-3 top-3" />
 
         {/* Scrim */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
@@ -307,7 +308,7 @@ export default function ProgramsPage() {
                     className="card relative cursor-pointer overflow-hidden transition-all hover:-translate-y-0.5 hover:shadow-lg"
                   >
                     <div className="relative w-full h-40 overflow-hidden bg-paper-100">
-                      <TopicCover image={prog.thumbnail_url ?? undefined} title={prog.title} category={prog.category} alt={prog.title} labelClass="left-3 bottom-3" />
+                      <MediaCover image={prog.thumbnail_url} video={prog.video_url} title={prog.title} category={prog.category} labelClass="left-3 bottom-3" />
                     </div>
                     <div className="p-4">
                       <div className="flex flex-wrap items-center gap-1.5 mb-2">

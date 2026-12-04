@@ -67,6 +67,7 @@ class ReportSerializer(serializers.ModelSerializer):
     post_id = serializers.SerializerMethodField()
     content = serializers.SerializerMethodField()
     images = serializers.SerializerMethodField()
+    video_url = serializers.SerializerMethodField()
     content_gone = serializers.SerializerMethodField()
     same_target_open = serializers.SerializerMethodField()
     resolved_by_name = serializers.SerializerMethodField()
@@ -74,7 +75,7 @@ class ReportSerializer(serializers.ModelSerializer):
     class Meta:
         model = ContentReport
         fields = ['id', 'kind', 'reason', 'reason_label', 'details', 'status', 'created_at', 'reporter_name', 'target_author',
-                  'target_excerpt', 'post_id', 'comment_id', 'content', 'images', 'content_gone', 'same_target_open',
+                  'target_excerpt', 'post_id', 'comment_id', 'content', 'images', 'video_url', 'content_gone', 'same_target_open',
                   'resolved_at', 'resolved_by_name', 'resolution_note']
 
     def get_kind(self, o):
@@ -99,6 +100,11 @@ class ReportSerializer(serializers.ModelSerializer):
             return []
         request = self.context.get('request')
         return [request.build_absolute_uri(i.image.url) for i in o.post.images.all()]
+
+    def get_video_url(self, o):
+        if not (o.post_id and o.post.video):
+            return None
+        return self.context.get('request').build_absolute_uri(o.post.video.url)
 
     def get_content_gone(self, o):
         return not (o.post_id or o.comment_id)

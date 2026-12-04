@@ -1,4 +1,5 @@
 import AdminHero from '@/components/ui/AdminHero'
+import { UploadProgress, VideoPicker, uploadPercent } from '@/components/ui/Video'
 import { Star as HeroIcon } from 'lucide-react'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -38,6 +39,7 @@ interface FeaturedSlide {
   order: number
   is_active: boolean
   created_at: string
+  video_url?: string | null
 }
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -394,6 +396,11 @@ function ActivitySlidesTab() {
   const [imgPreview, setImgPreview] = useState<string | null>(null)
   const [removeImg, setRemoveImg] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  // a slide shows a picture or a video; with a video the picture, if any, is its cover
+  const [media, setMedia] = useState<'image' | 'video'>('image')
+  const [videoFile, setVideoFile] = useState<File | null>(null)
+  const [removeVideo, setRemoveVideo] = useState(false)
+  const [uploading, setUploading] = useState<number | null>(null)
 
   const { data, isLoading } = useQuery({
     queryKey: ['admin-featured-slides'],
@@ -402,12 +409,14 @@ function ActivitySlidesTab() {
   const slides = data ?? []
 
   const createM = useMutation({
-    mutationFn: (fd: FormData) => apiClient.post(SLIDES_URL, fd, { headers: { 'Content-Type': 'multipart/form-data' } }),
+    mutationFn: (fd: FormData) => apiClient.post(SLIDES_URL, fd, { headers: { 'Content-Type': 'multipart/form-data' }, onUploadProgress: uploadPercent(setUploading) }),
+    onSettled: () => setUploading(null),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-featured-slides'] }); close_() },
   })
   const updateM = useMutation({
     mutationFn: ({ id, fd }: { id: number; fd: FormData }) =>
-      apiClient.patch(`${SLIDES_URL}${id}/`, fd, { headers: { 'Content-Type': 'multipart/form-data' } }),
+      apiClient.patch(`${SLIDES_URL}${id}/`, fd, { headers: { 'Content-Type': 'multipart/form-data' }, onUploadProgress: uploadPercent(setUploading) }),
+    onSettled: () => setUploading(null),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-featured-slides'] }); close_() },
   })
   const deleteM = useMutation({
@@ -423,16 +432,18 @@ function ActivitySlidesTab() {
     apiClient.patch(`${SLIDES_URL}${slide.id}/`, { is_active: !slide.is_active })
       .then(() => qc.invalidateQueries({ queryKey: ['admin-featured-slides'] }))
 
-  function openCreate() { setEditSlide(null); setForm(EMPTY_SLIDE); resetImg(); setModalOpen(true) }
+  function openCreate() { setEditSlide(null); setForm(EMPTY_SLIDE); resetImg(); createM.reset(); updateM.reset(); setModalOpen(true) }
   function openEdit(s: FeaturedSlide) {
     setEditSlide(s)
     setForm({ title: s.title, description: s.description, organizer: s.organizer, tag_type: s.tag_type, order: s.order, is_active: s.is_active })
     resetImg()
+    createM.reset(); updateM.reset()
     if (s.image_url) setImgPreview(s.image_url)
+    if (s.video_url) setMedia('video')
     setModalOpen(true)
   }
   function close_() { setModalOpen(false); setEditSlide(null); setForm(EMPTY_SLIDE); resetImg() }
-  function resetImg() { setImgFile(null); setImgPreview(null); setRemoveImg(false); if (fileRef.current) fileRef.current.value = '' }
+  function resetImg() { setImgFile(null); setImgPreview(null); setRemoveImg(false); setMedia('image'); setVideoFile(null); setRemoveVideo(false); if (fileRef.current) fileRef.current.value = '' }
   function handleImgFile(f: File) { setImgFile(f); setRemoveImg(false); const r = new FileReader(); r.onloadend = () => setImgPreview(r.result as string); r.readAsDataURL(f) }
 
   function handleSubmit(e: React.FormEvent) {
@@ -446,6 +457,8 @@ function ActivitySlidesTab() {
     fd.append('is_active', form.is_active ? 'true' : 'false')
     if (imgFile) fd.append('image', imgFile)
     if (removeImg) fd.append('image', '')
+    if (media === 'video' && videoFile) fd.append('video', videoFile)
+    else if (editSlide?.video_url && (media === 'image' || removeVideo)) fd.append('video', '')
     editSlide ? updateM.mutate({ id: editSlide.id, fd }) : createM.mutate(fd)
   }
 
@@ -488,6 +501,8 @@ function ActivitySlidesTab() {
               <div className="flex-shrink-0 w-24 h-16 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
                 {slide.image_url
                   ? <img src={slide.image_url} alt={slide.title} className="w-full h-full object-cover" loading="lazy" />
+                  : slide.video_url
+                  ? <video src={`${slide.video_url}#t=0.1`} muted preload="metadata" className="w-full h-full bg-black object-cover" />
                   : <div className="w-full h-full grid place-items-center"><ImagePlus size={18} className="text-gray-300" /></div>
                 }
               </div>
@@ -498,6 +513,7 @@ function ActivitySlidesTab() {
                   <span className={cn('text-xs font-semibold px-2 py-0.5 rounded-full', TAG_BADGE_COLORS[slide.tag_type] ?? 'bg-gray-100 text-gray-600')}>
                     {slide.tag_label}
                   </span>
+                  {slide.video_url && <span className="badge-blue">Video</span>}
                   {!slide.is_active && (
                     <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400">Hidden</span>
                   )}
@@ -578,8 +594,26 @@ function ActivitySlidesTab() {
             </select>
           </div>
           <div>
+            <p className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Show a picture or a video?</p>
+            <div className="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5" role="radiogroup" aria-label="Picture or video">
+              {(['image', 'video'] as const).map(m => (
+                <button key={m} type="button" role="radio" aria-checked={media === m} onClick={() => setMedia(m)}
+                  className={cn('rounded-md px-3 py-1 text-xs font-semibold', media === m ? 'bg-white text-primary-700 shadow-sm' : 'text-gray-500')}>
+                  {m === 'image' ? 'Picture' : 'Video'}
+                </button>
+              ))}
+            </div>
+            {media === 'video' && (
+              <div className="mt-3">
+                <VideoPicker existing={editSlide?.video_url} file={videoFile} removed={removeVideo}
+                  onFile={f => { setVideoFile(f); setRemoveVideo(false) }} onRemove={() => { setVideoFile(null); setRemoveVideo(true) }} label="Choose video" />
+              </div>
+            )}
+            {media === 'image' && editSlide?.video_url && <p className="mt-2 text-xs text-amber-700">Saving with “Picture” removes the video of this slide.</p>}
+          </div>
+          <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Photo <span className="text-gray-400 font-normal">(recommended: 1280&times;720 JPG)</span>
+              {media === 'video' ? 'Cover picture of the video' : 'Photo'} <span className="text-gray-400 font-normal">(recommended: 1280&times;720 JPG)</span>
             </label>
             <ImageUploadWidget
               preview={imgPreview}
@@ -597,8 +631,11 @@ function ActivitySlidesTab() {
             <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Visible on home page</span>
           </label>
           {(createM.error || updateM.error) && (
-            <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">Failed to save. Please try again.</p>
+            <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+              {Object.values(((createM.error || updateM.error) as any)?.response?.data ?? {}).flat().filter(v => typeof v === 'string').join(' ') || 'Failed to save. Please try again.'}
+            </p>
           )}
+          <UploadProgress percent={uploading} />
           <div className="flex justify-end gap-3 pt-2">
             <button type="button" onClick={close_} className="btn-secondary">Cancel</button>
             <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Saving…' : editSlide ? 'Save Changes' : 'Add Slide'}</button>

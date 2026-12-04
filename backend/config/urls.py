@@ -4,6 +4,7 @@ from django.urls import path, include, re_path
 from django.views.static import serve
 from django.conf import settings
 
+from apps.accounts.video import serve_video
 from apps.accounts.public_stats import PublicStatsView, DashboardStatsView
 
 urlpatterns = [
@@ -37,5 +38,6 @@ urlpatterns = [
     # static() is a no-op when DEBUG is off, so serve uploads explicitly.
     # Sensitive folders must never be reachable by URL, even if a copy is still in the public media dir
     re_path(r"^media/(verification|applications|sk_requirements|sk_compliance|disclosure)/", lambda request, *a, **k: HttpResponseNotFound()),
+    re_path(r"^media/videos/(?P<path>.+)$", serve_video),
     re_path(r"^media/(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT}),
 ]

@@ -582,6 +582,9 @@ export default function YouthDashboardPage() {
           <ul className="space-y-3">
             {(myPostsQ.data ?? []).slice(0, 3).map(post => (
               <li key={post.id} className="group flex items-start gap-3 p-3 -mx-3 rounded-xl hover:bg-indigo-50/40 transition-colors">
+                {post.images.length === 0 && post.video_url && (
+                  <video src={`${post.video_url}#t=0.1`} muted playsInline preload="metadata" aria-label="Video" className="flex-shrink-0 w-12 h-12 rounded-xl bg-black object-cover" />
+                )}
                 {post.images.length > 0 && (
                   <img
                     src={post.images[0].url}

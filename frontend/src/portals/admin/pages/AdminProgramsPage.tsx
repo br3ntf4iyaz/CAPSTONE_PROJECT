@@ -1,4 +1,5 @@
 import AdminHero from '@/components/ui/AdminHero'
+import { UploadProgress, VideoPicker, uploadPercent } from '@/components/ui/Video'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -14,6 +15,7 @@ import { formatDate, cn, toArray } from '@/utils'
 interface YouthProgram {
   id: number
   thumbnail_url?: string | null
+  video_url?: string | null
   title: string
   category: string
   category_display: string
@@ -189,21 +191,42 @@ function ProgramModal({ editProgram, onClose, onSaved }: ProgramModalProps) {
     setCoverFile(f); setRemoveCover(false)
     const r = new FileReader(); r.onloadend = () => setCoverPreview(r.result as string); r.readAsDataURL(f)
   }
+  // the program shows a picture or a video; with a video the picture, if any, is its cover
+  const [media, setMedia] = useState<'image' | 'video'>(editProgram?.video_url ? 'video' : 'image')
+  const [videoFile, setVideoFile] = useState<File | null>(null)
+  const [removeVideo, setRemoveVideo] = useState(false)
+  const [uploading, setUploading] = useState<number | null>(null)
+  // a program already created in this window: pressing Save again after a failed upload must not create it twice
+  const [createdId, setCreatedId] = useState<number | null>(null)
+
   const saveCover = async (id: number) => {
-    if (!coverFile && !removeCover) return
     const fd = new FormData()
-    fd.append('thumbnail', coverFile ?? '')
-    await apiClient.patch(`${PROGRAMS_URL}${id}/`, fd, { headers: { 'Content-Type': undefined as unknown as string } })
+    if (coverFile || removeCover) fd.append('thumbnail', coverFile ?? '')
+    if (media === 'video' && videoFile) fd.append('video', videoFile)
+    else if (editProgram?.video_url && (media === 'image' || removeVideo)) fd.append('video', '')
+    if (Array.from(fd.keys()).length === 0) return
+    try {
+      await apiClient.patch(`${PROGRAMS_URL}${id}/`, fd, { headers: { 'Content-Type': undefined as unknown as string }, onUploadProgress: uploadPercent(setUploading) })
+    } finally {
+      setUploading(null)
+    }
+  }
+  /** What the server said about a file or a field it refused. */
+  const refusal = (err: any, fallback: string) => {
+    const d = err?.response?.data
+    if (!d || typeof d !== 'object') return fallback
+    return Object.values(d).flat().filter(v => typeof v === 'string').join(' ') || fallback
   }
 
   const createM = useMutation({
     mutationFn: async (data: ProgramFormData) => {
-      const res = await apiClient.post(PROGRAMS_URL, data)
+      const res = createdId ? await apiClient.patch(`${PROGRAMS_URL}${createdId}/`, data) : await apiClient.post(PROGRAMS_URL, data)
+      setCreatedId(res.data.id)
       await saveCover(res.data.id)
       return res
     },
     onSuccess: () => { toast.success('Program created'); onSaved(); onClose() },
-    onError: (err: any) => toast.error(err?.response?.data?.detail ?? 'Failed to create program'),
+    onError: (err: any) => { onSaved(); toast.error(refusal(err, 'Failed to create program')) },
   })
 
   const updateM = useMutation({
@@ -213,7 +236,7 @@ function ProgramModal({ editProgram, onClose, onSaved }: ProgramModalProps) {
       return res
     },
     onSuccess: () => { toast.success('Program updated'); onSaved(); onClose() },
-    onError: (err: any) => toast.error(err?.response?.data?.detail ?? 'Failed to update program'),
+    onError: (err: any) => toast.error(refusal(err, 'Failed to update program')),
   })
 
   function handleSubmit(e: React.FormEvent) {
@@ -399,9 +422,25 @@ function ProgramModal({ editProgram, onClose, onSaved }: ProgramModalProps) {
             </span>
           </label>
 
-          {/* Cover picture */}
+          {/* Picture or video */}
           <div className="pt-2">
-            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Cover picture</p>
+            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Picture or video</p>
+            <div className="mb-3 inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5" role="radiogroup" aria-label="Picture or video">
+              {(['image', 'video'] as const).map(m => (
+                <button key={m} type="button" role="radio" aria-checked={media === m} onClick={() => setMedia(m)}
+                  className={`rounded-md px-3 py-1 text-xs font-semibold ${media === m ? 'bg-white text-primary-700 shadow-sm' : 'text-gray-500'}`}>
+                  {m === 'image' ? 'Picture' : 'Video'}
+                </button>
+              ))}
+            </div>
+            {media === 'video' && (
+              <div className="mb-4">
+                <VideoPicker existing={editProgram?.video_url} file={videoFile} removed={removeVideo}
+                  onFile={f => { setVideoFile(f); setRemoveVideo(false) }} onRemove={() => { setVideoFile(null); setRemoveVideo(true) }} label="Choose video" />
+                <p className="mt-3 text-xs font-semibold text-gray-600">Cover picture of the video (optional)</p>
+              </div>
+            )}
+            {media === 'image' && editProgram?.video_url && <p className="mb-2 text-xs text-amber-700">Saving with “Picture” removes the video of this program.</p>}
             <div className="flex flex-wrap items-start gap-3">
               <div className="relative aspect-[16/9] w-48 overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
                 {coverPreview && !removeCover
@@ -420,6 +459,7 @@ function ProgramModal({ editProgram, onClose, onSaved }: ProgramModalProps) {
               </div>
             </div>
           </div>
+          <UploadProgress percent={uploading} />
 
           {/* Contact Information */}
           <div className="pt-2">

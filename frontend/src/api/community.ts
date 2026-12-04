@@ -31,7 +31,7 @@ export type PostVisibility = 'public' | 'sk' | 'org_leaders'
 /** The original post inside a share. `available: false` when it was deleted or this reader may not see it any more. */
 export type SharedPost =
   | { available: false }
-  | { available: true; id: number; content: string; images: CommunityPostImage[]; created_at: string; author_id?: number; author_name: string; author_youth_type: string; author_barangay: string; author_avatar: string | null }
+  | { available: true; id: number; content: string; images: CommunityPostImage[]; video_url: string | null; created_at: string; author_id?: number; author_name: string; author_youth_type: string; author_barangay: string; author_avatar: string | null }
 
 export interface CommunityPost {
   id: number
@@ -45,6 +45,7 @@ export interface CommunityPost {
   profile_pinned: boolean
   can_share: boolean
   images: CommunityPostImage[]
+  video_url: string | null
   is_pinned: boolean
   is_featured: boolean
   created_at: string
@@ -85,6 +86,8 @@ export interface CommunityPostPage {
   next: string | null
 }
 
+type UploadWatcher = (e: { loaded: number; total?: number }) => void
+
 export const communityApi = {
   /** scope: 'mine' = my My Space (what I wrote and shared), 'saved' = the posts I saved; none = the whole feed */
   list: (page = 1, barangay?: string, scope?: 'mine' | 'saved', author?: number): Promise<CommunityPostPage> =>
@@ -98,10 +101,10 @@ export const communityApi = {
         }
       }),
 
-  create: (data: FormData | { content: string; visibility?: PostVisibility }) =>
+  create: (data: FormData | { content: string; visibility?: PostVisibility }, onUploadProgress?: UploadWatcher) =>
     apiClient
       .post<CommunityPost>('/community/posts/', data,
-        data instanceof FormData ? { headers: { 'Content-Type': undefined } } : undefined,
+        data instanceof FormData ? { headers: { 'Content-Type': undefined }, onUploadProgress } : undefined,
       )
       .then(r => r.data),
 
@@ -109,8 +112,8 @@ export const communityApi = {
     apiClient.patch<CommunityPost>(`/community/posts/${id}/`, { content }).then(r => r.data),
 
   /** Edit the text and the photos together: `form` holds content, order (JSON) and the new images. */
-  updateWithPhotos: (id: number, form: FormData) =>
-    apiClient.patch<CommunityPost>(`/community/posts/${id}/`, form, { headers: { 'Content-Type': undefined } }).then(r => r.data),
+  updateWithPhotos: (id: number, form: FormData, onUploadProgress?: UploadWatcher) =>
+    apiClient.patch<CommunityPost>(`/community/posts/${id}/`, form, { headers: { 'Content-Type': undefined }, onUploadProgress }).then(r => r.data),
 
   delete: (id: number) => apiClient.delete<void>(`/community/posts/${id}/`),
 
