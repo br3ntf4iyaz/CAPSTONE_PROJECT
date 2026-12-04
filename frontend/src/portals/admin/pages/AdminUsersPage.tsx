@@ -278,8 +278,7 @@ export default function AdminUsersPage() {
           <table>
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Email</th>
+                <th>Name and email</th>
                 <th>Role</th>
                 <th>Barangay</th>
                 <th>Joined</th>
@@ -291,10 +290,12 @@ export default function AdminUsersPage() {
             <tbody>
               {filtered.map(u => (
                 <tr key={u.id}>
-                  <td className="whitespace-nowrap font-medium">{u.full_name}</td>
-                  <td className="max-w-[9.5rem] text-gray-500 text-xs">
-                    <span className="block truncate" title={u.email}>{u.email}</span>
-                    {u.username && <span className="block truncate text-[11px] text-gray-400" title={u.username}>@{u.username}</span>}
+                  <td className="min-w-[12rem] max-w-[15rem]">
+                    <div>
+                      <p className="font-medium">{u.full_name}</p>
+                      <p className="break-all text-xs text-gray-500">{u.email}</p>
+                      {u.username && <p className="break-all text-[11px] text-gray-400">@{u.username}</p>}
+                    </div>
                   </td>
                   <td>
                     {isSuperAdmin && u.id !== myId ? (
@@ -389,13 +390,14 @@ export default function AdminUsersPage() {
                           toggleActive.mutate({ id: u.id, is_active: !u.is_active })
                         }}
                         disabled={toggleActive.isPending || cannotManage(u)}
-                        title={whyNot(u)}
+                        title={whyNot(u) ?? (u.is_active ? 'Suspend' : 'Reactivate')}
+                        aria-label={`${u.is_active ? 'Suspend' : 'Reactivate'} ${u.full_name}`}
                         className={cn(
                           'text-xs flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed',
-                          u.is_active ? 'rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-semibold text-amber-700 transition-colors hover:bg-amber-50' : 'btn-sm btn-primary'
+                          u.is_active ? 'rounded-lg border border-amber-300 bg-white px-2 py-1.5 font-semibold text-amber-700 transition-colors hover:bg-amber-50' : 'btn-sm btn-primary'
                         )}
                       >
-                        {u.is_active ? <><PauseCircle size={13} /> Suspend</> : <><CheckCircle size={13} /> Reactivate</>}
+                        {u.is_active ? <><PauseCircle size={13} /> <span className="max-2xl:sr-only">Suspend</span></> : <><CheckCircle size={13} /> <span className="max-2xl:sr-only">Reactivate</span></>}
                       </button>
                       <button
                         onClick={async () => {

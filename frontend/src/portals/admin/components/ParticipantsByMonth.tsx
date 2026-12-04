@@ -74,7 +74,8 @@ export default function ParticipantsByMonth({ data, year, onYear, filters, onFil
             : <GradientBars data={data.months.map(m => ({ name: m.label.slice(0, 3), value: m.total, color: '#0038a8' }))} />}
 
           <div className="table-wrap">
-            <table className="no-stack">   {/* twelve months read best as one grid; a phone scrolls it sideways */}
+            {/* twelve months read best as one grid; a phone scrolls it sideways */}
+            <table className="no-stack">
               <thead>
                 <tr><th>Month</th>{COLUMNS.map(([key, label]) => <th key={key} className="text-right">{label}</th>)}</tr>
               </thead>

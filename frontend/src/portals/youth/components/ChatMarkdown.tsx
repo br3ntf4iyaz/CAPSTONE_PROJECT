@@ -33,7 +33,7 @@ export function ChatMarkdown({ text }: { text: string }) {
     const Tag = kind
     out.push(
       <Tag
-        key={out.length}
+        key={`list-${out.length}`}
         className={`${kind === 'ul' ? 'list-disc' : 'list-decimal'} pl-5 space-y-1 my-1.5 marker:text-current`}
       >
         {items}

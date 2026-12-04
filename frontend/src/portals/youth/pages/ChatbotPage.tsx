@@ -110,7 +110,8 @@ export default function ChatbotPage() {
   const inputRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+    const list = bottomRef.current?.parentElement
+    list?.scrollTo({ top: list.scrollHeight, behavior: 'smooth' })
   }, [messages])
 
   const sendMessage = useMutation({
@@ -175,12 +176,13 @@ export default function ChatbotPage() {
     if (sendMessage.isPending) return   // one question at a time
     setMessages(prev => [...prev, { role: 'user', content: text, timestamp: new Date() }])
     sendMessage.mutate(text)
-    // Scroll chat into view
-    setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 100)
+    // a question picked from the FAQ lower down: bring the conversation back into view
+    setTimeout(() => bottomRef.current?.parentElement?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 100)
   }
 
   return (
-    <div className="flex flex-col" style={{ height: 'calc(100vh - 8rem)' }}>
+    <div>
+    <div className="flex min-h-[32rem] flex-col" style={{ height: 'calc(100dvh - 8rem)' }}>
       {/* Header */}
       <div className="flex items-center justify-between mb-4 flex-shrink-0">
         <div className="flex items-center gap-3">
@@ -292,6 +294,8 @@ export default function ChatbotPage() {
           AI responses may not always be accurate. Verify important information with official sources.
         </p>
       </div>
+
+    </div>
 
       {/* FAQ section */}
       <FAQSection onAsk={handleSuggestionOrFAQ} />

@@ -30,7 +30,7 @@ export default function ForcePasswordChange() {
       <div className="card w-full max-w-md p-6 sm:p-8">
         <div className="mb-5 text-center">
           <div className="mb-4 flex justify-center"><LydoLogo size={56} className="rounded-2xl" /></div>
-          <h1 className="flex items-center justify-center gap-2 font-display text-2xl font-extrabold text-ink-900"><KeyRound size={20} className="text-primary-700" /> Choose your own password</h1>
+          <h1 className="font-display text-2xl font-extrabold text-ink-900"><KeyRound size={20} className="mr-2 inline-block align-[-2px] text-primary-700" />Choose your own password</h1>
           <p className="mt-2 text-sm leading-relaxed text-ink-600">An administrator gave this account a temporary password. Replace it with one only you know to continue.</p>
         </div>
         <ChangePasswordForm temporary onDone={done} />

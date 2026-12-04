@@ -103,7 +103,7 @@ export default function ProgramDetailDialog({ id, onClose }: { id: number; onClo
                 {p.submitter_type_display && <span className="badge-gray">{p.submitter_type_display}</span>}
               </div>
               <h2 className="mt-3 font-display text-2xl font-extrabold leading-tight text-ink-900">{p.title}</h2>
-              <ul className="mt-4 grid gap-2.5 rounded-2xl bg-paper-100 p-4 text-sm text-ink-700 sm:grid-cols-2">
+              <ul className="mt-4 grid gap-2.5 rounded-2xl bg-paper-100 p-4 text-sm text-ink-700 sm:grid-cols-2 empty:hidden">
                 {dates && <li className="flex items-start gap-2"><CalendarDays size={16} className="mt-0.5 shrink-0 text-primary-600" /> {dates}</li>}
                 {place && <li className="flex items-start gap-2"><MapPin size={16} className="mt-0.5 shrink-0 text-primary-600" /> <MapLink place={place} className="text-primary-700" /></li>}
                 {p.organization_name && <li className="flex items-start gap-2"><Building2 size={16} className="mt-0.5 shrink-0 text-primary-600" /> {p.organization_name}</li>}
