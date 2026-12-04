@@ -1,10 +1,11 @@
 import { countOf, plural } from '@/utils/plural'
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { BarChart3, Users, TrendingUp, Activity } from 'lucide-react'
 import PageHero from '@/components/ui/PageHero'
 import apiClient from '@/api/client'
 import { adminOverviewQuery } from '@/api/adminOverview'
+import ParticipantsByMonth, { monthlyQuery } from '@/portals/admin/components/ParticipantsByMonth'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { ChartCard, ChartEmpty, Donut, GradientBars, GroupedBars, KpiCard, RankedBars } from '@/components/charts'
 import { toArray } from '@/utils'
@@ -44,6 +45,8 @@ function groupCount<T>(arr: T[], key: keyof T): Record<string, number> {
 export default function AdminAnalyticsPage() {
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
+  const [year, setYear] = useState(new Date().getFullYear())
+  const monthly = useQuery({ ...monthlyQuery(year), placeholderData: keepPreviousData })
 
   const orgsQ = useQuery<Org[]>({
     queryKey: ['analytics-orgs'],
@@ -122,15 +125,11 @@ export default function AdminAnalyticsPage() {
     color: YOUTH_TYPE_COLORS[i],
   })).filter(d => d.value > 0)
 
-  // Summary stats from submissions
-  const totalMale = recentSubmissions.reduce((s, p) => s + (p.male_participants ?? 0), 0)
-  const totalFemale = recentSubmissions.reduce((s, p) => s + (p.female_participants ?? 0), 0)
-  const totalParticipants = totalMale + totalFemale
-  const malePct = totalParticipants > 0 ? Math.round((totalMale / totalParticipants) * 100) : 0
-  const femalePct = totalParticipants > 0 ? 100 - malePct : 0
-
-  const catCounts = groupCount(recentSubmissions, 'category')
-  const mostActiveCategory = Object.entries(catCounts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '\u2014'
+  // Summary numbers of the year chosen under "Participants by Month"
+  const figures = monthly.data?.totals
+  const totalParticipants = figures?.total ?? 0
+  const share = (n: number) => (totalParticipants > 0 ? `${Math.round((n / totalParticipants) * 100)}%` : '—')
+  const inYear = `In ${monthly.data?.year ?? year}`
 
   return (
     <div className="space-y-6">
@@ -151,11 +150,13 @@ export default function AdminAnalyticsPage() {
 
       {/* Summary numbers */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <KpiCard label={plural(totalParticipants, 'Total Participant')} value={totalParticipants} icon={Users} tone="blue" hint="From recent accomplishment reports" />
-        <KpiCard label="Male Participants" value={totalParticipants > 0 ? `${malePct}%` : '—'} icon={TrendingUp} tone="sky" />
-        <KpiCard label="Female Participants" value={totalParticipants > 0 ? `${femalePct}%` : '—'} icon={TrendingUp} tone="red" />
-        <KpiCard label="Most Active Category" value={pretty(mostActiveCategory)} icon={Activity} tone="gold" />
+        <KpiCard label={plural(totalParticipants, 'Total Participant')} value={totalParticipants} icon={Users} tone="blue" hint={inYear} />
+        <KpiCard label="Male Participants" value={share(figures?.male ?? 0)} icon={TrendingUp} tone="sky" hint={inYear} />
+        <KpiCard label="Female Participants" value={share(figures?.female ?? 0)} icon={TrendingUp} tone="red" hint={inYear} />
+        <KpiCard label="Most Active Category" value={monthly.data?.top_category || '—'} icon={Activity} tone="gold" hint={inYear} />
       </div>
+
+      <ParticipantsByMonth data={monthly.data} year={year} onYear={setYear} />
 
       {/* Organizations */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">

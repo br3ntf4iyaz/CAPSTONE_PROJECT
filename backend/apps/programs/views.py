@@ -209,7 +209,7 @@ class ProgramSubmissionViewSet(viewsets.ModelViewSet):
         return super().list(request, *args, **kwargs)
 
     ADMIN_ACTIONS = ('review', 'approve', 'reject', 'request_revision', 'complete', 'generate_report', 'receive', 'acknowledge',
-                     'request_report_revision', 'verify', 'monitoring_summary')
+                     'request_report_revision', 'verify', 'monitoring_summary', 'participants_monthly')
 
     def get_permissions(self):
         if self.action in self.ADMIN_ACTIONS:
@@ -514,6 +514,13 @@ class ProgramSubmissionViewSet(viewsets.ModelViewSet):
         year = request.query_params.get('year', '')
         return Response(monitoring.summary(int(year) if year.isdigit() else None, request.query_params.get('barangay', '').strip(),
                                            request.query_params.get('category', '').strip()))
+
+    @action(detail=False, methods=['get'], url_path='participants-monthly', permission_classes=[IsAuthenticated, IsAdminRole])
+    def participants_monthly(self, request):
+        """Participants of January to December of ?year= (see reporting.py)."""
+        from . import reporting
+
+        return Response(reporting.monthly_participants(request.query_params))
 
     # ── Descriptive Report Generation ─────────────────────────────────────────
 

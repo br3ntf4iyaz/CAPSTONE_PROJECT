@@ -11,7 +11,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from .models import CATEGORY_CHOICES, SUBMITTER_TYPE, ProgramSubmission, SubmissionReviewLog
+from .models import CATEGORY_CHOICES, SUBMITTER_TYPE, ProgramSubmission, SubmissionReviewLog, YouthProgram
 
 REPORTS = ('ppa', 'policy')                      # sent on their own, without an approved proposal
 ACCEPTED = ('approved', 'completed', 'in_progress', 'completion_submitted')
@@ -144,4 +144,72 @@ def build(params):
         'by_category': by_category, 'by_barangay': by_barangay[:10], 'by_submitter_type': _count(items, 'submitter_type'),
         'items': items, 'narrative': narrative,
         'options': {'categories': [{'value': v, 'label': t} for v, t in CATEGORY_CHOICES], 'barangays': sorted(set(used))},
+    }
+
+
+# ---------------------------------------------------------------------------
+# Participants by month (Analytics)
+# ---------------------------------------------------------------------------
+
+def _activities():
+    """Every activity with participants, once: the reports sent from "PPAs & Reports", and the programs LYDO typed itself.
+
+    An activity belongs to the month it was held. A program made from an approved proposal is counted through its report only.
+    """
+    waiting = set(_reports().filter(IS_WAITING).values_list('pk', flat=True))
+    categories = dict(CATEGORY_CHOICES)
+    for sub in _reports().exclude(submission_type='policy').select_related('organization'):
+        people = {key: getattr(sub, key) or 0 for key in PARTICIPANTS}
+        if not sum(people.values()):
+            continue
+        held = sub.actual_start_date or sub.start_date or timezone.localtime(sub.reported_at).date()
+        yield {
+            'id': sub.pk, 'title': sub.title, 'held_on': held, 'category': categories.get(sub.category, ''),
+            'by': sub.organization.name if sub.organization else (f'SK {sub.barangay}' if sub.barangay else ''),
+            'accepted': sub.pk not in waiting, **people,
+        }
+    own = YouthProgram.objects.filter(proposal__isnull=True, submissions__isnull=True, start_date__isnull=False).exclude(status='cancelled')
+    for program in own.select_related('organization'):
+        if not (program.male_participants or program.female_participants):
+            continue
+        yield {
+            'id': None, 'title': program.title, 'held_on': program.start_date, 'category': categories.get(program.category, ''),
+            'by': program.organization.name if program.organization else (f'Barangay {program.barangay}' if program.barangay else 'LYDO'),
+            'accepted': True, 'male_participants': program.male_participants, 'female_participants': program.female_participants,
+            'lgbtq_participants': 0, 'prefer_not_say_participants': 0,
+        }
+
+
+def monthly_participants(params):
+    """January to December of one year, with the activities behind each month."""
+    this_year = timezone.localdate().year
+    year = _number(params, 'year', this_year, 2000, 2100)
+    everything = list(_activities())
+    keys = dict(zip(('male', 'female', 'lgbtq', 'prefer_not_say'), PARTICIPANTS))
+
+    def empty():
+        return {**dict.fromkeys(keys, 0), 'total': 0, 'waiting': 0, 'activities': 0}
+
+    months = [{'month': m, 'label': calendar.month_name[m], **empty(), 'rows': []} for m in range(1, 13)]
+    totals, by_category = empty(), {}
+    for item in sorted((a for a in everything if a['held_on'].year == year), key=lambda a: (a['held_on'], a['title'])):
+        people = sum(item[field] for field in PARTICIPANTS)
+        for bucket in (months[item['held_on'].month - 1], totals):
+            for key, field in keys.items():
+                bucket[key] += item[field]
+            bucket['total'] += people
+            bucket['activities'] += 1
+            bucket['waiting'] += 0 if item['accepted'] else people
+        months[item['held_on'].month - 1]['rows'].append({
+            'id': item['id'], 'title': item['title'], 'held_on': item['held_on'].isoformat(), 'by': item['by'],
+            'category': item['category'], 'participants': people, 'accepted': item['accepted'],
+        })
+        if item['category']:
+            by_category[item['category']] = by_category.get(item['category'], 0) + 1
+    return {
+        'year': year,
+        'years': sorted({a['held_on'].year for a in everything} | {this_year, year}, reverse=True),
+        'months': months,
+        'totals': totals,
+        'top_category': max(sorted(by_category), key=by_category.get) if by_category else '',
     }
