@@ -14,6 +14,7 @@ from rest_framework.exceptions import ValidationError as DRFValidationError
 
 from .models import REQUIREMENT_CHOICES, SKBarangay, SKFeedback, SKMember, SKOfficialSocial, SKPublicActivity, SKRequirement
 from .throttles import SKPhotoThrottle
+from .feedback_notices import announce as announce_feedback
 from .serializers import (
     SKBarangayDetailSerializer,
     SKBarangayListSerializer,
@@ -936,16 +937,48 @@ class SKFeedbackViewSet(viewsets.ModelViewSet):
 
         if self._user_is_admin():
             barangay_id = self.request.query_params.get('barangay')
-            if barangay_id:
+            if barangay_id and barangay_id.isdigit():
                 qs = qs.filter(barangay_id=barangay_id)
-            return qs
+            return self._filtered(qs) if self.action == 'list' else qs
 
         if _is_sk_user(user):
             user_barangay = (getattr(getattr(user, 'profile', None), 'barangay', '') or '').strip()
-            return qs.filter(barangay__barangay_name__iexact=user_barangay)
+            qs = qs.filter(barangay__barangay_name__iexact=user_barangay)
+            return self._filtered(qs) if self.action == 'list' else qs
 
         # regular youth: no access to list
         return qs.none()
+
+    def _filtered(self, qs):
+        """The filters of the list. Searching or filtering never finds out who wrote an anonymous message."""
+        p = self.request.query_params
+        if p.get('category'):
+            qs = qs.filter(category=p['category'])
+        if p.get('status'):
+            qs = qs.filter(status=p['status'])
+        account = p.get('account')
+        if account:
+            qs = qs.filter(is_anonymous=False, submitted_by__role='youth', submitted_by__youth_type=account)
+        words = (p.get('search') or '').strip()
+        if words:
+            named = Q(is_anonymous=False)
+            for word in words.split():
+                named &= Q(submitted_by__first_name__icontains=word) | Q(submitted_by__last_name__icontains=word)
+            qs = qs.filter(Q(subject__icontains=words) | Q(message__icontains=words) | Q(barangay__barangay_name__icontains=words) | named)
+        return qs.order_by('-created_at', '-pk')
+
+    @action(detail=False, methods=['get'])
+    def summary(self, request):
+        """How many messages there are, by status and by category, within what the asker may see."""
+        if not (self._user_is_admin() or _is_sk_user(request.user)):
+            return Response({'detail': 'Permission denied.'}, status=status.HTTP_403_FORBIDDEN)
+        qs = self.get_queryset()
+
+        def tally(field):
+            return {row[field]: row['n'] for row in qs.values(field).annotate(n=Count('pk')).order_by(field)}
+
+        by_status = tally('status')
+        return Response({'total': sum(by_status.values()), 'by_status': by_status, 'by_category': tally('category')})
 
     def create(self, request, *args, **kwargs):
         profile = getattr(request.user, 'profile', None)
@@ -1008,6 +1041,7 @@ class SKFeedbackViewSet(viewsets.ModelViewSet):
             is_anonymous=is_anonymous,
             image=image,
         )
+        announce_feedback(feedback)
         serializer = SKFeedbackSerializer(feedback, context={'request': request})
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 

@@ -416,15 +416,24 @@ class SKFeedbackSerializer(serializers.ModelSerializer):
     category_display = serializers.CharField(source='get_category_display', read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     image_url = serializers.SerializerMethodField()
+    submitter_type = serializers.SerializerMethodField()
 
     class Meta:
         model = SKFeedback
         fields = [
+            'submitter_type',
             'id', 'barangay', 'barangay_name', 'category', 'category_display',
             'subject', 'message', 'rating', 'image_url', 'is_anonymous',
             'status', 'status_display', 'submitter_name', 'created_at',
         ]
         read_only_fields = ['id', 'created_at', 'barangay', 'submitted_by']
+
+    def get_submitter_type(self, obj):
+        """General youth, SK official ... Blank for an anonymous message: the kind of account could give the writer away."""
+        user = obj.submitted_by
+        if obj.is_anonymous or not user:
+            return ''
+        return user.youth_type if user.role == 'youth' else 'staff'
 
     def get_submitter_name(self, obj):
         if obj.is_anonymous:

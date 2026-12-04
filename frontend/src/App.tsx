@@ -101,6 +101,7 @@ const AdminVerificationPage   = lazy(() => import('@/portals/admin/pages/AdminVe
 const AdminAuditLogPage       = lazy(() => import('@/portals/admin/pages/AdminAuditLogPage'))
 const AdminCommunityReportsPage = lazy(() => import('@/portals/admin/pages/AdminCommunityReportsPage'))
 const AdminFeedbackPage    = lazy(() => import('@/portals/admin/pages/AdminFeedbackPage'))
+const AdminSKFeedbackPage  = lazy(() => import('@/portals/admin/pages/AdminSKFeedbackPage'))
 const AdminPollsPage       = lazy(() => import('@/portals/admin/pages/AdminPollsPage'))
 const AdminCommunityPage = lazy(() => import('@/portals/admin/pages/AdminCommunityPage'))
 const AdminMySpacePage = lazy(() => import('@/portals/admin/pages/AdminMySpacePage'))
@@ -294,6 +295,7 @@ export default function App() {
         <Route path="/admin/audit-log"       element={<Wrap><AdminAuditLogPage /></Wrap>} />
         <Route path="/admin/community-reports" element={<Wrap><AdminCommunityReportsPage /></Wrap>} />
         <Route path="/admin/feedback"        element={<Wrap><AdminFeedbackPage /></Wrap>} />
+        <Route path="/admin/sk-feedback"     element={<Wrap><AdminSKFeedbackPage /></Wrap>} />
         <Route path="/admin/community"       element={<Wrap><AdminCommunityPage /></Wrap>} />
         <Route path="/admin/my-space"        element={<Wrap><AdminMySpacePage /></Wrap>} />
         <Route path="/admin/people/:id"      element={<Wrap><PublicProfilePage /></Wrap>} />

@@ -17,7 +17,7 @@ class AdminTodoView(APIView):
     def get(self, request):
         from apps.policies.models import PolicyDocument
         from apps.schools.models import School, SchoolProgram
-        from apps.sk_requirements.models import SKBarangay
+        from apps.sk_requirements.models import SKBarangay, SKFeedback
         from apps.verification.models import IDVerification
 
         verified_courses = SchoolProgram.objects.filter(school=OuterRef('pk'), verification_status='verified', is_active=True)
@@ -30,7 +30,10 @@ class AdminTodoView(APIView):
         reports = ContentReport.objects.filter(status='open').count()
         ids = IDVerification.objects.filter(status__in=['pending', 'reviewing']).count()
 
+        sk_feedback = SKFeedback.objects.filter(status='received').count()
+
         items = [
+            {'key': 'sk_feedback', 'count': sk_feedback, 'label': plural(sk_feedback, 'SK feedback message not yet acknowledged', 'SK feedback messages not yet acknowledged'), 'to': '/admin/sk-feedback'},
             {'key': 'reports', 'count': reports, 'label': plural(reports, 'Community post or comment reported by members', 'Community posts or comments reported by members'), 'to': '/admin/community-reports'},
             {'key': 'ids', 'count': ids, 'label': plural(ids, 'ID verification waiting for review', 'ID verifications waiting for review'), 'to': '/admin/verification'},
             {'key': 'schools', 'count': schools, 'label': plural(schools, 'School with no published courses yet', 'Schools with no published courses yet'), 'to': '/admin/jobs-schools'},

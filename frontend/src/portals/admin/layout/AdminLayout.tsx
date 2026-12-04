@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import toast from 'react-hot-toast'
 import { Outlet, NavLink, useNavigate, useLocation, Link } from 'react-router-dom'
 import { Navigate } from 'react-router-dom'
-import {
+import { Megaphone,
   LayoutDashboard, FolderOpen, Users, ClipboardCheck, BarChart3,
   CalendarDays, BookOpen, ClipboardList, GraduationCap, UserCog, Library,
   Briefcase, Bell, Shield, LogOut, ChevronLeft, ChevronRight, Menu,
@@ -295,6 +295,7 @@ const NAV_GROUPS = [
     { label: 'Account Verification', icon: Shield, to: '/admin/verification' },
     { label: 'Support Inbox', icon: LifeBuoy, to: '/admin/support' },
     { label: 'Youth Feedback', icon: MessageSquare, to: '/admin/feedback' },
+    { label: 'SK Feedback', icon: Megaphone, to: '/admin/sk-feedback' },
     { label: 'Community Reports', icon: Flag, to: '/admin/community-reports' },
     { label: 'SK Compliance Monitoring', icon: Landmark, to: '/admin/sk-compliance' },
   ] },

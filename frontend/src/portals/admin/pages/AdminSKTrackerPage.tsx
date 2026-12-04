@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import SKFeedbackList from '../components/SKFeedbackList'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Upload, Calendar, CheckCircle2, AlertCircle, ChevronDown, Download, MessageSquare } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -864,147 +865,6 @@ const FEEDBACK_STATUS_LABELS: Record<string, string> = {
   resolved: 'Resolved',
 }
 
-const CATEGORY_COLORS: Record<string, string> = {
-  concern: 'bg-red-100 text-red-700',
-  suggestion: 'bg-blue-100 text-blue-700',
-  praise: 'bg-green-100 text-green-700',
-}
-
-const STATUS_COLORS: Record<string, string> = {
-  received: 'bg-amber-100 text-amber-700',
-  acknowledged: 'bg-blue-100 text-blue-700',
-  resolved: 'bg-green-100 text-green-700',
-}
-
-function FeedbackTab() {
-  const qc = useQueryClient()
-  const [filterBarangayId, setFilterBarangayId] = useState<number | ''>('')
-  const [expandedId, setExpandedId] = useState<number | null>(null)
-
-  interface BarangayOption { id: number; barangay_name: string }
-  const { data: barangays = [] } = useQuery<BarangayOption[]>({
-    queryKey: ['feedback-barangay-options'],
-    queryFn: () => apiClient.get('/sk-requirements/barangays/').then(r => {
-      const d = r.data; return Array.isArray(d) ? d : (d.results ?? [])
-    }),
-  })
-
-  const { data: feedbackList = [], isLoading } = useQuery<SKFeedbackItem[]>({
-    queryKey: ['sk-feedback', filterBarangayId],
-    queryFn: () => skFeedbackApi.list(filterBarangayId || undefined),
-  })
-
-  const updateStatus = useMutation({
-    mutationFn: ({ id, status }: { id: number; status: 'received' | 'acknowledged' | 'resolved' }) =>
-      skFeedbackApi.updateStatus(id, status),
-    onSuccess: (updated) => {
-      qc.setQueryData(['sk-feedback', filterBarangayId], (old: SKFeedbackItem[] = []) =>
-        old.map(f => f.id === updated.id ? updated : f)
-      )
-      toast.success('Status updated')
-    },
-    onError: () => toast.error('Failed to update status'),
-  })
-
-  if (isLoading) return <PageSpinner />
-
-  return (
-    <div className="space-y-4">
-      {/* Filter row */}
-      <div className="flex items-center gap-3 flex-wrap">
-        <label className="text-sm font-medium text-ink-700">Filter by Barangay:</label>
-        <select
-          className="input text-sm py-1.5 px-3 min-w-[220px]"
-          value={filterBarangayId}
-          onChange={e => setFilterBarangayId(e.target.value ? Number(e.target.value) : '')}
-        >
-          <option value="">All Barangays</option>
-          {barangays.map(b => (
-            <option key={b.id} value={b.id}>{b.barangay_name}</option>
-          ))}
-        </select>
-        <span className="text-sm text-ink-500">{feedbackList.length} item{feedbackList.length !== 1 ? 's' : ''}</span>
-      </div>
-
-      {feedbackList.length === 0 ? (
-        <div className="text-center py-16 text-ink-400">
-          <MessageSquare size={36} className="mx-auto mb-3 opacity-30" />
-          <p className="text-sm">No feedback received yet.</p>
-        </div>
-      ) : (
-        <div className="space-y-2">
-          {feedbackList.map(fb => (
-            <div key={fb.id} className="bg-white border border-ink-200 rounded-xl overflow-hidden">
-              {/* Header row */}
-              <button
-                className="w-full flex items-start gap-3 p-4 text-left hover:bg-paper-50 transition-colors"
-                onClick={() => setExpandedId(expandedId === fb.id ? null : fb.id)}
-              >
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap mb-1">
-                    <span className={cn('text-xs font-semibold px-2 py-0.5 rounded-full', CATEGORY_COLORS[fb.category] ?? 'bg-gray-100 text-gray-700')}>
-                      {fb.category_display}
-                    </span>
-                    <span className={cn('text-xs font-semibold px-2 py-0.5 rounded-full', STATUS_COLORS[fb.status] ?? 'bg-gray-100 text-gray-700')}>
-                      {fb.status_display}
-                    </span>
-                    {fb.rating && (
-                      <span className="text-xs text-amber-500 font-semibold">{'★'.repeat(fb.rating)}</span>
-                    )}
-                  </div>
-                  <p className="font-semibold text-sm text-ink-900 truncate">{fb.subject}</p>
-                  <p className="text-xs text-ink-500 mt-0.5">
-                    {fb.barangay_name} · {fb.submitter_name} · {new Date(fb.created_at).toLocaleDateString()}
-                  </p>
-                </div>
-                <ChevronDown
-                  size={16}
-                  className={cn('text-ink-400 flex-shrink-0 mt-1 transition-transform', expandedId === fb.id && 'rotate-180')}
-                />
-              </button>
-
-              {/* Expanded content */}
-              {expandedId === fb.id && (
-                <div className="px-4 pb-4 space-y-3 border-t border-ink-100 pt-3">
-                  <p className="text-sm text-ink-800 whitespace-pre-line">{fb.message}</p>
-                  {fb.image_url && (
-                    <a href={fb.image_url} target="_blank" rel="noopener noreferrer">
-                      <img
-                        src={fb.image_url}
-                        alt="attachment"
-                        className="w-full max-h-64 object-cover rounded-xl border border-ink-200 hover:opacity-90 transition-opacity"
-                      />
-                    </a>
-                  )}
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs text-ink-500 font-medium">Update status:</span>
-                    {(['received', 'acknowledged', 'resolved'] as const).map(s => (
-                      <button
-                        key={s}
-                        disabled={fb.status === s || updateStatus.isPending}
-                        onClick={() => updateStatus.mutate({ id: fb.id, status: s })}
-                        className={cn(
-                          'text-xs font-medium px-3 py-1 rounded-lg border transition-colors',
-                          fb.status === s
-                            ? 'bg-primary-600 text-white border-primary-600 cursor-default'
-                            : 'bg-white text-ink-600 border-ink-200 hover:border-primary-400 hover:text-primary-700',
-                          updateStatus.isPending && 'opacity-50 cursor-not-allowed',
-                        )}
-                      >
-                        {FEEDBACK_STATUS_LABELS[s]}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
 // ── Page root ──────────────────────────────────────────────────────────────────
 
 type Tab = 'me' | 'docs' | 'assembly' | 'dilg' | 'feedback'
@@ -1014,7 +874,7 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'docs', label: 'Document Submissions' },
   { key: 'assembly', label: 'KK Assembly & LNK' },
   { key: 'dilg', label: 'DILG Requirements' },
-  { key: 'feedback', label: 'Youth Feedback' },
+  { key: 'feedback', label: 'SK Feedback' },
 ]
 
 /** Tabs whose names look like one of the ten requirements. They record something different, so say so. */
@@ -1086,7 +946,7 @@ export default function AdminSKTrackerPage({ embedded = false }: { embedded?: bo
       {activeTab === 'docs' && <DocumentSubmissionsTab year={year} />}
       {activeTab === 'assembly' && <AssemblyTab year={year} />}
       {activeTab === 'dilg' && <DILGRequirementsTab />}
-      {activeTab === 'feedback' && <FeedbackTab />}
+      {activeTab === 'feedback' && <SKFeedbackList />}
     </div>
   )
 }

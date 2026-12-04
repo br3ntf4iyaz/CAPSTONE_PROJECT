@@ -14,6 +14,8 @@ export interface SKFeedbackItem {
   status: 'received' | 'acknowledged' | 'resolved'
   status_display: string
   submitter_name: string
+  /** blank for an anonymous message */
+  submitter_type: string
   created_at: string
 }
 
@@ -42,13 +44,16 @@ export const skFeedbackApi = {
     return apiClient.post('/sk-requirements/feedback/', rest).then(r => r.data as SKFeedbackItem)
   },
 
-  list: (barangayId?: number) =>
-    apiClient
-      .get('/sk-requirements/feedback/', { params: barangayId ? { barangay: barangayId } : undefined })
-      .then(r => {
-        const d = r.data
-        return Array.isArray(d) ? d : (d.results ?? []) as SKFeedbackItem[]
-      }),
+  /** Every message the caller may see, page after page (the server answers 20 at a time). */
+  list: async (barangayId?: number) => {
+    const all: SKFeedbackItem[] = []
+    for (let page = 1; ; page++) {
+      const { data } = await apiClient.get('/sk-requirements/feedback/', { params: { page, ...(barangayId ? { barangay: barangayId } : {}) } })
+      if (Array.isArray(data)) return data as SKFeedbackItem[]
+      all.push(...((data.results ?? []) as SKFeedbackItem[]))
+      if (!data.next) return all
+    }
+  },
 
   updateStatus: (id: number, status: 'received' | 'acknowledged' | 'resolved') =>
     apiClient.patch(`/sk-requirements/feedback/${id}/`, { status }).then(r => r.data as SKFeedbackItem),
