@@ -278,6 +278,18 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
         return Response({'count': len(people), 'results': people})
 
     @action(detail=True, methods=['post'])
+    def feature(self, request, pk=None):
+        """LYDO puts a post on the homepage, or takes it off."""
+        if getattr(request.user, 'role', '') not in ('lgu_admin', 'super_admin'):
+            raise PermissionDenied("Admin only.")
+        post = self.get_object()
+        if not post.is_featured and (post.visibility != 'public' or post.is_share):
+            return Response({'detail': 'Only an original post that everyone may see can be featured on the homepage.'}, status=status.HTTP_400_BAD_REQUEST)
+        post.is_featured = not post.is_featured
+        post.save(update_fields=['is_featured'])
+        return Response({'is_featured': post.is_featured})
+
+    @action(detail=True, methods=['post'])
     def pin(self, request, pk=None):
         if getattr(request.user, 'role', '') not in ('lgu_admin', 'super_admin'):
             raise PermissionDenied("Admin only.")

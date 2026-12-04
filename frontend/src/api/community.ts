@@ -46,6 +46,7 @@ export interface CommunityPost {
   can_share: boolean
   images: CommunityPostImage[]
   is_pinned: boolean
+  is_featured: boolean
   created_at: string
   tagged?: { id: number; name: string }[]
   author_id?: number
@@ -139,6 +140,9 @@ export const communityApi = {
 
   setPrivacy: (id: number, visibility: PostVisibility) =>
     apiClient.post<CommunityPost>(`/community/posts/${id}/privacy/`, { visibility }).then(r => r.data),
+
+  feature: (id: number) =>
+    apiClient.post<{ is_featured: boolean }>(`/community/posts/${id}/feature/`).then(r => r.data),
 
   pin: (id: number) =>
     apiClient.post<{ is_pinned: boolean }>(`/community/posts/${id}/pin/`).then(r => r.data),

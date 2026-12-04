@@ -138,7 +138,7 @@ class CommunityPostSerializer(serializers.ModelSerializer):
     class Meta:
         model = CommunityPost
         fields = [
-            'id', 'content', 'images', 'is_pinned', 'created_at',
+            'id', 'content', 'images', 'is_pinned', 'is_featured', 'created_at',
             'visibility', 'visibility_label', 'is_share', 'shared', 'share_count', 'is_saved', 'profile_pinned', 'can_share',
             'author_id', 'author_account_type', 'author_name', 'author_role', 'author_youth_type',
             'author_barangay', 'author_avatar',

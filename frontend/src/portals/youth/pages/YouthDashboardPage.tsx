@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import MapLink from '@/components/ui/MapLink'
 import apiClient from '@/api/client'
+import FeaturedHighlights from '@/components/ui/FeaturedHighlights'
 import { isUpcomingEvent } from '@/utils/events'
 import { communityApi } from '@/api/community'
 import type { CommunityPost } from '@/api/community'
@@ -314,6 +315,8 @@ export default function YouthDashboardPage() {
       {/* ── What matters for the role ─────────────────────────────────────── */}
       {youthType === 'sk' && <SKCouncilCard />}
       {isOrgLeader && !myOrgQ.isLoading && <OrganizationCard org={myOrg} waiting={orgs.reduce((n, o) => n + (o.pending_applications ?? 0), 0)} />}
+
+      <FeaturedHighlights />
 
       {/* ── Spotlight ─────────────────────────────────────────────────────── */}
       <section>

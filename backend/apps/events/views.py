@@ -696,10 +696,17 @@ class FeaturedPostViewSet(viewsets.ModelViewSet):
         return qs
 
     def get_permissions(self):
-        if self.action in ('list', 'retrieve'):
+        if self.action in ('list', 'retrieve', 'home'):
             from rest_framework.permissions import AllowAny
             return [AllowAny()]
         return [IsAuthenticated(), IsAdminRole()]
+
+    @action(detail=False, methods=['get'])
+    def home(self, request):
+        """GET /events/featured-posts/home/ - what the homepage highlights, for visitors and every account type."""
+        from apps.community.featured import homepage_items
+
+        return Response(homepage_items(request))
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)

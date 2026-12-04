@@ -15,6 +15,8 @@ class CommunityPost(models.Model):
     content = models.TextField(max_length=2000, blank=True)
     image = models.ImageField(upload_to='community_posts/', null=True, blank=True)
     is_pinned = models.BooleanField(default=False)
+    # LYDO highlights it on the homepage; only public posts are ever shown there
+    is_featured = models.BooleanField(default=False)
     # who may see it (see visibility.py)
     visibility = models.CharField(max_length=12, choices=VISIBILITY_CHOICES, default='public')
     # a post that shares another one: the original (kept as None when the original is deleted, and the share then says so)

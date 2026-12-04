@@ -303,6 +303,16 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['community-posts'] }),
   })
 
+  const featureMutation = useMutation({
+    mutationFn: (id: number) => communityApi.feature(id),
+    onSuccess: r => {
+      queryClient.invalidateQueries({ queryKey: ['community-posts'] })
+      queryClient.invalidateQueries({ queryKey: ['homepage-highlights'] })
+      toast.success(r.is_featured ? 'Featured on the homepage.' : 'Removed from the homepage.')
+    },
+    onError: e => toast.error(serverMsg(e, 'Could not change the featured post.')),
+  })
+
   // save a post to read again (private), pin one of mine to the top of My Space, choose who sees a post, share a post
   const refreshPosts = () => {
     queryClient.invalidateQueries({ queryKey: ['community-posts'] })
@@ -557,6 +567,9 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                           <Pin size={9} /> Pinned
                         </span>
                       )}
+                      {post.is_featured && (
+                        <span className="flex items-center gap-1 rounded-full bg-primary-100 px-2 py-0.5 text-[10px] font-bold text-primary-700">★ Featured</span>
+                      )}
                       {scope === 'mine' && post.profile_pinned && (
                         <span className="flex items-center gap-1 text-[10px] font-bold text-primary-700 bg-primary-100 px-2 py-0.5 rounded-full">
                           <Pin size={9} /> Pinned to my profile
@@ -581,6 +594,8 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                           }}
                           onDelete={() => setPostToDelete(post.id)}
                           onPin={() => pinMutation.mutate(post.id)}
+                          featured={post.is_featured}
+                          onFeature={post.is_featured || (post.visibility === 'public' && !post.is_share) ? () => featureMutation.mutate(post.id) : undefined}
                           onReport={() => setReportPostId(post.id)}
                         />
                       )}
@@ -939,8 +954,8 @@ function VisibilitySelect({ value, onChange }: { value: PostVisibility; onChange
 }
 
 /** The options of a post in one menu: for everybody Save; for the writer Pin to my profile, Edit, Privacy and Delete; for everybody else Report; for LYDO Pin to the top of the feed and Delete. */
-function PostMenu({ mine, isAdmin, pinned, isShare, saved, profilePinned, onEdit, onDelete, onPin, onReport, onSave, onPinProfile, onPrivacy }: {
-  mine: boolean; isAdmin: boolean; pinned: boolean; isShare: boolean; saved: boolean; profilePinned: boolean
+function PostMenu({ mine, isAdmin, pinned, isShare, saved, profilePinned, featured, onFeature, onEdit, onDelete, onPin, onReport, onSave, onPinProfile, onPrivacy }: {
+  mine: boolean; isAdmin: boolean; pinned: boolean; isShare: boolean; saved: boolean; profilePinned: boolean; featured: boolean; onFeature?: () => void
   onEdit: () => void; onDelete: () => void; onPin: () => void; onReport: () => void; onSave: () => void; onPinProfile: () => void; onPrivacy: () => void
 }) {
   const [at, setAt] = useState<{ top: number; right: number } | null>(null)
@@ -969,6 +984,9 @@ function PostMenu({ mine, isAdmin, pinned, isShare, saved, profilePinned, onEdit
           <div role="menu" className="fixed z-[61] min-w-[13.5rem] rounded-xl border border-ink-100 bg-white py-1 shadow-xl" style={{ top: at.top, right: at.right }}>
             {isAdmin && (
               <button role="menuitem" onClick={done(onPin)} className={cn(item, 'text-amber-700')}><Pin size={14} /> {pinned ? 'Unpin from the top of the feed' : 'Pin to the top of the feed'}</button>
+            )}
+            {isAdmin && onFeature && (
+              <button role="menuitem" onClick={done(onFeature)} className={cn(item, 'text-primary-700')}><span aria-hidden className="w-3.5 text-center">★</span> {featured ? 'Remove from the homepage' : 'Feature on the homepage'}</button>
             )}
             {mine && (
               <button role="menuitem" onClick={done(onPinProfile)} className={cn(item, 'text-ink-700')}><Pin size={14} /> {profilePinned ? 'Unpin from my profile' : 'Pin to my profile'}</button>

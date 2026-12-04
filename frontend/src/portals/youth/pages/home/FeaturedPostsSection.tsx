@@ -1,10 +1,8 @@
 import { Link } from 'react-router-dom'
-import { MapPin } from 'lucide-react'
-import TopicCover from '@/components/ui/TopicCover'
+import { HighlightCard, type Highlight } from '@/components/ui/FeaturedHighlights'
 import { PageSpinner } from '@/components/ui/Spinner'
-import type { FeaturedPost } from './types'
 
-export function FeaturedPostsSection({ posts, isLoading }: { posts: FeaturedPost[]; isLoading: boolean }) {
+export function FeaturedPostsSection({ posts, isLoading }: { posts: Highlight[]; isLoading: boolean }) {
   // ── Featured Posts ────────────────────────────────────────────
   return (
     <section className="bg-paper-50 border-y border-ink-100 py-20 sm:py-24 px-4 sm:px-6 lg:px-8">
@@ -25,67 +23,7 @@ export function FeaturedPostsSection({ posts, isLoading }: { posts: FeaturedPost
         ) : (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-              {posts.map((post, i) => {
-                const dateObj = post.date_of_event ? new Date(post.date_of_event) : null
-                const monthStr = dateObj
-                  ? dateObj.toLocaleString('en-US', { month: 'short' }).toUpperCase()
-                  : null
-                const dayNum = dateObj ? dateObj.getDate() : null
-
-                return (
-                  <Link
-                    key={post.id}
-                    to={`/news/${post.id}`}
-                    className="reveal group bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col"
-                    style={{ ['--delay' as any]: `${Math.min(i * 60, 300)}ms` }}
-                  >
-                    {/* ── Image block ── */}
-                    <div
-                      className="relative w-full overflow-hidden bg-primary-800 flex-shrink-0"
-                      style={{ aspectRatio: '16/9' }}
-                    >
-                      <div className="absolute inset-0 transition-transform duration-500 group-hover:scale-105">
-                        <TopicCover image={post.thumbnail} title={post.title} category={post.post_type} alt={post.title} labelClass="right-2 top-2" />
-                      </div>
-
-                      {/* Bottom scrim so text stays legible */}
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
-
-                      {/* Date badge — bottom left */}
-                      {dateObj && (
-                        <div className="absolute bottom-3 left-3 bg-primary-600 text-white text-center px-2.5 py-1.5 leading-none">
-                          <span className="block text-[9px] font-extrabold tracking-widest uppercase">
-                            {monthStr}
-                          </span>
-                          <span className="block text-[22px] font-extrabold leading-tight tabular-nums">
-                            {dayNum}
-                          </span>
-                        </div>
-                      )}
-
-                      {/* Title overlaid on image */}
-                      <h3
-                        className="absolute bottom-3 right-3 text-white font-bold text-sm leading-snug line-clamp-2 drop-shadow-md"
-                        style={{ left: dateObj ? '4.5rem' : '0.75rem' }}
-                      >
-                        {post.title}
-                      </h3>
-                    </div>
-
-                    {/* ── Excerpt ── */}
-                    <div className="p-4 flex-1 flex flex-col">
-                      <p className="text-[13px] text-ink-600 leading-relaxed line-clamp-4 flex-1">
-                        {post.content}
-                      </p>
-                      {post.source && (
-                        <p className="mt-3 pt-3 border-t border-ink-100 text-[11px] font-semibold text-ink-500 truncate flex items-center gap-1.5">
-                          <MapPin size={10} /> {post.source}
-                        </p>
-                      )}
-                    </div>
-                  </Link>
-                )
-              })}
+              {posts.map(post => <HighlightCard key={post.key} item={post} />)}
             </div>
 
             {/* Browse all button */}

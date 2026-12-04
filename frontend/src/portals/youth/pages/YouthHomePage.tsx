@@ -9,6 +9,7 @@ import { Reveal } from '@/components/ui/Reveal'
 import { ActivitiesSection } from './home/ActivitiesSection'
 import { YouthOrgProgramsSection } from './home/YouthOrgProgramsSection'
 import { FeaturedPostsSection } from './home/FeaturedPostsSection'
+import { highlightsQuery } from '@/components/ui/FeaturedHighlights'
 import { HowItWorksSection } from './home/HowItWorksSection'
 import { OpportunitiesSection } from './home/OpportunitiesSection'
 import { EventsSection } from './home/EventsSection'
@@ -18,7 +19,7 @@ import { ChatbotPromoSection } from './home/ChatbotPromoSection'
 import { CtaSection } from './home/CtaSection'
 import {
   FALLBACK_SLIDES, apiSlidesToSlides,
-  type ApiSlide, type FeaturedPost, type PublicEvent, type PublicStats, type PublicSurvey, type Slide,
+  type ApiSlide, type PublicEvent, type PublicStats, type PublicSurvey, type Slide,
 } from './home/types'
 
 /**
@@ -36,13 +37,7 @@ export default function YouthHomePage() {
     else navigate(`/login?next=${dest}`)
   }
 
-  const featuredPostsQ = useQuery({
-    queryKey: ['public-featured-posts'],
-    queryFn: () =>
-      apiClient.get('/events/featured-posts/')
-        .then(r => toArray<FeaturedPost>(r.data))
-        .catch(() => []),
-  })
+  const featuredPostsQ = useQuery(highlightsQuery)
 
   const publicEventsQ = useQuery({
     queryKey: ['public-events-home'],
