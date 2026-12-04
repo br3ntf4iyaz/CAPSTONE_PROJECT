@@ -50,6 +50,8 @@ IMPLEMENTATION_CHOICES = [
 class YouthProgram(models.Model):
     title = models.CharField(max_length=300)
     category = models.CharField(max_length=30, choices=CATEGORY_CHOICES)
+    # some programs belong to two centers of participation; blank means only the one above
+    second_category = models.CharField(max_length=30, choices=CATEGORY_CHOICES, blank=True)
     status = models.CharField(max_length=15, choices=STATUS_CHOICES, default='upcoming')
     submitter_type = models.CharField(max_length=15, choices=SUBMITTER_TYPE, blank=True)  # empty for LYDO-led, citywide programs
     source = models.CharField(max_length=15, choices=PROGRAM_SOURCE, default='lydo')
@@ -103,6 +105,15 @@ class YouthProgram(models.Model):
     @property
     def total_participants(self):
         return self.male_participants + self.female_participants
+
+    @property
+    def category_keys(self):
+        return [key for key in (self.category, self.second_category) if key]
+
+    @property
+    def category_labels(self):
+        names = dict(CATEGORY_CHOICES)
+        return [names.get(key, key) for key in self.category_keys]
 
 
 class ProgramSubmission(models.Model):

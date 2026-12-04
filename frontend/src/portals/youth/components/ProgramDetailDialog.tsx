@@ -14,6 +14,7 @@ interface ProgramDetail {
   title: string
   category: string
   category_display?: string
+  categories?: { key: string; label: string }[]
   status: string
   status_display?: string
   submitter_type_display?: string
@@ -91,7 +92,7 @@ export default function ProgramDetailDialog({ id, onClose }: { id: number; onClo
             </div>
             <div className="px-5 py-5 sm:px-7 sm:py-6">
               <div className="flex flex-wrap gap-1.5">
-                <span className="badge-blue">{p.category_display ?? p.category}</span>
+                {p.categories?.length ? p.categories.map(c => <span key={c.key} className="badge-blue">{c.label}</span>) : <span className="badge-blue">{p.category_display ?? p.category}</span>}
                 <span className={cn('badge', getStatusColor(p.status))}>{p.status_display ?? p.status}</span>
                 {p.submitter_type_display && <span className="badge-gray">{p.submitter_type_display}</span>}
               </div>

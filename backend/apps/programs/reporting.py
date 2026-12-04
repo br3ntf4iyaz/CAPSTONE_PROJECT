@@ -173,7 +173,7 @@ def _activities():
         if not (program.male_participants or program.female_participants):
             continue
         yield {
-            'key': f'p{program.pk}', 'id': None, 'title': program.title, 'held_on': program.start_date, 'category': categories.get(program.category, ''),
+            'key': f'p{program.pk}', 'id': None, 'title': program.title, 'held_on': program.start_date, 'category': ' / '.join(program.category_labels),
             'by': program.organization.name if program.organization else (f'Barangay {program.barangay}' if program.barangay else 'LYDO'),
             'accepted': True, 'male_participants': program.male_participants, 'female_participants': program.female_participants,
             'lgbtq_participants': 0, 'prefer_not_say_participants': 0,

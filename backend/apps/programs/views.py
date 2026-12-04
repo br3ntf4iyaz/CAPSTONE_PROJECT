@@ -80,7 +80,7 @@ class YouthProgramViewSet(viewsets.ModelViewSet):
     """
 
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
-    search_fields = ['title', 'description', 'barangay', 'location']
+    search_fields = ['title', 'description', 'barangay', 'location', 'category', 'second_category']
     ordering_fields = ['title', 'start_date', 'created_at', 'is_featured']
     ordering = ['-is_featured', '-created_at']
 
@@ -98,7 +98,7 @@ class YouthProgramViewSet(viewsets.ModelViewSet):
         is_featured = self.request.query_params.get('is_featured')
 
         if category:
-            qs = qs.filter(category=category)
+            qs = qs.filter(Q(category=category) | Q(second_category=category))
         if prog_status:
             qs = qs.filter(status=prog_status)
         if barangay:

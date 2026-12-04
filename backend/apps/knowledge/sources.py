@@ -273,7 +273,7 @@ class Events(Source):
 
 class Programs(Source):
     key, label, page, model = 'programs', 'Programs Module', '/programs', 'programs.YouthProgram'
-    search_fields, order = ('title', 'description', 'barangay', 'location', 'category'), ('-created_at',)
+    search_fields, order = ('title', 'description', 'barangay', 'location', 'category', 'second_category'), ('-created_at',)
 
     def queryset(self, user):
         from apps.programs.models import YouthProgram
@@ -281,7 +281,7 @@ class Programs(Source):
         return YouthProgram.objects.filter(is_published=True)
 
     def make(self, p, user):
-        return self.record(p, user, title=p.title, description=text_of(p.description), category=p.get_category_display(), barangay=p.barangay, status=p.status,
+        return self.record(p, user, title=p.title, description=text_of(p.description), category=', '.join(p.category_labels), barangay=p.barangay, status=p.status,
                            content={'place': p.location, 'beneficiaries': text_of(p.target_beneficiaries, 200)}, verification_status='published_by_lydo',
                            effective_from=p.start_date, effective_to=p.end_date or p.start_date, date_basis='effective' if p.start_date else 'posted', url=self.page)
 

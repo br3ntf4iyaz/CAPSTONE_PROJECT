@@ -12,6 +12,7 @@ interface HomeProgram {
   title: string
   category: string
   category_display: string
+  categories: { key: string; label: string }[]
   status: string
   status_display: string
   organization_name: string | null
@@ -53,8 +54,8 @@ export function YouthOrgProgramsSection() {
     staleTime: 1000 * 60 * 3,
   })
   const items = q.data ?? []
-  const categories = useMemo(() => [...new Map(items.map(p => [p.category, p.category_display])).entries()], [items])
-  const filtered = category ? items.filter(p => p.category === category) : items
+  const categories = useMemo(() => [...new Map(items.flatMap(p => p.categories.map(c => [c.key, c.label] as const))).entries()], [items])
+  const filtered = category ? items.filter(p => p.categories.some(c => c.key === category)) : items
   const shown = filtered.slice(0, 6)
 
   return (
@@ -99,7 +100,7 @@ export function YouthOrgProgramsSection() {
             <article key={p.id} className="flex flex-col overflow-hidden rounded-2xl border border-ink-100 bg-white transition-all hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-lg">
               <div className="relative aspect-[16/9] bg-gradient-to-br from-primary-700 to-primary-500">
                 <TopicCover image={p.thumbnail_url} title={p.title} category={p.category} labelClass="left-3 bottom-3" />
-                <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-primary-800">{p.category_display}</span>
+                <span className="absolute left-3 top-3 flex max-w-[65%] flex-wrap gap-1">{p.categories.map(c => <span key={c.key} className="rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-primary-800">{c.label}</span>)}</span>
                 <span className={cn('absolute right-3 top-3 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold', STATUS_STYLE[p.status] ?? STATUS_STYLE.completed)}>{p.status_display}</span>
               </div>
               <div className="flex flex-1 flex-col p-5">
@@ -128,7 +129,7 @@ export function YouthOrgProgramsSection() {
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
                 <div className="mb-2 flex flex-wrap gap-2">
-                  <span className="rounded-full bg-primary-50 px-2.5 py-1 text-[11px] font-semibold text-primary-800">{open.category_display}</span>
+                  {open.categories.map(c => <span key={c.key} className="rounded-full bg-primary-50 px-2.5 py-1 text-[11px] font-semibold text-primary-800">{c.label}</span>)}
                   <span className={cn('rounded-full border px-2.5 py-0.5 text-[11px] font-semibold', STATUS_STYLE[open.status] ?? STATUS_STYLE.completed)}>{open.status_display}</span>
                 </div>
                 <h3 className="font-display text-xl font-extrabold text-ink-900">{open.title}</h3>

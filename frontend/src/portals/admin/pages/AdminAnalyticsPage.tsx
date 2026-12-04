@@ -95,7 +95,7 @@ export default function AdminAnalyticsPage() {
   // 3. Programs by category
   const programsByCat = PROGRAM_CATEGORIES.map(cat => ({
     name: pretty(cat),
-    count: programs.filter(p => p.category === cat).length,
+    count: programs.filter(p => p.category === cat || p.second_category === cat).length,
   }))
 
   // 4. Gender breakdown from submissions (accomplishment reports)
@@ -171,7 +171,7 @@ export default function AdminAnalyticsPage() {
 
       {/* Programs and participants */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <ChartCard title="Programs by Category" note="The ten centers of participation" total={countOf(programs.length, 'program')}>
+        <ChartCard title="Programs by Category" note="The ten centers of participation. A program with two categories is counted in both." total={countOf(programs.length, 'program')}>
           <RankedBars data={programsByCat.map(c => ({ name: c.name, value: c.count }))} />
         </ChartCard>
         <ChartCard title="Gender Breakdown of Recent Accomplishment Reports" note="Male and female participants per report">

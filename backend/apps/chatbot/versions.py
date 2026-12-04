@@ -14,7 +14,7 @@ TRACKED = {
     'events.Event': 'title description event_type location meeting_link start_datetime end_datetime capacity is_published is_active requires_approval',
     'events.FeaturedPost': 'title content post_type source date_of_event is_published',
     'recognition.Announcement': 'title content is_published published_at target_roles',
-    'programs.YouthProgram': 'title category status barangay description objectives target_beneficiaries start_date end_date location is_published',
+    'programs.YouthProgram': 'title category second_category status barangay description objectives target_beneficiaries start_date end_date location is_published',
     'resources.Scholarship': 'title provider description coverage amount deadline slots requirements eligibility instructions application_url opens_on closes_on accepting_applications is_published',
     'jobs.JobOpportunity': 'title company_or_org location job_type description requirements salary_range application_deadline application_link is_active',
     'youth_orgs.YouthOrganization': 'name classification barangay description status is_active registration_number registration_valid_until',

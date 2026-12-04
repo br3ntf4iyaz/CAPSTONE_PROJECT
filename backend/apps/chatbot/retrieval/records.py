@@ -242,7 +242,7 @@ def programs(q, text, user):
                     source(q, 'Programs', page=('Programs', '/programs')))
     blocks = []
     for p in chosen[:SHOW]:
-        lines = [f'**{plain(p.title)}**', f'- Status: {p.get_status_display()} · {p.get_category_display()}']
+        lines = [f'**{plain(p.title)}**', f'- Status: {p.get_status_display()} · {", ".join(p.category_labels)}']
         if p.start_date:
             lines.append(f'- {say(q, "Petsa", "Dates")}: {day(p.start_date)}' + (f' – {day(p.end_date)}' if p.end_date else ''))
         if p.location or p.barangay:

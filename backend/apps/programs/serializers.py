@@ -75,7 +75,15 @@ class _FromProposal(serializers.Serializer):
         return proposal.pk if proposal else None
 
 
-class ProgramListSerializer(_FromProposal, serializers.ModelSerializer):
+class _Categories(serializers.Serializer):
+    """Both categories of a program, ready to show."""
+    categories = serializers.SerializerMethodField()
+
+    def get_categories(self, obj):
+        return [{'key': key, 'label': label} for key, label in zip(obj.category_keys, obj.category_labels)]
+
+
+class ProgramListSerializer(_Categories, _FromProposal, serializers.ModelSerializer):
     category_display = serializers.CharField(source='get_category_display', read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     submitter_type_display = serializers.CharField(source='get_submitter_type_display', read_only=True)
@@ -91,6 +99,8 @@ class ProgramListSerializer(_FromProposal, serializers.ModelSerializer):
             'description',
             'category',
             'category_display',
+            'second_category',
+            'categories',
             'status',
             'status_display',
             'submitter_type',
@@ -125,7 +135,7 @@ class ProgramListSerializer(_FromProposal, serializers.ModelSerializer):
 # YouthProgram — Detail
 # ---------------------------------------------------------------------------
 
-class ProgramDetailSerializer(_FromProposal, serializers.ModelSerializer):
+class ProgramDetailSerializer(_Categories, _FromProposal, serializers.ModelSerializer):
     category_display = serializers.CharField(source='get_category_display', read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     submitter_type_display = serializers.CharField(source='get_submitter_type_display', read_only=True)
@@ -143,6 +153,8 @@ class ProgramDetailSerializer(_FromProposal, serializers.ModelSerializer):
             'title',
             'category',
             'category_display',
+            'second_category',
+            'categories',
             'status',
             'status_display',
             'submitter_type',
@@ -206,6 +218,10 @@ class ProgramDetailSerializer(_FromProposal, serializers.ModelSerializer):
         return sanitize(value)
 
     def validate(self, attrs):
+        first = attrs.get('category', getattr(self.instance, 'category', ''))
+        second = attrs.get('second_category', getattr(self.instance, 'second_category', ''))
+        if second and second == first:
+            raise serializers.ValidationError({'second_category': 'Choose two different categories.'})
         start = attrs.get('start_date')
         end = attrs.get('end_date')
         if start and end and end < start:
@@ -628,7 +644,7 @@ class CompletionReportSerializer(serializers.ModelSerializer):
 ProgramSubmissionSerializer = SubmissionListSerializer
 
 
-class ProgramHomeSerializer(serializers.ModelSerializer):
+class ProgramHomeSerializer(_Categories, serializers.ModelSerializer):
     """What a visitor sees on the public homepage. Only fields meant for the public: no submitter account details."""
     category_display = serializers.CharField(source='get_category_display', read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
@@ -638,7 +654,7 @@ class ProgramHomeSerializer(serializers.ModelSerializer):
     class Meta:
         model = YouthProgram
         fields = [
-            'id', 'title', 'category', 'category_display', 'status', 'status_display', 'organization_name', 'barangay',
+            'id', 'title', 'category', 'category_display', 'categories', 'status', 'status_display', 'organization_name', 'barangay',
             'description', 'objectives', 'target_beneficiaries', 'start_date', 'end_date', 'location',
             'contact_person', 'contact_email', 'contact_phone', 'thumbnail_url',
         ]

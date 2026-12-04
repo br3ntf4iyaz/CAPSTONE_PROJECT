@@ -38,7 +38,7 @@ class AdminOverviewView(APIView):
                 'active': by_status.get('ongoing', 0),   # a program that is running now
                 'by_status': by_status,
                 # only what the Analytics page needs to chart by category and filter by date
-                'rows': list(YouthProgram.objects.values('category', 'start_date')),
+                'rows': list(YouthProgram.objects.values('category', 'second_category', 'start_date')),
             },
             'upcoming_events': Event.objects.filter(start_datetime__gt=timezone.now()).count(),
             'submissions': {

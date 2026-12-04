@@ -17,6 +17,8 @@ interface YouthProgram {
   title: string
   category: string
   category_display: string
+  second_category: string
+  categories: { key: string; label: string }[]
   status: string
   status_display: string
   submitter_type: string
@@ -43,6 +45,7 @@ interface YouthProgram {
 interface ProgramFormData {
   title: string
   category: string
+  second_category: string
   status: string
   submitter_type: string
   barangay: string
@@ -92,6 +95,7 @@ const SUBMITTER_TYPE_OPTIONS = [
 const EMPTY_FORM: ProgramFormData = {
   title: '',
   category: 'education',
+  second_category: '',
   status: 'upcoming',
   submitter_type: '',
   barangay: '',
@@ -112,6 +116,30 @@ const EMPTY_FORM: ProgramFormData = {
 
 const PROGRAMS_URL = '/programs/'
 
+/** One or two categories. The first one chosen is the main one (it picks the drawing of the card). */
+function CategoryPicker({ value, onChange }: { value: string[]; onChange: (value: string[]) => void }) {
+  const full = value.length >= 2
+  const toggle = (key: string) => onChange(value.includes(key) ? value.filter(k => k !== key) : [...value, key].slice(0, 2))
+  return (
+    <fieldset>
+      <legend className="label">Categories * <span className="font-normal text-ink-500">(choose one or two · {value.length} of 2)</span></legend>
+      <div className="flex flex-wrap gap-2">
+        {CATEGORY_OPTIONS.map(o => {
+          const position = value.indexOf(o.value)
+          const on = position >= 0
+          return (
+            <button key={o.value} type="button" aria-pressed={on} disabled={!on && full} onClick={() => toggle(o.value)}
+              className={cn('rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors', on ? 'border-primary-600 bg-primary-600 text-white' : 'border-ink-200 bg-white text-ink-700 hover:border-primary-300', !on && full && 'cursor-not-allowed opacity-40')}>
+              {o.label}{on && value.length === 2 && <span className="ml-1 opacity-80">({position === 0 ? 'main' : '2nd'})</span>}
+            </button>
+          )
+        })}
+      </div>
+      {full && <p className="mt-1 text-xs text-ink-500">Two chosen. Press one again to remove it before picking another.</p>}
+    </fieldset>
+  )
+}
+
 // ── Program form modal ────────────────────────────────────────────────────────
 
 interface ProgramModalProps {
@@ -126,6 +154,7 @@ function ProgramModal({ editProgram, onClose, onSaved }: ProgramModalProps) {
       ? {
           title: editProgram.title,
           category: editProgram.category,
+          second_category: editProgram.second_category ?? '',
           status: editProgram.status,
           submitter_type: editProgram.submitter_type,
           barangay: editProgram.barangay,
@@ -189,6 +218,7 @@ function ProgramModal({ editProgram, onClose, onSaved }: ProgramModalProps) {
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (!form.category) { toast.error('Choose at least one category.'); return }
     const payload = {
       ...form,
       start_date: form.start_date || null,
@@ -229,13 +259,12 @@ function ProgramModal({ editProgram, onClose, onSaved }: ProgramModalProps) {
             />
           </div>
 
+          <CategoryPicker
+            value={[form.category, form.second_category].filter(Boolean)}
+            onChange={([first = '', second = '']) => setForm(p => ({ ...p, category: first, second_category: second }))}
+          />
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="label">Category *</label>
-              <select className="input w-full" value={form.category} onChange={e => setF('category', e.target.value)} required>
-                {CATEGORY_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
-            </div>
             <div>
               <label className="label">Status *</label>
               <select className="input w-full" value={form.status} onChange={e => setF('status', e.target.value)} required>
@@ -488,7 +517,7 @@ export default function AdminProgramsPage() {
             <thead>
               <tr>
                 <th>Title</th>
-                <th>Category</th>
+                <th>Categories</th>
                 <th>Status</th>
                 <th>Visibility</th>
                 <th>Source</th>
@@ -507,7 +536,7 @@ export default function AdminProgramsPage() {
                     )}
                     {prog.title}
                   </td>
-                  <td className="text-sm">{prog.category_display}</td>
+                  <td className="text-sm">{prog.categories.map(c => c.label).join(', ')}</td>
                   <td>
                     <span className={cn(
                       'badge text-xs',

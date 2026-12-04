@@ -31,6 +31,7 @@ interface Program {
   title: string
   description?: string
   category: string
+  categories: { key: string; label: string }[]
   status: string
   thumbnail_url?: string | null
   total_participants?: number
@@ -129,7 +130,7 @@ function FeaturedProgramCard({ prog, onOpen, onCategory, onStatus, onType }: { p
       <div className="p-4 flex-1 flex flex-col">
         {/* Category + type badges */}
         <div className="flex flex-wrap gap-1.5 mb-2">
-          <Tag className="badge-blue text-[10px] capitalize" label={prog.category.replace('_', ' ')} title="Show this category" onClick={() => onCategory(prog.category)} />
+          {prog.categories.map(c => <Tag key={c.key} className="badge-blue text-[10px]" label={c.label} title="Show this category" onClick={() => onCategory(c.key)} />)}
           {prog.submitter_type && (
             <Tag className="badge-gray text-[10px]" label={TYPE_LABEL[prog.submitter_type] ?? prog.submitter_type} title="Show programs of this type" onClick={() => onType(prog.submitter_type!)} />
           )}
@@ -310,7 +311,7 @@ export default function ProgramsPage() {
                     </div>
                     <div className="p-4">
                       <div className="flex flex-wrap items-center gap-1.5 mb-2">
-                        <Tag className="badge-blue capitalize" label={prog.category.replace('_', ' ')} title="Show this category" onClick={() => actions.onCategory(prog.category)} />
+                        {prog.categories.map(c => <Tag key={c.key} className="badge-blue" label={c.label} title="Show this category" onClick={() => actions.onCategory(c.key)} />)}
                         <Tag className={cn('badge capitalize', getStatusColor(prog.status))} label={prog.status} title={`Show ${prog.status} programs`} onClick={() => actions.onStatus(prog.status)} />
                         {prog.submitter_type && (
                           <Tag className="badge-gray" label={TYPE_LABEL[prog.submitter_type] ?? prog.submitter_type} title="Show programs of this type" onClick={() => actions.onType(prog.submitter_type!)} />
