@@ -6,9 +6,9 @@ from rest_framework import serializers
 
 from .models import User
 
-# 3 to 20 letters, then one special character, then one or more numbers: mjay_13. Capital letters make no difference.
-USERNAME_RE = re.compile(rf'^[a-z]{{3,20}}[{re.escape(string.punctuation)}][0-9]+$')
-USERNAME_HELP = 'Use 3 to 20 letters, then one special character (like _ or @), then numbers. Example: mjay_13'
+# 4 to 8 letters, then one or more special characters, then one or more numbers: juannn@4. Capital letters make no difference.
+USERNAME_RE = re.compile(rf'^[a-z]{{4,8}}[{re.escape(string.punctuation)}]+[0-9]+$')
+USERNAME_HELP = 'Use 4 to 8 letters, then one or more special characters (like _ or @), then numbers. Example: juannn@4'
 MAX_LENGTH = 30
 
 

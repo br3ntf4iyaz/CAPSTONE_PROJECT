@@ -6,7 +6,7 @@ import apiClient from '@/api/client'
 import { authStore } from '@/store/authStore'
 import ChangePasswordForm from './ChangePasswordForm'
 
-export const USERNAME_HINT = 'Use 3 to 20 letters, then one special character (like _ or @), then numbers. Example: mjay_13.'
+export const USERNAME_HINT = 'Use 4 to 8 letters, then one or more special characters (like _ or @), then numbers. Example: juannn@4.'
 
 /** Inside the "Account Details" card of My Space: the optional username, and changing one's own password. */
 export default function SignInSettings({ username }: { username?: string | null }) {
@@ -33,7 +33,7 @@ export default function SignInSettings({ username }: { username?: string | null 
         <span className="block text-xs text-gray-400">Username</span>
         {editing ? (
           <form className="mt-1 space-y-2" onSubmit={e => { e.preventDefault(); save.mutate() }}>
-            <input aria-label="Username" value={value} onChange={e => setValue(e.target.value)} maxLength={30} autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="mjay_13" className="input w-full text-sm" />
+            <input aria-label="Username" value={value} onChange={e => setValue(e.target.value)} maxLength={30} autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="juannn@4" className="input w-full text-sm" />
             <p className="text-xs text-ink-500">{USERNAME_HINT} Leave it empty to remove it.</p>
             <div className="flex gap-2">
               <button type="submit" disabled={save.isPending} className="btn-primary btn-sm text-xs">{save.isPending ? 'Saving…' : 'Save'}</button>

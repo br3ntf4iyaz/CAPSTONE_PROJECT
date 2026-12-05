@@ -32,7 +32,7 @@ class SignInTests(APITestCase):
 
     def test_username_rules(self):
         self.client.force_authenticate(User.objects.create_user(email='b@example.com', password=PW, is_email_verified=True))
-        for bad in ('ab_1', 'abcdefghijklmnopqrstu_1', 'mjay13', 'mjay_', 'mjay__13', 'mjay_13a', 'mj ay_1', '13_mjay', 'a@b.com', 'JUAN.CRUZ', '\u00f1ino_1'):
+        for bad in ('abc_1', 'abcdefghi_1', 'mjay13', 'mjay_', 'mjay_13a', 'mj ay_1', '13_mjay', 'a@b.com', 'JUAN.CRUZ', '\u00f1ino_1'):
             r = self.client.patch('/api/auth/me/', {'username': bad}, format='json')
             self.assertEqual(r.status_code, 400, bad)
         r = self.client.patch('/api/auth/me/', {'username': 'Pedro_1'}, format='json')
@@ -141,8 +141,8 @@ class UsernameShapeTests(APITestCase):
         self.user = User.objects.create_user(email='m@example.com', password=PW, is_email_verified=True)
         self.client.force_authenticate(self.user)
 
-    def test_letters_one_special_character_numbers(self):
-        for good in ('mjay_13', 'Mjay@13', 'abc.1', 'abcdefgh#2026', 'markjaysonramilo@13', 'abcdefghijklmnopqrst_1'):
+    def test_letters_special_characters_numbers(self):
+        for good in ('mjay_13', 'Mjay@13', 'abcd.1', 'juannn@4', 'abcdefgh#2026', 'mjay__13', 'juan_@#7'):
             r = self.client.patch('/api/auth/me/', {'username': good}, format='json')
             self.assertEqual((r.status_code, r.data['username']), (200, good.lower()), r.data)
 
