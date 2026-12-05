@@ -19,7 +19,7 @@ export default function PageHero({
       <div aria-hidden className="absolute -bottom-16 -right-16 w-64 h-64 rounded-full bg-accent-400/20 blur-2xl pointer-events-none" />
       <div className="relative flex items-center justify-between gap-6">
         <div className="max-w-2xl">
-          {eyebrow && <p className="eyebrow-on-dark mb-3">{eyebrow}</p>}
+          <p className="eyebrow-on-dark mb-3">{eyebrow}</p>
           <h1 className={cn('font-display font-extrabold tracking-tighter2 leading-[1.05] mb-3', compact ? 'text-3xl sm:text-4xl' : 'text-4xl sm:text-5xl')}>{title}</h1>
           <p className={cn('text-primary-100 leading-relaxed', compact ? 'text-base' : 'text-lg')}>{description}</p>
           {children && <div className={cn('flex flex-wrap items-center gap-3', compact ? 'mt-4' : 'mt-5')}>{children}</div>}
