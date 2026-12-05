@@ -1,5 +1,5 @@
 import { countOf, plural } from '@/utils/plural'
-import { UploadProgress, VideoPicker, VideoPlayer, uploadPercent } from '@/components/ui/Video'
+import { FeedVideo, UploadProgress, VideoPicker, uploadPercent } from '@/components/ui/Video'
 import { StickerImage, StickerPicker, SendIcon } from '@/components/stickers'
 import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import { requireSignIn } from '@/utils/requireSignIn'
@@ -678,7 +678,7 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                   {post.is_share && <SharedCard shared={post.shared} />}
 
                   <PhotoGrid images={post.images} />
-                  {post.video_url && editingPostId !== post.id && <VideoPlayer src={post.video_url} className="mt-3 max-h-[70vh] rounded-xl" />}
+                  {post.video_url && editingPostId !== post.id && <FeedVideo src={post.video_url} className="mt-3 rounded-xl" />}
 
                   {/* Reaction summary (opens the list of people) and comment count, under a thin line */}
                   <div className="mt-3 border-t border-ink-200">
@@ -708,7 +708,7 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                         aria-expanded={openCommentIds.has(post.id)}
                         className={cn(ACTION_PILL, 'min-w-0 flex-1 text-[#1c1e21]')}
                       >
-                        <MessageCircle {...ACTION_ICON} className="shrink-0 -scale-x-100" /> <span className="truncate">{shortCount(post.comment_count)}</span>
+                        <MessageCircle {...ACTION_ICON} className="shrink-0 -scale-x-100" /> {post.comment_count > 0 && <span className="truncate">{shortCount(post.comment_count)}</span>}
                       </button>
                       {(auth.user ? post.can_share : post.visibility === 'public') && (
                         <button
@@ -718,7 +718,7 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                           title="Share"
                           className={cn(ACTION_PILL, 'min-w-0 flex-1 text-[#1c1e21]')}
                         >
-                          <ShareArrow {...ACTION_ICON} /> <span className="truncate">{shortCount(post.share_count)}</span>
+                          <ShareArrow {...ACTION_ICON} /> {post.share_count > 0 && <span className="truncate">{shortCount(post.share_count)}</span>}
                         </button>
                       )}
                     </div>
@@ -1065,7 +1065,7 @@ function SharedCard({ shared }: { shared: SharedPost | null }) {
       </div>
       <div className="px-4 pb-1"><PostContent content={shared.content} /></div>
       {shared.images.length > 0 && <div className="px-3 pb-3"><PhotoGrid images={shared.images} /></div>}
-      {shared.video_url && <div className="px-3 pb-3"><VideoPlayer src={shared.video_url} className="max-h-[60vh] rounded-xl" /></div>}
+      {shared.video_url && <div className="px-3 pb-3"><FeedVideo src={shared.video_url} className="rounded-xl" /></div>}
       {shared.images.length === 0 && !shared.video_url && <div className="pb-3" />}
     </div>
   )

@@ -212,7 +212,7 @@ export function LikeButton({ value, onPick, disabled, count = 0 }: {
         {current && current.key !== 'like'
           ? <span className="text-[22px] leading-none">{current.emoji}</span>
           : <ThumbsUp {...ACTION_ICON} fill={current ? 'currentColor' : 'none'} className="shrink-0" />}
-        <span className="truncate">{shortCount(count)}</span>
+        {count > 0 && <span className="truncate">{shortCount(count)}</span>}
       </button>
     </div>
   )

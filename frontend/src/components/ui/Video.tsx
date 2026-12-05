@@ -1,17 +1,20 @@
-import { useEffect, useMemo } from 'react'
-import { Film, Play, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { AlertTriangle, Film, Play, VolumeX, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import TopicCover from '@/components/ui/TopicCover'
 import { cn } from '@/utils'
 
 /** The same limit the server applies to one video (VIDEO_MAX_MB). */
-export const VIDEO_MAX_MB = 20
+export const VIDEO_MAX_MB = 30
 export const VIDEO_ACCEPT = 'video/mp4,video/webm,.mp4,.webm'
 
 /** Why this file cannot be uploaded, or null when it can. The server checks again, including what is inside the file. */
 export function videoProblem(file: File): string | null {
-  if (!/\.(mp4|webm)$/i.test(file.name)) return 'Only MP4 or WebM videos can be uploaded.'
-  if (file.size > VIDEO_MAX_MB * 1024 * 1024) return `That video is ${(file.size / 1024 / 1024).toFixed(1)} MB. The limit is ${VIDEO_MAX_MB} MB.`
+  if (!/\.(mp4|webm)$/i.test(file.name)) return 'This video can’t be uploaded: only MP4 or WebM videos are accepted.'
+  if (file.size > VIDEO_MAX_MB * 1024 * 1024) {
+    const size = (Math.ceil(file.size / 1024 / 102.4) / 10).toFixed(1)   // rounded up, so 30.01 MB never reads "30.0"
+    return `This video can’t be uploaded: it is ${size} MB and the limit is ${VIDEO_MAX_MB} MB. Trim it or save it at a lower quality, then choose it again.`
+  }
   return null
 }
 
@@ -24,6 +27,92 @@ export function VideoPlayer({ src, poster, className, autoPlay }: { src: string;
       className={cn('block w-full bg-black object-contain', className)}>
       Your browser cannot play this video. <a href={src}>Download it</a>.
     </video>
+  )
+}
+
+// across the feed: only one video plays at a time, and once somebody turns the sound on the next ones keep it
+let playingNow: HTMLVideoElement | null = null
+let wantsSound = false
+
+/** Pause without it counting as the viewer's own choice, so the video may start again by itself. */
+function pauseQuietly(video: HTMLVideoElement) {
+  if (video.paused) return
+  video.dataset.quiet = '1'
+  video.pause()
+}
+
+function startQuietly(video: HTMLVideoElement) {
+  video.muted = !wantsSound
+  // browsers only let a video start by itself without sound
+  video.play().catch((error: DOMException) => {
+    // only "not allowed with sound" is tried again; a play that was interrupted by a pause must stay paused
+    if (error.name !== 'NotAllowedError' || video.muted) return
+    video.muted = true
+    video.play().catch(() => {})
+  })
+}
+
+/**
+ * A video in the Community Feed: it plays by itself while it is on screen and pauses when pressed.
+ * A video the viewer paused stays paused, even after scrolling away and back.
+ */
+export function FeedVideo({ src, className }: { src: string; className?: string }) {
+  const ref = useRef<HTMLVideoElement>(null)
+  const stopped = useRef(false)
+  const [paused, setPaused] = useState(true)
+  const [muted, setMuted] = useState(true)
+
+  useEffect(() => {
+    const video = ref.current
+    if (!video) return
+    let onScreen = false
+    const resume = () => { if (onScreen && !stopped.current && video.paused && !document.hidden) startQuietly(video) }
+    const watcher = new IntersectionObserver(([entry]) => {
+      onScreen = entry.intersectionRatio >= 0.6
+      if (onScreen) resume()
+      else pauseQuietly(video)
+    }, { threshold: [0, 0.6] })
+    watcher.observe(video)
+    document.addEventListener('visibilitychange', resume)   // back from another tab or app
+    return () => { watcher.disconnect(); document.removeEventListener('visibilitychange', resume); if (playingNow === video) playingNow = null }
+  }, [src])
+
+  const toggle = () => {
+    const video = ref.current
+    if (!video) return
+    if (video.paused) video.play().catch(() => {})
+    else video.pause()
+  }
+
+  return (
+    <div className={cn('relative overflow-hidden bg-black', className)}>
+      <video ref={ref} src={withFrame(src)} controls playsInline preload="metadata" className="block max-h-[70vh] w-full bg-black object-contain"
+        onPlay={e => {
+          if (playingNow && playingNow !== e.currentTarget) pauseQuietly(playingNow)
+          playingNow = e.currentTarget
+          stopped.current = false
+          setPaused(false)
+        }}
+        onPause={e => {
+          const quiet = e.currentTarget.dataset.quiet === '1' || document.hidden
+          delete e.currentTarget.dataset.quiet
+          if (!quiet) stopped.current = true
+          setPaused(true)
+        }}
+        onVolumeChange={e => { setMuted(e.currentTarget.muted); if (!e.currentTarget.paused) wantsSound = !e.currentTarget.muted }}>
+        Your browser cannot play this video. <a href={src}>Download it</a>.
+      </video>
+      {/* pressing the picture pauses or plays; the strip at the bottom is left to the player's own controls */}
+      <button type="button" tabIndex={-1} onClick={toggle} aria-label={paused ? 'Play the video' : 'Pause the video'} className="absolute inset-x-0 bottom-16 top-0 flex cursor-pointer items-center justify-center">
+        {paused && <span className="flex h-14 w-14 items-center justify-center rounded-full bg-black/55 text-white ring-2 ring-white/70"><Play size={24} fill="currentColor" className="ml-0.5" /></span>}
+      </button>
+      {!paused && muted && (
+        <button type="button" onClick={() => { if (ref.current) { wantsSound = true; ref.current.muted = false } }}
+          className="absolute right-2 top-2 inline-flex items-center gap-1.5 rounded-full bg-black/65 px-3 py-1.5 text-xs font-semibold text-white hover:bg-black/80">
+          <VolumeX size={14} /> Tap for sound
+        </button>
+      )}
+    </div>
   )
 }
 
@@ -81,6 +170,8 @@ export function VideoPicker({ existing, file, removed, onFile, onRemove, label =
   const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
   const shown = preview ?? (removed ? null : existing ?? null)
+  // why the last chosen file was refused; it stays on screen until another file is accepted
+  const [refused, setRefused] = useState<string | null>(null)
 
   return (
     <div className="space-y-2">
@@ -93,13 +184,19 @@ export function VideoPicker({ existing, file, removed, onFile, onRemove, label =
             e.target.value = ''
             if (!f) return
             const problem = videoProblem(f)
-            if (problem) toast.error(problem)
+            setRefused(problem)
+            if (problem) toast.error(problem, { duration: 7000 })
             else onFile(f)
           }} />
         </label>
         {shown && <button type="button" onClick={onRemove} className="text-xs font-semibold text-red-600 hover:underline">Remove video</button>}
         <span className="text-xs text-ink-400">MP4 or WebM, up to {VIDEO_MAX_MB} MB</span>
       </div>
+      {refused && (
+        <p role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700">
+          <AlertTriangle size={15} className="mt-px shrink-0" /> {refused}
+        </p>
+      )}
     </div>
   )
 }

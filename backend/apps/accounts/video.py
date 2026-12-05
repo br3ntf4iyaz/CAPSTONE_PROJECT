@@ -22,7 +22,7 @@ MB = 1024 * 1024
 
 
 def max_video_bytes():
-    return int(os.getenv('VIDEO_MAX_MB', '20')) * MB
+    return int(os.getenv('VIDEO_MAX_MB', '30')) * MB
 
 
 def storage_limit_bytes():
@@ -52,7 +52,7 @@ def check_video(file, replacing=None, field='video'):
     if ext not in VIDEO_TYPES:
         fail('Only MP4 or WebM videos can be uploaded.')
     if file.size > max_video_bytes():
-        fail(f'The video must be {max_video_bytes() // MB} MB or smaller. Shorten it or save it at a lower quality.')
+        fail(f'This video cannot be uploaded: the limit is {max_video_bytes() // MB} MB. Trim it or save it at a lower quality.')
     head = file.read(12)
     file.seek(0)
     real = head[4:8] == b'ftyp' if ext == '.mp4' else head[:4] == b'\x1a\x45\xdf\xa3'
