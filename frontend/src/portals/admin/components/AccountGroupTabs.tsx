@@ -1,13 +1,14 @@
 import { filterBox, type FilterTone } from '@/components/ui/filterBox'
+import { plural } from '@/utils/plural'
 
 /** The three kinds of youth account, so LYDO reviews each group on its own and nothing is mixed up. */
 export type AccountGroup = 'all' | 'general_youth' | 'youth_org_leader' | 'sk'
 
-export const ACCOUNT_GROUPS: { key: AccountGroup; label: string; tone: FilterTone }[] = [
+export const ACCOUNT_GROUPS: { key: AccountGroup; label: string; one?: string; tone: FilterTone }[] = [
   { key: 'all', label: 'Everyone', tone: 'blue' },
   { key: 'general_youth', label: 'General Youth', tone: 'sky' },
-  { key: 'youth_org_leader', label: 'Youth Organization Leaders', tone: 'violet' },
-  { key: 'sk', label: 'SK Officials', tone: 'amber' },
+  { key: 'youth_org_leader', label: 'Youth Organization Leaders', one: 'Youth Organization Leader', tone: 'violet' },
+  { key: 'sk', label: 'SK Officials', one: 'SK Official', tone: 'amber' },
 ]
 
 /** An account with no type counts as general youth. */
@@ -24,7 +25,7 @@ export function AccountGroupTabs({ value, onChange, types }: { value: AccountGro
       {ACCOUNT_GROUPS.map(g => (
         <button key={g.key} type="button" role="tab" aria-selected={value === g.key} onClick={() => onChange(g.key)}
           className={filterBox(g.tone, value === g.key)}>
-          {g.label} <span>({count(g.key)})</span>
+          {plural(count(g.key), g.one ?? g.label, g.label)} <span>({count(g.key)})</span>
         </button>
       ))}
     </div>

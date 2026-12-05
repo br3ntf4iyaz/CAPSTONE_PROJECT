@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { plural } from '@/utils/plural'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Clock, X, XCircle, UserPlus, ShieldCheck, ShieldAlert, RotateCcw, Ban } from 'lucide-react'
@@ -318,7 +319,7 @@ export function OrgApplicationsPanel({ orgId }: { orgId: number }) {
   const rows = list.data ?? []
   return (
     <div className="px-4 pb-6 pt-2">
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-500">Membership applications ({rows.length})</p>
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-500">{plural(rows.length, 'Membership application')} ({rows.length})</p>
       {rows.length === 0 ? <p className="text-sm text-ink-500">No applications yet.</p> : (
         <ul className="space-y-2">
           {rows.map(a => (

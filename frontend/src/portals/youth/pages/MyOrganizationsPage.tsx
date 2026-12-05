@@ -95,7 +95,7 @@ export default function MyOrganizationsPage() {
 
               <div className="flex flex-wrap gap-2">
                 <button type="button" aria-expanded={isOpen} onClick={() => setChosen(isOpen ? null : o.id)} className="btn-primary btn-sm">
-                  <Users size={14} /> Member applications
+                  <Users size={14} /> {o.pending_applications === 1 ? 'Member application' : 'Member applications'}
                   {o.pending_applications > 0 && <span className="rounded-full bg-red-500 px-1.5 text-[11px] font-extrabold text-white">{o.pending_applications}</span>}
                   <ChevronDown size={14} className={cn('transition-transform', isOpen && 'rotate-180')} />
                 </button>

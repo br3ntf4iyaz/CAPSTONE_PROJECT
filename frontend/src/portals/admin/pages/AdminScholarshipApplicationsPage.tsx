@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { plural } from '@/utils/plural'
 import { AccountGroupTabs, inGroup, type AccountGroup } from '../components/AccountGroupTabs'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -146,7 +147,7 @@ function Row({ a }: { a: ScholarshipApplication }) {
           </div>
 
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-1">Documents ({a.documents.length})</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-1">{plural(a.documents.length, 'Document')} ({a.documents.length})</p>
             {a.documents.length === 0 && <p className="text-sm text-gray-500">No documents uploaded.</p>}
             <ul className="space-y-2">
               {[...a.documents].sort((x, y) => Number(y.doc_type === 'valid_id') - Number(x.doc_type === 'valid_id')).map(d => (

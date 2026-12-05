@@ -1,4 +1,5 @@
 import AdminHero from '@/components/ui/AdminHero'
+import { plural } from '@/utils/plural'
 import { CalendarDays as HeroIcon } from 'lucide-react'
 import { useEffect, useState, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -481,7 +482,7 @@ export default function AdminCalendarPage() {
           <div className="flex items-center gap-2 mb-3">
             <Star size={16} className="text-yellow-600 fill-yellow-400" />
             <span className="text-sm font-semibold text-yellow-800">
-              Featured Events ({featuredCount}) — displayed on the public home page
+              {plural(featuredCount, 'Featured Event')} ({featuredCount}) — displayed on the public home page
             </span>
           </div>
           <div className="flex flex-wrap gap-2">

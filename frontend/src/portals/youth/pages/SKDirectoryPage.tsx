@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { plural } from '@/utils/plural'
 import { Navigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Users, Search, CheckCircle2, Circle, ChevronDown, ChevronUp, X, Mail, Phone, MapPin, Award, Camera, Star, MessageSquare, ImagePlus, User as UserIcon, ArrowLeft, ZoomIn, Trash2, Facebook, Crown, Pencil, ExternalLink, Trophy, Info } from 'lucide-react'
@@ -549,7 +550,7 @@ function SKProfileModal({ barangay, onClose }: { barangay: SKBarangay; onClose: 
 
           {kagawads.length > 0 && (
             <div>
-              <h4 className="text-xs font-extrabold uppercase tracking-wider text-primary-700 mb-3 flex items-center gap-2"><span className="h-3 w-1 rounded-full bg-accent-400" />SK Kagawads ({kagawads.length})</h4>
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-primary-700 mb-3 flex items-center gap-2"><span className="h-3 w-1 rounded-full bg-accent-400" />{plural(kagawads.length, 'SK Kagawad')} ({kagawads.length})</h4>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
                 {kagawads.map(o => <OfficialCard key={o.key} o={o} onZoom={() => setZoomKey(o.key)} {...editProps(o)} />)}
               </div>

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { plural } from '@/utils/plural'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, ArrowRight, Building2, CheckCircle2, Clock, FilePlus2, Landmark, MapPin, MessageCircle, RotateCcw, Users } from 'lucide-react'
 import apiClient from '@/api/client'
@@ -131,7 +132,7 @@ export function OrganizationCard({ org, waiting = 0 }: { org: { name: string; st
         </Link>
         {org?.status === 'approved' && (
           <Link to="/my-organizations" className={cn(actionCls, waiting > 0 && 'border-accent-300/70 bg-accent-400/20')}>
-            <Users size={15} /> Member applications{waiting > 0 && <span className="rounded-full bg-red-500 px-1.5 text-[11px] font-bold text-white">{waiting}</span>}
+            <Users size={15} /> {plural(waiting || 2, 'Member application')}{waiting > 0 && <span className="rounded-full bg-red-500 px-1.5 text-[11px] font-bold text-white">{waiting}</span>}
           </Link>
         )}
         <Link to="/submissions/new" className={actionCls}><FilePlus2 size={15} /> New accomplishment report</Link>

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { plural } from '@/utils/plural'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -147,10 +148,10 @@ function ProposalCard({ s }: { s: Submission }) {
 
 type View = 'proposals' | 'other' | 'policy'
 
-const VIEWS: Record<View, { label: string; hint: string; none: string; empty: string }> = {
-  proposals: { label: 'My PPAs', hint: 'Proposed activities, from review to accomplishment report.', none: 'No PPAs yet', empty: 'Press "New PPA Proposal" to plan your first activity.' },
-  other: { label: 'Activities Without Proposal', hint: 'Activities done without an approved proposal.', none: 'No activity reports yet', empty: 'Press "New Accomplishment Report" for an activity you did without a proposal.' },
-  policy: { label: 'Policy Reports', hint: 'Policies passed by your SK or organization.', none: 'No policy reports yet', empty: 'Press "New Policy Report" to send a policy.' },
+const VIEWS: Record<View, { label: string; one: string; hint: string; none: string; empty: string }> = {
+  proposals: { label: 'My PPAs', one: 'My PPA', hint: 'Proposed activities, from review to accomplishment report.', none: 'No PPAs yet', empty: 'Press "New PPA Proposal" to plan your first activity.' },
+  other: { label: 'Activities Without Proposal', one: 'Activity Without Proposal', hint: 'Activities done without an approved proposal.', none: 'No activity reports yet', empty: 'Press "New Accomplishment Report" for an activity you did without a proposal.' },
+  policy: { label: 'Policy Reports', one: 'Policy Report', hint: 'Policies passed by your SK or organization.', none: 'No policy reports yet', empty: 'Press "New Policy Report" to send a policy.' },
 }
 
 function SubmissionCard({ submission }: { submission: Submission }) {
@@ -284,7 +285,7 @@ export default function SubmissionsPage() {
         <div role="tablist" aria-label="What to show" className="flex flex-wrap gap-1 rounded-xl bg-paper-100 p-1 sm:inline-flex">
           {(Object.keys(VIEWS) as View[]).map(key => (
             <button key={key} role="tab" aria-selected={view === key} onClick={() => { setActiveTab('all'); setQuery(key === 'proposals' ? {} : { view: key }, { replace: true }) }}
-              className={cn('rounded-lg px-3 py-2 text-xs font-bold sm:text-sm', view === key ? 'bg-white text-primary-700 shadow-sm' : 'text-ink-600')}>{VIEWS[key].label} ({lists[key].length})</button>
+              className={cn('rounded-lg px-3 py-2 text-xs font-bold sm:text-sm', view === key ? 'bg-white text-primary-700 shadow-sm' : 'text-ink-600')}>{plural(lists[key].length, VIEWS[key].one, VIEWS[key].label)} ({lists[key].length})</button>
           ))}
         </div>
         <p className="text-sm text-ink-500">{VIEWS[view].hint}</p>

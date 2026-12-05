@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { plural } from '@/utils/plural'
 import { ChevronLeft, ChevronRight, GripVertical, ImagePlus, X } from 'lucide-react'
 import { cn } from '@/utils'
 
@@ -35,7 +36,7 @@ export default function PhotoOrganizer({ items, max, onChange, onAdd }: {
   return (
     <div className="mt-3">
       <p className="mb-1.5 text-xs font-semibold text-ink-600">
-        Photos ({items.length}) <span className="font-normal text-ink-400">· drag a photo to move it, or use the arrows. The first photo is shown first.</span>
+        {plural(items.length, 'Photo')} ({items.length}) <span className="font-normal text-ink-400">· drag a photo to move it, or use the arrows. The first photo is shown first.</span>
       </p>
       <div className="flex flex-wrap gap-2">
         {items.map((it, i) => (

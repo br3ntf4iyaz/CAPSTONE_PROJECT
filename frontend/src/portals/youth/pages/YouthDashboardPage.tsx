@@ -107,6 +107,7 @@ export default function YouthDashboardPage() {
     queryKey: ['dashboard-events'],
     queryFn: () =>
       apiClient.get('/events/?upcoming=1&ordering=start_datetime&page_size=20').then(r => toArray<Event>(r.data)),
+    refetchInterval: 15_000,   // the number of registrations (and its wording) follows without a reload
   })
 
   const announcementsQ = useQuery({
@@ -522,7 +523,7 @@ export default function YouthDashboardPage() {
                     : 'text-ink-500 hover:text-ink-700',
                 )}
               >
-                {tab === 'all' ? 'Upcoming' : `My registrations${myEvents.length > 0 ? ` (${myEvents.length})` : ''}`}
+                {tab === 'all' ? 'Upcoming' : `My ${plural(myEvents.length, 'registration')}${myEvents.length > 0 ? ` (${myEvents.length})` : ''}`}
               </button>
             ))}
           </div>
@@ -541,7 +542,7 @@ export default function YouthDashboardPage() {
                   className="group flex items-start gap-4 p-3 -mx-3 rounded-xl hover:bg-primary-50/60 focus-visible:bg-primary-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 transition-colors">
                   <CalendarIcon date={new Date(event.start_datetime)} className="flex" />
                   <div className="flex-1 min-w-0">
-                    <span className="chip-primary text-[10px] mb-1.5">
+                    <span className="chip-primary text-[10px] mb-1.5 capitalize">
                       {event.event_type.replace(/_/g, ' ')}
                     </span>
                     <p className="text-ink-900 font-semibold leading-snug line-clamp-2 mt-1">{event.title}</p>
@@ -826,7 +827,7 @@ function Spotlight({
           <div className="sm:w-2 bg-primary-600" />
           <div className="flex-1 p-7">
             <div className="flex items-center gap-2 mb-3">
-              <span className="chip-primary">Up next · {prompt.event.event_type.replace(/_/g, ' ')}</span>
+              <span className="chip-primary capitalize">Up next · {prompt.event.event_type.replace(/_/g, ' ')}</span>
             </div>
             <h3 className="font-display font-extrabold text-2xl sm:text-3xl text-ink-900 leading-tight tracking-tighter2 mb-4">
               {prompt.event.title}

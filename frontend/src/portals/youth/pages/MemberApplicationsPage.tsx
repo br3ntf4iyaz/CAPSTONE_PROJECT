@@ -1,4 +1,4 @@
-import { countOf } from '@/utils/plural'
+import { countOf, plural } from '@/utils/plural'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -11,9 +11,9 @@ import { confirmDialog } from '@/components/ui/ConfirmDialog'
 import { cn } from '@/utils'
 import { APP_STATUS, AppHistory, type AppStatus, type OrgApplicationRow } from '../components/OrgJoin'
 
-const TABS: { key: 'waiting' | 'members' | 'closed' | 'all'; label: string; match: (s: AppStatus) => boolean }[] = [
+const TABS: { key: 'waiting' | 'members' | 'closed' | 'all'; label: string; one?: string; match: (s: AppStatus) => boolean }[] = [
   { key: 'waiting', label: 'Waiting for you', match: s => s === 'pending' || s === 'reviewing' },
-  { key: 'members', label: 'Members', match: s => s === 'accepted' },
+  { key: 'members', label: 'Members', one: 'Member', match: s => s === 'accepted' },
   { key: 'closed', label: 'Not approved', match: s => s === 'declined' || s === 'revoked' || s === 'revision' },
   { key: 'all', label: 'All', match: () => true },
 ]
@@ -107,7 +107,7 @@ export default function MemberApplicationsPage({ orgId }: { orgId?: number } = {
         {TABS.map(x => (
           <button key={x.key} type="button" role="tab" aria-selected={tab === x.key} onClick={() => setTab(x.key)}
             className={cn('inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors', tab === x.key ? 'border-primary-600 bg-primary-600 text-white' : 'border-ink-200 bg-white text-ink-700 hover:border-primary-300')}>
-            {x.label}
+            {plural(count(x.key), x.one ?? x.label, x.label)}
             <span className={cn('rounded-full px-1.5 text-[11px] font-bold', tab === x.key ? 'bg-white/20' : 'bg-ink-100 text-ink-600', x.key === 'waiting' && count('waiting') > 0 && tab !== x.key && 'bg-red-500 text-white')}>{count(x.key)}</span>
           </button>
         ))}

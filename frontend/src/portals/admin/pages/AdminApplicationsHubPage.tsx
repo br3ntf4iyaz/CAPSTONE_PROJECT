@@ -15,8 +15,8 @@ export default function AdminApplicationsHubPage() {
   const tab: Tab = params.get('tab') === 'scholarships' ? 'scholarships' : 'jobs'
   const counts = useQueryClient().getQueryData<Record<string, number>>(['admin-nav-counts']) ?? {}
   const tabs: { key: Tab; label: string; icon: typeof Briefcase; badge: number }[] = [
-    { key: 'jobs', label: 'Job applications', icon: Briefcase, badge: counts['/admin/applications:jobs'] ?? 0 },
-    { key: 'scholarships', label: 'Scholarship applications', icon: GraduationCap, badge: counts['/admin/applications:scholarships'] ?? 0 },
+    { key: 'jobs', label: counts['/admin/applications:jobs'] === 1 ? 'Job application' : 'Job applications', icon: Briefcase, badge: counts['/admin/applications:jobs'] ?? 0 },
+    { key: 'scholarships', label: counts['/admin/applications:scholarships'] === 1 ? 'Scholarship application' : 'Scholarship applications', icon: GraduationCap, badge: counts['/admin/applications:scholarships'] ?? 0 },
   ]
   return (
     <div className="space-y-5">

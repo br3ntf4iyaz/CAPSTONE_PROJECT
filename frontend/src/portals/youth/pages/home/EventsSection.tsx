@@ -60,7 +60,7 @@ export function EventsSection({ events, isLoading, gated }: { events?: PublicEve
                       <div className="min-w-0 flex-1">
                         <div className="mb-2 flex flex-wrap items-center gap-2">
                           <Link to={`/events?event=${evt.id}`} className="text-lg font-bold text-primary-900 hover:text-primary-600">{evt.title}</Link>
-                          {evt.event_type && <span className={cn('badge', EVENT_TYPE_COLORS[evt.event_type] || 'badge-gray')}>{evt.event_type.replace('_', ' ')}</span>}
+                          {evt.event_type && <span className={cn('badge capitalize', EVENT_TYPE_COLORS[evt.event_type] || 'badge-gray')}>{evt.event_type.replace('_', ' ')}</span>}
                           <span className={cn('badge', isFull ? 'badge-red' : 'badge-green')}>{isFull ? 'Full' : 'Open'}</span>
                           {evt.requires_approval && <span className="badge badge-gray" title="LYDO reviews each registration">Needs approval</span>}
                         </div>

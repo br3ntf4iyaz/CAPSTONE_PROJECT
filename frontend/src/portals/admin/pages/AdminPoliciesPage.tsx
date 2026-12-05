@@ -1,4 +1,5 @@
 import AdminHero from '@/components/ui/AdminHero'
+import { plural } from '@/utils/plural'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -88,7 +89,7 @@ function Editor({ slug, path }: { slug: PolicySlug; path: string }) {
           <button type="button" className={cn('rounded-md px-3 py-1.5 font-semibold', preview ? 'bg-primary-700 text-white' : 'text-gray-600')} onClick={() => setPreview(true)}>Preview</button>
         </div>
         <div className="flex gap-2">
-          <button type="button" className="btn-secondary btn-sm" onClick={() => setShowHistory(s => !s)}><History size={13} /> Versions ({revs.data?.length ?? 0})</button>
+          <button type="button" className="btn-secondary btn-sm" onClick={() => setShowHistory(s => !s)}><History size={13} /> {plural(revs.data?.length ?? 0, 'Version')} ({revs.data?.length ?? 0})</button>
           <Link to={path} target="_blank" className="btn-secondary btn-sm"><Eye size={13} /> Open public page</Link>
         </div>
       </div>

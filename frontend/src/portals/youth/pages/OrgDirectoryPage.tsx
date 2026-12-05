@@ -628,7 +628,7 @@ function MySubmissions({ onManage }: { onManage: (id: number) => void }) {
               {s.status !== 'rejected' && <button type="button" onClick={() => onManage(s.id)} className="btn-secondary btn-sm">Manage Organization</button>}
               {s.status === 'approved' && (
                 <Link to="/my-organizations" className="btn-secondary btn-sm">
-                  Member applications{waiting > 0 && <span className="ml-1.5 rounded-full bg-amber-500 px-1.5 text-[11px] font-extrabold text-white">{waiting}</span>}
+                  {plural(waiting || 2, 'Member application')}{waiting > 0 && <span className="ml-1.5 rounded-full bg-amber-500 px-1.5 text-[11px] font-extrabold text-white">{waiting}</span>}
                 </Link>
               )}
             </div>

@@ -1,4 +1,4 @@
-import { countOf } from '@/utils/plural'
+import { countOf, plural } from '@/utils/plural'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -24,11 +24,11 @@ import {
 export type Scope = 'all' | 'actual' | 'demo'
 
 const MAIN = [
-  { key: 'applications', label: 'Organization Applications' },
-  { key: 'registered', label: 'Registered Organizations' },
-  { key: 'rejected', label: 'Rejected Organizations' },
-  { key: 'monitoring', label: 'Monitoring' },
-  { key: 'settings', label: 'Settings & Reports' },
+  { key: 'applications', label: 'Organization Applications', one: 'Organization Application' },
+  { key: 'registered', label: 'Registered Organizations', one: 'Registered Organization' },
+  { key: 'rejected', label: 'Rejected Organizations', one: 'Rejected Organization' },
+  { key: 'monitoring', label: 'Monitoring', one: 'Monitoring' },
+  { key: 'settings', label: 'Settings & Reports', one: 'Settings & Reports' },
 ] as const
 type MainKey = typeof MAIN[number]['key']
 
@@ -80,7 +80,7 @@ export default function AdminOrgRegistryPage() {
         )}
       </header>
 
-      <Pills items={MAIN.map(m => ({ ...m, label: m.key in counts ? `${m.label} (${counts[m.key]})` : m.label, badge: badges[m.key] }))} value={section} onChange={go} />
+      <Pills items={MAIN.map(m => ({ ...m, label: m.key in counts ? `${plural(counts[m.key], m.one, m.label)} (${counts[m.key]})` : m.label, badge: badges[m.key] }))} value={section} onChange={go} />
 
       {scope === 'demo' && <p className="rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs font-semibold text-red-800">Demonstration records only. They are fictional and are not real organizations.</p>}
 
@@ -373,12 +373,12 @@ function ApplicationReview({ id, onBack, embedded }: { id: number; onBack: () =>
         {d.blockers.length > 0 && <ul className="list-disc pl-5 text-xs text-red-800">{d.blockers.map(b => <li key={b}>{b}</li>)}</ul>}
       </Block>
 
-      <Block title={`C. Officers and advisers (${d.officers_list.length})`}>
+      <Block title={`C. ${plural(d.officers_list.length, 'Officer or adviser', 'Officers and advisers')} (${d.officers_list.length})`}>
         <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-xs"><thead className="text-left text-ink-500"><tr><th className="p-1.5">Name</th><th>Position</th><th>Age</th><th>Barangay</th><th>Contact</th></tr></thead>
           <tbody>{d.officers_list.map(o => <tr key={o.id} className="border-t border-ink-100"><td className="p-1.5 font-semibold">{o.name}</td><td>{o.position}{o.is_adviser ? ' (adviser)' : ''}</td><td>{o.age ?? '-'}</td><td>{o.barangay}</td><td>{o.contact}</td></tr>)}</tbody></table></div>
       </Block>
 
-      <Block title={`D. Masterlist of members (${d.members_list.length})`}>
+      <Block title={`D. Masterlist of ${plural(d.members_list.length, 'member')} (${d.members_list.length})`}>
         <div className="max-h-72 overflow-auto"><table className="w-full min-w-[600px] text-xs"><thead className="sticky top-0 bg-white text-left text-ink-500"><tr><th className="p-1.5">Name</th><th>Age</th><th>Gender</th><th>Barangay</th><th>Lives / studies</th><th>Guardian consent</th></tr></thead>
           <tbody>{d.members_list.map(m => <tr key={m.id} className="border-t border-ink-100"><td className="p-1.5 font-semibold">{m.name}</td><td>{m.age}</td><td>{m.gender}</td><td>{m.barangay}</td><td>{m.residency === 'student' ? `Student, ${m.school}` : 'Resident'}</td><td>{m.age < 18 ? (m.guardian_consent ? 'Yes' : 'No') : '-'}</td></tr>)}</tbody></table></div>
       </Block>

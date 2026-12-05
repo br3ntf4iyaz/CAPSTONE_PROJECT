@@ -45,7 +45,7 @@ export default function OrganizationKinds() {
           {(['yo', 'yso'] as const).map(key => (
             <button key={key} type="button" aria-pressed={kind === key} onClick={() => setKind(key)}
               className={cn('rounded-full px-4 py-1.5 text-sm font-semibold', kind === key ? 'bg-primary-600 text-white' : 'bg-ink-100 text-ink-600 hover:bg-ink-200')}>
-              {key === 'yo' ? 'Youth Organizations' : 'Youth-Serving (any age)'} ({k[key].organizations.length})
+              {key === 'yo' ? plural(k[key].organizations.length, 'Youth Organization') : 'Youth-Serving (any age)'} ({k[key].organizations.length})
             </button>
           ))}
         </div>
