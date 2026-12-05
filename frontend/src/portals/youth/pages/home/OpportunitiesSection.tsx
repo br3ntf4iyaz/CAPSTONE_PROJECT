@@ -22,7 +22,7 @@ export function OpportunitiesSection() {
             Jobs, scholarships, and schools — all in one place.
           </h2>
           <p className="text-ink-600 mt-3 max-w-xl">
-            Discover what's open to Lucena youth right now — no account needed to browse.
+            Discover what's open to Lucena youth right now. Anyone can browse the school list; sign in to see jobs and scholarships.
           </p>
         </header>
         <OpportunityCards jobs={openJobs} scholarships={openScholarships} schools={schools.length} />
