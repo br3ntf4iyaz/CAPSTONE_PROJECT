@@ -110,6 +110,16 @@ def full_address(url):
     return url
 
 
+def link_in_words(content):
+    """People often paste the address into the text of the post instead of the link box. Gives (the video address
+    found there, or '', and the text to keep): a text that is nothing but the address is not repeated as a caption."""
+    content = (content or '').strip()
+    for word in content.split():
+        if word.lower().startswith(('http://', 'https://', 'www.')) and read_video_link(word):
+            return clean_video_link(word), '' if word == content else content
+    return '', content
+
+
 def clean_video_link(text):
     """The address as it is stored; '' when nothing was pasted. Raises when it is something else."""
     if not (text or '').strip():

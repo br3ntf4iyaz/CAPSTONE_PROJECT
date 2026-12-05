@@ -7,7 +7,7 @@ from .models import CommunityPost, CommunityPostImage, PostReaction, CommunityCo
 from .visibility import VISIBILITY_LABELS, visible_filter, can_view
 from .serializers import CommunityPostSerializer, CommunityCommentSerializer
 from . import notify
-from .links import clean_video_link
+from .links import clean_video_link, link_in_words
 from apps.accounts.video import check_video
 
 
@@ -144,13 +144,20 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
         self._link = clean_video_link(request.data.get('video_link'))
         if self._video and self._link:
             raise ValidationError({'video_link': 'Choose one: upload a video or paste a link.'})
+        self._words = None
+        if not (self._video or self._link):
+            self._link, words = link_in_words(str(request.data.get('content') or ''))
+            if self._link:
+                self._words = words
         # the words are optional when there is something to look at
         if not (str(request.data.get('content') or '').strip() or self._images or self._video or self._link):
             return Response({'content': [EMPTY_POST]}, status=status.HTTP_400_BAD_REQUEST)
         return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
-        post = serializer.save(author=self.request.user, video_link=getattr(self, '_link', ''))
+        words = getattr(self, '_words', None)
+        extra = {} if words is None else {'content': words}
+        post = serializer.save(author=self.request.user, video_link=getattr(self, '_link', ''), **extra)
         for i, f in enumerate(getattr(self, '_images', [])):
             CommunityPostImage.objects.create(post=post, image=f, order=i)
         if getattr(self, '_video', None):
@@ -174,6 +181,11 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
         new_link = clean_video_link(request.data.get('video_link')) if 'video_link' in request.data else None
         if new_link and (new_video or post.is_share):
             return Response({'video_link': ['Choose one: upload a video or paste a link.' if new_video else 'A shared post cannot carry a video of its own.']}, status=status.HTTP_400_BAD_REQUEST)
+        # an address typed into the text becomes the video of a post that has none (not when the link box was just changed)
+        if 'video_link' not in request.data and not (new_video or post.is_share or post.video_link or (post.video and not drop_video)):
+            found, words = link_in_words(content)
+            if found:
+                new_link, content = found, words
         order_raw = request.data.get('order')
         # the caption of a share may be empty; any other post needs words unless a photo or video is left after this edit
         if not content and not post.is_share and not self._keeps_media(post, order_raw, new_video, drop_video, new_link):

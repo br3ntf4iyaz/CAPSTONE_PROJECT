@@ -110,3 +110,38 @@ class FacebookShareLinkTests(APITestCase):
         call_command('resolve_video_links', stdout=StringIO())
         post.refresh_from_db()
         self.assertEqual(post.video_link, REEL)
+
+
+@mock.patch('apps.community.links._forwards_to', return_value=REEL)
+class LinkTypedIntoTheTextTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(email='y@example.com', password='p', is_email_verified=True)
+        self.client.force_authenticate(self.user)
+
+    def create(self, **data):
+        r = self.client.post('/api/community/posts/', data, format='multipart')
+        self.assertEqual(r.status_code, 201, r.data)
+        return r.data
+
+    def test_an_address_alone_becomes_the_video(self, forwards):
+        got = self.create(content=f'  {SHARE} ')
+        self.assertEqual((got['content'], got['video_link']), ('', REEL))
+
+    def test_words_around_the_address_are_kept(self, forwards):
+        got = self.create(content=f'Panoorin: https://youtu.be/{ID} salamat')
+        self.assertEqual((got['content'], got['video_link']), (f'Panoorin: https://youtu.be/{ID} salamat', f'https://www.youtube.com/watch?v={ID}'))
+
+    def test_other_addresses_stay_ordinary_text(self, forwards):
+        for text in ('See https://example.com/page', 'https://www.facebook.com/lydolucena', 'youtube is fun'):
+            got = self.create(content=text)
+            self.assertEqual((got['content'], got['video_link']), (text, ''))
+
+    def test_saving_an_old_post_turns_its_address_into_the_video(self, forwards):
+        post = CommunityPost.objects.create(author=self.user, content=SHARE)
+        r = self.client.patch(f'/api/community/posts/{post.pk}/', {'content': SHARE}, format='json')
+        self.assertEqual((r.status_code, r.data['content'], r.data['video_link']), (200, '', REEL), r.data)
+
+    def test_a_link_taken_off_on_purpose_stays_off(self, forwards):
+        got = self.create(content=f'Watch https://youtu.be/{ID}')
+        r = self.client.patch(f"/api/community/posts/{got['id']}/", {'content': got['content'], 'video_link': ''}, format='json')
+        self.assertEqual((r.status_code, r.data['video_link']), (200, ''))
