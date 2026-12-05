@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { BadgeCheck, Building2, ChevronDown, Clock, Eye, FilePenLine, Settings2, Users } from 'lucide-react'
+import { BadgeCheck, Building2, ChevronDown, ClipboardList, Clock, Eye, FilePenLine, Plus, Settings2, Users } from 'lucide-react'
 import apiClient from '@/api/client'
 import PageHero, { HeroPill } from '@/components/ui/PageHero'
 import { PageSpinner } from '@/components/ui/Spinner'
@@ -56,6 +56,8 @@ export default function MyOrganizationsPage() {
         description="The organizations you registered that LYDO approved. You decide who becomes a member; LYDO only checks and verifies the organization.">
         <HeroPill><BadgeCheck size={15} className="text-emerald-300" /> {countOf(approved.length, 'approved organization')}</HeroPill>
         <HeroPill><Clock size={15} className="text-accent-300" /> {countOf(waiting, 'application')} waiting for you</HeroPill>
+        <Link to="/yorp-registration?org=new" className="btn-accent btn-sm"><Plus size={14} /> Register an organization</Link>
+        <Link to="/yorp-registration" className="btn-on-dark btn-sm"><ClipboardList size={14} /> Registration status</Link>
       </PageHero>
 
       {waitingLydo > 0 && (

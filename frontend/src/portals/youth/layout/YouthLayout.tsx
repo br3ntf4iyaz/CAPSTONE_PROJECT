@@ -9,7 +9,7 @@ import { ListChecks,
   Home, BookOpen, Users, Briefcase, CalendarDays,
   Library, MessageSquareWarning, User, LogOut, Bell, Menu, X,
   MessageCircle, FileText, Building2, ChevronDown, HandHeart, Newspaper,
-  CheckCheck, ShieldCheck, ShieldAlert, ChevronRight, ChevronLeft, CreditCard, UserCheck,
+  CheckCheck, ShieldCheck, ShieldAlert, ChevronRight, ChevronLeft, CreditCard,
   Mail, Paperclip, ClipboardCheck, Landmark, MoreVertical, Trash2, CheckCircle2, XCircle, Clock, Award,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -66,8 +66,6 @@ const TABS: Tab[] = [
   { label: 'My Organizations', icon: Building2,          to: '/my-organizations' },
 
   // Role overlays &mdash; appended after base nav
-  { label: 'Member Applications', icon: UserCheck,      to: '/member-applications', roles: ['youth_org_leader'] },
-  { label: 'Organization Registration', icon: Building2,        to: '/yorp-registration', roles: ['youth_org_leader'] },
   { label: 'PPAs & Reports',    icon: FileText,         to: '/submissions',       roles: ['sk', 'youth_org_leader'] },
   { label: 'SK Compliance',     icon: Landmark,         to: '/sk-compliance',     roles: ['sk'] },  // includes the SK Requirements uploads
 ]
@@ -75,7 +73,7 @@ const TABS: Tab[] = [
 // The few places a young person uses every day stay in the bar; the rest are one click away under "More".
 // Each role also keeps its own main page in sight. Nothing was removed: every page of the old bar is still reachable.
 const MAIN_PATHS = ['/dashboard', '/news-feed', '/learn', '/calendar', '/opportunities', '/community']
-const ROLE_MAIN: Record<string, string> = { sk: '/sk-compliance', youth_org_leader: '/member-applications' }
+const ROLE_MAIN: Record<string, string> = { sk: '/sk-compliance', youth_org_leader: '/my-organizations' }
 // On a phone the bottom bar has room for five
 const BOTTOM_PATHS = ['/dashboard', '/learn', '/calendar', '/opportunities', '/community']
 // The ID has its own small badge next to the avatar, so it is not repeated in the bar
@@ -843,7 +841,7 @@ export default function YouthLayout() {
 
   const tabs = useTabs((auth.user as any).youth_type)
   const { main: mainTabs, more: moreTabs } = splitTabs(tabs, (auth.user as any).youth_type)
-  const badges: Record<string, number> = isLeader ? { '/member-applications': (waiting.data ?? []).reduce((n, o) => n + (o.pending_applications ?? 0), 0) } : {}
+  const badges: Record<string, number> = isLeader ? { '/my-organizations': (waiting.data ?? []).reduce((n, o) => n + (o.pending_applications ?? 0), 0) } : {}
 
   return (
     <div className="min-h-screen bg-paper-50 flex flex-col">

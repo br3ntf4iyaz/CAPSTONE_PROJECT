@@ -126,11 +126,11 @@ export function OrganizationCard({ org, waiting = 0 }: { org: { name: string; st
         </div>
       </div>
       <div className="relative mt-5 flex flex-wrap gap-2">
-        <Link to="/yorp-registration" className="inline-flex items-center gap-1.5 rounded-full bg-accent-400 px-4 py-2 text-sm font-bold text-primary-900 shadow transition-colors hover:bg-accent-300">
+        <Link to={org?.status === 'approved' ? '/my-organizations' : '/yorp-registration'} className="inline-flex items-center gap-1.5 rounded-full bg-accent-400 px-4 py-2 text-sm font-bold text-primary-900 shadow transition-colors hover:bg-accent-300">
           <Building2 size={15} /> {copy.cta} <ArrowRight size={14} />
         </Link>
         {org?.status === 'approved' && (
-          <Link to="/member-applications" className={cn(actionCls, waiting > 0 && 'border-accent-300/70 bg-accent-400/20')}>
+          <Link to="/my-organizations" className={cn(actionCls, waiting > 0 && 'border-accent-300/70 bg-accent-400/20')}>
             <Users size={15} /> Member applications{waiting > 0 && <span className="rounded-full bg-red-500 px-1.5 text-[11px] font-bold text-white">{waiting}</span>}
           </Link>
         )}

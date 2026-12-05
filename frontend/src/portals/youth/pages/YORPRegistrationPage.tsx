@@ -31,7 +31,7 @@ const field = 'input w-full'
 export default function YORPRegistrationPage() {
   const [params, setParams] = useSearchParams()
   // undefined: the list; null: a new application; number: that organization ("?org=12" opens it from My Organizations)
-  const [openId, setOpenId] = useState<number | null | undefined>(() => Number(params.get('org')) || undefined)
+  const [openId, setOpenId] = useState<number | null | undefined>(() => params.get('org') === 'new' ? null : Number(params.get('org')) || undefined)
   const mine = useQuery({ queryKey: ['registry-mine'], queryFn: async () => (await apiClient.get(`${REGISTRY}/mine/`)).data as RegRow[] })
 
   if (openId !== undefined) return <Wizard orgId={openId} onClose={() => { setOpenId(undefined); if (params.get('org')) setParams({}, { replace: true }); mine.refetch() }} />

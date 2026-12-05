@@ -383,7 +383,7 @@ function OrgDetailModal({ orgId, onClose, onJoin, onManage, viewer }: { orgId: n
                     <div className="space-y-2">
                       <p className="inline-flex items-center gap-1.5 rounded-full border border-primary-200 bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-800"><ShieldCheck size={12} /> Your Organization</p>
                       <button type="button" onClick={() => onManage(org.id)} className="btn-primary w-full">Manage Organization</button>
-                      <Link to="/member-applications" onClick={onClose} className="btn-secondary flex w-full items-center justify-center gap-1.5"><Users size={15} /> Member applications: you decide who joins</Link>
+                      <Link to="/my-organizations" onClick={onClose} className="btn-secondary flex w-full items-center justify-center gap-1.5"><Users size={15} /> Member applications: you decide who joins</Link>
                       <button type="button" disabled={del.pending} onClick={() => del.ask({ id: org.id, name: org.name }, org.status)}
                         className="w-full rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">Delete this organization…</button>
                     </div>
@@ -618,7 +618,7 @@ function MySubmissions({ onManage }: { onManage: (id: number) => void }) {
             {s.status === 'pending' && <p className="mt-2 text-xs text-ink-500">Visible only to you and LYDO until it is verified.</p>}
             {s.status === 'rejected' && <SubmittedDetails id={s.id} />}
             {s.status === 'approved' && waiting > 0 && (
-              <Link to="/member-applications" className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-900 hover:bg-amber-100">
+              <Link to="/my-organizations" className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-900 hover:bg-amber-100">
                 <span>{waiting} {waiting === 1 ? 'person is' : 'people are'} waiting for your decision</span>
                 <span className="text-xs underline">Decide</span>
               </Link>
@@ -627,7 +627,7 @@ function MySubmissions({ onManage }: { onManage: (id: number) => void }) {
               {s.org_kind && <Link to="/yorp-registration" className={cn('inline-flex items-center rounded-xl px-3 py-1.5 text-sm font-semibold text-white shadow-sm transition', look.button.split(' ').filter(c => !c.startsWith('group-')).join(' '), 'hover:brightness-110')}>Registration status</Link>}
               {s.status !== 'rejected' && <button type="button" onClick={() => onManage(s.id)} className="btn-secondary btn-sm">Manage Organization</button>}
               {s.status === 'approved' && (
-                <Link to="/member-applications" className="btn-secondary btn-sm">
+                <Link to="/my-organizations" className="btn-secondary btn-sm">
                   Member applications{waiting > 0 && <span className="ml-1.5 rounded-full bg-amber-500 px-1.5 text-[11px] font-extrabold text-white">{waiting}</span>}
                 </Link>
               )}

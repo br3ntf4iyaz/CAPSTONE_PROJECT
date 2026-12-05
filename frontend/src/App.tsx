@@ -109,7 +109,6 @@ const AdminParticipationPage  = lazy(() => import('@/portals/admin/pages/AdminPa
 const AdminProgramsPage       = lazy(() => import('@/portals/admin/pages/AdminProgramsPage'))
 const TransparencyPage        = lazy(() => import('@/portals/youth/pages/TransparencyPage'))
 const SKCompliancePage        = lazy(() => import('@/portals/youth/pages/SKCompliancePage'))
-const MemberApplicationsPage  = lazy(() => import('@/portals/youth/pages/MemberApplicationsPage'))
 const MyOrganizationsPage  = lazy(() => import('@/portals/youth/pages/MyOrganizationsPage'))
 const AdminSKCompliancePage   = lazy(() => import('@/portals/admin/pages/AdminSKCompliancePage'))
 const AdminDisclosurePage     = lazy(() => import('@/portals/admin/pages/AdminDisclosurePage'))
@@ -160,11 +159,6 @@ function SubmissionsGuard({ children }: { children: React.ReactNode }) {
 
 /** Only Youth Org leaders can access YORP Registration */
 /** Only a youth organization leader decides on members. */
-function LeaderGuard() {
-  // whoever registered an organization (a leader, an SK official or a general youth) decides on its members; the page is empty for anyone else
-  return (authStore.user as any)?.role === 'youth' ? <Wrap><MemberApplicationsPage /></Wrap> : <Navigate to="/dashboard" replace />
-}
-
 function MyOrganizationsGuard() {
   // for whoever registered an organization, whatever their account type
   return (authStore.user as any)?.role === 'youth' ? <Wrap><MyOrganizationsPage /></Wrap> : <Navigate to="/dashboard" replace />
@@ -274,7 +268,7 @@ export default function App() {
         <Route path="/sk-requirements"    element={<SKGuard><SKRequirementsPage /></SKGuard>} />
         <Route path="/sk-compliance"      element={<SKGuard><SKCompliancePage /></SKGuard>} />
         <Route path="/yorp-registration"  element={<YORPGuard />} />
-        <Route path="/member-applications" element={<LeaderGuard />} />
+        <Route path="/member-applications" element={<Navigate to="/my-organizations" replace />} />
         <Route path="/my-organizations"   element={<MyOrganizationsGuard />} />
       </Route>
 
