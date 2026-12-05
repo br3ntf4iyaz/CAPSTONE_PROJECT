@@ -269,6 +269,7 @@ export default function App() {
         <Route path="/sk-compliance"      element={<SKGuard><SKCompliancePage /></SKGuard>} />
         <Route path="/yorp-registration"  element={<YORPGuard />} />
         <Route path="/member-applications" element={<Navigate to="/my-organizations" replace />} />
+        <Route path="/notifications"      element={<Navigate to="/dashboard" replace />} />
         <Route path="/my-organizations"   element={<MyOrganizationsGuard />} />
       </Route>
 

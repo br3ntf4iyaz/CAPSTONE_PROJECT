@@ -26,6 +26,7 @@ import { inSection } from '@/components/ui/navSection'
 import { COPYRIGHT_YEAR } from '../pages/hubs/officeInfo'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { ConfirmDialogHost, confirmDialog } from '@/components/ui/ConfirmDialog'
+import { OPEN_NOTIFICATIONS } from '@/utils/openNotifications'
 
 // ── Tab Definitions ────────────────────────────────────────────────────────────
 interface Tab {
@@ -287,8 +288,8 @@ function notifLook(n: { title: string; notification_type: string }): { icon: Rea
   return { icon: Bell, bg: 'bg-primary-100', fg: 'text-primary-700' }
 }
 
-function NotificationPanel() {
-  const [open, setOpen]           = useState(false)
+function NotificationPanel({ startOpen = false }: { startOpen?: boolean }) {
+  const [open, setOpen]           = useState(startOpen)
   const [activeTab, setActiveTab] = useState<'updates' | 'messages'>('updates')
   const [expandedId, setExpandedId] = useState<number | null>(null)
   const [menu, setMenu] = useState<{ id: number; top: number; right: number } | null>(null)
@@ -298,6 +299,13 @@ function NotificationPanel() {
   const navigate = useNavigate()
 
   useEffect(() => { if (!open) setMenu(null) }, [open])
+
+  // "See all" on a page opens this list; of the two bells (wide and narrow screens) only the one on screen answers
+  useEffect(() => {
+    const show = () => { if (ref.current?.getClientRects().length) { setActiveTab('updates'); setOpen(true) } }
+    window.addEventListener(OPEN_NOTIFICATIONS, show)
+    return () => window.removeEventListener(OPEN_NOTIFICATIONS, show)
+  }, [])
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -806,6 +814,14 @@ export default function YouthLayout() {
   const auth = useAuthStore()
   const location = useLocation()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  // on a very narrow screen the bell is inside the menu: "See all" opens the menu with the list already showing
+  const [listAsked, setListAsked] = useState(false)
+  useEffect(() => {
+    const show = () => { if (window.matchMedia('(max-width: 419px)').matches) { setListAsked(true); setMobileMenuOpen(true) } }
+    window.addEventListener(OPEN_NOTIFICATIONS, show)
+    return () => window.removeEventListener(OPEN_NOTIFICATIONS, show)
+  }, [])
+  useEffect(() => { if (!mobileMenuOpen) setListAsked(false) }, [mobileMenuOpen])
 
   // Re-hydrate user from the API after a page refresh (token is in localStorage
   // but _user is in-memory only, so it's null until this fetch completes).
@@ -895,7 +911,7 @@ export default function YouthLayout() {
           <div className="relative flex items-center justify-between gap-2 px-4 py-4 border-b border-ink-100">
             <span className="font-display font-bold text-lg text-ink-900">Navigation</span>
             <div className="flex items-center gap-1">
-              <div className="min-[420px]:hidden"><NotificationPanel /></div>
+              <div className="min-[420px]:hidden"><NotificationPanel startOpen={listAsked} /></div>
               <button
                 onClick={() => setMobileMenuOpen(false)}
                 className="p-2 rounded-lg text-ink-500 hover:bg-primary-50 hover:text-primary-700"

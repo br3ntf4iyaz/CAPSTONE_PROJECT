@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import MapLink from '@/components/ui/MapLink'
 import apiClient from '@/api/client'
+import { openNotifications } from '@/utils/openNotifications'
 import FeaturedHighlights from '@/components/ui/FeaturedHighlights'
 import { isUpcomingEvent } from '@/utils/events'
 import { communityApi } from '@/api/community'
@@ -284,8 +285,8 @@ export default function YouthDashboardPage() {
               </div>
             )}
           {unreadCount > 0 && (
-            <Link
-              to="/notifications"
+            <button
+              type="button" onClick={openNotifications}
               className="flex-shrink-0 flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 backdrop-blur-sm transition-colors"
             >
               <div className="relative">
@@ -295,7 +296,7 @@ export default function YouthDashboardPage() {
                 </span>
               </div>
               <span className="text-sm font-semibold text-white">{unreadCount} unread</span>
-            </Link>
+            </button>
           )}
           </div>
         </div>
@@ -675,9 +676,9 @@ export default function YouthDashboardPage() {
               </span>
               <h2 className="section-title !mb-0">Notifications</h2>
             </div>
-            <Link to="/notifications" className="text-xs font-semibold text-primary-700 hover:text-primary-800 flex items-center gap-1">
+            <button type="button" onClick={openNotifications} className="text-xs font-semibold text-primary-700 hover:text-primary-800 flex items-center gap-1">
               See all <ArrowRight size={12} />
-            </Link>
+            </button>
           </header>
 
           <div className="relative space-y-0 pl-5 before:absolute before:left-[7px] before:top-2 before:bottom-2 before:w-px before:bg-ink-100">
