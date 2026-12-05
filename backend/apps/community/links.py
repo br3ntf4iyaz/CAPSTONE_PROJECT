@@ -3,12 +3,16 @@
 The address is never put on a page as it was typed. It is read here, only the known shapes of the two sites are
 accepted, and a clean address is rebuilt from the parts.
 """
+import logging
 import re
-from urllib.parse import parse_qs, urlsplit
+import urllib.error
+import urllib.request
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 from rest_framework import serializers
 
 HELP = 'Paste the link of a YouTube or Facebook video.'
+logger = logging.getLogger(__name__)
 
 _YOUTUBE_ID = re.compile(r'^[A-Za-z0-9_-]{11}$')
 _FB_PAGE_VIDEO = re.compile(r'^/[A-Za-z0-9.\-_]+/videos/(?:[A-Za-z0-9.\-_%]+/)?(\d+)/?$')
@@ -60,13 +64,50 @@ def read_video_link(text):
             return _facebook(f'https://www.facebook.com{path}')
         if _FB_REEL.match(path):
             return _facebook(f'https://www.facebook.com{path}', vertical=True)
-        # a "share" link only forwards to the video: the player cannot open it, so it is shown as a link
+        # a "share" link only forwards to the video and the player cannot open it: see full_address() below
         if _FB_SHARE.match(path):
             return _facebook(f'https://www.facebook.com{path}', embeddable=False)
         return None
     if host == 'fb.watch' and _FB_WATCH.match(path):
         return _facebook(f'https://fb.watch{path}', embeddable=False)
     return None
+
+
+class _DoNotFollow(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None   # each step is looked at before it is taken
+
+
+def _forwards_to(url):
+    """Where Facebook sends a visitor of this address, or None."""
+    request = urllib.request.Request(url, method='HEAD', headers={'User-Agent': 'LYDOP-link-reader/1.0'})
+    try:
+        urllib.request.build_opener(_DoNotFollow).open(request, timeout=6).close()
+    except urllib.error.HTTPError as answer:
+        if answer.code in (301, 302, 303, 307, 308):
+            target = answer.headers.get('Location')
+            return urljoin(url, target) if target else None
+    except (urllib.error.URLError, OSError, ValueError) as problem:
+        logger.warning('Could not follow a Facebook share link: %s', problem)
+    return None
+
+
+def full_address(url):
+    """The full address of the video behind a Facebook "share" or fb.watch link, which the player can show.
+
+    Only addresses rebuilt by read_video_link are ever asked for, and only Facebook is followed. When the full
+    address cannot be found (no connection, not allowed, not a public video) the link is kept as it was.
+    """
+    step = url
+    for _ in range(3):
+        step = _forwards_to(step)
+        found = read_video_link(step.split('&rdid=')[0].split('?rdid=')[0]) if step else None
+        if not found or found['provider'] != 'facebook':
+            break
+        if found['embeddable']:
+            return found['url']
+        step = found['url']
+    return url
 
 
 def clean_video_link(text):
@@ -76,4 +117,4 @@ def clean_video_link(text):
     found = read_video_link(str(text))
     if not found:
         raise serializers.ValidationError({'video_link': HELP})
-    return found['url']
+    return found['url'] if found['embeddable'] else full_address(found['url'])

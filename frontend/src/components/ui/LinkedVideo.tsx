@@ -23,6 +23,7 @@ export function VideoLinkField({ value, onChange }: { value: string; onChange: (
       </label>
       {text && !looksRight(text) && <p className="mt-1 text-xs font-medium text-red-600">That does not look like a YouTube or Facebook video link.</p>}
       {text && looksRight(text) && <p className="mt-1 text-xs text-ink-500">The video stays on {id ? 'YouTube' : 'Facebook'}, so it takes no space here. It must be set to public.</p>}
+      {text && /facebook\.com\/share\/|fb\.watch\//i.test(text) && <p className="mt-1 text-xs text-ink-500">If only a link shows after posting, open the video and paste the address from your browser (facebook.com/reel/… or /videos/…).</p>}
       {id && <img src={cover(id)} alt="Picture of the linked video" className="mt-2 aspect-video w-48 rounded-lg bg-black object-cover" />}
     </div>
   )
@@ -88,27 +89,104 @@ function YouTubePlayer({ embed }: { embed: VideoEmbed }) {
   )
 }
 
-/** Facebook is loaded only when pressed: its player brings Facebook's own cookies. */
-function FacebookPlayer({ embed }: { embed: VideoEmbed }) {
-  const [pressed, setPressed] = useState(false)
-  if (!embed.embeddable) {
-    return (
-      <a href={embed.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-xl border border-primary-200 bg-primary-50 p-4 text-sm font-semibold text-primary-800 hover:bg-primary-100">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-700 text-white"><Play size={18} fill="currentColor" /></span>
-        Watch this video on Facebook <ExternalLink size={14} className="ml-auto shrink-0" />
-      </a>
-    )
+// ── Facebook's own player, driven through its SDK (the plain frame shows the video but does not start it) ──
+let facebookSdk: Promise<any> | null = null
+const waiting = new Map<string, (player: any) => void>()   // element id → who wants its player
+let nextId = 0
+
+function loadFacebook(): Promise<any> {
+  if (!facebookSdk) {
+    facebookSdk = new Promise((resolve, reject) => {
+      const w = window as any
+      w.fbAsyncInit = () => {
+        w.FB.init({ xfbml: false, version: 'v21.0' })
+        w.FB.Event.subscribe('xfbml.ready', (m: any) => { if (m.type === 'video') waiting.get(m.id)?.(m.instance) })
+        resolve(w.FB)
+      }
+      const tag = document.createElement('script')
+      tag.src = 'https://connect.facebook.net/en_US/sdk.js'
+      tag.async = true
+      tag.onerror = () => { facebookSdk = null; tag.remove(); reject(new Error('Facebook could not be loaded')) }
+      document.head.appendChild(tag)
+    })
   }
+  return facebookSdk
+}
+
+function FacebookLink({ url }: { url: string }) {
   return (
-    <div className={cn('relative w-full overflow-hidden rounded-xl bg-black', embed.vertical ? 'mx-auto aspect-[9/16] max-w-[22rem]' : 'aspect-video')}>
-      {pressed ? (
-        <iframe title="Facebook video" className="absolute inset-0 h-full w-full border-0"
-          src={`https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(embed.url)}&show_text=false&autoplay=true`}
-          allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
-      ) : (
-        <button type="button" onClick={() => setPressed(true)} className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-gradient-to-br from-primary-700 to-primary-900 text-white">
+    <a href={url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-xl border border-primary-200 bg-primary-50 p-4 text-sm font-semibold text-primary-800 hover:bg-primary-100">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-700 text-white"><Play size={18} fill="currentColor" /></span>
+      Watch this video on Facebook <ExternalLink size={14} className="ml-auto shrink-0" />
+    </a>
+  )
+}
+
+/**
+ * Shows the video and starts it muted while it is on screen, for somebody who accepted more than the essential
+ * cookies (Facebook sets its own). Anybody else presses it first; until then nothing is loaded from Facebook.
+ */
+function FacebookPlayer({ embed }: { embed: VideoEmbed }) {
+  const box = useRef<HTMLDivElement>(null)
+  const host = useRef<HTMLDivElement>(null)
+  const player = useRef<any>(null)
+  const onScreen = useRef(false)
+  const playing = useRef(false)
+  const pausedByScroll = useRef(false)
+  const [wanted, setWanted] = useState(false)
+  const [ready, setReady] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    if (!box.current) return
+    const watcher = new IntersectionObserver(([entry]) => {
+      onScreen.current = entry.intersectionRatio >= 0.6
+      if (onScreen.current) {
+        if (hasPreferenceConsent()) setWanted(true)
+        if (pausedByScroll.current) { pausedByScroll.current = false; player.current?.play() }
+      } else if (playing.current) {
+        pausedByScroll.current = true
+        player.current?.pause()
+      }
+    }, { threshold: [0, 0.6] })
+    watcher.observe(box.current)
+    return () => watcher.disconnect()
+  }, [embed.embeddable])
+
+  useEffect(() => {
+    const target = host.current
+    if (!wanted || !target) return
+    let gone = false
+    const id = `fb-video-${++nextId}`
+    loadFacebook().then(FB => {
+      if (gone) return
+      const div = document.createElement('div')
+      div.id = id
+      div.className = 'fb-video'
+      Object.assign(div.dataset, { href: embed.url, width: String(Math.min(target.clientWidth || 500, embed.vertical ? 352 : 750)), showText: 'false', allowfullscreen: 'true' })
+      target.replaceChildren(div)
+      waiting.set(id, instance => {
+        player.current = instance
+        setReady(true)
+        instance.subscribe('startedPlaying', () => { playing.current = true; pauseFeedVideo() })
+        instance.subscribe('paused', () => { playing.current = false })
+        instance.subscribe('finishedPlaying', () => { playing.current = false })
+        instance.mute()   // browsers only let a video start by itself without sound
+        if (onScreen.current) instance.play()
+      })
+      FB.XFBML.parse(target)
+    }).catch(() => { if (!gone) setFailed(true) })
+    return () => { gone = true; waiting.delete(id); player.current = null; target.replaceChildren() }
+  }, [wanted, embed.url, embed.vertical])
+
+  if (!embed.embeddable || failed) return <FacebookLink url={embed.url} />
+  return (
+    <div ref={box} className={cn('relative w-full overflow-hidden rounded-xl bg-black', embed.vertical && 'mx-auto max-w-[22rem]', !ready && 'aspect-video')}>
+      <div ref={host} className="flex justify-center [&_.fb-video]:max-w-full" />
+      {!ready && (
+        <button type="button" onClick={() => setWanted(true)} disabled={wanted} className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-gradient-to-br from-primary-700 to-primary-900 text-white">
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-black/45 ring-2 ring-white/70"><Play size={24} fill="currentColor" className="ml-0.5" /></span>
-          <span className="text-sm font-semibold">Play Facebook video</span>
+          <span className="text-sm font-semibold">{wanted ? 'Loading from Facebook…' : 'Play Facebook video'}</span>
         </button>
       )}
     </div>
