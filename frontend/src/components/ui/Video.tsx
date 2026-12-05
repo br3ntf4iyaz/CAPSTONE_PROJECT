@@ -39,6 +39,24 @@ export function pauseFeedVideo() {
   if (playingNow) pauseQuietly(playingNow)
 }
 
+/** Whether this browser can show any part of a page full screen (an iPhone can only do it with its own video tag). */
+export const canGoFull = () => !!document.fullscreenEnabled
+
+export function goFull(element: HTMLElement | null) {
+  element?.requestFullscreen?.().catch(() => { /* refused: it simply stays in the feed */ })
+}
+
+/** True while exactly this element fills the screen. */
+export function useIsFull(ref: React.RefObject<HTMLElement>) {
+  const [full, setFull] = useState(false)
+  useEffect(() => {
+    const changed = () => setFull(!!ref.current && document.fullscreenElement === ref.current)
+    document.addEventListener('fullscreenchange', changed)
+    return () => document.removeEventListener('fullscreenchange', changed)
+  }, [ref])
+  return full
+}
+
 /** Pause without it counting as the viewer's own choice, so the video may start again by itself. */
 function pauseQuietly(video: HTMLVideoElement) {
   if (video.paused) return
@@ -58,7 +76,8 @@ function startQuietly(video: HTMLVideoElement) {
 }
 
 /**
- * A video in the Community Feed: it plays by itself while it is on screen and pauses when pressed.
+ * A video in the Community Feed: it plays by itself while it is on screen and opens full screen, with sound, when
+ * pressed (there a press pauses it, as the browser's own player does).
  * A video the viewer paused stays paused, even after scrolling away and back.
  */
 export function FeedVideo({ src, className }: { src: string; className?: string }) {
@@ -73,6 +92,8 @@ export function FeedVideo({ src, className }: { src: string; className?: string 
     let onScreen = false
     const resume = () => { if (onScreen && !stopped.current && video.paused && !document.hidden) startQuietly(video) }
     const watcher = new IntersectionObserver(([entry]) => {
+      // while something fills the screen the page behind it moves about: nothing starts or stops because of that
+      if (document.fullscreenElement || (video as any).webkitDisplayingFullscreen) return
       onScreen = entry.intersectionRatio >= 0.6
       if (onScreen) resume()
       else pauseQuietly(video)
@@ -82,15 +103,27 @@ export function FeedVideo({ src, className }: { src: string; className?: string 
     return () => { watcher.disconnect(); document.removeEventListener('visibilitychange', resume); if (playingNow === video) playingNow = null }
   }, [src])
 
-  const toggle = () => {
-    const video = ref.current
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    // the video left its place to fill the screen; give the place back its own size afterwards
+    const changed = () => { if (!document.fullscreenElement && box.current) box.current.style.height = '' }
+    document.addEventListener('fullscreenchange', changed)
+    return () => document.removeEventListener('fullscreenchange', changed)
+  }, [])
+
+  const openFull = () => {
+    const video = ref.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null
     if (!video) return
-    if (video.paused) video.play().catch(() => {})
-    else video.pause()
+    wantsSound = true
+    video.muted = false
+    if (video.paused) video.play().catch(() => { video.muted = true; video.play().catch(() => {}) })
+    if (box.current) box.current.style.height = `${box.current.offsetHeight}px`
+    if (document.fullscreenEnabled) video.requestFullscreen().catch(() => { if (box.current) box.current.style.height = '' })
+    else video.webkitEnterFullscreen?.()   // iPhone
   }
 
   return (
-    <div className={cn('relative overflow-hidden bg-black', className)}>
+    <div ref={box} className={cn('relative overflow-hidden bg-black', className)}>
       <video ref={ref} src={withFrame(src)} controls playsInline preload="metadata" className="block max-h-[70vh] w-full bg-black object-contain"
         onPlay={e => {
           if (playingNow && playingNow !== e.currentTarget) pauseQuietly(playingNow)
@@ -107,8 +140,8 @@ export function FeedVideo({ src, className }: { src: string; className?: string 
         onVolumeChange={e => { setMuted(e.currentTarget.muted); if (!e.currentTarget.paused) wantsSound = !e.currentTarget.muted }}>
         Your browser cannot play this video. <a href={src}>Download it</a>.
       </video>
-      {/* pressing the picture pauses or plays; the strip at the bottom is left to the player's own controls */}
-      <button type="button" tabIndex={-1} onClick={toggle} aria-label={paused ? 'Play the video' : 'Pause the video'} className="absolute inset-x-0 bottom-16 top-0 flex cursor-pointer items-center justify-center">
+      {/* pressing the picture fills the screen; the strip at the bottom is left to the player's own controls */}
+      <button type="button" tabIndex={-1} onClick={openFull} aria-label="Watch the video full screen" className="absolute inset-x-0 bottom-16 top-0 flex cursor-pointer items-center justify-center">
         {paused && <span className="flex h-14 w-14 items-center justify-center rounded-full bg-black/55 text-white ring-2 ring-white/70"><Play size={24} fill="currentColor" className="ml-0.5" /></span>}
       </button>
       {!paused && muted && (
