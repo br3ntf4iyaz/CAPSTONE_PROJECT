@@ -1,15 +1,15 @@
 import { countOf, plural } from '@/utils/plural'
 import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { BarChart3, Users, TrendingUp, Activity } from 'lucide-react'
-import PageHero from '@/components/ui/PageHero'
+import { Users, User, UserRound, Activity } from 'lucide-react'
+import { AnalyticsHero, Reveal, StatTile } from '@/portals/admin/components/analytics/Stage'
 import apiClient from '@/api/client'
 import { adminOverviewQuery } from '@/api/adminOverview'
 import OrganizationKinds from '@/portals/admin/components/OrganizationKinds'
 import { SKAnalytics } from '@/portals/admin/pages/AdminSKCompliancePage'
 import ParticipantsByMonth, { monthlyQuery, NO_FILTERS } from '@/portals/admin/components/ParticipantsByMonth'
 import { PageSpinner } from '@/components/ui/Spinner'
-import { ChartCard, ChartEmpty, Donut, GradientBars, GroupedBars, KpiCard, RankedBars } from '@/components/charts'
+import { ChartCard, ChartEmpty, Donut, GradientBars, GroupedBars, RankedBars } from '@/components/charts'
 import { toArray } from '@/utils'
 
 const ACRONYMS = new Set(['lydo', 'nyc', 'sk', 'yorp', 'ngo'])
@@ -131,12 +131,15 @@ export default function AdminAnalyticsPage() {
   // Summary numbers of the year chosen under "Participants by Month"
   const figures = monthly.data?.totals
   const totalParticipants = figures?.total ?? 0
-  const share = (n: number) => (totalParticipants > 0 ? `${Math.round((n / totalParticipants) * 100)}%` : '—')
+  const percent = (n: number) => (totalParticipants > 0 ? Math.round((n / totalParticipants) * 100) : null)
+  const share = (n: number) => (totalParticipants > 0 ? `${percent(n)}%` : '—')
+  const months = monthly.data?.months ?? []
   const inYear = `In ${monthly.data?.year ?? year}`
 
   return (
-    <div className="space-y-6">
-      <PageHero compact eyebrow="Insights" title="Analytics" description="Data insights for Lucena City youth development." icon={BarChart3}>
+    <div className="analytics-stage space-y-6">
+      <AnalyticsHero year={monthly.data?.year ?? year} total={totalParticipants} live={monthly.isFetching}
+        months={months.map(m => ({ label: m.label, value: m.total }))}>
         {/* Date range filter */}
         <label className="flex items-center gap-2 text-sm font-semibold text-primary-50">
           From
@@ -149,48 +152,54 @@ export default function AdminAnalyticsPage() {
         {(dateFrom || dateTo) && (
           <button type="button" onClick={() => { setDateFrom(''); setDateTo('') }} className="text-sm font-semibold text-accent-300 underline underline-offset-2">Clear dates</button>
         )}
-      </PageHero>
+      </AnalyticsHero>
 
       {/* Summary numbers */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <KpiCard label={plural(totalParticipants, 'Total Participation')} value={totalParticipants} icon={Users} tone="blue" hint={inYear} />
-        <KpiCard label="Male Participants" value={share(figures?.male ?? 0)} icon={TrendingUp} tone="sky" hint={inYear} />
-        <KpiCard label="Female Participants" value={share(figures?.female ?? 0)} icon={TrendingUp} tone="red" hint={inYear} />
-        <KpiCard label="Most Active Category" value={monthly.data?.top_category || '—'} icon={Activity} tone="gold" hint={inYear} />
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <StatTile label={plural(totalParticipants, 'Total Participation')} value={totalParticipants} icon={Users} tone="blue" hint={inYear} spark={months.map(m => m.total)} />
+        <StatTile label="Male Participants" value={share(figures?.male ?? 0)} percent={percent(figures?.male ?? 0)} icon={User} tone="sky" hint={inYear} spark={months.map(m => m.male)} delay={90} />
+        <StatTile label="Female Participants" value={share(figures?.female ?? 0)} percent={percent(figures?.female ?? 0)} icon={UserRound} tone="rose" hint={inYear} spark={months.map(m => m.female)} delay={180} />
+        <StatTile label="Most Active Category" value={monthly.data?.top_category || '—'} icon={Activity} tone="gold" hint={inYear} delay={270} />
       </div>
 
-      <ParticipantsByMonth data={monthly.data} year={year} onYear={setYear} filters={filters} onFilters={setFilters} />
+      <Reveal><ParticipantsByMonth data={monthly.data} year={year} onYear={setYear} filters={filters} onFilters={setFilters} /></Reveal>
 
       {/* Organizations */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <ChartCard title="Organizations by Classification" note="School-based, community-based and faith-based" total={countOf(orgs.length, 'organization')}>
-          <GradientBars data={orgClassData} />
-        </ChartCard>
-        <ChartCard title="Organizations by Registration Category" note="Registered locally with LYDO, with NYC, or not yet registered" total={countOf(orgs.length, 'organization')}>
-          <Donut data={orgRegData} centerLabel={plural(orgRegData.reduce((n, d) => n + d.value, 0), 'Organization')} />
-        </ChartCard>
-      </div>
+      <Reveal>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <ChartCard title="Organizations by Classification" note="School-based, community-based and faith-based" total={countOf(orgs.length, 'organization')}>
+            <GradientBars data={orgClassData} />
+          </ChartCard>
+          <ChartCard title="Organizations by Registration Category" note="Registered locally with LYDO, with NYC, or not yet registered" total={countOf(orgs.length, 'organization')}>
+            <Donut data={orgRegData} centerLabel={plural(orgRegData.reduce((n, d) => n + d.value, 0), 'Organization')} />
+          </ChartCard>
+        </div>
+      </Reveal>
 
-      <OrganizationKinds />
+      <Reveal><OrganizationKinds /></Reveal>
 
-      <SKAnalytics />
+      <Reveal><SKAnalytics /></Reveal>
 
       {/* Programs and participants */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <ChartCard title="Programs by Category" note="The ten centers of participation. A program with two categories is counted in both." total={countOf(programs.length, 'program')}>
-          <RankedBars data={programsByCat.map(c => ({ name: c.name, value: c.count }))} />
-        </ChartCard>
-        <ChartCard title="Gender Breakdown of Recent Accomplishment Reports" note="Male and female participants per report">
-          {genderData.length === 0
-            ? <ChartEmpty note="Numbers appear here once reports with this information are submitted." />
-            : <GroupedBars data={genderData} series={[{ key: 'Male', color: '#0038a8' }, { key: 'Female', color: '#f472b6' }]} />}
-        </ChartCard>
-      </div>
+      <Reveal>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <ChartCard title="Programs by Category" note="The ten centers of participation. A program with two categories is counted in both." total={countOf(programs.length, 'program')}>
+            <RankedBars data={programsByCat.map(c => ({ name: c.name, value: c.count }))} />
+          </ChartCard>
+          <ChartCard title="Gender Breakdown of Recent Accomplishment Reports" note="Male and female participants per report">
+            {genderData.length === 0
+              ? <ChartEmpty note="Numbers appear here once reports with this information are submitted." />
+              : <GroupedBars data={genderData} series={[{ key: 'Male', color: '#0038a8' }, { key: 'Female', color: '#f472b6' }]} />}
+          </ChartCard>
+        </div>
+      </Reveal>
 
       {/* Users */}
-      <ChartCard title="Users by Role" note="Members of the youth portal" total={countOf(userRoleData.reduce((n, d) => n + d.value, 0), 'user')} className="max-w-2xl">
-        <Donut data={userRoleData} centerLabel={plural(userRoleData.reduce((n, d) => n + d.value, 0), 'User')} />
-      </ChartCard>
+      <Reveal className="max-w-2xl">
+        <ChartCard title="Users by Role" note="Members of the youth portal" total={countOf(userRoleData.reduce((n, d) => n + d.value, 0), 'user')}>
+          <Donut data={userRoleData} centerLabel={plural(userRoleData.reduce((n, d) => n + d.value, 0), 'User')} />
+        </ChartCard>
+      </Reveal>
     </div>
   )
 }

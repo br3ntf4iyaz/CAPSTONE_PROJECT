@@ -222,7 +222,7 @@ export function SKAnalytics() {
 
           <div className="rounded-2xl border border-ink-100 bg-white p-4 shadow-sm">
             <div className="mb-2 flex items-center justify-between text-xs font-semibold text-ink-600"><span>Compliance for the selected year and barangay</span><span className="text-primary-700">{o.percent}% · {s.completed} of {s.total} requirements verified · {s.not_submitted} not yet submitted</span></div>
-            <div className="h-2.5 overflow-hidden rounded-full bg-ink-100"><div className="h-full rounded-full bg-gradient-to-r from-primary-600 to-emerald-500 transition-all duration-700" style={{ width: `${o.percent}%` }} /></div>
+            <div className="h-2.5 overflow-hidden rounded-full bg-ink-100"><div data-bar className="h-full rounded-full bg-gradient-to-r from-primary-600 to-emerald-500 transition-all duration-700" style={{ width: `${o.percent}%` }} /></div>
             <div className="mt-3"><StatusLegend /></div>
             <p className="mt-3 rounded-xl bg-primary-50/60 px-3 py-2 text-[11px] leading-relaxed text-ink-600"><strong className="text-primary-800">How the stages work:</strong> a document is <em>Submitted</em> by the SK, LYDO reviews it (<em>Under verification</em>) and either <em>Returns</em> it for correction or <em>Verifies</em> it, and a verified document can then be <em>Published</em>. Only <strong>Verified and Published</strong> count as <strong>Completed</strong>: a submitted, draft, under-review or returned document does not.</p>
           </div>
@@ -233,7 +233,7 @@ export function SKAnalytics() {
               {documents.map(d => (
                 <li key={d.key}>
                   <div className="flex justify-between text-xs"><span className="font-semibold text-ink-700">{d.label}</span><span className="tabular-nums text-ink-500">{d.done} of {d.total} verified</span></div>
-                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-ink-100"><div className="h-full rounded-full bg-primary-600" style={{ width: `${Math.round((d.done / d.total) * 100)}%` }} /></div>
+                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-ink-100"><div data-bar className="h-full rounded-full bg-primary-600" style={{ width: `${Math.round((d.done / d.total) * 100)}%` }} /></div>
                 </li>
               ))}
             </ul>

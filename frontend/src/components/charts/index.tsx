@@ -81,8 +81,8 @@ export function KpiCard({ label, value, icon: Icon, tone = 'blue', hint, onClick
 /** The frame of one chart: title, a small note, and the total as a chip. */
 export function ChartCard({ title, note, total, children, className }: { title: string; note?: string; total?: string | number; children: React.ReactNode; className?: string }) {
   return (
-    <section className={cn('relative overflow-hidden rounded-2xl border border-ink-100 bg-white p-5 shadow-sm dark:bg-slate-800', className)}>
-      <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary-700 via-primary-500 to-accent-400" />
+    <section data-chart-card className={cn('relative overflow-hidden rounded-2xl border border-ink-100 bg-white p-5 shadow-sm dark:bg-slate-800', className)}>
+      <span aria-hidden data-chart-edge className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary-700 via-primary-500 to-accent-400" />
       <div className="mb-4 flex flex-col items-start gap-2 min-[400px]:flex-row min-[400px]:justify-between min-[400px]:gap-3">
         <div className="min-w-0">
           <h3 className="font-display text-lg font-bold leading-tight text-ink-900 dark:text-white">{title}</h3>
@@ -125,6 +125,7 @@ export interface Slice { name: string; value: number; color?: string }
 /** A ring chart with the total in the middle and a legend that shows each part and its percent. */
 export function Donut({ data, centerLabel = 'Total', height = 230 }: { data: Slice[]; centerLabel?: string; height?: number }) {
   const [spin, setSpin] = useState(0)   // click the ring to watch it turn again
+  const [lit, setLit] = useState<number | null>(null)
   const total = data.reduce((s, d) => s + d.value, 0)
   const colored = data.map((d, i) => ({ ...d, color: d.color ?? PALETTE[i % PALETTE.length] }))
   if (total === 0) return <ChartEmpty />
@@ -136,7 +137,8 @@ export function Donut({ data, centerLabel = 'Total', height = 230 }: { data: Sli
           <PieChart>
             <Pie data={colored} dataKey="value" nameKey="name" innerRadius="62%" outerRadius="92%" paddingAngle={colored.length > 1 ? 3 : 0} cornerRadius={8} stroke="none" startAngle={90} endAngle={-270}
               animationDuration={1300} animationEasing="ease-out">
-              {colored.map((d, i) => <Cell key={i} fill={d.color} />)}
+              {colored.map((d, i) => <Cell key={i} fill={d.color} fillOpacity={lit === null || lit === i ? 1 : 0.3} style={{ transition: 'fill-opacity .25s' }}
+                onMouseEnter={() => setLit(i)} onMouseLeave={() => setLit(null)} />)}
             </Pie>
             <Tooltip content={<Tip />} />
           </PieChart>
@@ -150,8 +152,8 @@ export function Donut({ data, centerLabel = 'Total', height = 230 }: { data: Sli
         </div>
       </div>
       <ul className="w-full min-w-0 flex-1 space-y-2">
-        {colored.map(d => (
-          <li key={d.name} className="flex items-center gap-2.5 text-sm">
+        {colored.map((d, i) => (
+          <li key={d.name} onMouseEnter={() => setLit(i)} onMouseLeave={() => setLit(null)} className={cn('flex items-center gap-2.5 rounded-lg px-1.5 py-0.5 text-sm transition', lit === i && 'translate-x-1 bg-primary-50 dark:bg-slate-700', lit !== null && lit !== i && 'opacity-50')}>
             <span className="h-3 w-3 flex-shrink-0 rounded-full ring-2 ring-white" style={{ background: d.color }} />
             <span className="min-w-0 flex-1 truncate font-semibold text-ink-700 dark:text-slate-200">{d.name}</span>
             <span className="font-extrabold text-ink-900 dark:text-white">{d.value}</span>
@@ -263,7 +265,7 @@ export function RankedBars({ data, color = '#0038a8' }: { data: { name: string; 
             <span className="font-extrabold text-ink-900 dark:text-white">{r.value}</span>
           </div>
           <div className="h-2.5 overflow-hidden rounded-full bg-ink-100 dark:bg-slate-700">
-            <div className="h-full rounded-full transition-[width] duration-700 ease-out"
+            <div data-bar className="h-full rounded-full transition-[width] duration-700 ease-out"
               style={{ width: r.value === 0 ? 0 : `${Math.max(6, (r.value / max) * 100)}%`, background: `linear-gradient(90deg, ${color}, ${i === 0 ? '#fcd116' : color}99)` }} />
           </div>
         </li>

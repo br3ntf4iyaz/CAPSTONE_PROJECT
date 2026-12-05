@@ -243,6 +243,71 @@
 @keyframes bar-rise { from { transform: scaleY(0); opacity: 0.4; } to { transform: scaleY(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .donut-spin { animation: none; } }
 
+/* ── analytics stage: the moving banner, tiles and charts of the Analytics page. Only transform, opacity and clip move. ── */
+@property --an-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes an-rise { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
+@keyframes an-drift { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 33% { transform: translate3d(8%, -10%, 0) scale(1.18); } 66% { transform: translate3d(-7%, 8%, 0) scale(0.9); } }
+@keyframes an-wipe { from { clip-path: inset(-30% 100% -30% -2%); } to { clip-path: inset(-30% -3% -30% -2%); } }
+@keyframes an-fade { from { opacity: 0; } }
+@keyframes an-dot { from { opacity: 0; scale: 0; } }
+@keyframes an-ping { from { transform: translate(-50%, -50%) scale(0.6); opacity: 1; } to { transform: translate(-50%, -50%) scale(2.4); opacity: 0; } }
+@keyframes an-gauge { from { stroke-dasharray: 0 100; } }
+@keyframes an-grid { to { background-position: 48px 48px; } }
+@keyframes an-sheen { 0%, 55% { transform: translateX(-160%) skewX(-18deg); } 85%, 100% { transform: translateX(380%) skewX(-18deg); } }
+@keyframes an-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -5px; } }
+@keyframes an-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes an-run { from { transform: translateX(-100%); } to { transform: translateX(200%); } }
+@keyframes an-gold { to { background-position: 200% 0; } }
+@keyframes an-edge { to { background-position: 200% 0; } }
+.an-reveal { opacity: 0; }
+.an-reveal.is-in { animation: an-rise 0.75s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.an-hero, .an-pop { animation: an-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.an-grid { opacity: 0.09; background-image: radial-gradient(circle, #fff 1px, transparent 1.5px); background-size: 24px 24px; animation: an-grid 14s linear infinite; }
+.an-aurora { position: absolute; pointer-events: none; border-radius: 9999px; filter: blur(60px); animation: an-drift 16s ease-in-out infinite; }
+.an-aurora-1 { width: 22rem; height: 22rem; left: -6rem; top: -8rem; background: rgba(90, 166, 255, 0.42); }
+.an-aurora-2 { width: 18rem; height: 18rem; right: -4rem; bottom: -9rem; background: rgba(252, 209, 22, 0.34); animation-duration: 21s; animation-delay: -6s; }
+.an-aurora-3 { width: 16rem; height: 16rem; left: 42%; top: -4rem; background: rgba(224, 36, 58, 0.28); animation-duration: 26s; animation-delay: -11s; }
+.an-gold { background: linear-gradient(100deg, #fff 20%, #ffe367 40%, #fcd116 50%, #fff 70%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: an-gold 6s linear infinite; }
+.an-wipe { animation: an-wipe 1.8s cubic-bezier(0.22, 1, 0.36, 1) 0.25s both; }
+.an-area { animation: an-fade 1.4s ease-out 0.9s both; }
+.an-dot { animation: an-dot 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.an-ping { animation: an-ping 1.6s ease-out infinite; pointer-events: none; }
+.an-gauge { animation: an-gauge 1.5s cubic-bezier(0.22, 1, 0.36, 1) 0.35s both; }
+.an-float { animation: an-float 3.6s ease-in-out infinite; }
+.an-tile { transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 0.18s ease-out, box-shadow 0.3s; }
+.an-tile:hover { box-shadow: 0 22px 40px -18px rgba(0, 17, 64, 0.6); }
+.an-spot { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.3s; background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.28), transparent 65%); }
+.an-tile:hover .an-spot { opacity: 1; }
+.an-shine { position: absolute; top: 0; bottom: 0; left: 0; width: 30%; pointer-events: none; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent); animation: an-sheen 6.5s ease-in-out infinite; }
+/* the chart cards of this page: they lift, their edge starts to flow, and their bars grow in */
+.analytics-stage [data-chart-card] { transition: box-shadow 0.35s, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s; }
+.analytics-stage [data-chart-card]:hover { transform: translateY(-3px); border-color: #adc3e8; box-shadow: 0 26px 48px -26px rgba(0, 56, 168, 0.45); }
+.analytics-stage [data-chart-edge] { background: linear-gradient(90deg, #0038a8, #5aa6ff, #e0243a, #fcd116, #0038a8); background-size: 200% 100%; }
+.analytics-stage [data-chart-card]:hover [data-chart-edge] { animation: an-edge 2.4s linear infinite; }
+.analytics-stage [data-bar] { position: relative; overflow: hidden; transform-origin: left; animation: an-grow 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both; }
+.analytics-stage [data-bar]::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 60%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent); animation: an-run 2.8s ease-in-out 1.3s infinite; }
+/* the SK figures of the same page arrive one after the other and lift under the pointer */
+.analytics-stage #sk-analytics .grid > * { animation: an-rise 0.65s cubic-bezier(0.16, 1, 0.3, 1) both; transition: translate 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s; }
+.analytics-stage #sk-analytics .grid > *:nth-child(2) { animation-delay: 70ms; }
+.analytics-stage #sk-analytics .grid > *:nth-child(3) { animation-delay: 140ms; }
+.analytics-stage #sk-analytics .grid > *:nth-child(4) { animation-delay: 210ms; }
+.analytics-stage #sk-analytics .grid > *:nth-child(5) { animation-delay: 280ms; }
+.analytics-stage #sk-analytics .grid > *:nth-child(6) { animation-delay: 350ms; }
+.analytics-stage #sk-analytics .grid > *:nth-child(7) { animation-delay: 420ms; }
+.analytics-stage #sk-analytics .grid > *:nth-child(8) { animation-delay: 490ms; }
+.analytics-stage #sk-analytics .grid > *:hover { translate: 0 -4px; box-shadow: 0 20px 36px -22px rgba(0, 56, 168, 0.5); }
+@media (prefers-reduced-motion: reduce) {
+  .analytics-stage #sk-analytics .grid > * { animation: none; }
+  .analytics-stage #sk-analytics .grid > *:hover { translate: none; }
+  .an-reveal { opacity: 1; }
+  .an-reveal.is-in, .an-hero, .an-pop, .an-grid, .an-aurora, .an-gold, .an-wipe, .an-area, .an-dot, .an-gauge, .an-float, .analytics-stage [data-bar] { animation: none; }
+  .an-shine, .an-ping, .analytics-stage [data-bar]::after { display: none; }
+  .an-tile { transform: none; }
+  .analytics-stage [data-chart-card]:hover { transform: none; }
+  .analytics-stage [data-chart-card]:hover [data-chart-edge] { animation: none; }
+}
+@media print { .an-reveal { opacity: 1; animation: none; } }
+
 /* The neon flame: a thin bright line with a feathery, torn halo of light that runs round the inside of the box (a gold light and a cyan light,
    one after the other), as in the sample animation. The box is dark, the light lives inside its edge. */
 @property --neon-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
