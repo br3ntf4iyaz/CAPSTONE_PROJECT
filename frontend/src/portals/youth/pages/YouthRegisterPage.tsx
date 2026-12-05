@@ -310,7 +310,7 @@ export default function YouthRegisterPage() {
                   maxLength={30}
                   {...register('username')}
                   className={cn('input', errors.username && 'input-error')}
-                  placeholder="Juannn_4132"
+                  placeholder="juannn@4"
                 />
                 {errors.username
                   ? <p className="error-msg">{errors.username.message}</p>
