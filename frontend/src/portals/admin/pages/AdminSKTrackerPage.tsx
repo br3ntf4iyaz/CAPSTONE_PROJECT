@@ -1,10 +1,9 @@
 import { useState, useRef, useEffect } from 'react'
-import SKFeedbackList from '../components/SKFeedbackList'
+import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Upload, Calendar, CheckCircle2, AlertCircle, ChevronDown, Download, MessageSquare } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
-import { skFeedbackApi, SKFeedbackItem } from '@/api/skFeedback'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { IntegrityBadge } from '@/components/ui/IntegrityBadge'
 import { useSKRequirementIntegrity } from '@/api/ledger'
@@ -874,7 +873,7 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'docs', label: 'Document Submissions' },
   { key: 'assembly', label: 'KK Assembly & LNK' },
   { key: 'dilg', label: 'DILG Requirements' },
-  { key: 'feedback', label: 'SK Feedback' },
+  { key: 'feedback', label: 'User Feedback' },
 ]
 
 /** Tabs whose names look like one of the ten requirements. They record something different, so say so. */
@@ -946,7 +945,12 @@ export default function AdminSKTrackerPage({ embedded = false }: { embedded?: bo
       {activeTab === 'docs' && <DocumentSubmissionsTab year={year} />}
       {activeTab === 'assembly' && <AssemblyTab year={year} />}
       {activeTab === 'dilg' && <DILGRequirementsTab />}
-      {activeTab === 'feedback' && <SKFeedbackList />}
+      {activeTab === 'feedback' && (
+        <div className="card p-6 text-center">
+          <p className="text-sm text-ink-600">Feedback for SK officials is now managed together with all other feedback, with the verified sender and reports.</p>
+          <Link to="/admin/user-feedback?recipient=sk" className="btn-primary mt-3 inline-flex">Open User Feedback Management</Link>
+        </div>
+      )}
     </div>
   )
 }

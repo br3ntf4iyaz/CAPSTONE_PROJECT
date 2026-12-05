@@ -131,6 +131,7 @@ class MeSerializer(serializers.ModelSerializer):
     interests = serializers.SerializerMethodField()
     id_verification_status = serializers.SerializerMethodField()
     id_verified = serializers.SerializerMethodField()
+    account_notice = serializers.SerializerMethodField()
     username = serializers.CharField(required=False, allow_blank=True, allow_null=True, max_length=30)
 
     class Meta:
@@ -138,13 +139,17 @@ class MeSerializer(serializers.ModelSerializer):
         fields = [
             "id", "email", "username", "must_change_password", "first_name", "last_name", "full_name",
             "role", "youth_type", "is_email_verified", "avatar_url", "onboarding_complete", "date_joined",
-            "profile", "skills", "interests", "id_verification_status", "id_verified",
+            "profile", "skills", "interests", "id_verification_status", "id_verified", "account_notice",
         ]
         # A person edits their own name and photo here. Who they are to the system (role, type, email, verification) is never theirs to change.
         read_only_fields = ["id", "email", "must_change_password", "role", "youth_type", "is_email_verified", "onboarding_complete", "date_joined"]
 
     def validate_username(self, value):
         return clean_username(value, self.instance)
+
+    def get_account_notice(self, obj):
+        from .moderation import notice_of
+        return notice_of(obj)
 
     def get_id_verification_status(self, obj):
         from .verification import id_status

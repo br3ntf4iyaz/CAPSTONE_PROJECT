@@ -7,6 +7,7 @@ export interface User {
   email: string
   username?: string | null
   must_change_password?: boolean
+  account_notice?: { suspended: boolean; active: import('@/api/userFeedback').Sanction[] }
   first_name: string
   last_name: string
   full_name: string

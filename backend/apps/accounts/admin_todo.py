@@ -32,8 +32,15 @@ class AdminTodoView(APIView):
 
         sk_feedback = SKFeedback.objects.filter(status='received').count()
 
+        from apps.accounts.moderation import in_force
+        from apps.sk_requirements.models import FeedbackReport
+        feedback_reports = FeedbackReport.objects.filter(status__in=FeedbackReport.OPEN).count()
+        reviews = in_force().filter(review_requested_at__isnull=False, review_answered_at__isnull=True).count()
+
         items = [
-            {'key': 'sk_feedback', 'count': sk_feedback, 'label': plural(sk_feedback, 'SK feedback message not yet acknowledged', 'SK feedback messages not yet acknowledged'), 'to': '/admin/sk-feedback'},
+            {'key': 'feedback_reports', 'count': feedback_reports, 'label': plural(feedback_reports, 'Reported feedback waiting for review', 'Reported feedback messages waiting for review'), 'to': '/admin/user-feedback?tab=reports'},
+            {'key': 'account_reviews', 'count': reviews, 'label': plural(reviews, 'Account asking for a review', 'Accounts asking for a review'), 'to': '/admin/user-feedback?tab=accounts'},
+            {'key': 'sk_feedback', 'count': sk_feedback, 'label': plural(sk_feedback, 'User feedback message not yet acknowledged', 'User feedback messages not yet acknowledged'), 'to': '/admin/user-feedback'},
             {'key': 'reports', 'count': reports, 'label': plural(reports, 'Community post or comment reported by members', 'Community posts or comments reported by members'), 'to': '/admin/community-reports'},
             {'key': 'ids', 'count': ids, 'label': plural(ids, 'ID verification waiting for review', 'ID verifications waiting for review'), 'to': '/admin/verification'},
             {'key': 'schools', 'count': schools, 'label': plural(schools, 'School with no published courses yet', 'Schools with no published courses yet'), 'to': '/admin/jobs-schools'},

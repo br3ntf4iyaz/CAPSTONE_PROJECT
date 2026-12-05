@@ -292,3 +292,35 @@ class PersonalEvent(models.Model):
 
     def __str__(self):
         return f'{self.user.email} — {self.title} on {self.date}'
+
+
+class AccountSanction(models.Model):
+    """A decision of LYDO about an account: a restriction of some activities, a suspension, or a restore.
+    The rows are never edited away, so together they are the moderation history of the account."""
+    ACTIONS = [('restrict', 'Restriction'), ('suspend', 'Suspension'), ('restore', 'Restored')]
+    FEATURES = [('feedback', 'Sending feedback'), ('post', 'Posting in the Community Feed'), ('comment', 'Commenting in the Community Feed')]
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='sanctions')
+    action = models.CharField(max_length=10, choices=ACTIONS)
+    features = models.JSONField(default=list, blank=True)       # for a restriction
+    reason = models.TextField(max_length=1000)
+    duration_days = models.PositiveSmallIntegerField(null=True, blank=True)   # empty: until LYDO restores it
+    created_at = models.DateTimeField(auto_now_add=True)
+    ends_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    lifted_at = models.DateTimeField(null=True, blank=True)
+    lifted_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    previous_status = models.CharField(max_length=200)
+    new_status = models.CharField(max_length=200, blank=True)
+    feedback_ref = models.PositiveIntegerField(null=True, blank=True)     # the feedback that led to it
+    # the person asking LYDO to look again
+    review_message = models.TextField(max_length=1000, blank=True)
+    review_requested_at = models.DateTimeField(null=True, blank=True)
+    review_answer = models.TextField(max_length=1000, blank=True)
+    review_answered_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
+
+    def __str__(self):
+        return f'{self.get_action_display()} of {self.user_id}'

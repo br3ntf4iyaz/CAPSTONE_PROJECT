@@ -893,13 +893,13 @@ export default function CommunityHubPage() {
             samples={['School-, community- & faith-based orgs', 'Activities & accomplishments', 'Register your own organization']}
           />
           <HubCard
-            title="SK Feedback"
-            description="Send feedback, concerns, or suggestions directly to your barangay's Sangguniang Kabataan."
+            title="Feedback Inbox"
+            description="Send feedback about SK officials, youth organizations or the youth community, and follow its status."
             icon={MessageSquare}
             image="/images/icons/sk-feedback.png"
             to="/sk-feedback"
             accent="neutral"
-            samples={['Concerns & suggestions', 'Rate your SK', 'Submit anonymously']}
+            samples={['Concerns, complaints & commendations', 'For verified accounts', 'See LYDO’s response']}
           />
         </div>
       </section>

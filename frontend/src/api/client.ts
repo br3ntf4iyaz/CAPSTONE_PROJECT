@@ -40,6 +40,14 @@ apiClient.interceptors.response.use(
     if (error.response?.data?.code === 'password_change_required' && authStore.user && !authStore.user.must_change_password) {
       authStore.setUser({ ...authStore.user, must_change_password: true })
     }
+    // a suspension or restriction decided while this tab was open: read the account again, so the screen says so
+    const code = error.response?.data?.code
+    if ((code === 'account_suspended' || code === 'account_restricted') && authStore.user) {
+      if (code === 'account_suspended' && !authStore.user.account_notice?.suspended) {
+        authStore.setUser({ ...authStore.user, account_notice: { suspended: true, active: [] } })
+      }
+      apiClient.get('/auth/me/').then(r => authStore.setUser(r.data)).catch(() => {})
+    }
     if (error.response?.status === 401 && !original._retry) {
       original._retry = true
       const refresh = authStore.refresh

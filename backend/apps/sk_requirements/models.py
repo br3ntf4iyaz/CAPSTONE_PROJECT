@@ -131,10 +131,22 @@ class SKRequirement(models.Model):
 
 
 class SKFeedback(models.Model):
+    """Feedback of a verified member (the table began as feedback for the SK only, hence its name).
+
+    Two different things are kept apart: who sent it (the sender_* copy of their account) and whom it is about
+    (`recipient`). Nothing is ever erased: a sender who deletes it only takes it out of their own history.
+    """
+    RECIPIENT_CHOICES = [
+        ('sk', 'SK Officials'),
+        ('org_leader', 'Youth Organization Leaders'),
+        ('general_youth', 'General Youth'),
+    ]
     CATEGORY_CHOICES = [
         ('concern', 'Concern'),
         ('suggestion', 'Suggestion'),
-        ('praise', 'Praise'),
+        ('complaint', 'Complaint'),
+        ('praise', 'Commendation'),
+        ('other', 'Other'),
     ]
     FEEDBACK_STATUS_CHOICES = [
         ('received', 'Received'),
@@ -142,26 +154,92 @@ class SKFeedback(models.Model):
         ('resolved', 'Resolved'),
     ]
 
+    recipient = models.CharField(max_length=20, choices=RECIPIENT_CHOICES, default='sk')
+    # for the SK: the council it is for. For the other recipients: the sender's barangay, when known
     barangay = models.ForeignKey(
-        SKBarangay, on_delete=models.CASCADE, related_name='feedback'
+        SKBarangay, null=True, blank=True, on_delete=models.CASCADE, related_name='feedback'
+    )
+    # the SK official it is about, as written in the records when it was sent (optional)
+    target_official = models.CharField(max_length=200, blank=True)
+    target_official_position = models.CharField(max_length=40, blank=True)
+    # the youth organization it is about (optional)
+    organization = models.ForeignKey(
+        'youth_orgs.YouthOrganization', null=True, blank=True, on_delete=models.SET_NULL, related_name='feedback'
     )
     submitted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True
     )
+    # the sender as they were when they sent it (see identity.py)
+    sender_ref = models.PositiveIntegerField(null=True, blank=True)
+    sender_name = models.CharField(max_length=220, blank=True)
+    sender_email = models.EmailField(blank=True)
+    sender_username = models.CharField(max_length=30, blank=True)
+    sender_type = models.CharField(max_length=20, blank=True)
+    sender_barangay = models.CharField(max_length=100, blank=True)
+    sender_position = models.CharField(max_length=200, blank=True)
+    sender_position_source = models.CharField(max_length=10, blank=True)
+    sender_organization = models.CharField(max_length=200, blank=True)
+    sender_details = models.JSONField(default=dict, blank=True)
     category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, default='concern')
     subject = models.CharField(max_length=200)
     message = models.TextField(max_length=2000)
     rating = models.PositiveSmallIntegerField(null=True, blank=True)
     image = models.ImageField(upload_to='sk_feedback/', null=True, blank=True)
+    # "hide my name from the recipient". LYDO always sees who sent it.
     is_anonymous = models.BooleanField(default=False)
     status = models.CharField(max_length=20, choices=FEEDBACK_STATUS_CHOICES, default='received')
+    response = models.TextField(max_length=2000, blank=True)   # LYDO's answer, read by the sender
+    responded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    responded_at = models.DateTimeField(null=True, blank=True)
+    deleted_by_sender_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ['-created_at']
 
     def __str__(self):
-        return f'{self.barangay.barangay_name} — {self.category} by {self.submitted_by}'
+        return f'{self.get_recipient_display()}: {self.subject} (from {self.sender_name})'
+
+
+class FeedbackReport(models.Model):
+    """A feedback reported as breaking the rules. Only LYDO decides what happens."""
+    REASONS = [
+        ('abusive', 'Offensive or abusive language'),
+        ('harassment', 'Harassment or bullying'),
+        ('threat', 'Threats or intimidation'),
+        ('discrimination', 'Discriminatory statements'),
+        ('personal_attack', 'Personal attack'),
+        ('false_accusation', 'False or malicious accusation'),
+        ('spam', 'Spam'),
+        ('repeated', 'Repeated inappropriate submissions'),
+        ('other', 'Other violation of LYDOP community guidelines'),
+    ]
+    STATUSES = [
+        ('pending', 'Pending Review'),
+        ('investigating', 'Under Investigation'),
+        ('action_taken', 'Action Taken'),
+        ('dismissed', 'Dismissed'),
+    ]
+    OPEN = ('pending', 'investigating')
+
+    feedback = models.ForeignKey(SKFeedback, on_delete=models.CASCADE, related_name='reports')
+    reporter = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='+')
+    reporter_name = models.CharField(max_length=220)
+    reporter_email = models.EmailField(blank=True)
+    reason = models.CharField(max_length=20, choices=REASONS)
+    description = models.TextField(max_length=1000)
+    status = models.CharField(max_length=15, choices=STATUSES, default='pending')
+    admin_note = models.TextField(max_length=1000, blank=True)
+    handled_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    handled_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
+        constraints = [
+            models.UniqueConstraint(fields=['feedback', 'reporter'], condition=models.Q(status__in=('pending', 'investigating')),
+                                    name='one_open_report_per_person_per_feedback'),
+        ]
 
 
 class SKOfficialSocial(models.Model):

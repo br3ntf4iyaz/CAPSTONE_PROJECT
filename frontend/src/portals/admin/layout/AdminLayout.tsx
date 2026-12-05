@@ -295,7 +295,7 @@ const NAV_GROUPS = [
     { label: 'Account Verification', icon: Shield, to: '/admin/verification' },
     { label: 'Support Inbox', icon: LifeBuoy, to: '/admin/support' },
     { label: 'Youth Feedback', icon: MessageSquare, to: '/admin/feedback' },
-    { label: 'SK Feedback', icon: Megaphone, to: '/admin/sk-feedback' },
+    { label: 'User Feedback Management', icon: Megaphone, to: '/admin/user-feedback' },
     { label: 'Community Reports', icon: Flag, to: '/admin/community-reports' },
     { label: 'SK Compliance Monitoring', icon: Landmark, to: '/admin/sk-compliance' },
   ] },

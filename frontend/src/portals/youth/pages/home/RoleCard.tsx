@@ -97,7 +97,7 @@ export function SKCouncilCard() {
           <Landmark size={15} /> Open SK Compliance <ArrowRight size={14} />
         </Link>
         <Link to="/submissions/new" className={actionCls}><FilePlus2 size={15} /> New accomplishment report</Link>
-        <Link to="/sk-inbox" className={actionCls}><MessageCircle size={15} /> Feedback inbox</Link>
+        <Link to="/sk-feedback?tab=received" className={actionCls}><MessageCircle size={15} /> Feedback inbox</Link>
       </div>
     </section>
   )

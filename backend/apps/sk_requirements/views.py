@@ -12,13 +12,11 @@ from apps.accounts.permissions import IsAdminRole
 from apps.accounts.uploads import IMAGE_EXTS, check_upload
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
-from .models import REQUIREMENT_CHOICES, SKBarangay, SKFeedback, SKMember, SKOfficialSocial, SKPublicActivity, SKRequirement
+from .models import REQUIREMENT_CHOICES, SKBarangay, SKMember, SKOfficialSocial, SKPublicActivity, SKRequirement
 from .throttles import SKPhotoThrottle
-from .feedback_notices import announce as announce_feedback
 from .serializers import (
     SKBarangayDetailSerializer,
     SKBarangayListSerializer,
-    SKFeedbackSerializer,
     SKMemberAdminSerializer,
     SKRequirementSerializer,
     validate_pdf,
@@ -906,156 +904,6 @@ class SKRequirementViewSet(viewsets.ModelViewSet):
 # ---------------------------------------------------------------------------
 # SKFeedbackViewSet
 # ---------------------------------------------------------------------------
-
-def _is_sk_user(user):
-    return getattr(user, 'youth_type', '') == 'sk'
-
-
-class SKFeedbackViewSet(viewsets.ModelViewSet):
-    """
-    POST   /sk-requirements/feedback/        — verified youth submits feedback to their own barangay SK
-    GET    /sk-requirements/feedback/        — admin: all feedback (?barangay=id); SK: own barangay only
-    PATCH  /sk-requirements/feedback/<id>/  — admin or SK (own barangay): update status
-    """
-
-    serializer_class = SKFeedbackSerializer
-    http_method_names = ['get', 'post', 'patch', 'head', 'options']
-    parser_classes = [MultiPartParser, FormParser, JSONParser]
-
-    def get_permissions(self):
-        if self.action == 'create':
-            return [IsAuthenticated()]
-        # list / partial_update: admin OR SK user (queryset scoping enforces barangay)
-        return [IsAuthenticated()]
-
-    def _user_is_admin(self):
-        return IsAdminRole().has_permission(self.request, self)
-
-    def get_queryset(self):
-        user = self.request.user
-        qs = SKFeedback.objects.select_related('barangay', 'submitted_by')
-
-        if self._user_is_admin():
-            barangay_id = self.request.query_params.get('barangay')
-            if barangay_id and barangay_id.isdigit():
-                qs = qs.filter(barangay_id=barangay_id)
-            return self._filtered(qs) if self.action == 'list' else qs
-
-        if _is_sk_user(user):
-            user_barangay = (getattr(getattr(user, 'profile', None), 'barangay', '') or '').strip()
-            qs = qs.filter(barangay__barangay_name__iexact=user_barangay)
-            return self._filtered(qs) if self.action == 'list' else qs
-
-        # regular youth: no access to list
-        return qs.none()
-
-    def _filtered(self, qs):
-        """The filters of the list. Searching or filtering never finds out who wrote an anonymous message."""
-        p = self.request.query_params
-        if p.get('category'):
-            qs = qs.filter(category=p['category'])
-        if p.get('status'):
-            qs = qs.filter(status=p['status'])
-        account = p.get('account')
-        if account:
-            qs = qs.filter(is_anonymous=False, submitted_by__role='youth', submitted_by__youth_type=account)
-        words = (p.get('search') or '').strip()
-        if words:
-            named = Q(is_anonymous=False)
-            for word in words.split():
-                named &= Q(submitted_by__first_name__icontains=word) | Q(submitted_by__last_name__icontains=word)
-            qs = qs.filter(Q(subject__icontains=words) | Q(message__icontains=words) | Q(barangay__barangay_name__icontains=words) | named)
-        return qs.order_by('-created_at', '-pk')
-
-    @action(detail=False, methods=['get'])
-    def summary(self, request):
-        """How many messages there are, by status and by category, within what the asker may see."""
-        if not (self._user_is_admin() or _is_sk_user(request.user)):
-            return Response({'detail': 'Permission denied.'}, status=status.HTTP_403_FORBIDDEN)
-        qs = self.get_queryset()
-
-        def tally(field):
-            return {row[field]: row['n'] for row in qs.values(field).annotate(n=Count('pk')).order_by(field)}
-
-        by_status = tally('status')
-        return Response({'total': sum(by_status.values()), 'by_status': by_status, 'by_category': tally('category')})
-
-    def create(self, request, *args, **kwargs):
-        profile = getattr(request.user, 'profile', None)
-        user_barangay = (getattr(profile, 'barangay', '') or '').strip()
-
-        if not user_barangay:
-            return Response(
-                {'detail': 'Your profile does not have a barangay set. Please update your profile first.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        try:
-            barangay = SKBarangay.objects.get(barangay_name__iexact=user_barangay)
-        except SKBarangay.DoesNotExist:
-            return Response(
-                {'detail': f'No SK found for your barangay ({user_barangay}). Please contact LYDO.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        category = request.data.get('category', 'concern')
-        if category not in ('concern', 'suggestion', 'praise'):
-            return Response({'detail': 'Invalid category.'}, status=status.HTTP_400_BAD_REQUEST)
-
-        subject = (request.data.get('subject') or '').strip()
-        message = (request.data.get('message') or '').strip()
-        if not subject:
-            return Response({'detail': 'Subject is required.'}, status=status.HTTP_400_BAD_REQUEST)
-        if not message:
-            return Response({'detail': 'Message is required.'}, status=status.HTTP_400_BAD_REQUEST)
-        if len(message) > 2000:
-            return Response({'detail': 'Message must not exceed 2000 characters.'}, status=status.HTTP_400_BAD_REQUEST)
-
-        rating = request.data.get('rating')
-        if rating is not None and rating != '':
-            try:
-                rating = int(rating)
-                if not (1 <= rating <= 5):
-                    raise ValueError
-            except (ValueError, TypeError):
-                return Response({'detail': 'Rating must be between 1 and 5.'}, status=status.HTTP_400_BAD_REQUEST)
-        else:
-            rating = None
-
-        is_anonymous = str(request.data.get('is_anonymous', 'false')).lower() in ('true', '1')
-
-        image = request.FILES.get('image')
-        if image:
-            try:
-                check_upload(image, IMAGE_EXTS, 5 * 1024 * 1024, field=None)
-            except DRFValidationError as e:
-                return Response({'detail': str(e.detail[0])}, status=status.HTTP_400_BAD_REQUEST)
-
-        feedback = SKFeedback.objects.create(
-            barangay=barangay,
-            submitted_by=request.user,
-            category=category,
-            subject=subject,
-            message=message,
-            rating=rating,
-            is_anonymous=is_anonymous,
-            image=image,
-        )
-        announce_feedback(feedback)
-        serializer = SKFeedbackSerializer(feedback, context={'request': request})
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
-
-    def partial_update(self, request, *args, **kwargs):
-        if not self._user_is_admin() and not _is_sk_user(request.user):
-            return Response({'detail': 'Permission denied.'}, status=status.HTTP_403_FORBIDDEN)
-        feedback = self.get_object()  # queryset scoping already limits SK to own barangay
-        new_status = request.data.get('status')
-        if new_status not in ('received', 'acknowledged', 'resolved'):
-            return Response({'detail': 'Invalid status.'}, status=status.HTTP_400_BAD_REQUEST)
-        feedback.status = new_status
-        feedback.save(update_fields=['status'])
-        return Response(SKFeedbackSerializer(feedback, context={'request': request}).data)
-
 
 # ---------------------------------------------------------------------------
 # SKMemberViewSet: admin management of the council members (with pictures)

@@ -9,6 +9,7 @@ from .serializers import CommunityPostSerializer, CommunityCommentSerializer
 from . import notify
 from .links import clean_video_link, link_in_words
 from apps.accounts.video import check_video
+from apps.accounts.moderation import require_allowed
 
 
 ALLOWED_IMAGE_TYPES = {'JPEG', 'PNG', 'WEBP', 'GIF'}
@@ -138,6 +139,7 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
         return qs
 
     def create(self, request, *args, **kwargs):
+        require_allowed(request.user, 'post')
         # Validate attachments first so a bad file never leaves a half-created post behind
         self._images = validate_images(request.FILES.getlist('images'))
         self._video = check_video(request.FILES.get('video'))
@@ -169,6 +171,7 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
         role = getattr(request.user, 'role', '')
         if post.author_id != request.user.id and role not in ('lgu_admin', 'super_admin'):
             raise PermissionDenied("You can only edit your own posts.")
+        require_allowed(request.user, 'post')
         content = (request.data.get('content') or '').strip()
         if len(content) > MAX_POST_CHARS:
             return Response({'detail': f'Post too long (max {MAX_POST_CHARS} characters).'}, status=status.HTTP_400_BAD_REQUEST)
@@ -357,6 +360,7 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'], url_path='share', permission_classes=[IsVerifiedOrAdmin])
     def share(self, request, pk=None):
         """Share a public post on my own page, with an optional caption of my own. It shows in the feed and in my My Space."""
+        require_allowed(request.user, 'post')
         post = self.get_object()
         original = post.shared_post if post.is_share else post     # a share of a share shares the original
         if original is None or not can_view(request.user, original):
@@ -465,6 +469,7 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
         if not request.user.is_authenticated:
             raise PermissionDenied("Authentication required.")
         require_verified_to_interact(request.user)
+        require_allowed(request.user, 'comment')
         content = (request.data.get('content') or '').strip()
         sticker = (request.data.get('sticker') or '').strip()
         if sticker:

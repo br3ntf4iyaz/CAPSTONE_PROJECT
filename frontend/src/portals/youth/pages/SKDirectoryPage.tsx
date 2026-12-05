@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { Navigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Users, Search, CheckCircle2, Circle, ChevronDown, ChevronUp, X, Mail, Phone, MapPin, Award, Camera, Star, MessageSquare, ImagePlus, User as UserIcon, ArrowLeft, ZoomIn, Trash2, Facebook, Crown, Pencil, ExternalLink, Trophy, Info } from 'lucide-react'
 import MapLink from '@/components/ui/MapLink'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
-import { skFeedbackApi } from '@/api/skFeedback'
 import OrgCalendarWidget from '@/components/ui/OrgCalendarWidget'
 import ImageLightbox from '@/components/ui/ImageLightbox'
 import { ComplianceBadge, ComplianceMeter, ExemplaryAward, compliancePercent, complianceTile } from '@/components/ui/ComplianceBadge'
@@ -65,208 +65,6 @@ interface SKBarangay {
   pending_count: number
   overdue_count: number
   requirements?: Requirement[]
-}
-
-const CATEGORIES = [
-  { value: 'concern', label: 'Concern' },
-  { value: 'suggestion', label: 'Suggestion' },
-  { value: 'praise', label: 'Praise' },
-] as const
-
-function FeedbackModal({ barangayName, onClose }: { barangayName: string; onClose: () => void }) {
-  const [category, setCategory] = useState<'concern' | 'suggestion' | 'praise'>('concern')
-  const [subject, setSubject] = useState('')
-  const [message, setMessage] = useState('')
-  const [rating, setRating] = useState<number | null>(null)
-  const [isAnonymous, setIsAnonymous] = useState(false)
-  const [image, setImage] = useState<File | null>(null)
-  const [imagePreview, setImagePreview] = useState<string | null>(null)
-  const fileInputRef = useRef<HTMLInputElement>(null)
-
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0] ?? null
-    if (!file) return
-    if (!file.type.startsWith('image/')) { toast.error('Please select an image file.'); return }
-    if (file.size > 5 * 1024 * 1024) { toast.error('Image must be under 5 MB.'); return }
-    if (imagePreview) URL.revokeObjectURL(imagePreview)
-    setImage(file)
-    setImagePreview(URL.createObjectURL(file))
-    e.target.value = ''
-  }
-
-  const removeImage = () => {
-    if (imagePreview) URL.revokeObjectURL(imagePreview)
-    setImage(null); setImagePreview(null)
-  }
-
-  const mutation = useMutation({
-    mutationFn: () => skFeedbackApi.submit({ category, subject, message, rating, is_anonymous: isAnonymous, image }),
-    onSuccess: () => {
-      toast.success('Feedback submitted. Thank you!')
-      onClose()
-    },
-    onError: (err: any) => {
-      const msg = err?.response?.data?.detail ?? 'Failed to submit feedback.'
-      toast.error(msg)
-    },
-  })
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!subject.trim() || !message.trim()) return
-    mutation.mutate()
-  }
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm"
-      onClick={onClose}
-    >
-      <div
-        className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden"
-        onClick={e => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-ink-100">
-          <div>
-            <h2 className="font-display font-bold text-lg text-ink-900">Send Feedback</h2>
-            <p className="text-sm text-ink-500 mt-0.5">To SK {barangayName}</p>
-          </div>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-full bg-ink-100 hover:bg-ink-200 flex items-center justify-center transition-colors"
-          >
-            <X size={15} />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {/* Category */}
-          <div>
-            <label className="block text-xs font-semibold text-ink-600 mb-1.5 uppercase tracking-wide">Category</label>
-            <div className="flex gap-2">
-              {CATEGORIES.map(c => (
-                <button
-                  key={c.value}
-                  type="button"
-                  onClick={() => setCategory(c.value)}
-                  className={cn(
-                    'flex-1 py-1.5 rounded-lg text-sm font-medium border transition-colors',
-                    category === c.value
-                      ? 'bg-primary-600 text-white border-primary-600'
-                      : 'bg-white text-ink-600 border-ink-200 hover:border-primary-300',
-                  )}
-                >
-                  {c.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Subject */}
-          <div>
-            <label className="block text-xs font-semibold text-ink-600 mb-1.5 uppercase tracking-wide">Subject</label>
-            <input
-              className="input"
-              type="text"
-              placeholder="Brief subject..."
-              value={subject}
-              maxLength={200}
-              onChange={e => setSubject(e.target.value)}
-              required
-            />
-          </div>
-
-          {/* Message */}
-          <div>
-            <label className="block text-xs font-semibold text-ink-600 mb-1.5 uppercase tracking-wide">Message</label>
-            <textarea
-              className="input resize-none"
-              rows={4}
-              placeholder="Describe your feedback..."
-              value={message}
-              maxLength={2000}
-              onChange={e => setMessage(e.target.value)}
-              required
-            />
-            <p className="text-xs text-ink-400 mt-1 text-right">{message.length}/2000</p>
-          </div>
-
-          {/* Rating */}
-          <div>
-            <label className="block text-xs font-semibold text-ink-600 mb-1.5 uppercase tracking-wide">
-              Rating <span className="text-ink-400 font-normal">(optional)</span>
-            </label>
-            <div className="flex gap-1.5">
-              {[1, 2, 3, 4, 5].map(n => (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => setRating(rating === n ? null : n)}
-                  className={cn(
-                    'w-9 h-9 rounded-lg text-lg transition-colors',
-                    n <= (rating ?? 0)
-                      ? 'text-amber-400 bg-amber-50 border border-amber-200'
-                      : 'text-ink-300 bg-ink-50 border border-ink-100 hover:border-ink-300',
-                  )}
-                >
-                  ★
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Photo attachment */}
-          <div>
-            <label className="block text-xs font-semibold text-ink-600 mb-1.5 uppercase tracking-wide">
-              Photo <span className="font-normal text-ink-400">(optional)</span>
-            </label>
-            {imagePreview ? (
-              <div className="relative">
-                <img src={imagePreview} alt="preview" className="w-full max-h-40 object-cover rounded-xl border border-ink-200" />
-                <button type="button" onClick={removeImage} className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/50 hover:bg-black/70 flex items-center justify-center text-white">
-                  <X size={12} />
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="flex items-center gap-2 px-3 py-2 rounded-xl border border-dashed border-ink-300 hover:border-primary-400 text-sm text-ink-500 hover:text-primary-700 transition-colors"
-              >
-                <ImagePlus size={15} /> Add a photo
-              </button>
-            )}
-            <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageChange} />
-          </div>
-
-          {/* Anonymous */}
-          <label className="flex items-center gap-3 cursor-pointer select-none">
-            <div
-              className={cn(
-                'w-10 h-6 rounded-full transition-colors flex-shrink-0',
-                isAnonymous ? 'bg-primary-600' : 'bg-ink-200',
-              )}
-              onClick={() => setIsAnonymous(v => !v)}
-            >
-              <div className={cn(
-                'w-5 h-5 bg-white rounded-full shadow-sm mt-0.5 transition-transform',
-                isAnonymous ? 'translate-x-4.5 ml-0.5' : 'translate-x-0.5',
-              )} />
-            </div>
-            <span className="text-sm text-ink-700">Submit anonymously</span>
-          </label>
-
-          <button
-            type="submit"
-            disabled={mutation.isPending || !subject.trim() || !message.trim()}
-            className="w-full btn-primary"
-          >
-            {mutation.isPending ? 'Submitting…' : 'Submit Feedback'}
-          </button>
-        </form>
-      </div>
-    </div>
-  )
 }
 
 /** One official: square picture (face-first crop), full name, then the position. */
@@ -1069,7 +867,7 @@ export default function SKDirectoryPage() {
         <SKProfileModal barangay={barangays.find(b => b.id === profileBarangay.id) ?? profileBarangay} onClose={() => setProfileBarangay(null)} />
       )}
       {feedbackBarangay && (
-        <FeedbackModal barangayName={feedbackBarangay.barangay_name} onClose={() => setFeedbackBarangay(null)} />
+        <Navigate to={`/sk-feedback?tab=send&for=sk&barangay=${feedbackBarangay.id}`} />
       )}
 
       <DirectoryHero barangays={barangays} loading={isLoading} />

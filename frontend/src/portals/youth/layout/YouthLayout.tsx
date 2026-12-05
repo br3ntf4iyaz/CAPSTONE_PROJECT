@@ -1,4 +1,5 @@
 ﻿import { useState, useRef, useEffect } from 'react'
+import AccountRestrictions from '@/components/account/AccountRestrictions'
 import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import { createPortal } from 'react-dom'
 import { Outlet, NavLink, Link, Navigate, useNavigate, useLocation } from 'react-router-dom'
@@ -61,13 +62,13 @@ const TABS: Tab[] = [
   { label: 'My Space',      icon: User,                  to: '/profile' },
   { label: 'Verify ID',     icon: ShieldCheck,           to: '/verify-identity' },
   { label: 'Need Help?',    icon: MessageSquareWarning,  to: '/help' },
+  { label: 'Feedback Inbox', icon: MessageCircle,        to: '/sk-feedback' },
 
   // Role overlays &mdash; appended after base nav
   { label: 'Member Applications', icon: UserCheck,      to: '/member-applications', roles: ['youth_org_leader'] },
   { label: 'Organization Registration', icon: Building2,        to: '/yorp-registration', roles: ['youth_org_leader'] },
   { label: 'PPAs & Reports',    icon: FileText,         to: '/submissions',       roles: ['sk', 'youth_org_leader'] },
   { label: 'SK Compliance',     icon: Landmark,         to: '/sk-compliance',     roles: ['sk'] },  // includes the SK Requirements uploads
-  { label: 'Feedback Inbox',    icon: MessageCircle,    to: '/sk-inbox',          roles: ['sk'] },
 ]
 
 // The few places a young person uses every day stay in the bar; the rest are one click away under "More".
@@ -943,6 +944,7 @@ export default function YouthLayout() {
 
       {/* ── Page content ──────────────────────────────────────────────── */}
       <main className="youth-main flex-1 max-w-screen-2xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-20 md:pb-6">
+        <AccountRestrictions />
         <Outlet />
         <ConfirmDialogHost />
       </main>

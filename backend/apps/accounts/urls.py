@@ -19,6 +19,7 @@ router.register("personal-events", PersonalEventViewSet, basename="personal-even
 
 from .admin_overview import AdminOverviewView
 from .admin_todo import AdminTodoView
+from .moderation import AccountModerationView, ModerationOverviewView, MyAccountStatusView, ReviewAnswerView
 from .public_profile import PublicProfileView
 
 urlpatterns = [
@@ -41,6 +42,10 @@ urlpatterns = [
     path("admin/audit-logs/", AuditLogListView.as_view(), name="audit-logs"),
     path("admin/todo/", AdminTodoView.as_view(), name="admin-todo"),
     path("admin/overview/", AdminOverviewView.as_view(), name="admin-overview"),
+    path("me/account-status/", MyAccountStatusView.as_view(), name="account-status"),
+    path("admin/moderation/", ModerationOverviewView.as_view(), name="moderation-overview"),
+    path("admin/moderation/<int:user_id>/", AccountModerationView.as_view(), name="account-moderation"),
+    path("admin/moderation/reviews/<int:sanction_id>/", ReviewAnswerView.as_view(), name="moderation-review"),
     path("stats/", StatsView.as_view(), name="stats"),
     path("", include(router.urls)),
 ]

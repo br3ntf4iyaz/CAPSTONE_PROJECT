@@ -4,6 +4,7 @@ import { PageSpinner } from '@/components/ui/Spinner'
 import { RouteErrorBoundary } from '@/components/RouteErrorBoundary'
 import { authStore, useAuthStore } from '@/store/authStore'
 import ForcePasswordChange from '@/components/account/ForcePasswordChange'
+import { SuspendedScreen } from '@/components/account/AccountRestrictions'
 
 // ─── Youth Portal layouts ──────────────────────────────────────────────────────
 import YouthLayout from '@/portals/youth/layout/YouthLayout'
@@ -38,8 +39,7 @@ const ScholarshipsPage     = lazy(() => import('@/portals/youth/pages/Scholarshi
 const YouthSchoolsPage     = lazy(() => import('@/portals/youth/pages/YouthSchoolsPage'))
 const OrgDirectoryPage     = lazy(() => import('@/portals/youth/pages/OrgDirectoryPage'))
 const SKDirectoryPage      = lazy(() => import('@/portals/youth/pages/SKDirectoryPage'))
-const YouthSKFeedbackPage  = lazy(() => import('@/portals/youth/pages/YouthSKFeedbackPage'))
-const SKFeedbackInboxPage  = lazy(() => import('@/portals/youth/pages/SKFeedbackInboxPage'))
+const FeedbackInboxPage    = lazy(() => import('@/portals/youth/pages/FeedbackInboxPage'))
 const SKRequirementsPage   = lazy(() => import('@/portals/youth/pages/SKRequirementsPage'))
 const LibraryPage          = lazy(() => import('@/portals/youth/pages/LibraryPage'))
 const SubmissionsPage      = lazy(() => import('@/portals/youth/pages/SubmissionsPage'))
@@ -101,7 +101,7 @@ const AdminVerificationPage   = lazy(() => import('@/portals/admin/pages/AdminVe
 const AdminAuditLogPage       = lazy(() => import('@/portals/admin/pages/AdminAuditLogPage'))
 const AdminCommunityReportsPage = lazy(() => import('@/portals/admin/pages/AdminCommunityReportsPage'))
 const AdminFeedbackPage    = lazy(() => import('@/portals/admin/pages/AdminFeedbackPage'))
-const AdminSKFeedbackPage  = lazy(() => import('@/portals/admin/pages/AdminSKFeedbackPage'))
+const AdminUserFeedbackPage = lazy(() => import('@/portals/admin/pages/AdminUserFeedbackPage'))
 const AdminPollsPage       = lazy(() => import('@/portals/admin/pages/AdminPollsPage'))
 const AdminCommunityPage = lazy(() => import('@/portals/admin/pages/AdminCommunityPage'))
 const AdminMySpacePage = lazy(() => import('@/portals/admin/pages/AdminMySpacePage'))
@@ -172,10 +172,16 @@ function YORPGuard() {
   return <Navigate to="/dashboard" replace />
 }
 
+/** An old address: go to the new one, keeping what came after the "?" (old notifications point there). */
+function MovedTo({ to }: { to: string }) {
+  return <Navigate to={to + window.location.search} replace />
+}
+
 export default function App() {
   // a temporary password from an administrator opens only the screen that replaces it
   const auth = useAuthStore()
   if (auth.user?.must_change_password) return <ForcePasswordChange />
+  if (auth.user?.account_notice?.suspended) return <SuspendedScreen />
 
   return (
     <>
@@ -243,8 +249,8 @@ export default function App() {
         <Route path="/schools"          element={<Wrap><YouthSchoolsPage /></Wrap>} />
         <Route path="/organizations"    element={<Wrap><OrgDirectoryPage /></Wrap>} />
         <Route path="/sk-directory"     element={<Wrap><SKDirectoryPage /></Wrap>} />
-        <Route path="/sk-feedback"      element={<Wrap><YouthSKFeedbackPage /></Wrap>} />
-        <Route path="/sk-inbox"         element={<SKGuard><SKFeedbackInboxPage /></SKGuard>} />
+        <Route path="/sk-feedback"      element={<Wrap><FeedbackInboxPage /></Wrap>} />
+        <Route path="/sk-inbox"         element={<Navigate to="/sk-feedback?tab=received" replace />} />
         <Route path="/library"          element={<Wrap><LibraryPage /></Wrap>} />
         <Route path="/surveys"          element={<Wrap><YouthSurveysPage /></Wrap>} />
         <Route path="/polls"            element={<Wrap><PollsPage /></Wrap>} />
@@ -295,7 +301,8 @@ export default function App() {
         <Route path="/admin/audit-log"       element={<Wrap><AdminAuditLogPage /></Wrap>} />
         <Route path="/admin/community-reports" element={<Wrap><AdminCommunityReportsPage /></Wrap>} />
         <Route path="/admin/feedback"        element={<Wrap><AdminFeedbackPage /></Wrap>} />
-        <Route path="/admin/sk-feedback"     element={<Wrap><AdminSKFeedbackPage /></Wrap>} />
+        <Route path="/admin/user-feedback"   element={<Wrap><AdminUserFeedbackPage /></Wrap>} />
+        <Route path="/admin/sk-feedback"     element={<MovedTo to="/admin/user-feedback" />} />
         <Route path="/admin/community"       element={<Wrap><AdminCommunityPage /></Wrap>} />
         <Route path="/admin/my-space"        element={<Wrap><AdminMySpacePage /></Wrap>} />
         <Route path="/admin/people/:id"      element={<Wrap><PublicProfilePage /></Wrap>} />

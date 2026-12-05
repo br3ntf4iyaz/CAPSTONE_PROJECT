@@ -404,7 +404,7 @@ export default function AdminUsersPage() {
                           if (await confirmDeletion({
                             what: 'account',
                             name: `${u.full_name} (${u.email})`,
-                            note: 'Their ID photos and everything they submitted are deleted too. If you only want to stop them from signing in, use Suspend instead.',
+                            note: 'Their ID photos and what they submitted are deleted too. Feedback they sent stays on record with their name, for accountability. If you only want to stop them from signing in, use Suspend instead.',
                           })) removeUser.mutate(u.id)
                         }}
                         disabled={removeUser.isPending || cannotManage(u)}
