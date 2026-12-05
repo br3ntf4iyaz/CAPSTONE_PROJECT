@@ -1,13 +1,15 @@
 """Rules for the optional username a person may sign in with instead of their email address."""
 import re
+import string
 
 from rest_framework import serializers
 
 from .models import User
 
-# 3 to 30 characters, starting with a letter or number. No "@", so a username can never be mistaken for an email address.
-USERNAME_RE = re.compile(r'^[a-z0-9][a-z0-9._-]{2,29}$')
-USERNAME_HELP = 'Use 3 to 30 letters, numbers, dots, underscores or hyphens, starting with a letter or number.'
+# 3 to 8 letters, then one special character, then one or more numbers: mjay_13. Capital letters make no difference.
+USERNAME_RE = re.compile(rf'^[a-z]{{3,8}}[{re.escape(string.punctuation)}][0-9]+$')
+USERNAME_HELP = 'Use 3 to 8 letters, then one special character (like _ or @), then numbers. Example: mjay_13'
+MAX_LENGTH = 30
 
 
 def clean_username(value, instance=None):
@@ -15,7 +17,10 @@ def clean_username(value, instance=None):
     value = (value or '').strip().lower()
     if not value:
         return None
-    if not USERNAME_RE.match(value):
+    # a username chosen under an older rule stays valid while it is not being changed
+    if instance is not None and value == (instance.username or '').lower():
+        return value
+    if len(value) > MAX_LENGTH or not USERNAME_RE.fullmatch(value):
         raise serializers.ValidationError(USERNAME_HELP)
     taken = User.objects.filter(username__iexact=value)
     if instance is not None:
@@ -26,9 +31,13 @@ def clean_username(value, instance=None):
 
 
 def find_by_identifier(identifier):
-    """The account for what was typed in the sign-in box: an email address (it has an "@") or a username."""
+    """The account for what was typed in the sign-in box: an email address or a username."""
     identifier = (identifier or '').strip()
     if not identifier:
         return None
-    field = 'email__iexact' if '@' in identifier else 'username__iexact'
-    return User.objects.filter(**{field: identifier}).first()
+    # with an "@" it is first read as an email; a username may have one too (mjay@13), and can never be a whole address
+    if '@' in identifier:
+        by_email = User.objects.filter(email__iexact=identifier).first()
+        if by_email:
+            return by_email
+    return User.objects.filter(username__iexact=identifier).first()

@@ -32,7 +32,7 @@ class SignInTests(APITestCase):
 
     def test_username_rules(self):
         self.client.force_authenticate(User.objects.create_user(email='b@example.com', password=PW, is_email_verified=True))
-        for bad in ('ab', 'a@b.com', 'has space', 'JUAN.CRUZ', '_start'):
+        for bad in ('ab_1', 'abcdefghi_1', 'mjay13', 'mjay_', 'mjay__13', 'mjay_13a', 'mj ay_1', '13_mjay', 'a@b.com', 'JUAN.CRUZ', '\u00f1ino_1'):
             r = self.client.patch('/api/auth/me/', {'username': bad}, format='json')
             self.assertEqual(r.status_code, 400, bad)
         r = self.client.patch('/api/auth/me/', {'username': 'Pedro_1'}, format='json')
@@ -85,7 +85,7 @@ class AdminAccountTests(APITestCase):
         self.assertEqual(self.reset(self.admin2, method='temporary').status_code, 403)
         self.assertEqual(self.reset(self.boss, method='temporary').status_code, 403)
         self.assertEqual(self.reset(self.admin, method='temporary').status_code, 403)   # not your own
-        self.assertEqual(self.client.patch(self.url(self.admin), {'username': 'me.admin'}, format='json').status_code, 200)
+        self.assertEqual(self.client.patch(self.url(self.admin), {'username': 'boss_7'}, format='json').status_code, 200)
         self.client.force_authenticate(self.boss)
         self.assertEqual(self.reset(self.admin2, method='temporary').status_code, 200)
 
@@ -133,3 +133,29 @@ class AdminAccountTests(APITestCase):
         self.assertEqual(mail.outbox[-1].to, ['y@example.com'])
         self.youth.refresh_from_db()
         self.assertTrue(self.youth.check_password(PW))   # unchanged until the owner uses the link
+
+
+class UsernameShapeTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user(email='m@example.com', password=PW, is_email_verified=True)
+        self.client.force_authenticate(self.user)
+
+    def test_letters_one_special_character_numbers(self):
+        for good in ('mjay_13', 'Mjay@13', 'abc.1', 'abcdefgh#2026'):
+            r = self.client.patch('/api/auth/me/', {'username': good}, format='json')
+            self.assertEqual((r.status_code, r.data['username']), (200, good.lower()), r.data)
+
+    def test_a_username_with_an_at_sign_signs_in(self):
+        self.client.patch('/api/auth/me/', {'username': 'Mjay@13'}, format='json')
+        self.client.force_authenticate(None)
+        for typed in ('mjay@13', 'MJay@13', 'm@example.com'):
+            r = self.client.post('/api/auth/login/', {'email': typed, 'password': PW}, format='json')
+            self.assertEqual(r.status_code, 200, typed)
+
+    def test_an_older_username_survives_other_edits(self):
+        self.user.username = 'juan.cruz'
+        self.user.save()
+        self.client.force_authenticate(User.objects.create_user(email='s@example.com', password=PW, role='super_admin'))
+        r = self.client.patch(f'/api/auth/admin/users/{self.user.pk}/', {'email': 'new@example.com', 'username': 'juan.cruz'}, format='json')
+        self.assertEqual((r.status_code, r.data['username']), (200, 'juan.cruz'), r.data)
