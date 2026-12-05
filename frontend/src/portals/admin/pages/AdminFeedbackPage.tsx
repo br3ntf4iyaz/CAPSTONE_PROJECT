@@ -1,10 +1,12 @@
 import { plural } from '@/utils/plural'
 import { useEffect, useRef, useState } from 'react'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { CalendarDays, MessageSquare, Star, X } from 'lucide-react'
+import { CalendarDays, MessageSquare, Star, Trash2, X } from 'lucide-react'
+import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import AdminHero from '@/components/ui/AdminHero'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
 import { EmptyState } from '@/components/ui/EmptyState'
 import Pager, { fetchPage } from '@/components/ui/Pager'
 import { QueryError } from '@/components/ui/QueryError'
@@ -42,7 +44,7 @@ function Stars({ value }: { value: number }) {
   )
 }
 
-function FeedbackCard({ f, highlighted }: { f: Feedback; highlighted?: boolean }) {
+function FeedbackCard({ f, highlighted, onDelete }: { f: Feedback; highlighted?: boolean; onDelete: (f: Feedback) => void }) {
   return (
     <article className={cn('rounded-2xl border bg-white p-5 shadow-sm', highlighted ? 'border-primary-400 ring-2 ring-primary-200' : 'border-ink-100')}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -56,8 +58,11 @@ function FeedbackCard({ f, highlighted }: { f: Feedback; highlighted?: boolean }
         {SENDER_TYPES[f.sender_type] && <span>· {SENDER_TYPES[f.sender_type]}</span>}
         {f.sender_barangay && <span>· {f.sender_barangay}</span>}
         <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-primary-50 px-2.5 py-0.5 font-semibold text-primary-700">
-          <CalendarDays size={12} /> {f.event_title || 'General / portal'}
+          <CalendarDays size={12} /> {f.event_title || 'General (for LYDO)'}
         </span>
+      </div>
+      <div className="mt-3 flex justify-end border-t border-ink-100 pt-3">
+        <button type="button" onClick={() => onDelete(f)} className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:border-red-400 hover:bg-red-50"><Trash2 size={13} /> Delete</button>
       </div>
     </article>
   )
@@ -85,6 +90,19 @@ export default function AdminFeedbackPage() {
   useEffect(() => { if (list.data?.gone) setPage(p => Math.max(1, p - 1)) }, [list.data])
   useEffect(() => { if (linked) top.current?.scrollIntoView({ block: 'nearest' }) }, [linked, one.data])
 
+  const qc = useQueryClient()
+  const remove = (f: Feedback) => confirmDialog({
+    title: 'Delete this feedback?',
+    description: `The ${f.rating}-star feedback of ${f.sender_name || 'this member'} will be deleted for good, also from their own submissions. This cannot be undone. The deletion is written in the audit log.`,
+    confirmLabel: 'Delete Feedback', cancelLabel: 'Cancel', tone: 'danger', icon: 'trash', busyLabel: 'Deleting…',
+    onConfirm: async () => {
+      try { await apiClient.delete(`/events/feedback/${f.id}/`) } catch { throw new Error('It could not be deleted. Please try again.') }
+      if (f.id === linked) setParams({}, { replace: true })
+      await Promise.all(['admin-feedback', 'admin-feedback-summary'].map(key => qc.invalidateQueries({ queryKey: [key] })))
+      toast.success('Feedback deleted')
+    },
+  })
+
   const s = summary.data
   const rows = (list.data?.results ?? []).filter(f => f.id !== linked)
   const filtering = !!(rating || event)
@@ -92,7 +110,7 @@ export default function AdminFeedbackPage() {
 
   return (
     <div className="space-y-5" ref={top}>
-      <AdminHero eyebrow="To review" title="Youth Feedback" description="Ratings and messages that youth sent from Participate > Feedback." icon={MessageSquare} />
+      <AdminHero eyebrow="To review" title="Youth Feedback" description="Ratings and messages that youth sent to the LYDO from Participate > Feedback." icon={MessageSquare} />
 
       {s && (
         <div className="grid grid-cols-2 gap-3 sm:max-w-md">
@@ -116,7 +134,7 @@ export default function AdminFeedbackPage() {
         ))}
         <select aria-label="About" className="input w-full sm:ml-auto sm:w-72" value={event} onChange={e => { setEvent(e.target.value); setPage(1) }}>
           <option value="">About: everything</option>
-          <option value="general">General / portal{s ? ` (${s.general})` : ''}</option>
+          <option value="general">General (for LYDO){s ? ` (${s.general})` : ''}</option>
           {s?.events.map(e => <option key={e.id} value={e.id}>{e.title} ({e.count})</option>)}
         </select>
       </div>
@@ -127,7 +145,7 @@ export default function AdminFeedbackPage() {
             <p className="text-xs font-bold uppercase tracking-wide text-primary-700">From your notification</p>
             <button type="button" onClick={() => setParams({}, { replace: true })} className="inline-flex items-center gap-1 text-xs font-semibold text-ink-500 hover:text-ink-800"><X size={13} /> Close</button>
           </div>
-          {one.data && <FeedbackCard f={one.data} highlighted />}
+          {one.data && <FeedbackCard f={one.data} highlighted onDelete={remove} />}
           {one.isError && <p className="text-sm text-ink-500">This feedback is no longer available.</p>}
         </section>
       )}
@@ -139,7 +157,7 @@ export default function AdminFeedbackPage() {
             description={filtering ? 'Choose another rating or topic.' : 'When a youth sends feedback, it shows up here and you get a notification.'} className="py-12" />
         ) : (
           <div className="zebra-list space-y-3">
-            {rows.map(f => <FeedbackCard key={f.id} f={f} />)}
+            {rows.map(f => <FeedbackCard key={f.id} f={f} onDelete={remove} />)}
           </div>
         )}
       <Pager page={page} count={list.data?.count ?? 0} onChange={setPage} disabled={list.isPlaceholderData} />

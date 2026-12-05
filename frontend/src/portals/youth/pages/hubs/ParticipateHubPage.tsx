@@ -12,7 +12,7 @@ const ITEMS: HubItem[] = [
   },
   {
     title: 'Feedback',
-    description: 'Send direct feedback on programs, events, or the portal itself. We read every submission.',
+    description: 'Send feedback to the LYDO about its programs, events and services. The office reads every submission.',
     icon: MessageSquare,
     to: '/feedback',
     accent: 'accent',

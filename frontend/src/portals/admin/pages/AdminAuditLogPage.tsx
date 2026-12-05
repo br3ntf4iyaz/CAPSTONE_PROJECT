@@ -39,6 +39,7 @@ const ACTION_LABELS: Record<string, { label: string; color: string }> = {
   user_password_reset:   { label: 'Password Reset by Admin', color: 'bg-orange-100 text-orange-700' },
   user_email_changed:    { label: 'Email Changed', color: 'bg-orange-100 text-orange-700' },
   user_username_changed: { label: 'Username Changed', color: 'bg-sky-100 text-sky-700' },
+  event_feedback_deleted:   { label: 'Youth Feedback Deleted',  color: 'bg-red-100 text-red-700' },
   feedback_updated:         { label: 'Feedback Updated',        color: 'bg-sky-100 text-sky-700' },
   feedback_deleted_by_sender: { label: 'Feedback Deleted by Sender', color: 'bg-amber-100 text-amber-700' },
   feedback_reported:        { label: 'Feedback Reported',       color: 'bg-red-100 text-red-700' },

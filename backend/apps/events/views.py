@@ -620,7 +620,8 @@ class FeedbackViewSet(viewsets.ModelViewSet):
     """
     create: authenticated users; every active LYDO admin is notified.
     list/retrieve: owners see own; admins see all, and can filter by ?rating=1..5 and ?event=<id>|general.
-    summary/update/destroy: admin only.
+    destroy: the sender their own, an admin any (deleted for good, written in the audit log).
+    summary/update: admin only.
     """
 
     serializer_class = FeedbackSerializer
@@ -644,9 +645,15 @@ class FeedbackViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action == 'create':
             return [IsAuthenticated()]
-        if self.action in ('update', 'partial_update', 'destroy', 'summary'):
+        if self.action in ('update', 'partial_update', 'summary'):
             return [IsAuthenticated(), IsAdminRole()]
-        return [IsAuthenticated()]
+        return [IsAuthenticated()]   # destroy: get_queryset already limits a member to their own
+
+    def perform_destroy(self, instance):
+        delete_and_record(self.request, instance, 'event_feedback_deleted', f'/admin/feedback?feedback={instance.pk}', {
+            'sender': instance.user.full_name or instance.user.email, 'own': instance.user_id == self.request.user.pk,
+            'rating': instance.rating, 'about': instance.event.title if instance.event else 'general',
+        })
 
     def perform_create(self, serializer):
         notify_admins_of_feedback(serializer.save(user=self.request.user))
@@ -671,7 +678,7 @@ def notify_admins_of_feedback(feedback):
     """Tell every active LYDO admin that somebody sent feedback. The link opens that very message."""
     from django.contrib.auth import get_user_model
 
-    about = feedback.event.title if feedback.event else 'the portal (general feedback)'
+    about = feedback.event.title if feedback.event else 'the LYDO (general feedback)'
     comment = ' '.join(feedback.comment.split())
     if len(comment) > 140:
         comment = comment[:139].rstrip() + '\u2026'

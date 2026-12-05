@@ -1,13 +1,15 @@
 import { countOf } from '@/utils/plural'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { MessageSquare, Star, Send, CheckCircle2, Clock } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { MessageSquare, Star, Send, CheckCircle2, Clock, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { cn } from '@/utils'
 import { ListSkeleton } from '@/components/ui/Skeleton'
 import { QueryError } from '@/components/ui/QueryError'
 import PageHero, { HeroPill } from '@/components/ui/PageHero'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
 
 interface FeedbackEntry {
   id: number
@@ -102,6 +104,17 @@ export default function FeedbackPage() {
     },
   })
 
+  const remove = (id: number) => confirmDialog({
+    title: 'Delete this feedback?',
+    description: 'It will be deleted for good, from your submissions and from the LYDO’s records. This cannot be undone.',
+    confirmLabel: 'Delete Feedback', cancelLabel: 'Cancel', tone: 'danger', icon: 'trash', busyLabel: 'Deleting…',
+    onConfirm: async () => {
+      try { await apiClient.delete(`/events/feedback/${id}/`) } catch { throw new Error('It could not be deleted. Please try again.') }
+      await qc.invalidateQueries({ queryKey: ['my-feedback'] })
+      toast.success('Feedback deleted')
+    },
+  })
+
   const canSubmit = rating > 0 && comment.trim().length >= 5
 
   if (isLoading) return <ListSkeleton />
@@ -109,7 +122,7 @@ export default function FeedbackPage() {
 
   return (
     <div className="space-y-6">
-      <PageHero eyebrow="Participate" title="Feedback" description="Help us improve LYDO programs and services." icon={MessageSquare}>
+      <PageHero eyebrow="Participate" title="Feedback" description="This feedback goes to the LYDO. Help the office improve its programs, events and services." icon={MessageSquare}>
         <HeroPill><Send size={15} className="text-accent-300" /> {myFeedback.length === 0 ? 'Be the first to share' : `${myFeedback.length} shared by you`}</HeroPill>
       </PageHero>
 
@@ -119,8 +132,12 @@ export default function FeedbackPage() {
       <div className="card p-6 space-y-5 border-t-4 border-t-amber-400">
         <div className="flex items-center gap-3">
           <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-amber-100"><MessageSquare size={18} /></span>
-          <h2 className="font-display font-bold text-ink-900 text-lg">Share your feedback</h2>
+          <h2 className="font-display font-bold text-ink-900 text-lg">Share your feedback with the LYDO</h2>
         </div>
+        <p className="rounded-xl border border-primary-200 bg-primary-50 px-4 py-3 text-sm text-primary-900">
+          <strong>Your message is for the LYDO</strong> (Local Youth Development Office). To send feedback about SK officials or youth organizations, use the{' '}
+          <Link to="/sk-feedback?tab=send" className="font-semibold underline">Feedback Inbox</Link>.
+        </p>
 
         {/* Optional event selector */}
         {events.length > 0 && (
@@ -133,7 +150,7 @@ export default function FeedbackPage() {
               onChange={e => setEventId(e.target.value ? Number(e.target.value) : null)}
               className="input"
             >
-              <option value="">General feedback / portal</option>
+              <option value="">General feedback for the LYDO</option>
               {events.map(ev => (
                 <option key={ev.id} value={ev.id}>{ev.title}</option>
               ))}
@@ -158,7 +175,7 @@ export default function FeedbackPage() {
           <textarea
             value={comment}
             onChange={e => setComment(e.target.value)}
-            placeholder="Tell us what you think — what worked well, what could be improved..."
+            placeholder="Tell the LYDO what you think: what worked well, what could be improved…"
             rows={4}
             className="input resize-none"
           />
@@ -206,7 +223,10 @@ export default function FeedbackPage() {
                   {new Date(fb.submitted_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })}
                 </span>
               </div>
-              <p className="text-sm text-ink-700 leading-relaxed">{fb.comment}</p>
+              <p className="break-words text-sm text-ink-700 leading-relaxed">{fb.comment}</p>
+              <div className="flex justify-end">
+                <button type="button" onClick={() => remove(fb.id)} className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:border-red-400 hover:bg-red-50"><Trash2 size={13} /> Delete</button>
+              </div>
             </div>
           ))}
         </section>
@@ -217,7 +237,7 @@ export default function FeedbackPage() {
       <aside className="card space-y-3 border-t-4 border-t-primary-400 bg-primary-50/40 p-6">
         <h2 className="font-display text-base font-bold text-primary-900">A useful message</h2>
         <ul className="space-y-2.5 text-sm text-ink-700">
-          {['Say what you used: a program, an event, or the portal.', 'Tell us what worked well.', 'Tell us what could be better, and how.'].map(t => (
+          {['Say which LYDO program, event or service it is about.', 'Tell us what worked well.', 'Tell us what could be better, and how.'].map(t => (
             <li key={t} className="flex items-start gap-2">
               <CheckCircle2 size={15} className="mt-0.5 flex-shrink-0 text-emerald-600" />
               <span>{t}</span>

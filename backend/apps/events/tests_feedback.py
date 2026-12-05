@@ -1,6 +1,6 @@
 from rest_framework.test import APITestCase
 
-from apps.accounts.models import User
+from apps.accounts.models import AuditLog, User
 from apps.notifications.models import Notification
 
 URL = '/api/events/feedback/'
@@ -29,7 +29,7 @@ class FeedbackReachesLydoTests(APITestCase):
         self.assertEqual({n.user for n in notes}, {self.admin, self.super})
         note = notes.get(user=self.admin)
         self.assertEqual(note.link, f"/admin/feedback?feedback={res.data['id']}")
-        self.assertIn('Mark Test rated the portal (general feedback) 5/5.', note.message)
+        self.assertIn('Mark Test rated the LYDO (general feedback) 5/5.', note.message)
         self.assertIn('Fantastic', note.message)
         seen = self.as_user(self.admin, '/api/notifications/?target=admin')
         self.assertIn('New youth feedback', str(seen.data))
@@ -61,3 +61,28 @@ class FeedbackReachesLydoTests(APITestCase):
         self.assertEqual(self.as_user(self.other, URL + 'summary/').status_code, 403)
         self.client.force_authenticate(None)
         self.assertEqual(self.client.get(URL).status_code, 401)
+
+    def delete(self, user, pk):
+        self.client.force_authenticate(user)
+        return self.client.delete(f'{URL}{pk}/')
+
+    def test_a_sender_deletes_only_their_own(self):
+        mine = self.send(self.youth).data['id']
+        self.assertEqual(self.delete(self.other, mine).status_code, 404)
+        self.assertEqual(self.delete(None, mine).status_code, 401)
+        self.assertEqual(self.delete(self.youth, mine).status_code, 204)
+        self.assertEqual(self.as_user(self.admin, URL).data['count'], 0)
+        self.assertFalse(Notification.objects.filter(link=f'/admin/feedback?feedback={mine}').exists())
+        entry = AuditLog.objects.get(action='event_feedback_deleted')
+        self.assertEqual((entry.user, entry.object_id, entry.details['own']), (self.youth, mine, True))
+
+    def test_an_admin_deletes_any_and_it_is_recorded(self):
+        theirs = self.send(self.youth).data['id']
+        self.assertEqual(self.delete(self.admin, theirs).status_code, 204)
+        self.assertEqual(self.as_user(self.youth, URL).data['count'], 0)
+        entry = AuditLog.objects.get(action='event_feedback_deleted')
+        self.assertEqual((entry.user, entry.details['own'], entry.details['sender']), (self.admin, False, 'Mark Test'))
+
+    def test_a_sender_still_cannot_edit(self):
+        mine = self.send(self.youth).data['id']
+        self.assertEqual(self.client.patch(f'{URL}{mine}/', {'rating': 1}, format='json').status_code, 403)
