@@ -211,6 +211,24 @@ class DeletingTests(Base):
         self.assertEqual((got['sender_name'], got['report_count'], got['reports'][0]['status']), ('Maria Santos', 1, 'pending'))
         self.assertTrue(AuditLog.objects.filter(action='feedback_deleted_by_sender', object_id=pk).exists())
 
+    def test_only_lydo_erases_it_for_good(self):
+        pk = self.send(self.youth)
+        self.report(self.sk, pk)
+        keep = self.send(self.leader, subject='Another one')
+        for other in (self.youth, self.sk, self.leader):
+            self.assertEqual(self.as_(other).delete(f'{URL}{pk}/purge/').status_code, 403)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.delete(f'{URL}{pk}/purge/').status_code, 401)
+        self.assertEqual(self.as_(self.admin).delete(f'{URL}{pk}/purge/').status_code, 204)
+        self.assertEqual(self.ids(self.admin), [keep])
+        self.assertEqual(self.ids(self.youth, URL + 'mine/'), [])
+        self.assertFalse(FeedbackReport.objects.filter(feedback_id=pk).exists())
+        self.assertFalse(Notification.objects.filter(link=f'/admin/user-feedback?feedback={pk}').exists())
+        self.assertTrue(Notification.objects.filter(link=f'/admin/user-feedback?feedback={keep}').exists())
+        entry = AuditLog.objects.get(action='feedback_deleted_permanently')
+        self.assertEqual((entry.user, entry.object_id, entry.details['sender'], entry.details['reports']), (self.admin, pk, 'Maria Santos', 1))
+        self.assertEqual(self.as_(self.boss).delete(f'{URL}{pk}/purge/').status_code, 404)
+
     def test_deleting_the_account_keeps_the_record_of_who_sent_it(self):
         pk = self.send(self.youth)
         self.youth.delete()

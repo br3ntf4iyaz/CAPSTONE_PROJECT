@@ -63,29 +63,28 @@ const CARD_TONES = {
   acknowledged: ['border-amber-200 bg-amber-50 hover:border-amber-500 hover:bg-amber-100', 'border-amber-500 bg-amber-100 ring-2 ring-amber-300', 'text-amber-800'],
   resolved: ['border-emerald-200 bg-emerald-50 hover:border-emerald-600 hover:bg-emerald-100', 'border-emerald-600 bg-emerald-100 ring-2 ring-emerald-300', 'text-emerald-800'],
   reported: ['border-red-200 bg-red-50 hover:border-red-600 hover:bg-red-100', 'border-red-600 bg-red-100 ring-2 ring-red-300', 'text-red-700'],
-  moderated: ['border-violet-200 bg-violet-50 hover:border-violet-600 hover:bg-violet-100', 'border-violet-600 bg-violet-100 ring-2 ring-violet-300', 'text-violet-800'],
+  restricted: ['border-violet-200 bg-violet-50 hover:border-violet-600 hover:bg-violet-100', 'border-violet-600 bg-violet-100 ring-2 ring-violet-300', 'text-violet-800'],
+  suspended: ['border-slate-300 bg-slate-100 hover:border-slate-700 hover:bg-slate-200', 'border-slate-700 bg-slate-200 ring-2 ring-slate-400', 'text-slate-800'],
 } as const
-const CARD = 'group flex min-w-0 cursor-pointer flex-col justify-between gap-0.5 rounded-2xl border px-3 py-2.5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-600'
+const CARD = 'group flex min-w-0 cursor-pointer flex-col justify-between gap-0.5 rounded-xl border px-2.5 py-2 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-600'
 
 const useModeration = () => useQuery<{ in_force: InForce[] }>({ queryKey: ['moderation', 'overview'], queryFn: () => apiClient.get('/auth/admin/moderation/').then(r => r.data), refetchInterval: 20_000 })
 
 /** How many accounts are restricted and how many suspended right now. An account that is both counts as suspended. */
-function ModerationCard({ onOpen }: { onOpen: () => void }) {
+function ModerationCards({ onOpen }: { onOpen: () => void }) {
   const q = useModeration()
   const ids = (action: string) => new Set((q.data?.in_force ?? []).filter(r => r.action === action).map(r => r.account.id))
   const suspended = ids('suspend')
   const restricted = [...ids('restrict')].filter(id => !suspended.has(id)).length
   return (
-    <button type="button" onClick={onOpen} title="Open the restricted accounts" className={cn(CARD, CARD_TONES.moderated[0])}>
-      <span className="flex gap-4">
-        {([['Restricted', restricted], ['Suspended', suspended.size]] as const).map(([label, n]) => (
-          <span key={label} className="min-w-0">
-            <span className={cn('block font-display text-xl font-extrabold', CARD_TONES.moderated[2])}>{q.data ? n.toLocaleString() : '–'}</span>
-            <span className="block text-[11px] font-semibold text-ink-600">{label}</span>
-          </span>
-        ))}
-      </span>
-    </button>
+    <>
+      {([['restricted', 'Restricted', restricted], ['suspended', 'Suspended', suspended.size]] as const).map(([tone, label, n]) => (
+        <button key={tone} type="button" onClick={onOpen} title="Open the restricted accounts" className={cn(CARD, CARD_TONES[tone][0])}>
+          <span className={cn('font-display text-xl font-extrabold', CARD_TONES[tone][2])}>{q.data ? n.toLocaleString() : '–'}</span>
+          <span className="text-[11px] font-semibold text-ink-600">{label}</span>
+        </button>
+      ))}
+    </>
   )
 }
 
@@ -138,14 +137,14 @@ function FeedbackTab() {
   return (
     <div className="space-y-4">
       {s && (
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
           {cards.map(c => (
             <button key={c.label} type="button" onClick={c.go} aria-pressed={c.on} className={cn(CARD, CARD_TONES[c.tone][c.on ? 1 : 0])}>
               <span className={cn('font-display text-xl font-extrabold', CARD_TONES[c.tone][2])}>{c.n.toLocaleString()}</span>
               <span className="text-[11px] font-semibold text-ink-600">{c.label}</span>
             </button>
           ))}
-          <ModerationCard onOpen={() => setParams({ tab: 'accounts' })} />
+          <ModerationCards onOpen={() => setParams({ tab: 'accounts' })} />
         </div>
       )}
 

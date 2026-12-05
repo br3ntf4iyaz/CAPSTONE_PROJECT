@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Flag, History, MessageSquare, Save, ShieldAlert, ShieldCheck, ShieldX, UserCheck } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
+import { Flag, History, MessageSquare, Save, ShieldAlert, ShieldCheck, ShieldX, Trash2, UserCheck } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { REPORT_COLORS, REPORT_STATUSES, STATUSES, feedbackApi, refusal, type AdminFeedbackDetail, type Report, type ReportStatus, type SanctionRecord } from '@/api/userFeedback'
 import { Body, ReportDialog } from '@/components/feedback/Parts'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
 import { QueryError } from '@/components/ui/QueryError'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { useAuthStore } from '@/store/authStore'
 import { cn, formatDateTime } from '@/utils'
+import { countOf } from '@/utils/plural'
 import ModerationDialog, { type ModerationAction } from './ModerationDialog'
 
 export function Fields({ rows }: { rows: (readonly [string, React.ReactNode])[] }) {
@@ -104,6 +107,21 @@ export default function FeedbackDetail({ id }: { id: number }) {
     onError: e => toast.error(refusal(e, 'It could not be saved.')),
   })
 
+  const [params, setParams] = useSearchParams()
+  const erase = (subject: string, reports: number) => confirmDialog({
+    title: 'Delete this feedback?',
+    description: `Feedback #${id} “${subject}” will be deleted for good${reports ? `, with its ${countOf(reports, 'report')}` : ''}. The sender and the recipient will no longer see it. This cannot be undone. The deletion is written in the audit log.`,
+    confirmLabel: 'Delete Feedback', cancelLabel: 'Cancel', tone: 'danger', icon: 'trash', busyLabel: 'Deleting…',
+    onConfirm: async () => {
+      try { await feedbackApi.purge(id) } catch (e) { throw new Error(refusal(e, 'It could not be deleted.')) }
+      if (params.get('feedback') === String(id)) { const next = new URLSearchParams(params); next.delete('feedback'); setParams(next, { replace: true }) }
+      // everything but the deleted message itself, which no longer has anything to answer with
+      await qc.invalidateQueries({ predicate: query => query.queryKey[0] === 'feedback' && !(['detail', 'linked'].includes(query.queryKey[1] as string) && query.queryKey[2] === id) })
+      qc.invalidateQueries({ queryKey: ['admin-todo'] })
+      toast.success('Feedback deleted')
+    },
+  })
+
   if (q.isLoading) return <PageSpinner />
   if (q.isError || !q.data) return <QueryError onRetry={() => q.refetch()} />
   const fb = q.data
@@ -173,13 +191,14 @@ export default function FeedbackDetail({ id }: { id: number }) {
             {history.moderation.length ? <ul className="space-y-1.5">{history.moderation.map(s => <SanctionLine key={s.id} s={s} />)}</ul> : <p className="text-sm text-ink-500">No restriction or suspension so far.</p>}
           </>
         ) : <p className="text-sm text-ink-500">Not available.</p>}
-        {canModerate && (
-          <div className="flex flex-wrap gap-2 pt-1">
+        <div className="flex flex-wrap gap-2 pt-1">
+          {canModerate && (<>
             <button type="button" onClick={() => setAction('restrict')} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-50"><ShieldAlert size={13} /> Restrict account</button>
             <button type="button" onClick={() => setAction('suspend')} className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"><ShieldX size={13} /> Suspend account</button>
             {account!.sanctions_in_force.length > 0 && <button type="button" onClick={() => setAction('restore')} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"><ShieldCheck size={13} /> Restore account</button>}
-          </div>
-        )}
+          </>)}
+          <button type="button" onClick={() => erase(fb.subject, fb.reports.length)} className="inline-flex items-center gap-1.5 rounded-lg border border-red-600 bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"><Trash2 size={13} /> Delete feedback</button>
+        </div>
       </Section>
 
       {action && account && <ModerationDialog action={action} subject={{ account, position: fb.sender_position, organization: fb.sender_organization, feedback: fb.id }} onClose={() => setAction(null)} />}

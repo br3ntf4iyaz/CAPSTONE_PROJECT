@@ -168,6 +168,7 @@ export const feedbackApi = {
   one: <T,>(id: number) => apiClient.get<T>(`${BASE}${id}/`).then(r => r.data),
   update: (id: number, data: { status?: FeedbackStatus; response?: string }) => apiClient.patch(`${BASE}${id}/`, data).then(r => r.data),
   remove: (id: number) => apiClient.delete(`${BASE}${id}/`),
+  purge: (id: number) => apiClient.delete(`${BASE}${id}/purge/`),
   report: (id: number, data: { reason: string; description: string }) => apiClient.post<{ detail: string }>(`${BASE}${id}/report/`, data).then(r => r.data),
   updateReport: (id: number, data: { status: ReportStatus; admin_note: string }) => apiClient.patch<Report>(`/sk-requirements/feedback-reports/${id}/`, data).then(r => r.data),
 }

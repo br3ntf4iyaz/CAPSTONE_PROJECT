@@ -8,6 +8,7 @@
     GET    /sk-requirements/feedback/<id>/           one
     PATCH  /sk-requirements/feedback/<id>/           status (LYDO, or the SK it is for); response (LYDO)
     DELETE /sk-requirements/feedback/<id>/           the sender takes it out of their inbox (nothing is erased)
+    DELETE /sk-requirements/feedback/<id>/purge/     LYDO erases it for good, with its reports (written in the audit log)
     POST   /sk-requirements/feedback/<id>/report/    LYDO, or somebody it is addressed to
     GET    /sk-requirements/feedback/summary/        counts
     GET    /sk-requirements/feedback/filters/        the barangays and organizations in the records (LYDO)
@@ -30,6 +31,7 @@ from apps.accounts.models import AuditLog
 from apps.accounts.moderation import require_allowed
 from apps.accounts.permissions import IsAdminRole
 from apps.accounts.uploads import IMAGE_EXTS, check_upload
+from apps.notifications.models import Notification
 from apps.youth_orgs.models import YouthOrganization
 
 from .access import addressed_to, is_admin, organizations_led_by, sender_problem, sk_barangay_of
@@ -319,6 +321,27 @@ class SKFeedbackViewSet(viewsets.GenericViewSet):
         feedback.deleted_by_sender_at = timezone.now()
         feedback.save(update_fields=['deleted_by_sender_at'])
         _audit(request, 'feedback_deleted_by_sender', feedback, {'subject': feedback.subject})
+        return Response(status=204)
+
+    @action(detail=True, methods=['delete'])
+    @transaction.atomic
+    def purge(self, request, pk=None):
+        """LYDO only, for good: the feedback, its picture and its reports. Who erased what stays in the audit log, and
+        a restriction or suspension decided from it stays in the account's history."""
+        if not is_admin(request.user):
+            raise PermissionDenied('Only LYDO can delete feedback for good.')
+        feedback = get_object_or_404(SKFeedback, pk=_number(pk))
+        _audit(request, 'feedback_deleted_permanently', feedback, {
+            'subject': feedback.subject, 'sender': feedback.sender_name, 'recipient': feedback.recipient,
+            'reports': feedback.reports.count(), 'deleted_by': request.user.get_full_name() or request.user.email,
+        })
+        # notices that point to this very message would only open an empty place
+        Notification.objects.filter(link__in=[f'/admin/user-feedback?feedback={feedback.pk}',
+                                              f'/sk-feedback?tab=mine&feedback={feedback.pk}']).delete()
+        if feedback.image:
+            storage, name = feedback.image.storage, feedback.image.name
+            transaction.on_commit(lambda: storage.delete(name))
+        feedback.delete()
         return Response(status=204)
 
     @action(detail=True, methods=['post'])
