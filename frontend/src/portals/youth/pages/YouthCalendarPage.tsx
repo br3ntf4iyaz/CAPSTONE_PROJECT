@@ -8,7 +8,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { formatDateTime, cn, toArray } from '@/utils'
-import { isUpcomingEvent } from '@/utils/events'
+import { EVENT_TYPE_COLORS, isUpcomingEvent } from '@/utils/events'
 import { ListSkeleton } from '@/components/ui/Skeleton'
 import { QueryError } from '@/components/ui/QueryError'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -33,15 +33,6 @@ interface Event {
   check_in_active?: boolean
   requires_approval?: boolean
   registration_status?: 'pending' | 'approved' | 'declined' | null
-}
-
-const EVENT_TYPE_COLORS: Record<string, string> = {
-  webinar:      'badge-blue',
-  town_hall:    'badge-purple',
-  workshop:     'badge-green',
-  consultation: 'badge-yellow',
-  training:     'badge-blue',
-  other:        'badge-gray',
 }
 
 const ALL_TYPES = ['webinar', 'town_hall', 'workshop', 'consultation', 'training', 'other']

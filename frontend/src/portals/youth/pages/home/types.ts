@@ -11,6 +11,9 @@ export interface PublicEvent {
   end_datetime: string
   is_featured: boolean
   registration_count: number
+  event_type?: string
+  capacity?: number | null
+  requires_approval?: boolean
 }
 
 export interface PublicSurvey {

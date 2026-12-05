@@ -1,6 +1,14 @@
+import { Fragment } from 'react'
+import { Link } from 'react-router-dom'
 import { CalendarDays, ArrowRight, MapPin, Users } from 'lucide-react'
+import CalendarIcon from '@/components/ui/CalendarIcon'
 import MapLink from '@/components/ui/MapLink'
+import { cn, formatDateTime } from '@/utils'
+import { EVENT_TYPE_COLORS } from '@/utils/events'
 import type { PublicEvent } from './types'
+
+const PILL = 'flex items-center gap-1.5 rounded-full border border-primary-200 bg-primary-50 px-3 py-1'
+const monthOf = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
 
 export function EventsSection({ events, isLoading, gated }: { events?: PublicEvent[]; isLoading: boolean; gated: (dest: string) => () => void }) {
   // ── Upcoming Events ──────────────────────────────────────────────
@@ -26,48 +34,62 @@ export function EventsSection({ events, isLoading, gated }: { events?: PublicEve
         </header>
 
         {isLoading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {[1,2,3,4].map(i => (
-              <div key={i} className="h-40 rounded-2xl bg-ink-100/50 animate-pulse" />
+          <div className="space-y-4">
+            {[1, 2, 3].map(i => (
+              <div key={i} className="h-32 rounded-2xl bg-ink-100/50 animate-pulse" />
             ))}
           </div>
         ) : events && events.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {events.map(evt => {
-              const dt = new Date(evt.start_datetime)
-              const mon = dt.toLocaleString('en-US', { month: 'short' }).toUpperCase()
-              const day = dt.getDate()
+          // the same cards as the Events page: month dividers, the tear-off calendar, and the details in blue pills
+          <div className="space-y-4">
+            {events.map((evt, i) => {
+              const month = monthOf(evt.start_datetime)
+              const isFull = evt.capacity != null && evt.capacity > 0 && evt.registration_count >= evt.capacity
               return (
-                <div key={evt.id} className="bg-white border border-ink-100 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all group">
-                  {/* Date strip */}
-                  <div className="bg-primary-600 text-white text-center py-3">
-                    <span className="block text-[10px] font-extrabold tracking-widest">{mon}</span>
-                    <span className="block text-3xl font-extrabold leading-tight tabular-nums">{day}</span>
-                  </div>
-                  <div className="p-4 flex flex-col gap-3">
-                    <div>
-                      <h3 className="font-bold text-sm text-ink-900 leading-snug line-clamp-2 group-hover:text-primary-700 transition-colors">
-                        {evt.title}
-                      </h3>
-                      {evt.location && (
-                        <p className="flex items-center gap-1 text-[11px] text-ink-500 mt-1">
-                          <MapPin size={10} /> <MapLink place={evt.location} />
-                        </p>
+                <Fragment key={evt.id}>
+                  {(i === 0 || monthOf(events[i - 1].start_datetime) !== month) && (
+                    <div className="flex items-center gap-3 pt-2">
+                      <span className="h-px flex-1 bg-primary-100" />
+                      <h3 className="text-sm font-extrabold uppercase tracking-wider text-primary-800">{month}</h3>
+                      <span className="h-px flex-1 bg-primary-100" />
+                    </div>
+                  )}
+                  <article className="rounded-2xl border border-l-4 border-primary-100 border-l-primary-500 bg-white shadow-sm overflow-hidden transition-all duration-200 hover:border-primary-300 hover:shadow-lg hover:shadow-primary-600/10">
+                    <div className="flex flex-col items-stretch gap-3 p-4 sm:flex-row sm:items-start sm:gap-4 sm:p-6">
+                      <CalendarIcon date={new Date(evt.start_datetime)} className="hidden sm:flex" />
+                      <div className="min-w-0 flex-1">
+                        <div className="mb-2 flex flex-wrap items-center gap-2">
+                          <Link to={`/events?event=${evt.id}`} className="text-lg font-bold text-primary-900 hover:text-primary-600">{evt.title}</Link>
+                          {evt.event_type && <span className={cn('badge', EVENT_TYPE_COLORS[evt.event_type] || 'badge-gray')}>{evt.event_type.replace('_', ' ')}</span>}
+                          <span className={cn('badge', isFull ? 'badge-red' : 'badge-green')}>{isFull ? 'Full' : 'Open'}</span>
+                          {evt.requires_approval && <span className="badge badge-gray" title="LYDO reviews each registration">Needs approval</span>}
+                        </div>
+                        {evt.description && <p className="mb-4 line-clamp-2 text-ink-700">{evt.description}</p>}
+                        <div className="flex flex-wrap items-center gap-2 text-sm text-primary-900">
+                          <div className={PILL}>
+                            <CalendarDays size={15} className="shrink-0 text-primary-500" />
+                            <span>{formatDateTime(evt.start_datetime)}{evt.end_datetime && ` – ${formatDateTime(evt.end_datetime)}`}</span>
+                          </div>
+                          {evt.location && (
+                            <div className={PILL}>
+                              <MapPin size={15} className="shrink-0 text-primary-500" />
+                              <MapLink place={evt.location} />
+                            </div>
+                          )}
+                          <div className={PILL}>
+                            <Users size={15} className="shrink-0 text-primary-500" />
+                            {evt.capacity ? `${evt.registration_count} / ${evt.capacity}` : `${evt.registration_count} registered`}
+                          </div>
+                        </div>
+                      </div>
+                      {!isFull && (
+                        <button type="button" onClick={gated(`/events?event=${evt.id}`)} className="btn-primary btn-sm shrink-0 justify-center">
+                          Register
+                        </button>
                       )}
                     </div>
-                    <div className="flex items-center justify-between mt-auto">
-                      <span className="text-[11px] text-ink-400 flex items-center gap-1">
-                        <Users size={10} /> {evt.registration_count} joined
-                      </span>
-                      <button
-                        onClick={gated('/calendar')}
-                        className="text-xs font-semibold text-primary-600 hover:text-primary-800 flex items-center gap-0.5 transition-colors"
-                      >
-                        Register <ArrowRight size={11} />
-                      </button>
-                    </div>
-                  </div>
-                </div>
+                  </article>
+                </Fragment>
               )
             })}
           </div>
