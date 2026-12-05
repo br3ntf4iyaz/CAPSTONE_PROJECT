@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Loader2, X } from 'lucide-react'
 import apiClient from '@/api/client'
+import { confirmDialog } from '@/components/ui/ConfirmDialog'
 import { LUCENA_BARANGAYS } from '../pages/YouthRegisterPage'
 
 export interface RegistrationDetails { full_name: string; age: number; barangay: string; gender: string }
@@ -30,6 +31,7 @@ export default function EventRegisterModal({ event, onClose, onSubmit }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [filled, setFilled] = useState(false)
+  const asking = useRef(false)   // the "Are you sure" box is open on top of this one
 
   useEffect(() => {
     if (!me.data || filled) return
@@ -42,7 +44,7 @@ export default function EventRegisterModal({ event, onClose, onSubmit }: {
   }, [me.data, filled])
 
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && !asking.current && onClose()
     window.addEventListener('keydown', k)
     return () => window.removeEventListener('keydown', k)
   }, [onClose])
@@ -51,8 +53,18 @@ export default function EventRegisterModal({ event, onClose, onSubmit }: {
     setError('')
     if (name.trim().split(/\s+/).length < 2) return setError('Write your full name (first and last name).')
     if (!age || Number(age) < 10) return setError('Choose your age.')
-    if (!barangay) return setError('Choose the barangay where you live.')
+    if (!barangay) return setError('Choose your barangay.')
     if (!gender) return setError('Choose your gender.')
+    if (asking.current) return
+    asking.current = true
+    const sure = await confirmDialog({
+      title: 'Are you sure you want to register for this event?',
+      description: `${event.title}${event.requires_approval ? '. LYDO checks your details before approving your registration.' : ''}`,
+      confirmLabel: 'Yes, register', cancelLabel: 'Cancel', tone: 'primary', icon: 'send',
+    })
+    // let the same key press that closed it pass before this box listens again
+    window.setTimeout(() => { asking.current = false }, 200)
+    if (!sure) return
     setBusy(true)
     try {
       await onSubmit({ full_name: name.trim(), age: Number(age), barangay, gender })
@@ -63,7 +75,7 @@ export default function EventRegisterModal({ event, onClose, onSubmit }: {
   }
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-3" role="dialog" aria-modal="true" onClick={onClose}>
+    <div className="fixed inset-0 z-[69] flex items-center justify-center bg-black/50 p-3" role="dialog" aria-modal="true" onClick={onClose}>
       <div className="max-h-[92vh] w-full max-w-md space-y-4 overflow-auto rounded-2xl bg-white p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -92,7 +104,7 @@ export default function EventRegisterModal({ event, onClose, onSubmit }: {
             </select>
           </label>
         </div>
-        <label className="block text-sm font-semibold">Barangay where you live <span className="text-red-500">*</span>
+        <label className="block text-sm font-semibold">Barangay <span className="text-red-500">*</span>
           <select className="input mt-1 w-full font-normal" value={barangay} onChange={e => setBarangay(e.target.value)}>
             <option value="">Select barangay</option>
             {LUCENA_BARANGAYS.map(b => <option key={b} value={b}>{b}</option>)}
