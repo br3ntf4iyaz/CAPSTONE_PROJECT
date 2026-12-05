@@ -1,5 +1,6 @@
 import { countOf, plural } from '@/utils/plural'
 import { FeedVideo, UploadProgress, VideoPicker, uploadPercent } from '@/components/ui/Video'
+import LinkedVideo, { VideoLinkField } from '@/components/ui/LinkedVideo'
 import { StickerImage, StickerPicker, SendIcon } from '@/components/stickers'
 import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import { requireSignIn } from '@/utils/requireSignIn'
@@ -232,6 +233,8 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
   }, [hasNextPage, isFetchingNextPage, fetchNextPage])
 
   const [postVideo, setPostVideo] = useState<File | null>(null)
+  const [postLink, setPostLink] = useState('')
+  const [editLink, setEditLink] = useState({ was: '', now: '' })
   const [editVideo, setEditVideo] = useState<{ file: File | null; removed: boolean }>({ file: null, removed: false })
   const [uploading, setUploading] = useState<number | null>(null)
 
@@ -245,6 +248,7 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
       setPostContent('')
       setPostImages([])
       setPostVideo(null)
+      setPostLink('')
       setPhotosOk(false)
       setPostVisibility('public')
     },
@@ -290,7 +294,8 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
     mutationFn: ({ id, content, photos, original, share }: { id: number; content: string; photos: PhotoItem[]; original: number[]; share?: boolean }) => {
       const samePhotos = share || (photos.length === original.length && photos.every((p, i) => p.id === original[i]))
       const sameVideo = share || (!editVideo.file && !editVideo.removed)
-      if (samePhotos && sameVideo) return communityApi.update(id, content)   // only the words changed (the caption of a share has no media)
+      const link = !share && !editVideo.file && editLink.now.trim() !== editLink.was ? editLink.now.trim() : undefined
+      if (samePhotos && sameVideo) return communityApi.update(id, content, link)   // no file changed (the caption of a share has no media)
       const form = new FormData()
       form.append('content', content)
       if (!samePhotos) {
@@ -300,6 +305,7 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
       }
       if (editVideo.file) form.append('video', editVideo.file)
       else if (editVideo.removed) form.append('remove_video', '1')
+      if (link !== undefined) form.append('video_link', link)
       return communityApi.updateWithPhotos(id, form, uploadPercent(setUploading))
     },
     onSettled: () => setUploading(null),
@@ -373,6 +379,7 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
     fd.append('visibility', postVisibility)
     postImages.forEach(f => fd.append('images', f))
     if (postVideo) fd.append('video', postVideo)
+    else if (postLink.trim()) fd.append('video_link', postLink.trim())
     createPostMutation.mutate(fd)
   }
 
@@ -381,6 +388,7 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
     setPostContent('')
     setPostImages([])
     setPostVideo(null)
+    setPostLink('')
     setPhotosOk(false)
   }
 
@@ -448,8 +456,10 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                     />
                   )}
 
-                  <div className="mt-3">
-                    <VideoPicker file={postVideo} onFile={setPostVideo} onRemove={() => setPostVideo(null)} />
+                  {/* one video per post: a file, or a link to YouTube / Facebook */}
+                  <div className="mt-3 space-y-3">
+                    {!postLink.trim() && <VideoPicker file={postVideo} onFile={setPostVideo} onRemove={() => setPostVideo(null)} />}
+                    {!postVideo && <VideoLinkField value={postLink} onChange={setPostLink} />}
                   </div>
 
                   {(postImages.length > 0 || postVideo) && (
@@ -614,6 +624,7 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                             setEditContent(post.content)
                             setEditPhotos(post.images.map(im => ({ key: `e${im.id}`, url: im.url, id: im.id })))
                             setEditVideo({ file: null, removed: false })
+                            setEditLink({ was: post.video_link, now: post.video_link })
                           }}
                           onDelete={() => setPostToDelete(post.id)}
                           onPin={() => pinMutation.mutate(post.id)}
@@ -649,9 +660,11 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                           return [...prev, ...added.slice(0, room)]
                         })}
                       />
-                      <div className="mt-3">
+                      <div className="mt-3 space-y-3">
                         <VideoPicker existing={post.video_url} file={editVideo.file} removed={editVideo.removed}
                           onFile={file => setEditVideo({ file, removed: false })} onRemove={() => setEditVideo({ file: null, removed: true })} />
+                        {!editVideo.file && <VideoLinkField value={editLink.now} onChange={now => setEditLink(l => ({ ...l, now }))} />}
+                        {!editVideo.file && !editVideo.removed && post.video_url && editLink.now.trim() && <p className="text-xs text-amber-700">Saving with a link removes the uploaded video.</p>}
                       </div>
                       </div>
                       <UploadProgress percent={editPostMutation.isPending ? uploading : null} />
@@ -679,6 +692,7 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
 
                   <PhotoGrid images={post.images} />
                   {post.video_url && editingPostId !== post.id && <FeedVideo src={post.video_url} className="mt-3 rounded-xl" />}
+                  {post.video_embed && editingPostId !== post.id && <LinkedVideo embed={post.video_embed} className="mt-3" />}
 
                   {/* Reaction summary (opens the list of people) and comment count, under a thin line */}
                   <div className="mt-3 border-t border-ink-200">
@@ -1066,7 +1080,8 @@ function SharedCard({ shared }: { shared: SharedPost | null }) {
       <div className="px-4 pb-1"><PostContent content={shared.content} /></div>
       {shared.images.length > 0 && <div className="px-3 pb-3"><PhotoGrid images={shared.images} /></div>}
       {shared.video_url && <div className="px-3 pb-3"><FeedVideo src={shared.video_url} className="rounded-xl" /></div>}
-      {shared.images.length === 0 && !shared.video_url && <div className="pb-3" />}
+      {shared.video_embed && <div className="px-3 pb-3"><LinkedVideo embed={shared.video_embed} /></div>}
+      {shared.images.length === 0 && !shared.video_url && !shared.video_embed && <div className="pb-3" />}
     </div>
   )
 }

@@ -17,6 +17,8 @@ class CommunityPost(models.Model):
     content = models.TextField(max_length=2000, blank=True)
     image = models.ImageField(upload_to='community_posts/', null=True, blank=True)
     video = models.FileField(upload_to=community_video_path, null=True, blank=True)
+    # or a video that stays on YouTube / Facebook (see links.py); a post has one or the other
+    video_link = models.URLField(max_length=300, blank=True)
     is_pinned = models.BooleanField(default=False)
     # LYDO highlights it on the homepage; only public posts are ever shown there
     is_featured = models.BooleanField(default=False)

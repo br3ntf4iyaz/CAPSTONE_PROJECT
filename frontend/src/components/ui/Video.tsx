@@ -34,6 +34,11 @@ export function VideoPlayer({ src, poster, className, autoPlay }: { src: string;
 let playingNow: HTMLVideoElement | null = null
 let wantsSound = false
 
+/** Another player (a linked video) started: the uploaded one that is playing makes room. */
+export function pauseFeedVideo() {
+  if (playingNow) pauseQuietly(playingNow)
+}
+
 /** Pause without it counting as the viewer's own choice, so the video may start again by itself. */
 function pauseQuietly(video: HTMLVideoElement) {
   if (video.paused) return

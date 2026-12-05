@@ -26,6 +26,7 @@ interface Report {
   content: string
   images: string[]
   video_url?: string | null
+  video_link?: string
   content_gone: boolean
   same_target_open: number
   resolved_at: string | null
@@ -127,6 +128,7 @@ export default function AdminCommunityReportsPage() {
                   <>
                     {r.content && <p className="mt-1.5 whitespace-pre-wrap text-sm text-ink-800">{r.content}</p>}
                     {r.video_url && <VideoPlayer src={r.video_url} className="mt-3 max-h-64 max-w-md rounded-lg" />}
+                    {r.video_link && <a href={r.video_link} target="_blank" rel="noopener noreferrer" className="mt-2 block break-all text-xs font-semibold text-primary-700 underline">Linked video: {r.video_link}</a>}
                     {r.images.length > 0 && (
                       <div className="mt-3 flex flex-wrap gap-2">
                         {r.images.map(u => <a key={u} href={u} target="_blank" rel="noopener noreferrer"><img src={u} alt="Photo in the reported post" className="h-24 w-24 rounded-lg object-cover ring-1 ring-ink-200" /></a>)}

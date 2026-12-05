@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from .links import read_video_link
 from .models import CommunityPost, CommunityPostImage, CommunityComment
 from .visibility import VISIBILITY_LABELS, can_view
 
@@ -74,6 +75,10 @@ def video_url(context, obj):
     return request.build_absolute_uri(obj.video.url) if obj.video and request else None
 
 
+def video_embed(obj):
+    return read_video_link(obj.video_link) if obj.video_link else None
+
+
 class CommunityPostImageSerializer(serializers.ModelSerializer):
     url = serializers.SerializerMethodField()
 
@@ -97,13 +102,17 @@ class SharedPostSerializer(serializers.ModelSerializer):
     author_avatar = serializers.SerializerMethodField()
     images = CommunityPostImageSerializer(many=True, read_only=True)
     video_url = serializers.SerializerMethodField()
+    video_embed = serializers.SerializerMethodField()
 
     def get_video_url(self, obj):
         return video_url(self.context, obj)
 
+    def get_video_embed(self, obj):
+        return video_embed(obj)
+
     class Meta:
         model = CommunityPost
-        fields = ['id', 'content', 'images', 'video_url', 'created_at', 'author_id', 'author_name', 'author_youth_type', 'author_barangay', 'author_avatar']
+        fields = ['id', 'content', 'images', 'video_url', 'video_embed', 'created_at', 'author_id', 'author_name', 'author_youth_type', 'author_barangay', 'author_avatar']
 
     def get_author_name(self, obj):
         return obj.author.get_full_name() or obj.author.email
@@ -144,21 +153,26 @@ class CommunityPostSerializer(serializers.ModelSerializer):
     can_share = serializers.SerializerMethodField()
     tagged = serializers.SerializerMethodField()
     video_url = serializers.SerializerMethodField()
+    video_embed = serializers.SerializerMethodField()
 
     def get_video_url(self, obj):
         return video_url(self.context, obj)
 
+    def get_video_embed(self, obj):
+        return video_embed(obj)
+
     class Meta:
         model = CommunityPost
         fields = [
-            'id', 'content', 'images', 'video_url', 'is_pinned', 'is_featured', 'created_at',
+            'id', 'content', 'images', 'video_url', 'video_link', 'video_embed', 'is_pinned', 'is_featured', 'created_at',
             'visibility', 'visibility_label', 'is_share', 'shared', 'share_count', 'is_saved', 'profile_pinned', 'can_share',
             'author_id', 'author_account_type', 'author_name', 'author_role', 'author_youth_type',
             'author_barangay', 'author_avatar',
             'like_count', 'is_liked', 'comment_count', 'is_own',
             'my_reaction', 'reaction_summary', 'tagged',
         ]
-        read_only_fields = ['id', 'created_at', 'is_share', 'profile_pinned']
+        # the link is written by the view, after links.py has read it
+        read_only_fields = ['id', 'created_at', 'is_share', 'profile_pinned', 'video_link']
 
     def get_tagged(self, obj):
         return [{'id': u.id, 'name': u.get_full_name() or 'LYDOP member'} for u in obj.tagged.all()]

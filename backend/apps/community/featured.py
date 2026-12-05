@@ -1,4 +1,5 @@
 """What the homepage highlights: the posts LYDO published under Featured Posts, and community posts LYDO featured."""
+from .links import read_video_link
 from .models import CommunityPost
 
 LIMIT = 8
@@ -7,6 +8,14 @@ LIMIT = 8
 def _short(text, n):
     text = ' '.join((text or '').split())
     return text if len(text) <= n else text[:n - 1].rstrip() + '\u2026'
+
+
+def _cover(link):
+    """YouTube's own picture of a linked video, for a post that has no photo."""
+    found = read_video_link(link) if link else None
+    if found and found['provider'] == 'youtube':
+        return f"https://i.ytimg.com/vi/{found['id']}/hqdefault.jpg"
+    return None
 
 
 def homepage_items(request):
@@ -29,7 +38,7 @@ def homepage_items(request):
         picture = pictures[0].image if pictures else post.image
         items.append({
             'key': f'community-{post.pk}', 'kind': 'community', 'title': _short(post.content.strip().split('\n')[0], 80) or 'Community post',
-            'excerpt': _short(post.content, 220), 'image': url(picture), 'video': url(getattr(post, 'video', None)),
+            'excerpt': _short(post.content, 220), 'image': url(picture) or _cover(post.video_link), 'video': url(getattr(post, 'video', None)),
             'author': post.author.full_name or 'LYDOP member', 'published': post.created_at, 'event_date': None,
             'category': 'update', 'link': f'/community?post={post.pk}',
         })
