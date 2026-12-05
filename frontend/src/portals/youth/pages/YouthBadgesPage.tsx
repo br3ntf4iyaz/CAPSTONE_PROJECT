@@ -212,7 +212,7 @@ export default function YouthBadgesPage() {
             <div>
               <p className="eyebrow-on-dark mb-1">Progress</p>
               <p className="font-display font-extrabold text-4xl tabular-nums leading-none" style={{ color: '#fde047' }}>{earnedCount}</p>
-              <p className="text-blue-100/80 text-sm">{plural(earnedCount, 'badge earned', 'badges earned')}</p>
+              <p className="text-blue-100/80 text-sm">{plural(earnedCount, 'Badge Earned', 'Badges Earned')}</p>
             </div>
           </aside>
         </div>

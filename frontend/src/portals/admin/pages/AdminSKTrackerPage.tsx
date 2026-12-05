@@ -323,7 +323,7 @@ function DocumentSubmissionsTab({ year }: { year: number }) {
   const exportCSV = () => {
     downloadCSV(
       `sk-documents-${year}.csv`,
-      ['Barangay', 'Minutes Status', 'Minutes Count', 'SK Directory', 'Youth Org List'],
+      ['Barangay', 'Minutes Status', 'Minutes Count', 'SK Directory', 'Youth Organization List'],
       records.map(r => [r.barangay_display, r.minutes_status, r.minutes_count ?? '', r.sk_directory_status, r.youth_org_list_status]),
     )
   }

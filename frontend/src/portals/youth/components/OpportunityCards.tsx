@@ -40,7 +40,7 @@ export default function OpportunityCards({ jobs, scholarships, schools }: { jobs
         image="/images/icons/school-finder.png"
         to="/schools"
         accent="neutral"
-        badge={schools > 0 ? countOf(schools, 'school') : undefined}
+        badge={schools > 0 ? countOf(schools, 'School') : undefined}
         samples={['College & university programs', 'TESDA tech-voc courses', 'Admission requirements']}
       />
     </div>

@@ -209,7 +209,7 @@ export default function YouthCalendarPage() {
           <p className="text-primary-100 text-lg leading-relaxed">Stay updated on upcoming events and activities across Lucena City.</p>
           <span className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm">
             <CalendarDays size={15} className="text-accent-300" />
-            {upcomingCount === 0 ? 'No upcoming events yet' : `${upcomingCount} upcoming event${upcomingCount === 1 ? '' : 's'}`}
+            {upcomingCount === 0 ? 'No Upcoming Events Yet' : `${upcomingCount} Upcoming Event${upcomingCount === 1 ? '' : 's'}`}
           </span>
         </div>
       </header>

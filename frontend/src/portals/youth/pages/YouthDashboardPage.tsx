@@ -479,7 +479,7 @@ export default function YouthDashboardPage() {
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold text-ink-900 truncate">{pgm.title}</p>
                       <p className="text-xs text-ink-500 mt-0.5">
-                        {CATEGORY_LABELS[pgm.category] ?? pgm.category} · {pgm.submitter_type === 'sk' ? 'SK Program' : 'Youth Org Program'}
+                        {CATEGORY_LABELS[pgm.category] ?? pgm.category} · {pgm.submitter_type === 'sk' ? 'SK Program' : 'Youth Organization Program'}
                       </p>
                     </div>
                     <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-700 flex-shrink-0 capitalize">

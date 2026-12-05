@@ -8,7 +8,7 @@ import { cn } from '@/utils'
 const AUDIENCE: { value: PostVisibility; label: string; icon: React.ElementType }[] = [
   { value: 'public', label: 'Public', icon: Globe },
   { value: 'sk', label: 'SK officials only', icon: Shield },
-  { value: 'org_leaders', label: 'Youth org leaders only', icon: Building2 },
+  { value: 'org_leaders', label: 'Youth organization leaders only', icon: Building2 },
 ]
 
 /**

@@ -4,7 +4,7 @@ export type Audience = 'general_youth' | 'youth_org_leaders' | 'sk_officials'
 
 export const AUDIENCES: { value: Audience; label: string; short: string; hint: string }[] = [
   { value: 'general_youth', label: 'General Youth', short: 'General Youth', hint: 'For all young people' },
-  { value: 'youth_org_leaders', label: 'Youth Organization Leaders', short: 'Org Leaders', hint: 'For officers and leaders of youth organizations' },
+  { value: 'youth_org_leaders', label: 'Youth Organization Leaders', short: 'Organization Leaders', hint: 'For officers and leaders of youth organizations' },
   { value: 'sk_officials', label: 'SK Officials', short: 'SK Officials', hint: 'For Sangguniang Kabataan officials' },
 ]
 

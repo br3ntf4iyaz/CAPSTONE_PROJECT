@@ -45,7 +45,7 @@ const ROLE_BADGE: Record<string, string> = {
 const YOUTH_TYPES = [
   { value: 'general_youth', label: 'General Youth' },
   { value: 'sk', label: 'SK Official' },
-  { value: 'youth_org_leader', label: 'Youth Org Leader' },
+  { value: 'youth_org_leader', label: 'Youth Organization Leader' },
 ]
 
 /** Every account, page after page: the list answers 20 at a time. */
@@ -173,7 +173,7 @@ export default function AdminUsersPage() {
   return (
     <div className="space-y-5">
       <PageHero compact eyebrow="Youth and community" title="User Management" description="Accounts, roles and access of everyone on the platform." icon={UserCog}>
-        <HeroPill><UserCog size={15} className="text-accent-300" /> {filtered.length} of {countOf(users.length, 'user')}</HeroPill>
+        <HeroPill><UserCog size={15} className="text-accent-300" /> {filtered.length} of {countOf(users.length, 'User')}</HeroPill>
         <button onClick={() => setShowExportModal(true)} className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm transition-colors hover:bg-white/25 disabled:opacity-50">
           <Download size={14} /> Export Users
         </button>

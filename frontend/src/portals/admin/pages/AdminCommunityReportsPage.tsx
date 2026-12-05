@@ -90,7 +90,7 @@ export default function AdminCommunityReportsPage() {
   return (
     <div className="space-y-5">
       <PageHero compact eyebrow="To review" title="Community Reports" description="Posts and comments that members reported. Look at each one, then remove it or dismiss the report." icon={Flag}>
-        <HeroPill><Flag size={15} className="text-accent-300" /> {(open.data ?? []).length} open</HeroPill>
+        <HeroPill><Flag size={15} className="text-accent-300" /> {(open.data ?? []).length} Open</HeroPill>
       </PageHero>
 
       <div className="flex gap-2">

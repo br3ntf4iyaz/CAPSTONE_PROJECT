@@ -615,8 +615,8 @@ export default function AdminVerificationPage() {
   return (
     <div className="space-y-5">
       <PageHero compact eyebrow="To review" title="ID Verification" description="Review identity documents submitted by youth users." icon={ShieldCheck}>
-        <HeroPill><AlertCircle size={15} className="text-accent-300" /> {pendingCount} pending</HeroPill>
-        <HeroPill><Eye size={15} className="text-sky-300" /> {reviewingCount} under review</HeroPill>
+        <HeroPill><AlertCircle size={15} className="text-accent-300" /> {pendingCount} Pending</HeroPill>
+        <HeroPill><Eye size={15} className="text-sky-300" /> {reviewingCount} Under Review</HeroPill>
         <button onClick={selectFaceMatches} className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm transition-colors hover:bg-white/25 disabled:opacity-50" title="Select submissions whose face matched the ID photo">
           <CheckSquare size={14} /> Select face matches
         </button>

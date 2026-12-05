@@ -585,7 +585,7 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                         </span>
                       )}
                       {post.author_account_type === 'SK Official' && <span className="rounded-full bg-primary-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-700">SK Official</span>}
-                      {post.author_account_type === 'Youth Organization Leader' && <span className="rounded-full bg-accent-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-800">Org Leader</span>}
+                      {post.author_account_type === 'Youth Organization Leader' && <span className="rounded-full bg-accent-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-800">Organization Leader</span>}
                       {post.author_account_type === 'LYDO Admin' && <span className="rounded-full bg-primary-700 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-300">LYDO Admin</span>}
                       {isAdmin && post.author_account_type === 'General Youth' && <span className="rounded-full bg-ink-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-ink-600">General Youth</span>}
                       </div>
@@ -838,28 +838,28 @@ export default function CommunityHubPage() {
             Find your people in Lucena.
           </h1>
           <p className="text-primary-100 text-lg leading-relaxed mb-6">
-            The Sangguniang Kabataan is your barangay's youth voice. Recognized youth orgs run programs across the city. Discover both, join in, and reach out.
+            The Sangguniang Kabataan is your barangay's youth voice. Recognized youth organizations run programs across the city. Discover both, join in, and reach out.
           </p>
           {/* Live numbers: the same pills as the other page banners, and each one opens the list it counts */}
           <div className="flex flex-wrap gap-3">
             {visibleOrgs.length > 0 && (
               <Link to="/organizations" className="group inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm transition-colors hover:bg-white/20">
                 <Building2 size={15} className="text-accent-300" />
-                <span><span className="font-extrabold">{visibleOrgs.length}</span> {plural(visibleOrgs.length, 'youth organization')}</span>
+                <span><span className="font-extrabold">{visibleOrgs.length}</span> {plural(visibleOrgs.length, 'Youth Organization')}</span>
                 <ChevronRight size={14} className="-mr-1 text-white/60 transition-transform group-hover:translate-x-0.5 group-hover:text-white" aria-hidden />
               </Link>
             )}
             {barangays.length > 0 && (
               <Link to="/sk-directory" className="group inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm transition-colors hover:bg-white/20">
                 <Users size={15} className="text-accent-300" />
-                <span><span className="font-extrabold">{barangays.length}</span> {plural(barangays.length, 'SK barangay')}</span>
+                <span><span className="font-extrabold">{barangays.length}</span> {plural(barangays.length, 'SK Barangay')}</span>
                 <ChevronRight size={14} className="-mr-1 text-white/60 transition-transform group-hover:translate-x-0.5 group-hover:text-white" aria-hidden />
               </Link>
             )}
             {avgCompliance !== null && (
               <Link to="/sk-directory" className="group inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm transition-colors hover:bg-white/20">
                 <Shield size={15} className="text-accent-300" />
-                <span><span className="font-extrabold">{avgCompliance}%</span> avg. SK compliance</span>
+                <span><span className="font-extrabold">{avgCompliance}%</span> Average SK Compliance</span>
                 <ChevronRight size={14} className="-mr-1 text-white/60 transition-transform group-hover:translate-x-0.5 group-hover:text-white" aria-hidden />
               </Link>
             )}
@@ -878,8 +878,8 @@ export default function CommunityHubPage() {
             image="/images/icons/sk-logo.png"
             to="/sk-directory"
             accent="primary"
-            badge={barangays.length > 0 ? countOf(barangays.length, 'barangay') : undefined}
-            samples={['SK Chairpersons & contacts', 'Compliance status by barangay', 'Events & deadlines calendar']}
+            badge={barangays.length > 0 ? countOf(barangays.length, 'Barangay') : undefined}
+            samples={['SK Chairpersons and contacts', 'Compliance status by barangay', 'Calendar of events and deadlines']}
           />
           <HubCard
             title="Youth Organizations"
@@ -889,8 +889,8 @@ export default function CommunityHubPage() {
             imageClass="scale-[1.65]"
             to="/organizations"
             accent="accent"
-            badge={visibleOrgs.length > 0 ? countOf(visibleOrgs.length, 'organization') : undefined}
-            samples={['School-, community- & faith-based orgs', 'Activities & accomplishments', 'Register your own organization']}
+            badge={visibleOrgs.length > 0 ? countOf(visibleOrgs.length, 'Organization') : undefined}
+            samples={['School-, community- and faith-based organizations', 'Activities and accomplishments', 'Register your own organization']}
           />
           <HubCard
             title="Feedback Inbox"
@@ -899,7 +899,7 @@ export default function CommunityHubPage() {
             image="/images/icons/sk-feedback.png"
             to="/sk-feedback"
             accent="neutral"
-            samples={['Concerns, complaints & commendations', 'For verified accounts', 'See LYDO’s response']}
+            samples={['Concerns, complaints and commendations', 'For verified accounts', 'See LYDO’s response']}
           />
         </div>
       </section>
@@ -915,7 +915,7 @@ export default function CommunityHubPage() {
               <p className="text-xs text-ink-500 mt-1">Tap any card to see details and contact info</p>
             </div>
             <Link to="/organizations" className="text-xs font-semibold text-primary-700 hover:text-primary-800 flex items-center gap-1 flex-shrink-0">
-              All orgs <ArrowRight size={12} />
+              All Organizations <ArrowRight size={12} />
             </Link>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -970,7 +970,7 @@ export default function CommunityHubPage() {
 const VISIBILITY_OPTIONS: { value: PostVisibility; label: string; short: string; hint: string; icon: React.ElementType }[] = [
   { value: 'public', label: 'Everyone', short: 'Everyone', hint: 'Everyone on the platform, including general youth.', icon: Globe },
   { value: 'sk', label: 'SK officials only', short: 'SK only', hint: 'Only SK officials (and you) can see it.', icon: Shield },
-  { value: 'org_leaders', label: 'Youth organization leaders only', short: 'Org leaders only', hint: 'Only youth organization leaders (and you) can see it.', icon: Building2 },
+  { value: 'org_leaders', label: 'Youth organization leaders only', short: 'Organization Leaders Only', hint: 'Only youth organization leaders (and you) can see it.', icon: Building2 },
 ]
 const VISIBILITY_META = Object.fromEntries(VISIBILITY_OPTIONS.map(o => [o.value, o])) as Record<string, (typeof VISIBILITY_OPTIONS)[number]>
 
@@ -1075,7 +1075,7 @@ function SharedCard({ shared }: { shared: SharedPost | null }) {
           <p className="flex flex-wrap items-center gap-x-2 font-display text-sm font-bold text-ink-900">
             {shared.author_name}
             {shared.author_youth_type === 'sk' && <span className="rounded-full bg-primary-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-700">SK Official</span>}
-            {shared.author_youth_type === 'youth_org_leader' && <span className="rounded-full bg-accent-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-800">Org Leader</span>}
+            {shared.author_youth_type === 'youth_org_leader' && <span className="rounded-full bg-accent-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-800">Organization Leader</span>}
           </p>
           <p className="text-xs text-ink-500">{shared.author_barangay && `${shared.author_barangay} · `}{timeAgo(shared.created_at)}</p>
         </div>

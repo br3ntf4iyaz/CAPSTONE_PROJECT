@@ -189,7 +189,7 @@ export default function AdminAuditLogPage() {
     <div className="space-y-5">
       {/* Header */}
       <AdminHero eyebrow="System" title="Audit Log" description="All admin-relevant actions recorded by the system" icon={History}
-        actions={totalCount > 0 ? <span className="rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm">{countOf(totalCount, 'total entry', 'total entries')}</span> : undefined} />
+        actions={totalCount > 0 ? <span className="rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm">{countOf(totalCount, 'Total Entry', 'Total Entries')}</span> : undefined} />
 
       <LedgerIntegrityPanel />
 

@@ -444,8 +444,8 @@ export default function YouthSurveysPage() {
       <PageHero eyebrow="Participate" title="Surveys & Feedback" description="Share your opinions to help improve youth programs in Lucena City." icon={ClipboardList}>
         {isAuthenticated && surveys.length > 0 && (
           <>
-            <HeroPill><ClipboardList size={15} className="text-accent-300" /> {pending.length} awaiting your response</HeroPill>
-            <HeroPill><CheckCircle2 size={15} className="text-emerald-300" /> {answered.length} answered</HeroPill>
+            <HeroPill><ClipboardList size={15} className="text-accent-300" /> {pending.length} Awaiting Your Response</HeroPill>
+            <HeroPill><CheckCircle2 size={15} className="text-emerald-300" /> {answered.length} Answered</HeroPill>
           </>
         )}
       </PageHero>

@@ -188,7 +188,7 @@ function AnalyticsPanel({ surveyId, onClose }: { surveyId: number; onClose: () =
                   ? Math.round(data.questions.reduce((a, q) => a + q.response_count, 0) / data.questions.length)
                   : 0}
               </p>
-              <p className="text-xs text-gray-500 mt-0.5">Avg Answers/Q</p>
+              <p className="text-xs text-gray-500 mt-0.5">Average Answers per Question</p>
             </div>
           </div>
 

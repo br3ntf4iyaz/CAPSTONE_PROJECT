@@ -123,7 +123,7 @@ export default function FeedbackPage() {
   return (
     <div className="space-y-6">
       <PageHero eyebrow="Participate" title="Feedback" description="This feedback goes to the LYDO. Help the office improve its programs, events and services." icon={MessageSquare}>
-        <HeroPill><Send size={15} className="text-accent-300" /> {myFeedback.length === 0 ? 'Be the first to share' : `${myFeedback.length} shared by you`}</HeroPill>
+        <HeroPill><Send size={15} className="text-accent-300" /> {myFeedback.length === 0 ? 'Be the First to Share' : `${myFeedback.length} Shared by You`}</HeroPill>
       </PageHero>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">

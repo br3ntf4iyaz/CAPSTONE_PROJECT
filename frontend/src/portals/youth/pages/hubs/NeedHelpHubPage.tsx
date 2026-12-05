@@ -37,7 +37,7 @@ export default function NeedHelpHubPage() {
       to: '/help-center',
       accent: 'neutral',
       tone: 'teal',
-      badge: open > 0 ? `${open} open` : undefined,
+      badge: open > 0 ? `${open} Open` : undefined,
     },
   ]
 

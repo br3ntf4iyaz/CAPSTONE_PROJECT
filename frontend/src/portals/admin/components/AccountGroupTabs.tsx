@@ -6,7 +6,7 @@ export type AccountGroup = 'all' | 'general_youth' | 'youth_org_leader' | 'sk'
 export const ACCOUNT_GROUPS: { key: AccountGroup; label: string; tone: FilterTone }[] = [
   { key: 'all', label: 'Everyone', tone: 'blue' },
   { key: 'general_youth', label: 'General Youth', tone: 'sky' },
-  { key: 'youth_org_leader', label: 'Youth Org Leaders', tone: 'violet' },
+  { key: 'youth_org_leader', label: 'Youth Organization Leaders', tone: 'violet' },
   { key: 'sk', label: 'SK Officials', tone: 'amber' },
 ]
 

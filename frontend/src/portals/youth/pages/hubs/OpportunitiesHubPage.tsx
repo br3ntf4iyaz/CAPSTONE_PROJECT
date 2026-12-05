@@ -132,9 +132,9 @@ export default function OpportunitiesHubPage() {
           {/* Live numbers: the same pills as the other page banners, and each one opens the list it counts */}
           <div className="flex flex-wrap gap-3">
             {[
-              { to: '/jobs', Icon: Briefcase, value: openJobs.length, label: plural(openJobs.length, 'open job') },
-              { to: '/scholarships', Icon: Award, value: openScholarships.length, label: plural(openScholarships.length, 'scholarship') },
-              ...(schools.length > 0 ? [{ to: '/schools', Icon: School, value: schools.length, label: plural(schools.length, 'school') }] : []),
+              { to: '/jobs', Icon: Briefcase, value: openJobs.length, label: plural(openJobs.length, 'Open Job') },
+              { to: '/scholarships', Icon: Award, value: openScholarships.length, label: plural(openScholarships.length, 'Scholarship') },
+              ...(schools.length > 0 ? [{ to: '/schools', Icon: School, value: schools.length, label: plural(schools.length, 'School') }] : []),
             ].map(({ to, Icon, value, label }) => (
               <Link key={label} to={to}
                 className="group inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm transition-colors hover:bg-white/20">

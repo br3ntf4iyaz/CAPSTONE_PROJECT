@@ -930,7 +930,7 @@ export default function OrgDirectoryPage() {
         </div>
 
         <div className="w-full lg:w-72 flex-shrink-0">
-          <OrgCalendarWidget title="Org Events & Activities" />
+          <OrgCalendarWidget title="Organization Events and Activities" />
         </div>
       </div>
     </div>

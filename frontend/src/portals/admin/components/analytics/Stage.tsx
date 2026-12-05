@@ -120,7 +120,7 @@ export function AnalyticsHero({ year, total, months, live, children }: { year: n
           <p className="mt-2 text-sm leading-relaxed text-primary-100 sm:text-base">Data insights for Lucena City youth development.</p>
           <div className="mt-5 flex flex-wrap items-end gap-x-3 gap-y-1">
             <AnimatedNumber key={`${year}-${total}`} value={total} className="an-gold font-display text-6xl font-extrabold leading-none sm:text-7xl" />
-            <span className="pb-1.5 text-sm font-semibold leading-snug text-primary-100">{plural(total, 'participation')}<br />in {year}</span>
+            <span className="pb-1.5 text-sm font-semibold leading-snug text-primary-100">{plural(total, 'Participation')}<br />in {year}</span>
           </div>
           <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-bold backdrop-blur-sm">
             <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70 motion-reduce:animate-none" /><span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" /></span>

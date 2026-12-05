@@ -21,8 +21,8 @@ export default function AdminApplicationsHubPage() {
   return (
     <div className="space-y-5">
       <PageHero compact eyebrow="To review" title="Applications" description="Everything young people have applied for. The jobs and scholarships themselves are managed in Jobs, Scholarships & Schools." icon={ClipboardCheck}>
-        <HeroPill><Briefcase size={15} className="text-accent-300" /> {countOf(tabs[0].badge ?? 0, 'new job application')}</HeroPill>
-        <HeroPill><GraduationCap size={15} className="text-sky-300" /> {countOf(tabs[1].badge ?? 0, 'new scholarship application')}</HeroPill>
+        <HeroPill><Briefcase size={15} className="text-accent-300" /> {countOf(tabs[0].badge ?? 0, 'New Job Application')}</HeroPill>
+        <HeroPill><GraduationCap size={15} className="text-sky-300" /> {countOf(tabs[1].badge ?? 0, 'New Scholarship Application')}</HeroPill>
       </PageHero>
       <div className="flex gap-2" role="tablist">
         {tabs.map(t => (

@@ -163,10 +163,10 @@ export function HeroSection({ isAuthenticated, stats }: { isAuthenticated: boole
               style={{ ['--delay' as any]: '480ms' }}
             >
               {[
-                { value: stats?.registered_youth, label: 'Registered youth' },
-                { value: stats?.barangay_sk_councils, label: plural(stats?.barangay_sk_councils, 'Barangay SK council') },
-                { value: stats?.youth_organizations, label: plural(stats?.youth_organizations, 'Youth organization') },
-                { value: stats?.active_jobs, label: plural(stats?.active_jobs, 'Open job') },
+                { value: stats?.registered_youth, label: 'Registered Youth' },
+                { value: stats?.barangay_sk_councils, label: plural(stats?.barangay_sk_councils, 'Barangay SK Council') },
+                { value: stats?.youth_organizations, label: plural(stats?.youth_organizations, 'Youth Organization') },
+                { value: stats?.active_jobs, label: plural(stats?.active_jobs, 'Open Job') },
               ].map(({ value, label }) => (
                 <div key={label} className="rounded-2xl border border-white/15 bg-white/10 px-4 py-4 text-center backdrop-blur-sm">
                   <p className="font-display font-extrabold text-3xl sm:text-4xl text-accent-300 leading-none">

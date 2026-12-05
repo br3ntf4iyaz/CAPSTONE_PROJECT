@@ -152,8 +152,8 @@ export default function PollsPage() {
       <PageHero eyebrow="Participate" title="Polls" description="Make your stance heard on live LYDO decisions." icon={BarChart3}>
         {polls.length > 0 && (
           <>
-            <HeroPill><BarChart3 size={15} className="text-accent-300" /> {openPolls === 0 ? 'No open polls right now' : `${openPolls} open poll${openPolls === 1 ? '' : 's'}`}</HeroPill>
-            <HeroPill><CheckCircle2 size={15} className="text-emerald-300" /> {polls.filter(p => p.user_vote !== null).length} voted</HeroPill>
+            <HeroPill><BarChart3 size={15} className="text-accent-300" /> {openPolls === 0 ? 'No Open Polls Right Now' : `${openPolls} Open Poll${openPolls === 1 ? '' : 's'}`}</HeroPill>
+            <HeroPill><CheckCircle2 size={15} className="text-emerald-300" /> {polls.filter(p => p.user_vote !== null).length} Voted</HeroPill>
           </>
         )}
       </PageHero>
