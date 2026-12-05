@@ -100,6 +100,8 @@ export default function ImageCropper({ file, title = 'Adjust your photo', aspect
   const gap = !!dims && (cc.x - spanW / 2 < -0.5 || cc.x + spanW / 2 > dims.w + 0.5 || cc.y - spanH / 2 < -0.5 || cc.y + spanH / 2 > dims.h + 0.5)
   const nudge = BOX * 0.08 / scale // a small step, the same on screen at any zoom
   const changeZoom = (z: number) => setZoom(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z)))
+  // the minus and plus buttons: one step of a fifth at a time, also when pressed quickly
+  const stepZoom = (factor: number) => setZoom(z => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z * factor)))
 
   const confirm = () => {
     if (!img || !dims) return
@@ -123,6 +125,7 @@ export default function ImageCropper({ file, title = 'Adjust your photo', aspect
     if (e.key === 'ArrowDown') { e.preventDefault(); move(0, nudge) }
   }
 
+  const zoomButton = 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-ink-200 bg-white text-ink-700 hover:border-primary-400 hover:bg-primary-50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40'
   const arrow = 'inline-flex h-9 w-9 items-center justify-center rounded-lg border border-ink-200 bg-white text-ink-700 hover:bg-ink-50 active:bg-ink-100'
   return createPortal(
     <div className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-black/60 p-4" role="dialog" aria-modal="true" aria-label={title} onClick={onCancel}>
@@ -168,9 +171,9 @@ export default function ImageCropper({ file, title = 'Adjust your photo', aspect
 
             {gap && <p className="mt-2 text-center text-xs font-semibold text-amber-700">Part of the frame is empty. Zoom in or move the photo to fill it.</p>}
             <div className="mt-3 flex items-center gap-2">
-              <ZoomOut size={16} className="text-ink-500" />
+              <button type="button" className={zoomButton} aria-label="Zoom out" onClick={() => stepZoom(1 / 1.2)} disabled={zoom <= MIN_ZOOM + 0.001}><ZoomOut size={18} /></button>
               <input type="range" min={MIN_ZOOM} max={MAX_ZOOM} step={0.01} value={zoom} onChange={e => changeZoom(Number(e.target.value))} aria-label="Zoom" className="h-2 flex-1 cursor-pointer accent-primary-600" />
-              <ZoomIn size={16} className="text-ink-500" />
+              <button type="button" className={zoomButton} aria-label="Zoom in" onClick={() => stepZoom(1.2)} disabled={zoom >= MAX_ZOOM - 0.001}><ZoomIn size={18} /></button>
             </div>
 
             <div className="mt-3 flex items-center justify-center gap-1.5">

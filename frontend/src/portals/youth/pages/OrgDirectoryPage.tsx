@@ -296,7 +296,7 @@ function OrgDetailModal({ orgId, onClose, onJoin, onManage, viewer }: { orgId: n
                 <Fact icon={Award} label="Verification">
                   <p>{REG_LABELS[org.registration_category] ?? org.registration_category}</p>
                   {org.org_kind_display && <p className="mt-0.5 text-xs font-normal text-ink-600">NYC / YORP: {org.nyc_registered ? 'registered (confirmed by NYC)' : 'not registered yet (separate from LYDO local registration)'}</p>}
-                  {org.advocacy && <p className="mt-0.5 text-xs font-normal text-ink-600">Advocacy: {org.advocacy}{org.primary_center_label ? ` · ${org.primary_center_label}` : ''}</p>}
+                  {org.advocacy && <p className="mt-0.5 whitespace-pre-line break-words text-xs font-normal text-ink-600">Advocacy: {org.advocacy}{org.primary_center_label ? ` · ${org.primary_center_label}` : ''}</p>}
                   {org.registration_number && <p className="mt-0.5 text-xs font-normal text-ink-600">Registration no. <span className="font-mono font-semibold">{org.registration_number}</span></p>}
                   {org.registration_valid_until && <p className="text-xs font-normal text-ink-600">Valid until {new Date(org.registration_valid_until).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' })}</p>}
                 </Fact>
@@ -877,7 +877,7 @@ export default function OrgDirectoryPage() {
                           </a>
                           <span className={cn('badge text-[11px]', CLASS_COLORS[org.classification] ?? 'badge-gray')}>{CLASS_LABELS[org.classification] ?? org.classification}</span>
                           {org.org_kind_display && <span className="badge badge-gray text-[11px]">{org.org_kind_display}</span>}
-                          {org.advocacy && <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2.5 py-1 text-[11px] font-bold text-violet-800 ring-1 ring-violet-200"><Target size={11} /> {org.advocacy}</span>}
+                          {org.advocacy && <span title={org.advocacy} className="inline-flex max-w-full items-center gap-1 rounded-full bg-violet-50 px-2.5 py-1 text-[11px] font-bold text-violet-800 ring-1 ring-violet-200"><Target size={11} className="shrink-0" /> <span className="line-clamp-1 break-all">{org.advocacy}</span></span>}
                           {org.primary_center_label && org.primary_center_label.trim().toLowerCase() !== (org.advocacy ?? '').trim().toLowerCase() && <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-800 ring-1 ring-sky-200"><Sparkles size={11} /> {org.primary_center_label}</span>}
                         </div>
                         {/* Where it stands */}

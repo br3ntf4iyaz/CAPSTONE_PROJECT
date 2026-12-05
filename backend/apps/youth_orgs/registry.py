@@ -11,6 +11,7 @@ Nothing here marks an organization as NYC / YORP registered unless an administra
 import csv
 import io
 import os
+import textwrap
 from datetime import date, timedelta
 
 from django.db import transaction
@@ -56,6 +57,7 @@ DOC_EXTS = {'.pdf', '.jpg', '.jpeg', '.png'}
 MAX_DOC = 10 * 1024 * 1024
 PENDING_STATES = ('submitted', 'pending_review', 'resubmitted')
 EDITABLE = ('draft', 'returned')
+ENDED = ('revoked', 'deactivated')     # registrations whose details stay as they were
 REGISTRY = ~Q(org_kind='')          # organizations that went through this workflow (older entries are not mixed into its numbers)
 
 
@@ -265,6 +267,7 @@ def detail(org, request):
                 'endorsed_at': org.nyc_endorsed_at, 'reference': org.nyc_reference, 'registered_at': org.nyc_registered_at, 'remarks': org.nyc_remarks,
                 'has_document': bool(org.nyc_document)},
         'is_owner': org.submitted_by_id == request.user.id, 'can_edit': org.app_status in EDITABLE and org.submitted_by_id == request.user.id,
+        'can_edit_details': org.submitted_by_id == request.user.id and (org.app_status in EDITABLE or (org.app_status == 'approved' and org.lifecycle not in ENDED)),
         'min_members': RegistrySettings.get().min_members, 'endorser': ENDORSERS.get(org.classification, ''),
     })
     if not admin:
@@ -386,7 +389,7 @@ def certificate_pdf(org, verify_url):
     reg_date = org.local_reg_date.strftime('%B %d, %Y') if org.local_reg_date else '-'
     valid = org.registration_valid_until.strftime('%B %d, %Y') if org.registration_valid_until else '-'
     lines_kv = [('Registration No.', org.local_reg_number), ('Certificate ID', org.certificate_number), ('Date of Registration', reg_date), ('Valid Until', valid),
-                ('Primary Advocacy', org.advocacy[:70]), ('Center of Participation', CENTER_LABEL.get(org.primary_center, ''))]
+                ('Primary Advocacy', textwrap.shorten(org.advocacy, 70, placeholder='…')), ('Center of Participation', CENTER_LABEL.get(org.primary_center, ''))]
     y = h - 318 - shift
     for k, v in lines_kv:
         c.setFont('Helvetica-Bold', 11)
@@ -486,10 +489,14 @@ class RegistryViewSet(viewsets.ViewSet):
     def save(self, request):
         d = request.data
         org = None
+        approved = False
         if d.get('id'):
             org = get_object_or_404(YouthOrganization, pk=d.get('id'), submitted_by=request.user)
-            if org.app_status not in EDITABLE:
-                return _fail('detail', 'This application was already submitted. You can edit it again only if LYDO returns it to you.', 409)
+            approved = org.app_status == 'approved'     # the leader keeps the details up to date; LYDO is told what changed
+            if approved and org.lifecycle in ENDED:
+                return _fail('detail', 'This registration was ended by LYDO, so its details can no longer be changed.', 409)
+            if not approved and org.app_status not in EDITABLE:
+                return _fail('detail', 'This application is with LYDO. You can edit it again once LYDO approves it or returns it to you.', 409)
         else:
             try:
                 verified = request.user.id_verification.status == 'approved'
@@ -502,10 +509,11 @@ class RegistryViewSet(viewsets.ViewSet):
             return _fail('name', 'Write the official name of the organization.')
         if YouthOrganization.objects.filter(name__iexact=name).exclude(pk=org.pk if org else None).exists():
             return _fail('name', 'An organization with this name already exists. If it is yours, ask LYDO.')
-        kind = d.get('org_kind', '')
+        # the type and the affiliation are what LYDO approved (documents and certificate rest on them), so they stay
+        kind = org.org_kind if approved else d.get('org_kind', '')
         if kind not in ('yo', 'yso'):
             return _fail('org_kind', 'Choose Youth Organization (YO) or Youth-Serving Organization (YSO).')
-        affiliation = d.get('classification', '')
+        affiliation = org.classification if approved else d.get('classification', '')
         if affiliation not in dict(AFFILIATIONS):
             return _fail('classification', 'Choose the affiliation: community-based, school-based or faith-based.')
         centers = [c for c in (d.get('centers') or []) if c in CENTER_KEYS]
@@ -525,13 +533,15 @@ class RegistryViewSet(viewsets.ViewSet):
         values = dict(
             name=name, org_kind=kind, classification=affiliation, sub_classification='youth_org' if kind == 'yo' else 'youth_serving',
             date_established=established, address=_text(d, 'address', 500), barangay=_text(d, 'barangay', 100), contact_phone=_text(d, 'contact_phone', 20),
-            contact_email=email, contact_person=_text(d, 'contact_person', 200), advocacy=_text(d, 'advocacy', 200), purpose=_text(d, 'purpose', 2000),
+            contact_email=email, contact_person=_text(d, 'contact_person', 200), advocacy=_text(d, 'advocacy', None), purpose=_text(d, 'purpose', None),
             activities=_text(d, 'activities', 3000), primary_center=primary, centers=centers,
         )
+        if approved:
+            return self._save_approved(request, org, values)
         with transaction.atomic():
             if org is None:
                 org = YouthOrganization.objects.create(**values, status='pending', app_status='draft', is_active=False, submitted_by=request.user,
-                                                       description=values['purpose'][:500])
+                                                       description=values['purpose'])
                 _log(org, request.user, 'application', 'draft started', '', 'draft')
                 try:    # the leader is the president on the public officer list and the account that manages the organization
                     from . import officers as off
@@ -541,10 +551,36 @@ class RegistryViewSet(viewsets.ViewSet):
             else:
                 for k, v in values.items():
                     setattr(org, k, v)
-                org.description = values['purpose'][:500]
+                org.description = values['purpose']
                 org.save()
             ensure_registry_documents(org)
         return Response(detail(org, request), status=201 if not d.get('id') else 200)
+
+    def _save_approved(self, request, org, values):
+        """An approved organization updates its details. It stays approved; nothing required may be emptied, and LYDO is told
+        which details changed so it can check them."""
+        labels = {'name': 'Name', 'date_established': 'Date established', 'address': 'Address', 'barangay': 'Barangay',
+                  'contact_phone': 'Contact number', 'contact_email': 'Email', 'contact_person': 'President or head',
+                  'advocacy': 'Primary advocacy', 'purpose': 'Purpose', 'activities': 'Activities',
+                  'primary_center': 'Primary center', 'centers': 'Centers of participation'}
+        before = {k: getattr(org, k) for k in labels}
+        changed = [k for k in labels if before[k] != values[k] and (before[k] or values[k])]
+        emptied = [labels[k] for k in changed if before[k] and not values[k]]
+        if emptied:
+            return _fail('detail', f'These cannot be left empty: {", ".join(emptied)}.')
+        if values['centers'] and values['primary_center'] not in values['centers']:
+            return _fail('primary_center', 'Mark the primary Center of Participation.')
+        if changed:
+            with transaction.atomic():
+                for k in changed:
+                    setattr(org, k, values[k])
+                org.save()
+                names = ', '.join(labels[k] for k in changed)
+                history = '\n'.join(f'{labels[k]}: {str(before[k] or "(blank)")[:150]} -> {str(values[k])[:150]}' for k in changed)
+                _log(org, request.user, 'application', 'details updated by the organization', '', '', history)
+                _audit(request, 'org_details_updated', org, fields=changed)
+            _tell_admins('Organization details updated', f'"{org.name}" ({org.local_reg_number or "approved"}) changed: {names}. Please check them.')
+        return Response(detail(org, request))
 
     @action(detail=True, methods=['put'], url_path='members')
     def members(self, request, pk=None):

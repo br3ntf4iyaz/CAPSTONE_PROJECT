@@ -323,3 +323,54 @@ class RegistryWorkflowTests(TestCase):
         self.assertEqual(a.get(f'{R}/applications/').json()['count'], 1)
         self.assertEqual(a.post(f'{R}/{oid}/reopen/', {}, format='json').status_code, 409)   # only a rejected one
 
+
+@override_settings(PRIVATE_MEDIA_ROOT=TMP, MEDIA_ROOT=TMP)
+class DetailsAndLengthTests(TestCase):
+    setUp = RegistryWorkflowTests.setUp
+    c = RegistryWorkflowTests.c
+    profile = RegistryWorkflowTests.profile
+    draft = RegistryWorkflowTests.draft
+
+    def approved(self):
+        oid = self.draft()
+        YouthOrganization.objects.filter(pk=oid).update(app_status='approved', status='approved', is_active=True, local_reg_number='LYDO-LR-1', description='My own About')
+        return oid
+
+    def save(self, oid, user=None, **changes):
+        return self.c(user or self.leader).post(f'{R}/save/', {**self.profile, 'id': oid, **changes}, format='json')
+
+    def test_advocacy_and_purpose_have_no_limit(self):
+        long = 'We keep the faith alive through prayer, charity and care for the environment. ' * 60
+        r = self.c(self.leader).post(f'{R}/save/', {**self.profile, 'advocacy': long, 'purpose': long * 2}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual((r.data['advocacy'], r.data['purpose']), (long.strip(), (long * 2).strip()))
+
+    def test_an_approved_organization_edits_its_details_and_lydo_is_told(self):
+        oid = self.approved()
+        self.assertTrue(self.c(self.leader).get(f'{R}/{oid}/detail/').data['can_edit_details'])
+        r = self.save(oid, advocacy='Clean rivers', contact_phone='09998887777', org_kind='yso', classification='faith_based')
+        self.assertEqual(r.status_code, 200, r.content)
+        org = YouthOrganization.objects.get(pk=oid)
+        self.assertEqual((org.advocacy, org.contact_phone), ('Clean rivers', '09998887777'))
+        # still approved; the approved type, affiliation and the public "About" are not touched
+        self.assertEqual((org.app_status, org.status, org.org_kind, org.classification, org.description), ('approved', 'approved', 'yo', 'community_based', 'My own About'))
+        note = Notification.objects.get(user=self.admin, title='Organization details updated')
+        self.assertIn('Primary advocacy', note.message)
+        self.assertIn('Clean air -> Clean rivers', org.registry_events.get(action='details updated by the organization').note)
+        self.assertEqual(self.save(oid, advocacy='Clean rivers', contact_phone='09998887777').status_code, 200)   # nothing new: no second notice
+        self.assertEqual(Notification.objects.filter(user=self.admin, title='Organization details updated').count(), 1)
+
+    def test_what_stays_closed(self):
+        oid = self.approved()
+        self.assertEqual(self.save(oid, advocacy='').status_code, 400)             # a required detail cannot be emptied
+        self.assertEqual(self.save(oid, user=self.other).status_code, 404)         # only whoever registered it
+        for state, code in (('pending_review', 409), ('rejected', 409)):
+            YouthOrganization.objects.filter(pk=oid).update(app_status=state)
+            self.assertEqual(self.save(oid, advocacy='x').status_code, code, state)
+        YouthOrganization.objects.filter(pk=oid).update(app_status='approved', lifecycle='revoked')
+        self.assertEqual(self.save(oid, advocacy='x').status_code, 409)
+
+    def test_my_organizations_carries_what_the_page_shows(self):
+        oid = self.approved()
+        row = [x for x in self.c(self.leader).get('/api/youth-orgs/my-submissions/').data if x['id'] == oid][0]
+        self.assertEqual((row['status'], row['local_reg_number'], row['pending_applications'], row['members'], row['logo_url']), ('approved', 'LYDO-LR-1', 0, 0, None))

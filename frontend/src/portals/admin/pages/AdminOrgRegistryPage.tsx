@@ -250,7 +250,7 @@ function Applications({ scope, onOpen, rejectedOnly }: { scope: Scope; onOpen: (
                 <td className="p-2.5"><Applicant r={r} /></td>
                 <td className="p-2.5"><span className={r.org_kind === 'yo' ? 'badge-blue' : 'badge-purple'}>{r.org_kind.toUpperCase()}</span></td>
                 <td className="p-2.5 text-xs">{r.classification_display}</td>
-                <td className="p-2.5 text-xs">{r.advocacy}</td>
+                <td className="max-w-xs p-2.5 text-xs"><span className="line-clamp-3 break-words" title={r.advocacy}>{r.advocacy}</span></td>
                 <td className="p-2.5 text-center">{r.members}</td>
                 <td className="whitespace-nowrap p-2.5 text-xs">{fmtDate(r.submitted_at)}</td>
                 <td className="p-2.5"><StatusBadge status={r.app_status} /></td>

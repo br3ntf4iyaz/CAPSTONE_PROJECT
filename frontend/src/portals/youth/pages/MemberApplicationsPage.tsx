@@ -24,10 +24,10 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('en-PH', { month:
  * Member applications, for the leader of an organization. The leader decides on each applicant (not LYDO): approve, ask for a fix, reject,
  * or remove a member. The person is told right away, and every step is kept in the history.
  */
-export default function MemberApplicationsPage() {
+export default function MemberApplicationsPage({ orgId }: { orgId?: number } = {}) {
   const qc = useQueryClient()
   const [tab, setTab] = useState<(typeof TABS)[number]['key']>('waiting')
-  const [org, setOrg] = useState<number | 'all'>('all')
+  const [org, setOrg] = useState<number | 'all'>(orgId ?? 'all')   // with an orgId it is a part of My Organizations, for that one only
   const [acting, setActing] = useState<{ id: number; status: 'declined' | 'revision' | 'revoked' } | null>(null)
   const [note, setNote] = useState('')
 
@@ -52,7 +52,8 @@ export default function MemberApplicationsPage() {
   if (q.isLoading) return <PageSpinner />
   if (q.isError) return <QueryError onRetry={() => q.refetch()} />
 
-  const all = q.data ?? []
+  const embedded = orgId !== undefined
+  const all = (q.data ?? []).filter(a => !embedded || a.organization === orgId)
   const orgs = [...new Map(all.map(a => [a.organization, a.organization_name])).entries()]
   const inOrg = all.filter(a => org === 'all' || a.organization === org)
   const t = TABS.find(x => x.key === tab)!
@@ -78,8 +79,8 @@ export default function MemberApplicationsPage() {
   }
 
   return (
-    <div className="space-y-6 pb-12">
-      <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 to-primary-900 p-7 text-white shadow-lg sm:p-9">
+    <div className={embedded ? 'space-y-4' : 'space-y-6 pb-12'}>
+      {!embedded && <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 to-primary-900 p-7 text-white shadow-lg sm:p-9">
         <div aria-hidden className="pointer-events-none absolute -bottom-16 -right-12 h-56 w-56 rounded-full bg-accent-400/20 blur-2xl" />
         <p className="text-[11px] font-bold uppercase tracking-wider text-accent-300">Your organization</p>
         <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Member applications</h1>
@@ -91,9 +92,9 @@ export default function MemberApplicationsPage() {
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-sm font-semibold"><Clock size={14} className="text-accent-300" /> {all.filter(a => a.status === 'pending' || a.status === 'reviewing').length} waiting for you</span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-sm font-semibold"><Users size={14} className="text-accent-300" /> {countOf(all.filter(a => a.status === 'accepted').length, 'member')}</span>
         </div>
-      </header>
+      </header>}
 
-      {orgs.length > 1 && (
+      {!embedded && orgs.length > 1 && (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Choose an organization">
           {([['all', 'All my organizations'] as [number | 'all', string], ...orgs]).map(([id, name]) => (
             <button key={String(id)} type="button" onClick={() => setOrg(id)}

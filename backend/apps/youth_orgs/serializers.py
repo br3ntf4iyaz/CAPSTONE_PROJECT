@@ -252,6 +252,10 @@ class OrgSubmissionSerializer(serializers.ModelSerializer):
     requirements = serializers.SerializerMethodField()
     officers = serializers.SerializerMethodField()
     pending_applications = serializers.SerializerMethodField()
+    members = serializers.SerializerMethodField()
+    logo_url = serializers.SerializerMethodField()
+    local_reg_number = serializers.CharField(read_only=True)
+    registration_valid_until = serializers.DateField(read_only=True)
     my_position = serializers.CharField(write_only=True, required=False, allow_blank=True)
     my_position_custom = serializers.CharField(write_only=True, required=False, allow_blank=True)
     officers_input = serializers.JSONField(write_only=True, required=False)
@@ -262,7 +266,7 @@ class OrgSubmissionSerializer(serializers.ModelSerializer):
             'id', 'name', 'classification', 'sub_classification',
             'registration_category', 'barangay', 'description',
             'contact_person', 'contact_email', 'contact_phone',
-            'status', 'admin_notes', 'created_at', 'requirements', 'officers', 'pending_applications',
+            'status', 'admin_notes', 'created_at', 'requirements', 'officers', 'pending_applications', 'members', 'logo_url', 'local_reg_number', 'registration_valid_until',
             'org_kind', 'app_status', 'is_demo', 'accent', 'my_position', 'my_position_custom', 'officers_input', 'accepting_members', 'application_mode', 'external_apply_url', 'acronym',
         ]
         read_only_fields = ['status', 'admin_notes', 'created_at', 'accepting_members', 'application_mode', 'external_apply_url', 'acronym', 'org_kind', 'app_status', 'is_demo', 'accent']
@@ -273,6 +277,15 @@ class OrgSubmissionSerializer(serializers.ModelSerializer):
     def get_pending_applications(self, obj):
         # people waiting for the leader's decision
         return obj.membership_applications.filter(status__in=('pending', 'reviewing')).count()
+
+    def get_members(self, obj):
+        return obj.membership_applications.filter(status='accepted').count()
+
+    def get_logo_url(self, obj):
+        request = self.context.get('request')
+        if not obj.logo:
+            return None
+        return request.build_absolute_uri(obj.logo.url) if request else obj.logo.url
 
     def validate(self, attrs):
         # the officers of the new organization, with the leader's own position among them

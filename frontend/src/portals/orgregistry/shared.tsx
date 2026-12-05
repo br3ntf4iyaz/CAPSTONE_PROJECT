@@ -41,7 +41,7 @@ export interface RegDetail extends RegRow {
   history: { id: number; kind: string; action: string; from_value: string; to_value: string; note: string; at: string; by: string }[]
   blockers: string[]; approve_blockers?: string[]
   nyc: { status: string; status_display: string; endorsement_ref: string; endorsed_at: string | null; reference: string; registered_at: string | null; remarks: string; has_document: boolean }
-  is_owner: boolean; can_edit: boolean; min_members: number; endorser: string
+  is_owner: boolean; can_edit: boolean; can_edit_details: boolean; min_members: number; endorser: string
 }
 
 export function useRegistryConfig() {

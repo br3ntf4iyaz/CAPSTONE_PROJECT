@@ -1,6 +1,7 @@
 ﻿import { countOf } from '@/utils/plural'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router-dom'
 import { AlertTriangle, ArrowLeft, ArrowRight, Building2, CheckCircle2, Clock, Eye, FileText, Loader2, Plus, Save, ShieldCheck, Trash2, Upload, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
@@ -28,10 +29,12 @@ const Req = () => <span className="text-red-500"> *</span>
 const field = 'input w-full'
 
 export default function YORPRegistrationPage() {
-  const [openId, setOpenId] = useState<number | null | undefined>(undefined)   // undefined: the list; null: a new application; number: that organization
+  const [params, setParams] = useSearchParams()
+  // undefined: the list; null: a new application; number: that organization ("?org=12" opens it from My Organizations)
+  const [openId, setOpenId] = useState<number | null | undefined>(() => Number(params.get('org')) || undefined)
   const mine = useQuery({ queryKey: ['registry-mine'], queryFn: async () => (await apiClient.get(`${REGISTRY}/mine/`)).data as RegRow[] })
 
-  if (openId !== undefined) return <Wizard orgId={openId} onClose={() => { setOpenId(undefined); mine.refetch() }} />
+  if (openId !== undefined) return <Wizard orgId={openId} onClose={() => { setOpenId(undefined); if (params.get('org')) setParams({}, { replace: true }); mine.refetch() }} />
   if (mine.isLoading) return <PageSpinner />
   const rows = mine.data ?? []
   return (
@@ -106,7 +109,7 @@ function OrgCard({ row, onOpen }: { row: RegRow; onOpen: () => void }) {
       {registered && <RegisteredPanel row={row} detail={d} />}
       <div className="flex flex-wrap gap-2 pt-1">
         <button onClick={onOpen} className="btn-secondary btn-sm">
-          {row.app_status === 'draft' ? 'Continue the application' : row.app_status === 'returned' ? 'Fix and resubmit' : 'View the application'}
+          {row.app_status === 'draft' ? 'Continue the application' : row.app_status === 'returned' ? 'Fix and resubmit' : registered ? 'View or edit details' : 'View the application'}
         </button>
       </div>
     </section>
@@ -243,6 +246,8 @@ function Wizard({ orgId, onClose }: { orgId: number | null; onClose: () => void 
   const detail = useQuery({ queryKey: ['registry-detail', id], enabled: !!id, queryFn: async () => (await apiClient.get(`${REGISTRY}/${id}/detail/`)).data as RegDetail })
   const d = detail.data
   const editable = !id || !!d?.can_edit
+  const approved = d?.app_status === 'approved' && !!d.can_edit_details
+  const detailsEditable = editable || approved     // an approved organization keeps its details up to date
 
   useEffect(() => {
     if (!d || loaded.current) return
@@ -254,7 +259,8 @@ function Wizard({ orgId, onClose }: { orgId: number | null; onClose: () => void 
     })
     setMembers(d.members_list.map(m => ({ name: m.name, age: String(m.age), gender: m.gender, barangay: m.barangay, residency: m.residency as any, school: m.school, guardian_consent: m.guardian_consent })))
     setOfficers(d.officers_list.map(o => ({ name: o.name, position: o.position, is_adviser: o.is_adviser, age: o.age == null ? '' : String(o.age), barangay: o.barangay, contact: o.contact, guardian_consent: o.guardian_consent })))
-    if (!['draft', 'returned'].includes(d.app_status)) setStep(6)
+    if (d.app_status === 'approved' && d.can_edit_details) setStep(2)
+    else if (!['draft', 'returned'].includes(d.app_status)) setStep(6)
     else if (d.app_status === 'returned') setStep(5)
     else if (d.name) setStep(2)
   }, [d])
@@ -336,7 +342,8 @@ function Wizard({ orgId, onClose }: { orgId: number | null; onClose: () => void 
         </ol>
       </nav>
 
-      {!editable && d && <div className="rounded-xl border border-ink-200 bg-ink-50 p-3 text-sm text-ink-700">This application is with LYDO, so it is read-only. If LYDO returns it, you can correct it here.</div>}
+      {!detailsEditable && d && <div className="rounded-xl border border-ink-200 bg-ink-50 p-3 text-sm text-ink-700">This application is with LYDO, so it is read-only. If LYDO returns it, you can correct it here.</div>}
+      {approved && <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900"><strong>Approved for local registration.</strong> You can still edit the details in steps 2 and 4, then press <strong>Save changes</strong>. LYDO is told what changed. The type and affiliation stay as approved.</div>}
       {d?.app_status === 'returned' && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           <p className="font-bold">LYDO returned this application</p>
@@ -374,16 +381,16 @@ function Wizard({ orgId, onClose }: { orgId: number | null; onClose: () => void 
           <>
             <h2 className="font-display text-lg font-bold">Step 2: Organization profile</h2>
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="sm:col-span-2"><label className="mb-1 block text-sm font-semibold">Official organization name <Req /></label><input disabled={!editable} className={field} maxLength={200} value={form.name} onChange={e => set('name', e.target.value)} /></div>
-              <div><label className="mb-1 block text-sm font-semibold">Date established <Req /></label><input disabled={!editable} type="date" className={field} value={form.date_established} onChange={e => set('date_established', e.target.value)} /></div>
-              <div><label className="mb-1 block text-sm font-semibold">Barangay <Req /></label><input disabled={!editable} className={field} value={form.barangay} onChange={e => set('barangay', e.target.value)} /></div>
-              <div className="sm:col-span-2"><label className="mb-1 block text-sm font-semibold">Organization address <Req /></label><input disabled={!editable} className={field} value={form.address} onChange={e => set('address', e.target.value)} /><p className="mt-1 text-xs text-ink-500">Private: only LYDO sees it. It is never shown in the public directory.</p></div>
-              <div><label className="mb-1 block text-sm font-semibold">Contact number <Req /></label><input disabled={!editable} className={field} inputMode="tel" value={form.contact_phone} onChange={e => set('contact_phone', e.target.value)} /></div>
-              <div><label className="mb-1 block text-sm font-semibold">Official email address <Req /></label><input disabled={!editable} type="email" className={field} value={form.contact_email} onChange={e => set('contact_email', e.target.value)} /></div>
-              <div className="sm:col-span-2"><label className="mb-1 block text-sm font-semibold">Organization president or head <Req /></label><input disabled={!editable} className={field} value={form.contact_person} onChange={e => set('contact_person', e.target.value)} /></div>
-              <div className="sm:col-span-2"><label className="mb-1 block text-sm font-semibold">Primary advocacy <Req /></label><input disabled={!editable} className={field} maxLength={200} placeholder="e.g. Environmental protection" value={form.advocacy} onChange={e => set('advocacy', e.target.value)} /></div>
-              <div className="sm:col-span-2"><label className="mb-1 block text-sm font-semibold">Organization purpose <Req /></label><textarea disabled={!editable} rows={3} className={field} value={form.purpose} onChange={e => set('purpose', e.target.value)} /></div>
-              <div className="sm:col-span-2"><label className="mb-1 block text-sm font-semibold">Description of activities <Req /></label><textarea disabled={!editable} rows={3} className={field} value={form.activities} onChange={e => set('activities', e.target.value)} /></div>
+              <div className="sm:col-span-2"><label className="mb-1 block text-sm font-semibold">Official organization name <Req /></label><input disabled={!detailsEditable} className={field} maxLength={200} value={form.name} onChange={e => set('name', e.target.value)} /></div>
+              <div><label className="mb-1 block text-sm font-semibold">Date established <Req /></label><input disabled={!detailsEditable} type="date" className={field} value={form.date_established} onChange={e => set('date_established', e.target.value)} /></div>
+              <div><label className="mb-1 block text-sm font-semibold">Barangay <Req /></label><input disabled={!detailsEditable} className={field} value={form.barangay} onChange={e => set('barangay', e.target.value)} /></div>
+              <div className="sm:col-span-2"><label className="mb-1 block text-sm font-semibold">Organization address <Req /></label><input disabled={!detailsEditable} className={field} value={form.address} onChange={e => set('address', e.target.value)} /><p className="mt-1 text-xs text-ink-500">Private: only LYDO sees it. It is never shown in the public directory.</p></div>
+              <div><label className="mb-1 block text-sm font-semibold">Contact number <Req /></label><input disabled={!detailsEditable} className={field} inputMode="tel" value={form.contact_phone} onChange={e => set('contact_phone', e.target.value)} /></div>
+              <div><label className="mb-1 block text-sm font-semibold">Official email address <Req /></label><input disabled={!detailsEditable} type="email" className={field} value={form.contact_email} onChange={e => set('contact_email', e.target.value)} /></div>
+              <div className="sm:col-span-2"><label className="mb-1 block text-sm font-semibold">Organization president or head <Req /></label><input disabled={!detailsEditable} className={field} value={form.contact_person} onChange={e => set('contact_person', e.target.value)} /></div>
+              <div className="sm:col-span-2"><label className="mb-1 block text-sm font-semibold">Primary advocacy <Req /></label><textarea disabled={!detailsEditable} rows={3} className={field} placeholder="e.g. Environmental protection" value={form.advocacy} onChange={e => set('advocacy', e.target.value)} /></div>
+              <div className="sm:col-span-2"><label className="mb-1 block text-sm font-semibold">Organization purpose <Req /></label><textarea disabled={!detailsEditable} rows={5} className={field} value={form.purpose} onChange={e => set('purpose', e.target.value)} /></div>
+              <div className="sm:col-span-2"><label className="mb-1 block text-sm font-semibold">Description of activities <Req /></label><textarea disabled={!detailsEditable} rows={3} className={field} value={form.activities} onChange={e => set('activities', e.target.value)} /></div>
             </div>
           </>
         )}
@@ -400,13 +407,13 @@ function Wizard({ orgId, onClose }: { orgId: number | null; onClose: () => void 
                 return (
                   <div key={c.key} className={cn('rounded-xl border-2 p-3', on ? 'border-primary-500 bg-primary-50' : 'border-ink-200')}>
                     <label className="flex cursor-pointer items-start gap-2">
-                      <input type="checkbox" disabled={!editable} className="mt-1" checked={on} onChange={() => setForm(f => {
+                      <input type="checkbox" disabled={!detailsEditable} className="mt-1" checked={on} onChange={() => setForm(f => {
                         const centers = on ? f.centers.filter(x => x !== c.key) : [...f.centers, c.key]
                         return { ...f, centers, primary_center: centers.includes(f.primary_center) ? f.primary_center : (centers[0] ?? '') }
                       })} />
                       <span><span className="block text-sm font-bold">{c.label}</span><span className="block text-xs text-ink-600">{c.description}</span></span>
                     </label>
-                    {on && <label className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-primary-800"><input type="radio" disabled={!editable} name="primary" checked={form.primary_center === c.key} onChange={() => set('primary_center', c.key)} /> This is our primary area</label>}
+                    {on && <label className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-primary-800"><input type="radio" disabled={!detailsEditable} name="primary" checked={form.primary_center === c.key} onChange={() => set('primary_center', c.key)} /> This is our primary area</label>}
                   </div>
                 )
               })}
@@ -454,6 +461,7 @@ function Wizard({ orgId, onClose }: { orgId: number | null; onClose: () => void 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-100 pt-4">
             <button onClick={() => setStep(s => Math.max(1, s - 1))} disabled={step === 1} className="btn-ghost btn-sm"><ArrowLeft size={14} /> Back</button>
             <div className="flex flex-wrap gap-2">
+              {approved && (step === 2 || step === 4) && <button onClick={() => guard(() => saveProfile.mutateAsync(), undefined, 'Changes saved. LYDO was told.')} disabled={saveProfile.isPending} className="btn-primary btn-sm"><Save size={14} /> Save changes</button>}
               {editable && step < 6 && <button onClick={saveDraft} disabled={saveProfile.isPending || saveLists.isPending} className="btn-secondary btn-sm"><Save size={14} /> Save as draft</button>}
               {step < 6 && <button onClick={stepNext} disabled={saveProfile.isPending || saveLists.isPending} className="btn-primary btn-sm">{(saveProfile.isPending || saveLists.isPending) ? <Loader2 size={14} className="animate-spin" /> : null} Next <ArrowRight size={14} /></button>}
               {step === 6 && editable && <button onClick={() => submit.mutate()} disabled={submit.isPending || !consent || !accurate || (d?.blockers.length ?? 1) > 0} className="btn-primary btn-sm">{submit.isPending ? <Loader2 size={14} className="animate-spin" /> : null} {d?.app_status === 'returned' ? 'Resubmit to LYDO' : 'Submit to LYDO'}</button>}

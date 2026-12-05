@@ -63,6 +63,7 @@ const TABS: Tab[] = [
   { label: 'Verify ID',     icon: ShieldCheck,           to: '/verify-identity' },
   { label: 'Need Help?',    icon: MessageSquareWarning,  to: '/help' },
   { label: 'Feedback Inbox', icon: MessageCircle,        to: '/sk-feedback' },
+  { label: 'My Organizations', icon: Building2,          to: '/my-organizations' },
 
   // Role overlays &mdash; appended after base nav
   { label: 'Member Applications', icon: UserCheck,      to: '/member-applications', roles: ['youth_org_leader'] },
