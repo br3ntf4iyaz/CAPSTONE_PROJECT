@@ -292,7 +292,7 @@ export default function YouthRegisterPage() {
                     spellCheck={false}
                     {...register('email')}
                     className={cn('input pl-11', errors.email && 'input-error')}
-                    placeholder="juan@example.com"
+                    placeholder="juandelacruz4@gmail.com"
                   />
                 </div>
                 {errors.email && <p className="error-msg">{errors.email.message}</p>}
@@ -310,7 +310,7 @@ export default function YouthRegisterPage() {
                   maxLength={30}
                   {...register('username')}
                   className={cn('input', errors.username && 'input-error')}
-                  placeholder="mjay_13"
+                  placeholder="Juannn_4132"
                 />
                 {errors.username
                   ? <p className="error-msg">{errors.username.message}</p>
