@@ -146,10 +146,8 @@ function OfficialCard({
         </div>
       </div>
       {featured && (
-        // red | yellow | white stripe: visible on the blue, unlike a blue segment
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 flex h-2.5">
-          <span className="flex-1 bg-alert-500" /><span className="flex-1 bg-accent-400" /><span className="flex-1 bg-white" />
-        </div>
+        // the flag line along the top
+        <div aria-hidden className="ph-stripe pointer-events-none absolute inset-x-0 top-0 h-1" />
       )}
       {onOpen && (
         // a small button that fits its text, under the picture

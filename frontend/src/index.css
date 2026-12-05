@@ -191,19 +191,14 @@
     animation: shimmer 1.4s infinite;
   }
 
-  /* ── PH flag accent stripe (decorative bar — civic identity) ──────── */
+  /* ── PH flag accent line (decorative — civic identity): the same smooth, fading line as under the youth header ── */
   .ph-stripe {
-    background: linear-gradient(
-      to right,
-      theme('colors.primary.600') 0%,
-      theme('colors.primary.600') 33.3%,
-      theme('colors.alert.500') 33.3%,
-      theme('colors.alert.500') 66.6%,
-      theme('colors.accent.400') 66.6%,
-      theme('colors.accent.400') 100%
-    );
+    background: var(--flag-line);
   }
 }
+
+/* the colours of the Philippine flag blending into each other and fading out at both ends */
+:root { --flag-line: linear-gradient(90deg, transparent 0%, #5aa6ff 14%, #3f7dff 28%, #e0243a 50%, #fcd116 72%, #ffe367 86%, transparent 100%); }
 
 /* ── Community Feed reactions ─────────────────────────────────────────── */
 @keyframes reaction-pop { 0% { opacity: 0; transform: translateY(8px) scale(0.85); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
@@ -457,7 +452,7 @@
   inset: 0 0 auto 0;
   height: 1.25rem;
   border-radius: calc(1.25rem - 1px) calc(1.25rem - 1px) 0 0;
-  background: linear-gradient(90deg, #0038a8 0 34%, #ce1126 34% 67%, #fcd116 67%) top / 100% 4px no-repeat;
+  background: var(--flag-line) top / 100% 3px no-repeat;
   pointer-events: none;
 }
 .admin-main .fixed.inset-0.z-50[class*='bg-black'] > .bg-white > .flex.items-center.justify-between:first-child {
@@ -533,7 +528,7 @@
   position: absolute;
   inset: 0 0 auto 0;
   height: 3px;
-  background: linear-gradient(90deg, #0038a8 0 34%, #ce1126 34% 67%, #fcd116 67%);
+  background: var(--flag-line);
 }
 .admin-main form.card > p.font-medium:first-child, .admin-main form.card > h2:first-child {
   font-family: 'Bricolage Grotesque', Manrope, system-ui, sans-serif;

@@ -71,7 +71,7 @@ export default function SKCompliancePage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-10">
       <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 to-primary-900 p-7 text-white shadow-lg sm:p-9">
-        <div className="ph-stripe absolute inset-x-0 top-0 h-1.5" aria-hidden />
+        <div className="ph-stripe absolute inset-x-0 top-0 h-1" aria-hidden />
         <div aria-hidden className="pointer-events-none absolute -bottom-20 -right-16 h-64 w-64 rounded-full bg-accent-400/20 blur-2xl" />
         <div className="absolute right-6 top-6 hidden sm:block"><ComplianceDial percent={o.percent} size={108} /></div>
         <p className="eyebrow-on-dark mb-2 relative">SK Compliance Monitoring System</p>

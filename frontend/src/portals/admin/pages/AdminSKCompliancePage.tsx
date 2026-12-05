@@ -361,7 +361,7 @@ export default function AdminSKCompliancePage() {
     <div className="space-y-6">
       {/* Banner */}
       <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 to-primary-900 text-white shadow-lg">
-        <div className="ph-stripe h-1.5 w-full" />
+        <div className="ph-stripe h-1 w-full" />
         <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '24px 24px' }} />
         <div aria-hidden className="pointer-events-none absolute -bottom-20 -right-16 h-64 w-64 rounded-full bg-accent-400/20 blur-2xl" />
         <div className="relative flex flex-wrap items-center justify-between gap-6 p-6 sm:p-8">

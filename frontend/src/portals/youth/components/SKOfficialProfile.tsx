@@ -60,9 +60,7 @@ export default function SKOfficialProfile({
       <div className={cn('h-full sm:h-auto max-h-screen sm:max-h-[92vh] w-full max-w-lg overflow-y-auto bg-white sm:rounded-3xl shadow-2xl', tone.panel)} onClick={e => e.stopPropagation()}>
         <div className={cn('relative overflow-hidden px-5 pb-5 pt-4 text-white', tone.header)}>
           {kind === 'chair' && (
-            <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 flex h-2.5">
-              <span className="flex-1 bg-alert-500" /><span className="flex-1 bg-accent-400" /><span className="flex-1 bg-white" />
-            </div>
+            <div aria-hidden className="ph-stripe pointer-events-none absolute inset-x-0 top-0 h-1" />
           )}
           {kind === 'chair' && <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.2),transparent_55%)]" />}
           <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/15 hover:bg-white/25"><X size={16} /></button>
