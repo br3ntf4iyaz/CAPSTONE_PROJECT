@@ -25,11 +25,12 @@ function Item({ fb, open, onToggle, highlighted }: { fb: AdminFeedback; open: bo
   const waiting = fb.report_state === 'pending'
   return (
     <article aria-label={`Feedback #${fb.id}`} className={cn('overflow-hidden rounded-2xl bg-white',
-      open ? cn('border-2 shadow-lg', waiting ? 'border-red-700' : 'border-primary-600')
+      open ? cn('border-2 shadow-lg', waiting ? 'border-red-800' : 'border-primary-900')
         : cn('border border-l-[6px]', waiting ? 'border-red-200 border-l-red-600' : 'border-primary-200 border-l-primary-600'),
       highlighted && 'ring-2 ring-accent-400 ring-offset-2')}>
-      <button type="button" onClick={onToggle} aria-expanded={open} className={cn('flex w-full items-start gap-3 p-4 text-left',
-        open ? (waiting ? 'bg-red-700 hover:bg-red-800' : 'bg-primary-600 hover:bg-primary-700') : waiting ? 'bg-red-50/60 hover:bg-red-50' : 'bg-primary-50/60 hover:bg-primary-50')}>
+      {open && <div className="ph-stripe h-1 w-full" />}
+      <button type="button" onClick={onToggle} aria-expanded={open} className={cn('flex w-full items-start gap-3 p-4 text-left transition hover:brightness-110',
+        open ? cn('bg-gradient-to-br', waiting ? 'from-red-800 to-red-950' : 'from-primary-700 to-primary-900') : waiting ? 'bg-red-50/60 hover:!brightness-100 hover:bg-red-50' : 'bg-primary-50/60 hover:!brightness-100 hover:bg-primary-100/70')}>
         <div className="min-w-0 flex-1 space-y-1">
           {open && <p className="text-[11px] font-extrabold uppercase tracking-wider text-accent-200">Reviewing feedback #{fb.id}</p>}
           <Badges fb={fb}>
@@ -45,13 +46,46 @@ function Item({ fb, open, onToggle, highlighted }: { fb: AdminFeedback; open: bo
       </button>
       {open && (
         <>
-          <div className={cn('p-3 sm:p-4', waiting ? 'bg-red-50' : 'bg-primary-100/70')}><FeedbackDetail id={fb.id} /></div>
-          <button type="button" onClick={onToggle} className={cn('flex w-full flex-wrap items-center justify-center gap-x-2 px-4 py-2.5 text-xs font-bold uppercase tracking-wide text-white', waiting ? 'bg-red-700 hover:bg-red-800' : 'bg-primary-600 hover:bg-primary-700')}>
+          <div className={cn('p-3 sm:p-4', waiting ? 'bg-red-50' : 'bg-paper-100')}><FeedbackDetail id={fb.id} /></div>
+          <button type="button" onClick={onToggle} className={cn('flex w-full flex-wrap items-center justify-center gap-x-2 px-4 py-2.5 text-xs font-bold uppercase tracking-wide text-white transition hover:brightness-110', waiting ? 'bg-red-900' : 'bg-primary-900')}>
             <span>End of feedback #{fb.id}</span><span className="inline-flex items-center gap-1 text-accent-200">Close <ChevronDown size={13} className="rotate-180" /></span>
           </button>
         </>
       )}
     </article>
+  )
+}
+
+/** Each number box has its own colour: [resting and hover, chosen, number]. */
+const CARD_TONES = {
+  all: ['border-primary-200 bg-primary-50 hover:border-primary-600 hover:bg-primary-100', 'border-primary-600 bg-primary-100 ring-2 ring-primary-300', 'text-primary-800'],
+  received: ['border-sky-200 bg-sky-50 hover:border-sky-600 hover:bg-sky-100', 'border-sky-600 bg-sky-100 ring-2 ring-sky-300', 'text-sky-800'],
+  acknowledged: ['border-amber-200 bg-amber-50 hover:border-amber-500 hover:bg-amber-100', 'border-amber-500 bg-amber-100 ring-2 ring-amber-300', 'text-amber-800'],
+  resolved: ['border-emerald-200 bg-emerald-50 hover:border-emerald-600 hover:bg-emerald-100', 'border-emerald-600 bg-emerald-100 ring-2 ring-emerald-300', 'text-emerald-800'],
+  reported: ['border-red-200 bg-red-50 hover:border-red-600 hover:bg-red-100', 'border-red-600 bg-red-100 ring-2 ring-red-300', 'text-red-700'],
+  moderated: ['border-violet-200 bg-violet-50 hover:border-violet-600 hover:bg-violet-100', 'border-violet-600 bg-violet-100 ring-2 ring-violet-300', 'text-violet-800'],
+} as const
+const CARD = 'group flex min-w-0 cursor-pointer flex-col justify-between gap-0.5 rounded-2xl border px-3 py-2.5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-600'
+
+const useModeration = () => useQuery<{ in_force: InForce[] }>({ queryKey: ['moderation', 'overview'], queryFn: () => apiClient.get('/auth/admin/moderation/').then(r => r.data), refetchInterval: 20_000 })
+
+/** How many accounts are restricted and how many suspended right now. An account that is both counts as suspended. */
+function ModerationCard({ onOpen }: { onOpen: () => void }) {
+  const q = useModeration()
+  const ids = (action: string) => new Set((q.data?.in_force ?? []).filter(r => r.action === action).map(r => r.account.id))
+  const suspended = ids('suspend')
+  const restricted = [...ids('restrict')].filter(id => !suspended.has(id)).length
+  return (
+    <button type="button" onClick={onOpen} title="Open the restricted accounts" className={cn(CARD, CARD_TONES.moderated[0])}>
+      <span className="flex gap-4">
+        {([['Restricted', restricted], ['Suspended', suspended.size]] as const).map(([label, n]) => (
+          <span key={label} className="min-w-0">
+            <span className={cn('block font-display text-xl font-extrabold', CARD_TONES.moderated[2])}>{q.data ? n.toLocaleString() : '–'}</span>
+            <span className="block text-[11px] font-semibold text-ink-600">{label}</span>
+          </span>
+        ))}
+      </span>
+    </button>
   )
 }
 
@@ -87,9 +121,9 @@ function FeedbackTab() {
   const toggle = (id: number) => setOpen(v => (v === id ? null : id))
   const s = summary.data
   const cards = s ? [
-    { label: 'All Feedback', n: s.total, on: !filters.status && !filters.report, go: () => set({ status: '', report: '' }) },
-    ...STATUSES.map(([key, label]) => ({ label: key === 'received' ? 'New / Received' : label, n: s.by_status[key] ?? 0, on: filters.status === key, go: () => set({ status: key, report: '' }) })),
-    { label: 'Reported', n: s.reported, on: filters.report === 'any', go: () => set({ report: 'any', status: '' }) },
+    { tone: 'all' as const, label: 'All Feedback', n: s.total, on: !filters.status && !filters.report, go: () => set({ status: '', report: '' }) },
+    ...STATUSES.map(([key, label]) => ({ tone: key as keyof typeof CARD_TONES, label: key === 'received' ? 'New / Received' : label, n: s.by_status[key] ?? 0, on: filters.status === key, go: () => set({ status: key, report: '' }) })),
+    { tone: 'reported' as const, label: 'Reported', n: s.reported, on: filters.report === 'any', go: () => set({ report: 'any', status: '' }) },
   ] : []
   const select = (label: string, key: keyof Filters, all: string, choices: readonly (readonly [string, string])[]) => (
     <label className="block min-w-0">
@@ -104,13 +138,14 @@ function FeedbackTab() {
   return (
     <div className="space-y-4">
       {s && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
           {cards.map(c => (
-            <button key={c.label} type="button" onClick={c.go} aria-pressed={c.on} className={cn('rounded-2xl border bg-white px-4 py-3 text-left transition-colors', c.on ? 'border-primary-500 ring-2 ring-primary-100' : 'border-ink-100 hover:border-primary-300')}>
-              <p className={cn('font-display text-2xl font-extrabold', c.label === 'Reported' && c.n ? 'text-red-600' : 'text-ink-900')}>{c.n.toLocaleString()}</p>
-              <p className="text-xs font-semibold text-ink-500">{c.label}</p>
+            <button key={c.label} type="button" onClick={c.go} aria-pressed={c.on} className={cn(CARD, CARD_TONES[c.tone][c.on ? 1 : 0])}>
+              <span className={cn('font-display text-xl font-extrabold', CARD_TONES[c.tone][2])}>{c.n.toLocaleString()}</span>
+              <span className="text-[11px] font-semibold text-ink-600">{c.label}</span>
             </button>
           ))}
+          <ModerationCard onOpen={() => setParams({ tab: 'accounts' })} />
         </div>
       )}
 
@@ -225,7 +260,7 @@ function AccountRow({ row }: { row: InForce }) {
 }
 
 function AccountsTab() {
-  const q = useQuery<{ in_force: InForce[] }>({ queryKey: ['moderation', 'overview'], queryFn: () => apiClient.get('/auth/admin/moderation/').then(r => r.data), refetchInterval: 20_000 })
+  const q = useModeration()
   if (q.isLoading) return <PageSpinner />
   if (q.isError || !q.data) return <QueryError onRetry={() => q.refetch()} />
   if (!q.data.in_force.length) return <EmptyState icon={ShieldCheck} title="No restricted or suspended accounts" description="Restrictions and suspensions that are in force appear here. Take action from a feedback’s details." className="py-12" />
