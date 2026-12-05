@@ -52,7 +52,7 @@ export default function MyOrganizationsPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-5 pb-12">
-      <PageHero compact eyebrow="Your organizations" title="My Organizations" icon={Building2}
+      <PageHero compact eyebrow="" title="My Organizations" icon={Building2}
         description="The organizations you registered that LYDO approved. You decide who becomes a member; LYDO only checks and verifies the organization.">
         <HeroPill><BadgeCheck size={15} className="text-emerald-300" /> {countOf(approved.length, 'approved organization')}</HeroPill>
         <HeroPill><Clock size={15} className="text-accent-300" /> {countOf(waiting, 'application')} waiting for you</HeroPill>
