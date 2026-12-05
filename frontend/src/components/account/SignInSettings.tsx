@@ -6,7 +6,7 @@ import apiClient from '@/api/client'
 import { authStore } from '@/store/authStore'
 import ChangePasswordForm from './ChangePasswordForm'
 
-export const USERNAME_HINT = 'Use 3 to 8 letters, then one special character (like _ or @), then numbers. Example: mjay_13.'
+export const USERNAME_HINT = 'Use 3 to 20 letters, then one special character (like _ or @), then numbers. Example: mjay_13.'
 
 /** Inside the "Account Details" card of My Space: the optional username, and changing one's own password. */
 export default function SignInSettings({ username }: { username?: string | null }) {

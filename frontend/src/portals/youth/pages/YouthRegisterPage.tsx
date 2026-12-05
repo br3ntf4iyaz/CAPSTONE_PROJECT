@@ -30,7 +30,7 @@ const schema = z.object({
   first_name:   z.string().min(2, 'First name is required'),
   last_name:    z.string().min(2, 'Last name is required'),
   email:        z.string().email('Enter a valid email address'),
-  username:     z.string().trim().max(30, 'At most 30 characters').regex(/^$|^[A-Za-z]{3,8}[!-/:-@[-`{-~][0-9]+$/, 'Use 3 to 8 letters, then one special character (like _ or @), then numbers').optional(),
+  username:     z.string().trim().max(30, 'At most 30 characters').regex(/^$|^[A-Za-z]{3,20}[!-/:-@[-`{-~][0-9]+$/, 'Use 3 to 20 letters, then one special character (like _ or @), then numbers').optional(),
   barangay:     z.string().min(1, 'Please select your barangay'),
   youth_type:   z.enum(['general_youth', 'sk', 'youth_org_leader'], { required_error: 'Select your role' }),
   organization: z.string().max(200).optional(),
@@ -314,7 +314,7 @@ export default function YouthRegisterPage() {
                 />
                 {errors.username
                   ? <p className="error-msg">{errors.username.message}</p>
-                  : <p className="mt-1 text-xs text-ink-500">3 to 8 letters, one special character (like _ or @), then numbers. You can sign in with this or with your email.</p>}
+                  : <p className="mt-1 text-xs text-ink-500">3 to 20 letters, one special character (like _ or @), then numbers. You can sign in with this or with your email.</p>}
               </div>
 
               {/* ── Barangay ─────────────────────────────────────── */}
