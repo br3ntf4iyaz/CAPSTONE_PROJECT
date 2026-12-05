@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Flag, History, Save, ShieldAlert, ShieldCheck, ShieldX, UserCheck } from 'lucide-react'
+import { Flag, History, MessageSquare, Save, ShieldAlert, ShieldCheck, ShieldX, UserCheck } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { REPORT_COLORS, REPORT_STATUSES, STATUSES, feedbackApi, refusal, type AdminFeedbackDetail, type Report, type ReportStatus, type SanctionRecord } from '@/api/userFeedback'
 import { Body, ReportDialog } from '@/components/feedback/Parts'
@@ -18,11 +18,18 @@ export function Fields({ rows }: { rows: (readonly [string, React.ReactNode])[] 
   )
 }
 
-function Section({ title, icon: Icon, children, tone }: { title: string; icon?: React.ElementType; children: React.ReactNode; tone?: string }) {
+const TONES = {
+  blue: ['border-primary-200', 'border-primary-200 bg-primary-50 text-primary-800'],
+  red: ['border-red-300', 'border-red-200 bg-red-100 text-red-800'],
+  amber: ['border-amber-300', 'border-amber-200 bg-amber-100 text-amber-900'],
+} as const
+
+/** One part of the review: a white panel under its own coloured heading. */
+function Section({ title, icon: Icon, children, tone = 'blue' }: { title: string; icon?: React.ElementType; children: React.ReactNode; tone?: keyof typeof TONES }) {
   return (
-    <section className={cn('space-y-2 rounded-xl border border-ink-200 p-3 sm:p-4', tone)}>
-      <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-ink-600">{Icon && <Icon size={14} />}{title}</h4>
-      {children}
+    <section className={cn('overflow-hidden rounded-xl border bg-white', TONES[tone][0])}>
+      <h4 className={cn('flex items-center gap-1.5 border-b px-3 py-2 text-xs font-bold uppercase tracking-wide sm:px-4', TONES[tone][1])}>{Icon && <Icon size={14} />}{title}</h4>
+      <div className="space-y-2 p-3 sm:p-4">{children}</div>
     </section>
   )
 }
@@ -110,7 +117,7 @@ export default function FeedbackDetail({ id }: { id: number }) {
 
   return (
     <div className="space-y-3">
-      <Section title="Verified sender, as recorded when it was sent" icon={UserCheck} tone="border-primary-200 bg-primary-50/50">
+      <Section title="Verified sender, as recorded when it was sent" icon={UserCheck}>
         <Fields rows={[
           ['Complete name', fb.sender_name || 'Not recorded'], ['Registered email', fb.sender_email], ['Username', fb.sender_username],
           ['User ID', fb.sender_ref ? `#${fb.sender_ref}` : ''], ['Account type', fb.sender_type_display], ['Position', position],
@@ -125,7 +132,7 @@ export default function FeedbackDetail({ id }: { id: number }) {
         {fb.deleted_by_sender_at && <p className="rounded-lg bg-amber-100 px-2.5 py-1.5 text-xs font-semibold text-amber-900">The sender deleted this from their inbox on {formatDateTime(fb.deleted_by_sender_at)}. The record is kept for review.</p>}
       </Section>
 
-      <Section title={`Feedback #${fb.id}`}>
+      <Section title={`Feedback #${fb.id}`} icon={MessageSquare}>
         <Fields rows={[
           ['Recipient category', `Feedback for ${fb.recipient_display}`],
           ['About', fb.recipient === 'sk' ? [fb.target_official && `${fb.target_official} (${fb.target_official_position})`, fb.barangay_name && `SK ${fb.barangay_name}`].filter(Boolean).join(', ') : fb.organization_name],
@@ -150,11 +157,11 @@ export default function FeedbackDetail({ id }: { id: number }) {
         </div>
       </Section>
 
-      <Section title={`Reports on this feedback (${fb.reports.length})`} icon={Flag}>
+      <Section title={`Reports on this feedback (${fb.reports.length})`} icon={Flag} tone={fb.reports.length ? 'red' : 'blue'}>
         {fb.reports.length ? fb.reports.map(r => <ReportCard key={r.id} report={r} />) : <p className="text-sm text-ink-500">Not reported.</p>}
       </Section>
 
-      <Section title="History of the sender’s account" icon={History}>
+      <Section title="History of the sender’s account" icon={History} tone="amber">
         {history ? (
           <>
             <p className="text-sm text-ink-700">{history.feedback_sent} feedback sent · {history.reports_total} report(s) on their feedback in all</p>

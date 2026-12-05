@@ -21,22 +21,36 @@ type Filters = Record<(typeof FILTER_KEYS)[number], string>
 
 function Item({ fb, open, onToggle, highlighted }: { fb: AdminFeedback; open: boolean; onToggle: () => void; highlighted?: boolean }) {
   const who = [fb.sender_type_display, fb.sender_position, fb.sender_barangay && `Brgy. ${fb.sender_barangay}`, fb.sender_organization].filter(Boolean).join(' · ')
+  // one feedback is one coloured box: blue, or red while a report on it waits
+  const waiting = fb.report_state === 'pending'
   return (
-    <article className={cn('overflow-hidden rounded-2xl border bg-white', highlighted ? 'border-primary-400 ring-2 ring-primary-200' : fb.report_state === 'pending' ? 'border-red-200' : 'border-ink-200')}>
-      <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-start gap-3 p-4 text-left hover:bg-primary-50/50">
+    <article aria-label={`Feedback #${fb.id}`} className={cn('overflow-hidden rounded-2xl bg-white',
+      open ? cn('border-2 shadow-lg', waiting ? 'border-red-700' : 'border-primary-600')
+        : cn('border border-l-[6px]', waiting ? 'border-red-200 border-l-red-600' : 'border-primary-200 border-l-primary-600'),
+      highlighted && 'ring-2 ring-accent-400 ring-offset-2')}>
+      <button type="button" onClick={onToggle} aria-expanded={open} className={cn('flex w-full items-start gap-3 p-4 text-left',
+        open ? (waiting ? 'bg-red-700 hover:bg-red-800' : 'bg-primary-600 hover:bg-primary-700') : waiting ? 'bg-red-50/60 hover:bg-red-50' : 'bg-primary-50/60 hover:bg-primary-50')}>
         <div className="min-w-0 flex-1 space-y-1">
+          {open && <p className="text-[11px] font-extrabold uppercase tracking-wider text-accent-200">Reviewing feedback #{fb.id}</p>}
           <Badges fb={fb}>
             {fb.report_state && <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold', REPORT_COLORS[fb.report_state])}><Flag size={11} /> {countOf(fb.report_count, 'report')}: {REPORT_STATUSES.find(([k]) => k === fb.report_state)?.[1]}</span>}
             {fb.deleted_by_sender_at && <span className="rounded-full bg-ink-100 px-2 py-0.5 text-xs font-semibold text-ink-600">Deleted by sender</span>}
           </Badges>
-          <p className="break-words text-sm font-bold text-ink-900">{fb.subject}</p>
+          <p className={cn('break-words text-sm font-bold', open ? 'text-white' : 'text-ink-900')}>{fb.subject}</p>
           {!open && <p className="line-clamp-1 break-words text-xs text-ink-600">{fb.message}</p>}
-          <p className="break-words text-xs text-ink-600"><span className="font-bold text-ink-900">{fb.submitter_name}</span>{who && ` · ${who}`}</p>
-          <p className="break-words text-xs text-ink-400">About {aboutText(fb)} · {formatDateTime(fb.created_at)}</p>
+          <p className={cn('break-words text-xs', open ? 'text-white/85' : 'text-ink-600')}><span className={cn('font-bold', open ? 'text-white' : 'text-ink-900')}>{fb.submitter_name}</span>{who && ` · ${who}`}</p>
+          <p className={cn('break-words text-xs', open ? 'text-white/70' : 'text-ink-500')}>About {aboutText(fb)} · {formatDateTime(fb.created_at)}</p>
         </div>
-        <ChevronDown size={16} className={cn('mt-1 shrink-0 text-ink-400 transition-transform', open && 'rotate-180')} />
+        <ChevronDown size={18} className={cn('mt-1 shrink-0 transition-transform', open ? 'rotate-180 text-white' : 'text-primary-600')} />
       </button>
-      {open && <div className="border-t border-ink-100 bg-paper-50/60 p-3 sm:p-4"><FeedbackDetail id={fb.id} /></div>}
+      {open && (
+        <>
+          <div className={cn('p-3 sm:p-4', waiting ? 'bg-red-50' : 'bg-primary-100/70')}><FeedbackDetail id={fb.id} /></div>
+          <button type="button" onClick={onToggle} className={cn('flex w-full flex-wrap items-center justify-center gap-x-2 px-4 py-2.5 text-xs font-bold uppercase tracking-wide text-white', waiting ? 'bg-red-700 hover:bg-red-800' : 'bg-primary-600 hover:bg-primary-700')}>
+            <span>End of feedback #{fb.id}</span><span className="inline-flex items-center gap-1 text-accent-200">Close <ChevronDown size={13} className="rotate-180" /></span>
+          </button>
+        </>
+      )}
     </article>
   )
 }
@@ -140,7 +154,7 @@ function FeedbackTab() {
         : (
           <>
             <p className="text-sm text-ink-500">{countOf(list.data.count, 'feedback message')}</p>
-            <div className="space-y-2">{rows.map(f => <Item key={f.id} fb={f} open={open === f.id} onToggle={() => toggle(f.id)} />)}</div>
+            <div className="space-y-4">{rows.map(f => <Item key={f.id} fb={f} open={open === f.id} onToggle={() => toggle(f.id)} />)}</div>
           </>
         )}
       <Pager page={page} count={list.data?.count ?? 0} onChange={setPage} disabled={list.isPlaceholderData} />
