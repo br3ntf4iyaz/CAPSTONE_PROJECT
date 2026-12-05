@@ -1,0 +1,2 @@
+The GIFs here were drawn for LYDOP. The animated emoji inside them, and the moving stickers in ../stickers/moving,
+are from Noto Emoji Animation by Google (https://googlefonts.github.io/noto-emoji-animation/), CC BY 4.0. Resized and shortened.

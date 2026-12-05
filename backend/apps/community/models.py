@@ -2,7 +2,7 @@ from django.db import models
 from django.conf import settings
 from django.utils import timezone
 
-from apps.accounts.video import community_video_path, remove_with_record
+from apps.accounts.video import comment_video_path, community_video_path, remove_with_record
 
 from .visibility import VISIBILITY_CHOICES
 
@@ -95,6 +95,9 @@ class CommunityComment(models.Model):
     content = models.TextField(max_length=1000, blank=True)
     # A sticker from the LYDO pack (see stickers.py), stored by its key. A sticker comment has no text.
     sticker = models.CharField(max_length=30, blank=True)
+    # or one photo / video attached to the comment, with or without words
+    image = models.ImageField(upload_to='community_comments/', null=True, blank=True)
+    video = models.FileField(upload_to=comment_video_path, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     # A reply points at the comment it answers
     parent = models.ForeignKey('self', null=True, blank=True, on_delete=models.CASCADE, related_name='replies')
@@ -177,3 +180,11 @@ def _remove_post_cover_file(sender, instance, **kwargs):
 
 
 remove_with_record(CommunityPost)
+remove_with_record(CommunityComment)
+
+
+@receiver(post_delete, sender=CommunityComment)
+def _remove_comment_image_file(sender, instance, **kwargs):
+    if instance.image:
+        storage, name = instance.image.storage, instance.image.name
+        transaction.on_commit(lambda: _delete_file(storage, name))

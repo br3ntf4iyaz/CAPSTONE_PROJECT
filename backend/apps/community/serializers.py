@@ -19,12 +19,24 @@ class CommunityCommentSerializer(serializers.ModelSerializer):
     can_hide = serializers.SerializerMethodField()
     hidden_label = serializers.SerializerMethodField()
     sticker_label = serializers.SerializerMethodField()
+    image_url = serializers.SerializerMethodField()
+    video_url = serializers.SerializerMethodField()
 
     class Meta:
         model = CommunityComment
-        fields = ['id', 'content', 'sticker', 'sticker_label', 'author_id', 'author_name', 'author_avatar', 'author_account_type', 'is_own', 'created_at',
+        fields = ['id', 'content', 'sticker', 'sticker_label', 'image_url', 'video_url', 'author_id', 'author_name', 'author_avatar', 'author_account_type', 'is_own', 'created_at',
                   'parent_id', 'is_hidden', 'is_deleted', 'can_delete', 'can_hide', 'hidden_label']
         read_only_fields = ['id', 'created_at']
+
+    def _file_url(self, file):
+        request = self.context.get('request')
+        return request.build_absolute_uri(file.url) if file and request else None
+
+    def get_image_url(self, obj):
+        return None if obj.is_deleted else self._file_url(obj.image)
+
+    def get_video_url(self, obj):
+        return None if obj.is_deleted else self._file_url(obj.video)
 
     def get_sticker_label(self, obj):
         from .stickers import label_of

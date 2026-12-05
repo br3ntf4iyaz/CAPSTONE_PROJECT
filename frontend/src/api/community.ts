@@ -15,6 +15,9 @@ export interface CommunityComment {
   /** a sticker of the LYDO pack, instead of text */
   sticker?: string
   sticker_label?: string
+  /** a photo or video attached to the comment */
+  image_url?: string | null
+  video_url?: string | null
   author_id?: number
   author_name: string
   author_avatar: string | null
@@ -159,8 +162,17 @@ export const communityApi = {
   listComments: (postId: number) =>
     apiClient.get<CommunityComment[]>(`/community/posts/${postId}/comments/`).then(r => r.data),
 
-  createComment: (postId: number, content: string, parent?: number | null, sticker?: string) =>
-    apiClient.post<CommunityComment>(`/community/posts/${postId}/comments/`, { content, ...(sticker ? { sticker } : {}), ...(parent ? { parent } : {}) }).then(r => r.data),
+  createComment: (postId: number, content: string, parent?: number | null, sticker?: string, file?: File | null) => {
+    let body: FormData | Record<string, unknown> = { content, ...(sticker ? { sticker } : {}), ...(parent ? { parent } : {}) }
+    if (file) {
+      body = new FormData()
+      body.append('content', content)
+      if (parent) body.append('parent', String(parent))
+      body.append(file.type.startsWith('video/') || /\.(mp4|webm)$/i.test(file.name) ? 'video' : 'image', file)
+    }
+    return apiClient.post<CommunityComment>(`/community/posts/${postId}/comments/`, body,
+      file ? { headers: { 'Content-Type': undefined } } : undefined).then(r => r.data)
+  },
 
   hideComment: (postId: number, commentId: number) =>
     apiClient.post<CommunityComment>(`/community/posts/${postId}/comments/${commentId}/hide/`).then(r => r.data),

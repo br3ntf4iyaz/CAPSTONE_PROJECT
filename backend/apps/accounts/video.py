@@ -78,6 +78,10 @@ def community_video_path(instance, filename):
     return _path('community', filename)
 
 
+def comment_video_path(instance, filename):
+    return _path('comments', filename)
+
+
 def program_video_path(instance, filename):
     return _path('programs', filename)
 

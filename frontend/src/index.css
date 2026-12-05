@@ -355,8 +355,16 @@ a:hover > .fs-ring, button:hover > .fs-ring, a.fs-ring:hover { scale: 1.09; box-
 /* videos play in a dark little cinema with coloured light moving behind them */
 .feed-stage .feed-cinema { position: relative; isolation: isolate; overflow: hidden; margin-top: 0.75rem; padding: 0.75rem; border-radius: 1.25rem; background: linear-gradient(160deg, #06112f, #0b1a45 55%, #1a0f35); }
 .feed-stage .feed-cinema::before { content: ''; position: absolute; inset: -35%; z-index: -1; background: conic-gradient(from var(--fs-turn), rgba(90, 166, 255, 0.55), transparent 22%, rgba(224, 36, 58, 0.45), transparent 55%, rgba(252, 209, 22, 0.45), transparent 82%, rgba(90, 166, 255, 0.55)); filter: blur(38px); animation: fs-turn 9s linear infinite; }
-.feed-stage .feed-cinema > * { margin-top: 0; margin-left: auto; margin-right: auto; box-shadow: 0 22px 44px -18px rgba(0, 0, 0, 0.75); }
+.feed-stage .feed-cinema > * { margin-top: 0; margin-left: auto; margin-right: auto; }
+.feed-stage .feed-cinema > video, .feed-stage .feed-cinema > div > div { box-shadow: 0 22px 44px -18px rgba(0, 0, 0, 0.75); }
 .feed-stage .feed-cinema a, .feed-stage .feed-cinema p { color: #dbe6ff; }
+/* avatar stickers bob gently */
+@keyframes av-bob { 50% { transform: translateY(-4px) rotate(2deg); } }
+.av-sticker .av-face { animation: av-bob 2.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .av-sticker .av-face { animation: none; } }
+/* a video sits in the middle of its frame, with the "Open on ..." link under it */
+.feed-cinema > div { display: flex; flex-direction: column; align-items: center; }
+.feed-cinema > div > div { margin-left: auto; margin-right: auto; }
 .feed-stage .feed-photos img { transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s; }
 .feed-stage .feed-photos img:hover { transform: scale(1.035); filter: saturate(1.12); }
 /* the box for a new post: a light runs round its edge */
@@ -780,3 +788,7 @@ a:hover > .fs-ring, button:hover > .fs-ring, a.fs-ring:hover { scale: 1.09; box-
 @media (prefers-reduced-motion: reduce) { .lyd-chat-btn, .lyd-chat-label { transition: none; } .lyd-chat-btn.is-fresh { animation: none; } }
 @media print { .lyd-chat-btn, .lyd-chat-label { display: none; } }
 
+
+/* the comment box keeps its own compact sizes on phones (the general touch sizes would squeeze the words out of it) */
+div[data-comment-box] textarea { min-height: 0; }
+div[data-comment-box] button[class] { min-width: 32px; min-height: 36px; }

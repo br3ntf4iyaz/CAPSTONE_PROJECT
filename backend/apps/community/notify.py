@@ -63,8 +63,12 @@ def _preview(text, limit=100) -> str:
 
 
 def _sticker_preview(comment) -> str:
-    from .stickers import label_of
-    return f'Sent a sticker: {label_of(comment.sticker)}' if comment.sticker else ''
+    from .stickers import kind_of, label_of
+    if comment.sticker:
+        return f'Sent a {kind_of(comment.sticker)}: {label_of(comment.sticker)}'
+    if comment.image:
+        return 'Sent a photo.'
+    return 'Sent a video.' if comment.video else ''
 
 
 def notify_share(original, share, actor):

@@ -1,7 +1,9 @@
 import { countOf, plural } from '@/utils/plural'
 import { FeedVideo, UploadProgress, VideoPicker, uploadPercent } from '@/components/ui/Video'
 import LinkedVideo, { VideoLinkField } from '@/components/ui/LinkedVideo'
-import { StickerImage, StickerPicker, SendIcon } from '@/components/stickers'
+import { StickerImage } from '@/components/stickers'
+import CommentComposer, { type CommentDraft } from '../../components/feed/CommentComposer'
+import CommentMedia from '../../components/feed/CommentMedia'
 import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import { requireSignIn } from '@/utils/requireSignIn'
 import ShareDialog from '../../components/ShareDialog'
@@ -647,8 +649,8 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                     </div>
                   </div>
 
-                  {/* on a phone the words, photos and comments use the whole width of the card (the avatar only stays beside the name) */}
-                  <div className="max-sm:-ml-[3.25rem]">
+                  {/* the words, photos, videos and comments use the whole width of the card, so they sit in its middle (the avatar only stays beside the name) */}
+                  <div className="-ml-[3.25rem]">
                   {editingPostId === post.id ? (
                     <div className="mt-2">
                       <textarea
@@ -1276,7 +1278,7 @@ function PhotoGrid({ images }: { images: CommunityPostImage[] }) {
       <div className="mt-3 rounded-xl overflow-hidden">
         {count === 1 && (
           <div
-            className={cn('relative cursor-pointer overflow-hidden bg-ink-900 group', portrait && 'max-w-md rounded-xl')}
+            className={cn('relative cursor-pointer overflow-hidden bg-ink-900 group', portrait && 'mx-auto max-w-md rounded-xl')}
             onClick={() => setLightboxIdx(0)} title="Open the photo"
           >
             {/* a wide photo is shown whole with a soft blurred copy at its sides; a tall (portrait) photo gets a narrower, taller frame instead of wide empty bands */}
@@ -1285,7 +1287,7 @@ function PhotoGrid({ images }: { images: CommunityPostImage[] }) {
               src={images[0].url}
               alt="Photo in the post. Click to open it larger."
               onLoad={e => setPortrait(e.currentTarget.naturalHeight > e.currentTarget.naturalWidth * 1.1)}
-              className={cn('relative mx-auto block w-auto max-w-full object-contain transition-transform duration-200 group-hover:scale-[1.02]', portrait ? 'max-h-[520px]' : 'max-h-[380px]')}
+              className={cn('relative mx-auto block max-w-full object-contain transition-transform duration-200 group-hover:scale-[1.02]', portrait ? 'max-h-[600px] w-auto' : 'max-h-[560px] w-full')}
             />
           </div>
         )}
@@ -1505,8 +1507,6 @@ function ReactorsModal({ postId, onClose }: { postId: number; onClose: () => voi
 function CommentsSection({ postId, currentUser, showList, highlightCommentId = null }: { postId: number; currentUser: any; showList: boolean; highlightCommentId?: number | null }) {
   const queryClient = useQueryClient()
   const viewerIsAdmin = currentUser?.role === 'lgu_admin' || currentUser?.role === 'super_admin'
-  const [text, setText] = useState('')
-  const [sticker, setSticker] = useState<string | null>(null)   // chosen, not sent yet
   const [replyTo, setReplyTo] = useState<{ id: number; name: string } | null>(null)
   const [commentToDelete, setCommentToDelete] = useState<number | null>(null)
   const [commentToHide, setCommentToHide] = useState<number | null>(null)
@@ -1528,16 +1528,19 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
   }
 
   const addComment = useMutation({
-    // a sticker is its own comment (it has no words), so words typed beside it follow as a second one
-    mutationFn: async ({ content, parent, sticker }: { content: string; parent: number | null; sticker: string | null }) => {
-      if (sticker) { await communityApi.createComment(postId, '', parent, sticker); setSticker(null) }
-      if (content) await communityApi.createComment(postId, content, parent)
+    // a sticker or GIF is its own comment (it has no words), so words typed beside it follow as a second one
+    mutationFn: async ({ draft: { content, sticker, file }, parent, stickerSent }: { draft: CommentDraft; parent: number | null; stickerSent: () => void }) => {
+      if (sticker) { await communityApi.createComment(postId, '', parent, sticker); stickerSent() }
+      if (file || content) await communityApi.createComment(postId, content, parent, undefined, file)
     },
-    onSuccess: () => { refresh(); setText(''); setReplyTo(null) },
-    onError: (e) => { refresh(); failToast(e, 'Could not post comment.') },
+    onSuccess: () => { refresh(); setReplyTo(null) },
+    onError: (e: any) => {
+      refresh()
+      const problem = [e?.response?.data?.video ?? e?.response?.data?.images].flat()[0]
+      if (problem) toast.error(String(problem))
+      else failToast(e, 'Could not post comment.')
+    },
   })
-  const canSend = (!!text.trim() || !!sticker) && !addComment.isPending
-  const send = () => { if (canSend) addComment.mutate({ content: text.trim(), parent: replyTo?.id ?? null, sticker }) }
 
   const deleteComment = useMutation({
     mutationFn: (commentId: number) => communityApi.deleteComment(postId, commentId),
@@ -1594,8 +1597,8 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
             {c.is_deleted
               ? <p className="text-xs italic text-ink-400 mt-0.5">This comment was deleted.</p>
               : c.sticker
-                ? <StickerImage stickerKey={c.sticker} label={c.sticker_label} className="mt-1 h-24 w-24" />
-                : <p className="text-xs text-ink-700 mt-0.5 whitespace-pre-wrap">{c.content}</p>}
+                ? <StickerImage stickerKey={c.sticker} label={c.sticker_label} avatar={c.author_avatar} name={c.author_name} className="mt-1" />
+                : c.content && <p className="text-xs text-ink-700 mt-0.5 whitespace-pre-wrap break-words">{c.content}</p>}
             {c.is_hidden && (
               <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700"><EyeOff size={10} /> {c.hidden_label || 'Hidden by post owner'}</p>
             )}
@@ -1620,6 +1623,7 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
             </button>
           )}
         </div>
+        {!c.is_deleted && <CommentMedia image={c.image_url} video={c.video_url} author={c.author_name} />}
         <div className="flex items-center gap-3 mt-0.5 px-1">
           <span className="text-[10px] text-ink-400">{timeAgo(c.created_at)}</span>
           {currentUser && !c.is_deleted && !c.is_hidden && (
@@ -1736,45 +1740,13 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
               <button onClick={() => setReplyTo(null)} className="ml-1 text-ink-400 hover:text-red-500" aria-label="Cancel reply"><X size={11} /></button>
             </p>
           )}
-          {/* the chosen sticker waits here until it is sent (or taken away) */}
-          {sticker && (
-            <div className="mb-1.5 ml-[4.5rem] inline-flex items-start gap-1 rounded-2xl border border-primary-200 bg-primary-50/60 p-1.5">
-              <StickerImage stickerKey={sticker} className="h-20 w-20" />
-              <button type="button" onClick={() => setSticker(null)} aria-label="Remove the sticker" title="Remove"
-                className="rounded-full bg-white p-1 text-ink-500 shadow-sm hover:text-red-600"><X size={12} /></button>
-            </div>
-          )}
-          <div className="flex gap-2 items-center">
-            <div className="w-7 h-7 rounded-full bg-primary-100 flex-shrink-0 flex items-center justify-center text-primary-600 font-semibold text-[10px]">
-              {currentUser.first_name?.[0] ?? '?'}
-            </div>
-            <StickerPicker disabled={addComment.isPending} onPick={setSticker} />
-            <div className="relative min-w-0 flex-1">
-              <input
-                type="text"
-                value={text}
-                onChange={e => setText(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault()
-                    send()
-                  }
-                }}
-                placeholder={replyTo ? 'Write a reply…' : 'Write a comment…'}
-                className="w-full rounded-full border border-ink-200 bg-ink-50/60 py-2 pl-4 pr-12 text-sm transition-colors focus:border-primary-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-100"
-              />
-              <button
-                type="button"
-                onClick={send}
-                disabled={!canSend}
-                aria-label="Send"
-                title="Send"
-                className="absolute right-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[#0866ff] transition hover:bg-primary-50 active:scale-95 disabled:text-ink-300 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
-              >
-                <SendIcon />
-              </button>
-            </div>
-          </div>
+          <CommentComposer
+            me={currentUser}
+            placeholder={replyTo ? 'Write a reply…' : 'Write a comment…'}
+            focusKey={replyTo?.id ?? null}
+            pending={addComment.isPending}
+            onSend={(draft, stickerSent) => addComment.mutateAsync({ draft, parent: replyTo?.id ?? null, stickerSent })}
+          />
         </div>
       )}
     </div>

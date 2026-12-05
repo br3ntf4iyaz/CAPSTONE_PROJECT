@@ -472,13 +472,16 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
         require_allowed(request.user, 'comment')
         content = (request.data.get('content') or '').strip()
         sticker = (request.data.get('sticker') or '').strip()
+        image, video = request.FILES.get('image'), request.FILES.get('video')
+        if len([x for x in (sticker, image, video) if x]) > 1:
+            return Response({'detail': 'Attach only one thing to a comment: a photo, a video, a GIF or a sticker.'}, status=status.HTTP_400_BAD_REQUEST)
         if sticker:
-            # a sticker is one of the pack and is sent on its own, without text
-            from .stickers import STICKERS
-            if sticker not in STICKERS:
+            # a sticker or a GIF is one of the pack and is sent on its own, without text
+            from .stickers import ALL
+            if sticker not in ALL:
                 return Response({'detail': 'That sticker does not exist.'}, status=status.HTTP_400_BAD_REQUEST)
             content = ''
-        elif not content:
+        elif not (content or image or video):
             return Response({'detail': 'Content is required.'}, status=status.HTTP_400_BAD_REQUEST)
         if len(content) > 1000:
             return Response({'detail': 'Comment too long (max 1000 characters).'}, status=status.HTTP_400_BAD_REQUEST)
@@ -488,7 +491,12 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
             parent = post.comments.filter(pk=parent_id, is_deleted=False, is_hidden=False).first()
             if parent is None:
                 return Response({'detail': 'The comment you are replying to is no longer available.'}, status=status.HTTP_400_BAD_REQUEST)
-        comment = CommunityComment.objects.create(post=post, author=request.user, content=content, sticker=sticker, parent=parent)
+        if image:
+            image = validate_images([image])[0]
+        if video:
+            check_video(video)
+        comment = CommunityComment.objects.create(
+            post=post, author=request.user, content=content, sticker=sticker, parent=parent, image=image, video=video)
         if parent is not None:
             notify.notify_reply(post, comment, parent, request.user)
             # the post owner still hears about it, unless they are the one being answered
@@ -520,7 +528,11 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
             # keep the thread together: the replies stay under an emptied placeholder
             comment.is_deleted = True
             comment.content = ''
-            comment.save(update_fields=['is_deleted', 'content'])
+            # the attached file is removed for good as well
+            if comment.image:
+                comment.image.delete(save=False)
+            comment.image, comment.video = None, None
+            comment.save(update_fields=['is_deleted', 'content', 'image', 'video'])
         else:
             comment.delete()
         notify.forget_comment(comment_id)
