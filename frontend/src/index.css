@@ -308,6 +308,68 @@
 }
 @media print { .an-reveal { opacity: 1; animation: none; } }
 
+/* ── feed stage: the Community Feed and what stands around it ── */
+@property --fs-turn { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes fs-turn { to { --fs-turn: 360deg; } }
+@keyframes fs-pop { from { opacity: 0; transform: translateY(16px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes fs-drift { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(14%, -16%, 0) scale(1.25); } }
+@keyframes fs-spark { 0% { transform: translateY(0) scale(0.4); opacity: 0; } 20% { opacity: 0.9; } 100% { transform: translateY(-130px) scale(1); opacity: 0; } }
+@keyframes fs-shine { to { background-position: 200% 0; } }
+@keyframes fs-grow { from { transform: scaleX(0); } }
+@keyframes fs-fade { from { opacity: 0.15; } to { opacity: 1; } }
+@keyframes fs-fly { 0% { transform: translate(0, 0) scale(0.3) rotate(0deg); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(var(--drift), calc(var(--rise) * -1)) scale(1.35) rotate(18deg); opacity: 0; } }
+.fs-pop { animation: fs-pop 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.fs-follow { position: absolute; pointer-events: none; left: var(--fx, 50%); top: var(--fy, 0px); width: 34rem; height: 34rem; margin: -17rem 0 0 -17rem; border-radius: 9999px; background: radial-gradient(circle, rgba(90, 166, 255, 0.13), rgba(252, 209, 22, 0.05) 40%, transparent 68%); transition: left 0.35s cubic-bezier(0.22, 1, 0.36, 1), top 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+.feed-stage { overflow-x: clip; }
+/* the round pictures: a ring of the flag colours that keeps turning */
+.fs-ring { display: block; width: 4.5rem; height: 4.5rem; padding: 3px; border-radius: 9999px; background: conic-gradient(from var(--fs-turn), #0038a8, #5aa6ff, #e0243a, #fcd116, #0038a8); animation: fs-turn 4.5s linear infinite; transition: scale 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s; }
+.fs-ring > * { border: 2px solid #fff; }
+.fs-ring-gold { background: conic-gradient(from var(--fs-turn), #fcd116, #fff3b0, #f2a900, #0038a8, #fcd116); }
+a:hover > .fs-ring, button:hover > .fs-ring, a.fs-ring:hover { scale: 1.09; box-shadow: 0 12px 26px -10px rgba(0, 56, 168, 0.65); }
+/* the living banner */
+.fs-banner { background: linear-gradient(135deg, #002477, #001a5e 55%, #000f3d); box-shadow: 0 24px 44px -28px rgba(0, 17, 64, 0.8); }
+.fs-light { position: absolute; pointer-events: none; border-radius: 9999px; filter: blur(42px); animation: fs-drift 11s ease-in-out infinite; }
+.fs-light-1 { width: 15rem; height: 15rem; left: -3rem; top: -7rem; background: rgba(90, 166, 255, 0.55); }
+.fs-light-2 { width: 13rem; height: 13rem; right: -2rem; bottom: -7rem; background: rgba(252, 209, 22, 0.42); animation-delay: -4s; animation-duration: 14s; }
+.fs-light-3 { width: 11rem; height: 11rem; left: 48%; top: -5rem; background: rgba(224, 36, 58, 0.36); animation-delay: -7s; animation-duration: 17s; }
+.fs-spark { position: absolute; bottom: -6px; width: 5px; height: 5px; border-radius: 9999px; background: #ffe367; box-shadow: 0 0 10px 2px rgba(255, 227, 103, 0.7); pointer-events: none; animation: fs-spark 8s linear infinite both; }
+.fs-title { width: fit-content; background: linear-gradient(100deg, #fff 25%, #ffe367 42%, #fcd116 50%, #fff 68%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: fs-shine 6s linear infinite; }
+.fs-panel { transition: box-shadow 0.35s, border-color 0.35s; }
+.fs-panel:hover { border-color: #adc3e8; box-shadow: 0 22px 40px -26px rgba(0, 56, 168, 0.5); }
+.fs-bar { transform-origin: left; animation: fs-grow 1.1s cubic-bezier(0.22, 1, 0.36, 1) both; }
+/* the feed itself. The cards never move with transform: their menus are placed against the window. */
+.feed-stage section.w-full { max-width: none; }
+.feed-stage [data-post] { position: relative; border-radius: 1.5rem; animation: fs-fade 0.7s ease-out both; transition: box-shadow 0.35s, border-color 0.35s; }
+.feed-stage [data-post]::before { content: ''; position: absolute; inset: 0 1.5rem auto 1.5rem; height: 3px; background: var(--flag-line); opacity: 0.35; transition: inset 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s; }
+.feed-stage [data-post]:hover { border-color: #adc3e8; box-shadow: 0 30px 55px -32px rgba(0, 56, 168, 0.55), 0 0 0 4px rgba(90, 166, 255, 0.10); }
+.feed-stage [data-post]:hover::before { inset: 0 0.25rem auto 0.25rem; opacity: 1; }
+.feed-stage [data-post][data-pinned] { box-shadow: 0 0 0 2px rgba(252, 209, 22, 0.55), 0 24px 46px -30px rgba(180, 83, 9, 0.55); }
+@supports (animation-timeline: view()) {
+  .feed-stage [data-post] { animation: fs-fade linear both; animation-timeline: view(); animation-range: entry 0px entry 220px; }
+}
+.feed-stage .feed-ring::before { content: ''; position: absolute; inset: -3px; border-radius: 9999px; background: conic-gradient(from var(--fs-turn), #0038a8, #5aa6ff, #adc3e8, #0038a8); animation: fs-turn 5s linear infinite; }
+.feed-stage .feed-ring[data-role='LYDO Admin']::before { background: conic-gradient(from var(--fs-turn), #fcd116, #0038a8, #ffe367, #001a5e, #fcd116); animation-duration: 3.2s; }
+.feed-stage .feed-ring[data-role='SK Official']::before { background: conic-gradient(from var(--fs-turn), #0038a8, #e0243a, #fcd116, #0038a8); }
+.feed-stage .feed-ring[data-role='Youth Organization Leader']::before { background: conic-gradient(from var(--fs-turn), #fcd116, #f97316, #e0243a, #fcd116); }
+.feed-stage .feed-ring > a { border: 2px solid #fff; }
+/* videos play in a dark little cinema with coloured light moving behind them */
+.feed-stage .feed-cinema { position: relative; isolation: isolate; overflow: hidden; margin-top: 0.75rem; padding: 0.75rem; border-radius: 1.25rem; background: linear-gradient(160deg, #06112f, #0b1a45 55%, #1a0f35); }
+.feed-stage .feed-cinema::before { content: ''; position: absolute; inset: -35%; z-index: -1; background: conic-gradient(from var(--fs-turn), rgba(90, 166, 255, 0.55), transparent 22%, rgba(224, 36, 58, 0.45), transparent 55%, rgba(252, 209, 22, 0.45), transparent 82%, rgba(90, 166, 255, 0.55)); filter: blur(38px); animation: fs-turn 9s linear infinite; }
+.feed-stage .feed-cinema > * { margin-top: 0; margin-left: auto; margin-right: auto; box-shadow: 0 22px 44px -18px rgba(0, 0, 0, 0.75); }
+.feed-stage .feed-cinema a, .feed-stage .feed-cinema p { color: #dbe6ff; }
+.feed-stage .feed-photos img { transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s; }
+.feed-stage .feed-photos img:hover { transform: scale(1.035); filter: saturate(1.12); }
+/* the box for a new post: a light runs round its edge */
+.feed-stage [data-composer] { position: relative; border: 2px solid transparent; border-radius: 1.5rem; background: linear-gradient(#fff, #fff) padding-box, conic-gradient(from var(--fs-turn), #adc3e8, #0038a8, #e0243a, #fcd116, #adc3e8) border-box; animation: fs-turn 7s linear infinite; box-shadow: 0 20px 40px -30px rgba(0, 56, 168, 0.55); }
+/* the emoji of a reaction flies up */
+.fs-burst { position: absolute; inset: auto 0 0 0; height: 0; pointer-events: none; z-index: 20; }
+.fs-burst > span { position: absolute; bottom: 0.5rem; line-height: 1; opacity: 0; animation: fs-fly 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .fs-pop, .fs-ring, .fs-light, .fs-title, .fs-bar, .feed-stage [data-post], .feed-stage .feed-ring::before, .feed-stage .feed-cinema::before, .feed-stage [data-composer] { animation: none; }
+  .fs-spark, .fs-follow, .fs-burst { display: none; }
+  .feed-stage .feed-photos img:hover { transform: none; }
+}
+
 /* The neon flame: a thin bright line with a feathery, torn halo of light that runs round the inside of the box (a gold light and a cyan light,
    one after the other), as in the sample animation. The box is dark, the light lives inside its edge. */
 @property --neon-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }

@@ -5,7 +5,7 @@ import { StickerImage, StickerPicker, SendIcon } from '@/components/stickers'
 import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import { requireSignIn } from '@/utils/requireSignIn'
 import ShareDialog from '../../components/ShareDialog'
-import { useState, useRef, useEffect, useMemo } from 'react'
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query'
@@ -26,6 +26,8 @@ import ReportDialog from '../../components/ReportDialog'
 import PhotoOrganizer, { type PhotoItem } from '../../components/PhotoOrganizer'
 import { cn, toArray, timeAgo } from '@/utils'
 import { accentOf } from '../../orgAccent'
+import FeedStage from '../../components/feed/FeedStage'
+import ReactionBurst from '../../components/feed/ReactionBurst'
 
 interface YouthOrg {
   id: number
@@ -132,6 +134,8 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
   const [reactorsPostId, setReactorsPostId] = useState<number | null>(null)
   const [reportPostId, setReportPostId] = useState<number | null>(null)
   const composerText = composerWords(auth.user as any)
+  const [burst, setBurst] = useState<{ post: number; emoji: string; n: number } | null>(null)
+  const endBurst = useCallback(() => setBurst(null), [])
   const [photosOk, setPhotosOk] = useState(false)   // the person confirmed they may share the photos
   const [postVisibility, setPostVisibility] = useState<PostVisibility>('public')   // who may see the new post
   const [shareOf, setShareOf] = useState<CommunityPost | null>(null)
@@ -413,7 +417,7 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
 
           {/* Post creation form */}
           {canPost && scope !== 'saved' && !authorId && (
-            <div className="rounded-2xl border border-ink-200 bg-white p-4 shadow-sm">
+            <div data-composer className="rounded-2xl border border-ink-200 bg-white p-4 shadow-sm">
               <div className="flex items-center gap-3 cursor-pointer" onClick={() => setShowPostForm(true)}>
                 <Link to={profilePath(undefined, true, isAdmin)} title="My Space" aria-label="Open My Space" onClick={e => e.stopPropagation()}
                   className="w-10 h-10 rounded-full bg-primary-100 overflow-hidden flex-shrink-0 flex items-center justify-center text-primary-600 font-semibold hover:ring-2 hover:ring-primary-300 transition">
@@ -554,6 +558,8 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
             <div
               key={post.id}
               id={'post-' + post.id}
+              data-post
+              data-pinned={post.is_pinned || undefined}
               className={cn(
                 'bg-white rounded-2xl border p-4 shadow-sm transition-shadow sm:p-5',
                 post.is_pinned ? 'border-amber-300 bg-amber-50/30' : 'border-ink-200',
@@ -566,8 +572,10 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                     ? <img src={post.author_avatar} alt="" className="w-full h-full object-cover" />
                     : <div className="w-full h-full flex items-center justify-center text-primary-600 font-semibold text-sm">{post.author_name[0]}</div>
                   return (
-                    <Link to={profilePath(post.author_id, post.is_own, isAdmin)} title={post.is_own ? 'My Space' : `Open ${post.author_name}'s My Space`} aria-label={`Open ${post.is_own ? 'your' : post.author_name + "'s"} My Space`}
-                      className="w-10 h-10 rounded-full bg-primary-100 overflow-hidden flex-shrink-0 hover:ring-2 hover:ring-primary-300 transition">{face}</Link>
+                    <span className="feed-ring relative h-10 w-10 flex-shrink-0" data-role={post.author_account_type}>
+                      <Link to={profilePath(post.author_id, post.is_own, isAdmin)} title={post.is_own ? 'My Space' : `Open ${post.author_name}'s My Space`} aria-label={`Open ${post.is_own ? 'your' : post.author_name + "'s"} My Space`}
+                        className="relative block w-10 h-10 rounded-full bg-primary-100 overflow-hidden hover:ring-2 hover:ring-primary-300 transition">{face}</Link>
+                    </span>
                   )
                 })()}
                 <div className="flex-1 min-w-0">
@@ -693,12 +701,13 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
 
                   {post.is_share && <SharedCard shared={post.shared} />}
 
-                  <PhotoGrid images={post.images} />
-                  {post.video_url && editingPostId !== post.id && <FeedVideo src={post.video_url} className="mt-3 rounded-xl" />}
-                  {post.video_embed && editingPostId !== post.id && <LinkedVideo embed={post.video_embed} className="mt-3" />}
+                  <div className="feed-photos"><PhotoGrid images={post.images} /></div>
+                  {post.video_url && editingPostId !== post.id && <div className="feed-cinema"><FeedVideo src={post.video_url} className="mt-3 rounded-xl" /></div>}
+                  {post.video_embed && editingPostId !== post.id && <div className="feed-cinema"><LinkedVideo embed={post.video_embed} className="mt-3" /></div>}
 
                   {/* Reaction summary (opens the list of people) and comment count, under a thin line */}
-                  <div className="mt-3 border-t border-ink-200">
+                  <div className="relative mt-3 border-t border-ink-200">
+                    {burst?.post === post.id && <ReactionBurst key={burst.n} emoji={burst.emoji} onDone={endBurst} />}
                     {(post.like_count > 0 || post.comment_count > 0) && (
                       <div className="flex min-h-[40px] items-center justify-between gap-3 pt-1">
                         <ReactionSummary summary={post.reaction_summary ?? []} total={post.like_count} onOpen={() => setReactorsPostId(post.id)} />
@@ -715,7 +724,11 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                       <LikeButton
                         value={post.my_reaction}
                         count={post.like_count}
-                        onPick={reaction => { if (requireSignIn('react to posts', '/community')) likeMutation.mutate({ id: post.id, reaction }) }}
+                        onPick={reaction => {
+                          if (!requireSignIn('react to posts', '/community')) return
+                          if (post.my_reaction !== reaction) setBurst({ post: post.id, emoji: REACTION_BY_KEY[reaction].emoji, n: Date.now() })
+                          likeMutation.mutate({ id: post.id, reaction })
+                        }}
                       />
                       <button
                         type="button"
@@ -906,7 +919,7 @@ export default function CommunityHubPage() {
 
       {/* ── Featured orgs preview ────────────────────────────────────────── */}
       {previewOrgs.length > 0 && (
-        <section>
+        <section className="lg:hidden">{/* on a wide screen these two sit beside the feed */}
           <div className="flex items-baseline justify-between mb-5">
             <div>
               <h2 className="section-title !mb-0 flex items-center gap-2">
@@ -926,7 +939,7 @@ export default function CommunityHubPage() {
 
       {/* ── Top compliant barangays ──────────────────────────────────────── */}
       {barangays.length > 0 && (
-        <section>
+        <section className="lg:hidden">
           <div className="bg-white rounded-2xl border border-l-4 border-primary-100 border-l-primary-500 shadow-sm p-5">
             <p className="text-xs font-extrabold text-primary-800 uppercase tracking-wide mb-4 flex items-center gap-2">
               <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-accent-400 text-primary-900"><Trophy size={13} /></span>
@@ -958,7 +971,9 @@ export default function CommunityHubPage() {
         </section>
       )}
 
-      <CommunityFeed scope="all" />
+      <FeedStage orgs={visibleOrgs} barangays={barangays}>
+        <CommunityFeed scope="all" hideTitle />
+      </FeedStage>
 
     </div>
   )
