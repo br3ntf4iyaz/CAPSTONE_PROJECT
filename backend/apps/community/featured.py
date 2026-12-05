@@ -37,7 +37,7 @@ def homepage_items(request):
         pictures = list(post.images.all())
         picture = pictures[0].image if pictures else post.image
         items.append({
-            'key': f'community-{post.pk}', 'kind': 'community', 'title': _short(post.content.strip().split('\n')[0], 80) or 'Community post',
+            'key': f'community-{post.pk}', 'kind': 'community', 'title': _short(post.content.strip().split('\n')[0], 80) or ('Video' if post.video or post.video_link else 'Photo' if picture else 'Community post'),
             'excerpt': _short(post.content, 220), 'image': url(picture) or _cover(post.video_link), 'video': url(getattr(post, 'video', None)),
             'author': post.author.full_name or 'LYDOP member', 'published': post.created_at, 'event_date': None,
             'category': 'update', 'link': f'/community?post={post.pk}',

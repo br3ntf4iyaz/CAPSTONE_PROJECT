@@ -372,8 +372,11 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
     e.target.value = ''
   }
 
+  // a caption is optional when there is a photo or a video
+  const hasSomething = !!(postContent.trim() || postImages.length || postVideo || postLink.trim())
+
   const handleSubmit = () => {
-    if (!postContent.trim() || ((postImages.length > 0 || postVideo) && !photosOk)) return
+    if (!hasSomething || ((postImages.length > 0 || postVideo) && !photosOk)) return
     const fd = new FormData()
     fd.append('content', postContent)
     fd.append('visibility', postVisibility)
@@ -494,7 +497,7 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                       </button>
                       <button
                         onClick={handleSubmit}
-                        disabled={!postContent.trim() || createPostMutation.isPending || ((postImages.length > 0 || !!postVideo) && !photosOk)}
+                        disabled={!hasSomething || createPostMutation.isPending || ((postImages.length > 0 || !!postVideo) && !photosOk)}
                         className="bg-primary-600 text-white text-sm px-4 py-1.5 rounded-lg hover:bg-primary-700 disabled:opacity-50"
                       >
                         Post
@@ -671,7 +674,7 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                       <div className="flex gap-2 mt-3">
                         <button
                           onClick={() => editPostMutation.mutate({ id: post.id, content: editContent, photos: editPhotos, original: post.images.map(im => im.id), share: post.is_share })}
-                          disabled={(!editContent.trim() && !post.is_share) || editPostMutation.isPending}
+                          disabled={(!editContent.trim() && !post.is_share && !(editPhotos.length || editVideo.file || (post.video_url && !editVideo.removed && !editLink.now.trim()) || editLink.now.trim())) || editPostMutation.isPending}
                           className="bg-primary-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg hover:bg-primary-700 disabled:opacity-50 transition-colors"
                         >
                           Save

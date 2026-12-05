@@ -15,6 +15,7 @@ ALLOWED_IMAGE_TYPES = {'JPEG', 'PNG', 'WEBP', 'GIF'}
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_POST_CHARS = 2000
 MAX_TAGS = 20
+EMPTY_POST = 'Write something, or add a photo or a video.'
 MAX_IMAGES = 50   # no everyday limit for a person, only a safety net so one post cannot fill the disk of the server
 
 
@@ -143,8 +144,9 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
         self._link = clean_video_link(request.data.get('video_link'))
         if self._video and self._link:
             raise ValidationError({'video_link': 'Choose one: upload a video or paste a link.'})
-        if not (request.data.get('content') or '').strip():
-            return Response({'content': ['This field is required.']}, status=status.HTTP_400_BAD_REQUEST)
+        # the words are optional when there is something to look at
+        if not (str(request.data.get('content') or '').strip() or self._images or self._video or self._link):
+            return Response({'content': [EMPTY_POST]}, status=status.HTTP_400_BAD_REQUEST)
         return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
@@ -161,8 +163,6 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
         if post.author_id != request.user.id and role not in ('lgu_admin', 'super_admin'):
             raise PermissionDenied("You can only edit your own posts.")
         content = (request.data.get('content') or '').strip()
-        if not content and not post.is_share:   # the caption of a share may be empty
-            return Response({'detail': 'Content is required.'}, status=status.HTTP_400_BAD_REQUEST)
         if len(content) > MAX_POST_CHARS:
             return Response({'detail': f'Post too long (max {MAX_POST_CHARS} characters).'}, status=status.HTTP_400_BAD_REQUEST)
         new_video = request.FILES.get('video')
@@ -175,6 +175,9 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
         if new_link and (new_video or post.is_share):
             return Response({'video_link': ['Choose one: upload a video or paste a link.' if new_video else 'A shared post cannot carry a video of its own.']}, status=status.HTTP_400_BAD_REQUEST)
         order_raw = request.data.get('order')
+        # the caption of a share may be empty; any other post needs words unless a photo or video is left after this edit
+        if not content and not post.is_share and not self._keeps_media(post, order_raw, new_video, drop_video, new_link):
+            return Response({'detail': EMPTY_POST}, status=status.HTTP_400_BAD_REQUEST)
         if order_raw is not None:
             error = self._apply_photo_order(post, order_raw, request.FILES.getlist('images'))
             if error:
@@ -189,6 +192,17 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
             changed.append('video_link')
         post.save(update_fields=changed)
         return Response(self.get_serializer(self.get_queryset().get(pk=post.pk)).data)
+
+    @staticmethod
+    def _keeps_media(post, order_raw, new_video, drop_video, new_link):
+        """Would the post still show a photo or a video after this edit? (A bad photo list is refused later.)"""
+        if order_raw is None:
+            photos = bool(post.image) or post.images.exists()
+        else:
+            photos = bool(post.image) or str(order_raw).replace(' ', '') not in ('', '[]')
+        video = bool(new_video) or (bool(post.video) and not drop_video and not new_link)
+        link = bool(new_link) or (new_link is None and not new_video and bool(post.video_link))
+        return photos or video or link
 
     @staticmethod
     def _apply_photo_order(post, order_raw, uploaded):

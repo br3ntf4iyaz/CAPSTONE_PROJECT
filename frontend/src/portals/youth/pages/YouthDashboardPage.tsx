@@ -593,7 +593,7 @@ export default function YouthDashboardPage() {
                   />
                 )}
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm text-ink-800 line-clamp-2 leading-snug">{post.content}</p>
+                  <p className="text-sm text-ink-800 line-clamp-2 leading-snug">{post.content || <span className="text-ink-500">{post.video_url || post.video_embed ? 'Video' : 'Photo'}</span>}</p>
                   <div className="flex items-center gap-3 mt-1.5">
                     <span className="flex items-center gap-1 text-xs text-ink-400">
                       <Heart size={11} className={post.is_liked ? 'fill-red-400 text-red-400' : ''} />
