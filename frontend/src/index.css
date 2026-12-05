@@ -344,6 +344,8 @@
 
 /* ── dialogs: a dialog taller than the screen (a phone on its side, a small window) scrolls instead of being cut at the top and bottom ── */
 .fixed.inset-0.items-center.justify-center { align-items: safe center; overflow-y: auto; overscroll-behavior: contain; }
+/* a dark overlay always covers the whole screen, also when its page spaces its children (space-y-*) */
+.fixed.inset-0[class*='bg-black'] { margin: 0 !important; }
 /* a dialog never wider than the screen; but a dialog that has its own max width (max-w-sm, max-w-lg...) keeps it */
 [role='dialog']:not([class*='max-w-']), [role='alertdialog']:not([class*='max-w-']) { max-width: 100%; }
 
@@ -453,8 +455,10 @@
   content: '';
   position: absolute;
   inset: 0 0 auto 0;
-  height: 4px;
-  background: linear-gradient(90deg, #0038a8 0 34%, #ce1126 34% 67%, #fcd116 67%);
+  height: 1.25rem;
+  border-radius: calc(1.25rem - 1px) calc(1.25rem - 1px) 0 0;
+  background: linear-gradient(90deg, #0038a8 0 34%, #ce1126 34% 67%, #fcd116 67%) top / 100% 4px no-repeat;
+  pointer-events: none;
 }
 .admin-main .fixed.inset-0.z-50[class*='bg-black'] > .bg-white > .flex.items-center.justify-between:first-child {
   padding-bottom: 0.9rem;

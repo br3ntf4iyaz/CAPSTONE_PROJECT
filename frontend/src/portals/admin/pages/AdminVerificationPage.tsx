@@ -15,6 +15,7 @@ import { formatDate, formatDateTime, cn } from '@/utils'
 import { IntegrityBadge } from '@/components/ui/IntegrityBadge'
 import { useIDDecisionIntegrity } from '@/api/ledger'
 import { AccountGroupTabs, inGroup, type AccountGroup } from '../components/AccountGroupTabs'
+import { filterBox, type FilterTone } from '@/components/ui/filterBox'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -470,15 +471,15 @@ type TabKey = 'all' | 'pending' | 'reviewing' | 'revision' | 'spot' | 'approved'
 /** Approved automatically, but with small doubts an admin may want to look at (and can revoke). */
 const isSpotCheck = (r: VerificationRecord) => r.status === 'approved' && !!r.auto_approved && (r.decision_flags?.length ?? 0) > 0
 
-const TABS: { key: TabKey; label: string }[] = [
-  { key: 'all',       label: 'All' },
-  { key: 'pending',   label: 'Pending' },
-  { key: 'reviewing', label: 'Under review' },
-  { key: 'spot',      label: 'Spot check' },
-  { key: 'approved',  label: 'Verified' },
-  { key: 'revision',  label: 'Revision required' },
-  { key: 'rejected',  label: 'Rejected' },
-  { key: 'suspended', label: 'Suspended' },
+const TABS: { key: TabKey; label: string; tone: FilterTone }[] = [
+  { key: 'all',       label: 'All',               tone: 'blue' },
+  { key: 'pending',   label: 'Pending',           tone: 'amber' },
+  { key: 'reviewing', label: 'Under review',      tone: 'sky' },
+  { key: 'spot',      label: 'Spot check',        tone: 'orange' },
+  { key: 'approved',  label: 'Verified',          tone: 'green' },
+  { key: 'revision',  label: 'Revision required', tone: 'violet' },
+  { key: 'rejected',  label: 'Rejected',          tone: 'red' },
+  { key: 'suspended', label: 'Suspended',         tone: 'slate' },
 ]
 
 export default function AdminVerificationPage() {
@@ -522,12 +523,9 @@ export default function AdminVerificationPage() {
   const pendingCount   = allRecords.filter(r => r.status === 'pending').length
   const reviewingCount = allRecords.filter(r => r.status === 'reviewing').length
 
-  const tabBadge: Partial<Record<TabKey, number>> = {
-    pending:   pendingCount,
-    reviewing: reviewingCount,
-    revision:  allRecords.filter(r => r.status === 'revision').length,
-    spot:      allRecords.filter(isSpotCheck).length,
-  }
+  const tabCount = (key: TabKey) => key === 'all' ? allRecords.length
+    : key === 'spot' ? allRecords.filter(isSpotCheck).length
+    : allRecords.filter(r => r.status === key).length
 
   // ── Bulk action ────────────────────────────────────────────────────────────
 
@@ -632,29 +630,17 @@ export default function AdminVerificationPage() {
       <AccountGroupTabs value={group} onChange={g => { setGroup(g); setSelectedIds(new Set()) }} types={everyRecord.map(r => r.applicant?.youth_type)} />
 
       {/* Tabs */}
-      <div className="flex gap-1 flex-wrap">
+      <div className="flex gap-2 flex-wrap">
         {TABS.map(t => {
-          const badge = tabBadge[t.key]
           return (
             <button
               key={t.key}
+              type="button"
+              aria-pressed={tab === t.key}
               onClick={() => { setTab(t.key); setSelectedIds(new Set()) }}
-              className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5',
-                tab === t.key
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-paper-100 text-ink-600 hover:bg-paper-200',
-              )}
+              className={filterBox(t.tone, tab === t.key)}
             >
-              {t.label}
-              {badge != null && badge > 0 && (
-                <span className={cn(
-                  'inline-flex items-center justify-center w-4 h-4 rounded-full text-[10px] font-bold',
-                  tab === t.key ? 'bg-white/30 text-white' : 'bg-red-500 text-white',
-                )}>
-                  {badge}
-                </span>
-              )}
+              {t.label} <span>({tabCount(t.key)})</span>
             </button>
           )
         })}
