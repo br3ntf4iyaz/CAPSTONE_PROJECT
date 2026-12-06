@@ -12,6 +12,7 @@ from apps.events.models import Event
 MEDIA = tempfile.mkdtemp(prefix='lydop-seed-events-')
 gawad = importlib.import_module('apps.events.migrations.0010_seed_gawad_suhay_event')
 peer = importlib.import_module('apps.events.migrations.0011_seed_peer_advocates_event')
+anino = importlib.import_module('apps.events.migrations.0012_seed_anino_ng_suob_event')
 
 
 @override_settings(MEDIA_ROOT=MEDIA)
@@ -62,3 +63,25 @@ class PeerAdvocatesEventTests(APITestCase):
         self.assertTrue(e.thumbnail and e.thumbnail.storage.exists(e.thumbnail.name))
         self.assertEqual(e.photos.count(), 3)
         self.assertNotIn('http', e.description)
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class AninoNgSuobEventTests(APITestCase):
+    def test_it_is_a_finished_published_event_over_four_days_with_a_cover_and_twelve_photos(self):
+        anino.create_event(django_apps)
+        anino.create_event(django_apps)
+        e = Event.objects.get()
+        self.assertEqual((e.is_published, e.requires_approval), (True, False))
+        self.assertTrue(e.end_datetime < timezone.now())
+        self.assertEqual((e.start_datetime.astimezone(anino.MANILA).date().isoformat(), e.end_datetime.astimezone(anino.MANILA).date().isoformat()), ('2026-10-22', '2026-10-25'))
+        self.assertTrue(e.thumbnail and e.thumbnail.storage.exists(e.thumbnail.name))
+        photos = list(e.photos.all())
+        self.assertEqual([x.order for x in photos], list(range(12)))
+        self.assertTrue(all(x.image.storage.exists(x.image.name) for x in photos))
+
+    def test_the_text_is_plain_and_has_no_ticket_link_or_promo_code(self):
+        anino.create_event(django_apps)
+        e = Event.objects.get()
+        self.assertNotIn('http', e.description)
+        self.assertNotIn('RICKAM', e.description)
+        self.assertNotIn('tickets', e.description.lower())
+        self.assertTrue(all(ord(c) < 0x2000 for c in e.description))   # no emoji or styled letters
