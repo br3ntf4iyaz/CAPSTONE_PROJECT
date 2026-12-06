@@ -296,7 +296,7 @@ export default function YouthCalendarPage() {
       </div>
 
       {/* Events List */}
-      <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {filteredEvents.length === 0 ? (
           <EmptyState
             icon={CalendarDays}
@@ -306,13 +306,13 @@ export default function YouthCalendarPage() {
                 ? "You haven't registered for any events yet."
                 : 'No events match your current filter.'
             }
-            className="py-12"
+            className="py-12 md:col-span-2"
           />
         ) : (
           displayItems.map(item => {
             if (item.kind === 'heading') {
               return (
-                <h2 key={`h-${item.label}-${displayItems.indexOf(item)}`} className="flex items-center gap-2 pt-2 text-sm font-extrabold uppercase tracking-wider text-primary-800">
+                <h2 key={`h-${item.label}-${displayItems.indexOf(item)}`} className="flex items-center gap-2 pt-2 text-sm font-extrabold uppercase tracking-wider text-primary-800 md:col-span-2">
                   <span className="h-px flex-1 bg-primary-100" />{item.label}<span className="h-px flex-1 bg-primary-100" />
                 </h2>
               )
@@ -320,9 +320,16 @@ export default function YouthCalendarPage() {
             if (item.kind === 'pastToggle') {
               return (
                 <button key="past-toggle" type="button" onClick={() => setShowPast(v => !v)} aria-expanded={item.open}
-                  className="flex w-full items-center justify-between rounded-2xl border border-dashed border-gray-300 bg-gray-50 px-5 py-3 text-sm font-semibold text-gray-600 transition-colors hover:bg-gray-100">
-                  <span>Past events <span className="font-normal text-gray-400">({item.count})</span></span>
-                  <ChevronDown size={16} className={cn('transition-transform', item.open && 'rotate-180')} />
+                  className="group flex w-full items-center justify-between gap-3 rounded-2xl border-2 border-primary-200 bg-white px-5 py-3.5 text-left text-base font-bold text-primary-800 shadow-sm transition-all duration-200 hover:border-primary-500 hover:bg-primary-50 hover:shadow-md hover:shadow-primary-600/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 md:col-span-2">
+                  <span className="flex items-center gap-2">
+                    <CalendarDays size={18} className="text-primary-500" />
+                    Past events
+                    <span className="rounded-full bg-primary-600 px-2.5 py-0.5 text-xs font-bold text-white">{item.count}</span>
+                  </span>
+                  <span className="flex items-center gap-1.5 text-sm font-semibold text-primary-600 group-hover:text-primary-800">
+                    {item.open ? 'Hide' : 'Show'}
+                    <ChevronDown size={18} className={cn('transition-transform duration-200', item.open && 'rotate-180')} />
+                  </span>
                 </button>
               )
             }
@@ -339,11 +346,11 @@ export default function YouthCalendarPage() {
                 onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) setSelectedId(event.id) }}
                 className={cn(
                 'cursor-pointer bg-white rounded-2xl border border-l-4 shadow-sm overflow-hidden transition-all duration-200 hover:shadow-lg hover:shadow-primary-600/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400',
-                isPast ? 'border-gray-200 border-l-gray-300 bg-gray-50/70 opacity-80' : 'border-primary-100 border-l-primary-500 hover:border-primary-300',
+                'border-primary-100 border-l-primary-500 hover:border-primary-300',   // a finished event keeps its colours: it is part of what LYDO did
                 event.is_registered && 'ring-1 ring-emerald-200',
               )}>
                 {/* Primary Event Cover Photo, or a placeholder of the same size */}
-                <div className="h-40 w-full overflow-hidden bg-ink-100 sm:h-44">
+                <div className="aspect-video w-full overflow-hidden bg-ink-100">
                   {event.thumbnail
                     ? <img src={event.thumbnail} alt={event.title} loading="lazy" className="h-full w-full object-cover" />
                     : (
@@ -354,11 +361,12 @@ export default function YouthCalendarPage() {
                 </div>
 
                 <div className="p-4 sm:p-6">
-                  <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-                    <CalendarIcon date={new Date(event.start_datetime)} className={cn('hidden sm:flex', isPast && 'grayscale opacity-60')} />
+                  <div className="flex flex-col items-stretch gap-4">
+                    <div className="flex items-start gap-4">
+                    <CalendarIcon date={new Date(event.start_datetime)} className="hidden sm:flex" />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap mb-2">
-                        <h3 className={cn('text-lg font-bold', isPast ? 'text-ink-700' : 'text-primary-900')}>{event.title}</h3>
+                        <h3 className="text-lg font-bold text-primary-900">{event.title}</h3>
                         <span className={cn('badge', EVENT_TYPE_COLORS[event.event_type] || 'badge-gray')}>
                           {event.event_type.replace('_', ' ')}
                         </span>
@@ -417,9 +425,10 @@ export default function YouthCalendarPage() {
                         )}
                       </div>
                     </div>
+                    </div>
 
-                    {/* Action buttons */}
-                    <div className="flex flex-col gap-2 flex-shrink-0">
+                    {/* Action buttons, under the details so two cards fit side by side */}
+                    <div className="flex flex-wrap items-center gap-2">
                       {event.meeting_link && (
                         <a
                           href={event.meeting_link}
@@ -479,7 +488,7 @@ export default function YouthCalendarPage() {
                           )}
                         </>
                       ) : isPast ? (
-                        <span className="text-xs text-ink-400 font-medium px-3 py-1.5 bg-gray-100 rounded-lg">
+                        <span className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-primary-200 bg-primary-50 text-primary-700">
                           Event Ended
                         </span>
                       ) : !signedIn ? (
