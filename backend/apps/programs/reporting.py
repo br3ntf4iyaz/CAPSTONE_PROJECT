@@ -5,6 +5,7 @@ reached LYDO: for an approved PPA proposal that is the day its accomplishment re
 proposal was typed), for the other reports the day they were first submitted.
 """
 import calendar
+from datetime import date
 
 from django.db.models import Case, DateTimeField, F, OuterRef, Q, Subquery, When
 from django.db.models.functions import Coalesce
@@ -14,11 +15,16 @@ from rest_framework.exceptions import ValidationError
 from .models import CATEGORY_CHOICES, SUBMITTER_TYPE, ProgramSubmission, SubmissionReviewLog, YouthProgram
 
 REPORTS = ('ppa', 'policy')                      # sent on their own, without an approved proposal
-ACCEPTED = ('approved', 'completed', 'in_progress', 'completion_submitted')
-WAITING = ('pending', 'resubmitted')
+# What LYDO has done with a report. "completion_submitted" is the sender's own completion report: it waits for LYDO.
+ACCEPTED = ('approved', 'completed', 'in_progress')
+WAITING = ('pending', 'resubmitted', 'completion_submitted')
+REVISION = ('revision_requested',)
 
 IS_ACCEPTED = Q(submission_type__in=REPORTS, status__in=ACCEPTED) | Q(submission_type='proposal', status='approved', implementation_status='completed')
 IS_WAITING = Q(submission_type__in=REPORTS, status__in=WAITING) | Q(submission_type='proposal', status='approved', implementation_status__in=('completion_submitted', 'awaiting_verification'))
+IS_REVISION = Q(submission_type__in=REPORTS, status__in=REVISION) | Q(submission_type='proposal', status='approved', implementation_status='revision_requested')
+
+STATE_LABEL = {'accepted': 'Accepted by LYDO', 'waiting': 'Waiting for LYDO', 'revision': 'Revision requested'}
 
 KINDS = {'proposal': 'PPA (approved proposal)', 'ppa': 'Activity without proposal', 'policy': 'Policy'}
 PARTICIPANTS = ('male_participants', 'female_participants', 'lgbtq_participants', 'prefer_not_say_participants')
@@ -54,10 +60,14 @@ def _period(params):
     return period, year, start, end, label
 
 
-def _reports():
-    """Every report LYDO has to count, each with the moment it reached LYDO."""
+def _reports(with_revisions=False):
+    """Every report LYDO has to count, each with the moment it reached LYDO (one row per submission, so a resubmission is never counted twice).
+
+    A report LYDO sent back for revision is left out unless asked for: it is neither accepted nor waiting.
+    """
     first_sent = SubmissionReviewLog.objects.filter(submission=OuterRef('pk'), action='submitted').order_by('created_at').values('created_at')[:1]
-    return ProgramSubmission.objects.filter(IS_ACCEPTED | IS_WAITING).annotate(reported_at=Case(
+    wanted = IS_ACCEPTED | IS_WAITING | (IS_REVISION if with_revisions else Q(pk__in=[]))
+    return ProgramSubmission.objects.filter(wanted).annotate(reported_at=Case(
         When(submission_type='proposal', then=Coalesce(F('completion_submitted_at'), F('completed_at'), F('submitted_at'))),
         default=Coalesce(Subquery(first_sent), F('submitted_at')),
         output_field=DateTimeField(),
@@ -76,55 +86,112 @@ def _s(n, word, many=None):
     return f'{n:,} {word if n == 1 else (many or word + "s")}'
 
 
+def _state(sub):
+    """accepted, waiting or revision: what LYDO has done with this report."""
+    if sub.submission_type == 'proposal':
+        return 'accepted' if sub.implementation_status == 'completed' else ('revision' if sub.implementation_status == 'revision_requested' else 'waiting')
+    return 'accepted' if sub.status in ACCEPTED else ('revision' if sub.status in REVISION else 'waiting')
+
+
+def _in_barangay(name):
+    """The barangay written on the report, else that of its youth organization (an organization may have none)."""
+    return Q(barangay__iexact=name) | Q(barangay='', organization__barangay__iexact=name)   # exact, so "Barangay 1" never takes in Barangay 10
+
+
+def _where(sub):
+    return sub.barangay or (sub.organization.barangay if sub.organization else '')
+
+
+def _people(sub):
+    """Participants of a report: the breakdown by sex, else the total the sender typed (counted once, never both)."""
+    people = {key: getattr(sub, key) or 0 for key in PARTICIPANTS}
+    return people, (0 if sum(people.values()) else (sub.actual_participants or 0))
+
+
+def _date(value):
+    return timezone.localtime(value).date().isoformat() if value else ''
+
+
 def build(params):
+    from . import monitoring
+
     period, year, start, end, label = _period(params)
     barangay = (params.get('barangay') or '').strip()
     category = (params.get('category') or '').strip()
     categories, senders = dict(CATEGORY_CHOICES), dict(SUBMITTER_TYPE)
 
-    qs = _reports().filter(reported_at__date__gte=start, reported_at__date__lte=end)
+    qs = _reports(with_revisions=True).filter(reported_at__date__gte=start, reported_at__date__lte=end)
     if barangay:
-        qs = qs.filter(barangay__iexact=barangay)   # exact, so "Barangay 1" never takes in Barangay 10 and 11
+        qs = qs.filter(_in_barangay(barangay))
     if category:
         qs = qs.filter(category=category)
-    waiting = set(_reports().filter(IS_WAITING).values_list('pk', flat=True))
 
-    items, totals = [], dict.fromkeys(PARTICIPANTS, 0)
-    spent = budget = 0
+    items, totals, unspecified = [], dict.fromkeys(PARTICIPANTS, 0), 0
+    waiting_people = spent = budget = 0
     for sub in qs.select_related('organization').order_by('-reported_at', '-pk'):
-        people = {key: getattr(sub, key) or 0 for key in PARTICIPANTS}
-        if sub.submission_type != 'policy':
-            for key, n in people.items():
-                totals[key] += n
-            spent += sub.actual_disbursement or 0
-            budget += sub.estimated_budget or 0
+        state = _state(sub)
+        people, loose = _people(sub)
+        count = sum(people.values()) + loose
+        policy = sub.submission_type == 'policy'
+        if not policy:
+            if state == 'accepted':   # only what LYDO accepted is counted as done; the rest is shown apart
+                for key, n in people.items():
+                    totals[key] += n
+                unspecified += loose
+                spent += sub.actual_disbursement or 0
+                budget += sub.estimated_budget or 0
+            else:
+                waiting_people += count
         sender = senders.get(sub.submitter_type, sub.submitter_type)
+        held = sub.policy_date_passed if policy else (sub.actual_start_date or sub.start_date)
         items.append({
             'id': sub.pk, 'title': sub.title, 'type': sub.submission_type, 'kind': KINDS.get(sub.submission_type, sub.submission_type),
-            'accepted': sub.pk not in waiting,
+            'state': state, 'status_label': STATE_LABEL[state], 'accepted': state == 'accepted',
             'submitter': sub.organization.name if sub.organization else (f'SK {sub.barangay}' if sub.submitter_type == 'sk' and sub.barangay else sender),
-            'submitter_type': sender, 'barangay': sub.barangay, 'category': categories.get(sub.category, ''),
-            'reported_on': timezone.localtime(sub.reported_at).date().isoformat(),
-            'participants': 0 if sub.submission_type == 'policy' else sum(people.values()),
-            'spent': 0.0 if sub.submission_type == 'policy' else float(sub.actual_disbursement or 0),
+            'submitter_type': sender, 'barangay': _where(sub), 'category': categories.get(sub.category, ''),
+            'reported_on': _date(sub.reported_at), 'activity_on': held.isoformat() if held else '',
+            'accepted_on': _date(sub.completed_at or sub.approved_at or sub.reviewed_at) if state == 'accepted' else '',
+            'participants': 0 if policy else count,
+            'spent': 0.0 if policy else float(sub.actual_disbursement or 0),
+            'expected': 0 if policy else (sub.expected_participants or 0), 'budget': 0.0 if policy else float(sub.estimated_budget or 0),
         })
 
-    total = len(items)
-    policies = sum(1 for i in items if i['type'] == 'policy')
+    def tally(kind, state=None):
+        return sum(1 for i in items if (kind is None or (i['type'] == 'policy') == (kind == 'policy')) and (state is None or i['state'] == state))
+
+    total, policies = len(items), tally('policy')
     activities = total - policies
-    pending = sum(1 for i in items if not i['accepted'])
-    participants = sum(totals.values())
+    pending, revisions = tally(None, 'waiting'), tally(None, 'revision')
+    accepted = tally(None, 'accepted')
+    participants = sum(totals.values()) + unspecified
     by_category = _count(items, 'category')
     by_barangay = _count(items, 'barangay')
+    reached = {i['barangay'].lower(): i['barangay'] for i in items if i['accepted'] and i['type'] != 'policy' and i['barangay']}
+    by_month = {}
+    for i in items:
+        m = int(i['reported_on'][5:7])
+        by_month[m] = by_month.get(m, 0) + 1
+
+    # the PPA proposals sent in this period, counted by the same rules as Project Monitoring
+    proposals = ProgramSubmission.objects.filter(submission_type='proposal').exclude(status='draft').select_related('organization')
+    proposals = proposals.filter(submitted_at__date__gte=start, submitted_at__date__lte=end)
+    if barangay:
+        proposals = proposals.filter(_in_barangay(barangay))
+    if category:
+        proposals = proposals.filter(category=category)
+    proposals = list(proposals)
+    ppa = monitoring.card_counts(proposals)
+    done = [i for i in items if i['type'] == 'proposal' and i['accepted']]
+    by_org = _count([{'o': s.organization.name} for s in proposals if s.organization], 'o')
 
     where = f' from Barangay {barangay}' if barangay else (f' from {_s(len(by_barangay), "barangay")}' if by_barangay else '')
     if not total:
         narrative = f'No accomplishment or policy report reached LYDO in {label}{where}.'
     else:
         parts = [f'In {label}, LYDO received {_s(total, "report")}{where}: {_s(activities, "accomplishment report")} and {_s(policies, "policy report")}.',
-                 f'{total - pending:,} accepted by LYDO and {pending:,} still waiting for LYDO.']
+                 f'{accepted:,} accepted by LYDO, {pending:,} still waiting for LYDO' + (f' and {revisions:,} sent back for revision.' if revisions else '.')]
         if participants:
-            parts.append(f'The activities reported {_s(participants, "participant")} '
+            parts.append(f'The accepted activities reported {_s(participants, "participant")} '
                          f'({totals["male_participants"]:,} male, {totals["female_participants"]:,} female, '
                          f'{totals["lgbtq_participants"]:,} LGBTQ+, {totals["prefer_not_say_participants"]:,} prefer not to say).')
         if spent:
@@ -133,17 +200,27 @@ def build(params):
             parts.append(f'The most frequent category was {by_category[0]["label"]} ({_s(by_category[0]["count"], "report")}).')
         narrative = ' '.join(parts)
 
-    used = ProgramSubmission.objects.exclude(status='draft').exclude(barangay='').values_list('barangay', flat=True)
+    used = {_where(s) for s in ProgramSubmission.objects.exclude(status='draft').select_related('organization')}
     return {
         'period_label': label, 'period': period, 'year': year,
         'filters': {'barangay': barangay, 'category': category, 'category_label': categories.get(category, '')},
         'summary': {
-            'total': total, 'activity_reports': activities, 'policy_reports': policies, 'accepted': total - pending, 'waiting': pending,
-            'participants': participants, **totals, 'budget': float(budget), 'spent': float(spent), 'barangays_reached': len(by_barangay),
+            'total': total, 'activity_reports': activities, 'policy_reports': policies, 'accepted': accepted, 'waiting': pending, 'revision': revisions,
+            'accomplishments': {'received': activities, 'accepted': tally('activity', 'accepted'), 'waiting': tally('activity', 'waiting'), 'revision': tally('activity', 'revision')},
+            'policies': {'received': policies, 'accepted': tally('policy', 'accepted'), 'waiting': tally('policy', 'waiting'), 'revision': tally('policy', 'revision')},
+            'participants': participants, **totals, 'unspecified_participants': unspecified, 'participants_waiting': waiting_people,
+            'budget': float(budget), 'spent': float(spent), 'barangays_reached': len(reached),
+        },
+        'ppa': ppa,
+        'plan_vs_actual': {   # verified PPAs of this period: what was proposed against what was reported
+            'verified': len(done), 'expected_participants': sum(i['expected'] for i in done), 'actual_participants': sum(i['participants'] for i in done),
+            'proposed_budget': sum(i['budget'] for i in done), 'actual_spent': sum(i['spent'] for i in done),
         },
         'by_category': by_category, 'by_barangay': by_barangay[:10], 'by_submitter_type': _count(items, 'submitter_type'),
+        'by_organization': by_org[:10],
+        'by_month': [{'label': calendar.month_name[m], 'count': n} for m, n in sorted(by_month.items())] if period != 'monthly' else [],
         'items': items, 'narrative': narrative,
-        'options': {'categories': [{'value': v, 'label': t} for v, t in CATEGORY_CHOICES], 'barangays': sorted(set(used))},
+        'options': {'categories': [{'value': v, 'label': t} for v, t in CATEGORY_CHOICES], 'barangays': sorted(b for b in used if b)},
     }
 
 
@@ -178,6 +255,29 @@ def _activities():
             'accepted': True, 'male_participants': program.male_participants, 'female_participants': program.female_participants,
             'lgbtq_participants': 0, 'prefer_not_say_participants': 0,
         }
+
+
+def recent_gender(params, limit=15):
+    """Male and female participants of the latest ACCEPTED accomplishment reports (Analytics).
+
+    Only reports LYDO accepted are used: a report that waits, was sent back, was rejected, a proposal without an accepted
+    report and a policy never take part. ?date_from= and ?date_to= (YYYY-MM-DD) limit them by the day they reached LYDO.
+    """
+    qs = _reports().filter(IS_ACCEPTED).exclude(submission_type='policy')
+    for key, lookup in (('date_from', 'reported_at__date__gte'), ('date_to', 'reported_at__date__lte')):
+        value = (params.get(key) or '').strip()
+        if value:
+            try:
+                qs = qs.filter(**{lookup: date.fromisoformat(value)})
+            except ValueError:
+                raise ValidationError({'detail': f'"{key}" is a date, like 2026-06-30.'})
+    rows = []
+    for sub in qs.order_by('-reported_at', '-pk'):
+        if (sub.male_participants or 0) + (sub.female_participants or 0) == 0:
+            continue
+        rows.append({'id': sub.pk, 'title': sub.title, 'male': sub.male_participants or 0, 'female': sub.female_participants or 0,
+                     'reported_on': _date(sub.reported_at)})
+    return {'basis': 'accepted accomplishment reports', 'available': len(rows), 'rows': rows[:limit]}
 
 
 def monthly_participants(params):

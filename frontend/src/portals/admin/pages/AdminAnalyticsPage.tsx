@@ -21,7 +21,7 @@ function pretty(v: string): string {
 interface Org { id: number; classification: string; registration_category: string }
 interface Program { id: number; category: string; male_participants?: number; female_participants?: number; start_date?: string }
 interface YouthTypeSummary { [key: string]: number }
-interface Submission { id: number; title: string; category: string; male_participants?: number; female_participants?: number; status: string; submitted_at: string }
+interface GenderRow { id: number; title: string; male: number; female: number; reported_on: string }
 
 const CLASSIFICATION_COLORS: Record<string, string> = {
   'school_based': '#0038a8',
@@ -60,11 +60,12 @@ export default function AdminAnalyticsPage() {
     queryKey: ['analytics-youth-summary'],
     queryFn: () => apiClient.get('/auth/admin/users/youth-type-counts/').then(r => r.data),
   })
-  const submissionsQ = useQuery<Submission[]>({
-    queryKey: ['analytics-submissions'],
-    queryFn: () => apiClient.get('/programs/submissions/?page_size=100').then(r => {
-      const d = r.data; return Array.isArray(d) ? d : (d.results ?? [])
-    }),
+  // the latest ACCEPTED accomplishment reports, chosen by the server (a report that waits, was sent back or rejected is never used)
+  const genderQ = useQuery<{ available: number; rows: GenderRow[] }>({
+    queryKey: ['analytics-gender', dateFrom, dateTo],
+    queryFn: () => apiClient.get('/programs/submissions/gender-recent/', { params: { date_from: dateFrom || undefined, date_to: dateTo || undefined } }).then(r => r.data),
+    placeholderData: keepPreviousData,
+    refetchInterval: 60_000,
   })
 
   const isLoading = orgsQ.isLoading || programsQ.isLoading || usersQ.isLoading
@@ -72,7 +73,6 @@ export default function AdminAnalyticsPage() {
 
   const orgs = orgsQ.data ?? []
   const allPrograms = programsQ.data?.programs.rows ?? []
-  const allSubmissions = submissionsQ.data ?? []
   const youthSummary = usersQ.data ?? {}
 
   // Date filter programs
@@ -100,20 +100,12 @@ export default function AdminAnalyticsPage() {
     count: programs.filter(p => p.category === cat || p.second_category === cat).length,
   }))
 
-  // 4. Gender breakdown from submissions (accomplishment reports)
-  const recentSubmissions = allSubmissions
-    .filter(s => s.status !== 'draft')
-    .filter(s => !dateFrom || s.submitted_at >= dateFrom)
-    .filter(s => !dateTo || s.submitted_at <= dateTo)
-    .slice(0, 15)
-
-  const genderData = recentSubmissions
-    .filter(s => (s.male_participants ?? 0) + (s.female_participants ?? 0) > 0)
-    .map(s => ({
-      name: s.title.length > 20 ? s.title.slice(0, 18) + '…' : s.title,
-      Male: s.male_participants ?? 0,
-      Female: s.female_participants ?? 0,
-    }))
+  // 4. Gender breakdown of the latest accepted accomplishment reports
+  const genderData = (genderQ.data?.rows ?? []).map(r => ({
+    name: r.title.length > 20 ? r.title.slice(0, 18) + '…' : r.title,
+    Male: r.male,
+    Female: r.female,
+  }))
 
   // 5. Users by youth type (youth portal members only)
   const YOUTH_TYPE_LABELS: Record<string, string> = {
@@ -167,7 +159,7 @@ export default function AdminAnalyticsPage() {
       {/* Organizations */}
       <Reveal>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <ChartCard title="Organizations by Classification" note="School-based, community-based and faith-based" total={countOf(orgs.length, 'organization')}>
+          <ChartCard title="Organizations by Classification" note="School-based, community-based and faith-based. Every record, including applications still waiting for LYDO" total={countOf(orgs.length, 'organization')}>
             <GradientBars data={orgClassData} />
           </ChartCard>
           <ChartCard title="Organizations by Registration Category" note="Registered locally with LYDO, with NYC, or not yet registered" total={countOf(orgs.length, 'organization')}>
@@ -186,9 +178,9 @@ export default function AdminAnalyticsPage() {
           <ChartCard title="Programs by Category" note="The ten centers of participation. A program with two categories is counted in both." total={countOf(programs.length, 'program')}>
             <RankedBars data={programsByCat.map(c => ({ name: c.name, value: c.count }))} />
           </ChartCard>
-          <ChartCard title="Gender Breakdown of Recent Accomplishment Reports" note="Male and female participants per report">
+          <ChartCard title="Gender Breakdown of Recent Accomplishment Reports" note={`Male and female participants per report. Only reports accepted by LYDO are used: the latest ${genderData.length}${genderQ.data && genderQ.data.available > genderData.length ? ` of ${genderQ.data.available}` : ''}.`}>
             {genderData.length === 0
-              ? <ChartEmpty note="Numbers appear here once reports with this information are submitted." />
+              ? <ChartEmpty note="Numbers appear here once LYDO accepts an accomplishment report that gives its male and female participants." />
               : <GroupedBars data={genderData} series={[{ key: 'Male', color: '#0038a8' }, { key: 'Female', color: '#f472b6' }]} />}
           </ChartCard>
         </div>

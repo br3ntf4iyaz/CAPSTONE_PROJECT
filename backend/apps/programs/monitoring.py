@@ -13,6 +13,26 @@ def _when(sub):
     return sub.start_date or timezone.localtime(sub.submitted_at).date()
 
 
+def card_counts(proposals):
+    """The PPA figures of a list of proposals. The one definition, used by Project Monitoring and by Reports.
+
+    A proposal is not an approved PPA until LYDO approves it, and it is not completed until LYDO verifies its
+    accomplishment report: each figure below counts only its own stage.
+    """
+    approved = [s for s in proposals if s.status == 'approved']
+    return {
+        'total_proposals': len(proposals),
+        'pending_reviews': sum(s.status in ('pending', 'resubmitted') for s in proposals),
+        'approved': len(approved),
+        'ongoing': sum(s.implementation_status == 'ongoing' for s in approved),
+        'pending_accomplishments': sum(s.implementation_status in ('completion_submitted', 'awaiting_verification') for s in approved),
+        'completed': sum(s.implementation_status == 'completed' for s in approved),
+        'revision_requests': sum(s.status == 'revision_requested' for s in proposals) + sum(s.implementation_status == 'revision_requested' for s in approved),
+        'rejected': sum(s.status == 'rejected' for s in proposals),
+        'cancelled': sum(s.status == 'cancelled' for s in proposals),
+    }
+
+
 def summary(year=None, barangay='', category=''):
     proposals = ProgramSubmission.objects.filter(submission_type='proposal').exclude(status='draft').select_related('organization')
     reports = ProgramSubmission.objects.filter(submission_type='ppa').exclude(status='draft').select_related('organization')
@@ -27,17 +47,7 @@ def summary(year=None, barangay='', category=''):
         reports = [s for s in reports if _when(s).year == year]
     approved = [s for s in proposals if s.status == 'approved']
     done = [s for s in approved if s.implementation_status == 'completed']
-    cards = {
-        'total_proposals': len(proposals),
-        'pending_reviews': sum(s.status in ('pending', 'resubmitted') for s in proposals),
-        'approved': len(approved),
-        'ongoing': sum(s.implementation_status == 'ongoing' for s in approved),
-        'pending_accomplishments': sum(s.implementation_status in ('completion_submitted', 'awaiting_verification') for s in approved),
-        'completed': len(done),
-        'revision_requests': sum(s.status == 'revision_requested' for s in proposals) + sum(s.implementation_status == 'revision_requested' for s in approved),
-        'rejected': sum(s.status == 'rejected' for s in proposals),
-        'unplanned_reports': len(reports),
-    }
+    cards = {**card_counts(proposals), 'unplanned_reports': len(reports)}
 
     def ranked(counter):
         return [{'name': name, 'count': n} for name, n in counter.most_common()]

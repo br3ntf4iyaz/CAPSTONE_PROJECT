@@ -12,7 +12,7 @@ import { QueryError } from '@/components/ui/QueryError'
 import { ChartCard, Donut, GradientBars, KpiCard } from '@/components/charts'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { formatDateTime, getStatusColor, toArray } from '@/utils'
+import { formatDateTime, toArray } from '@/utils'
 import { cn } from '@/utils'
 import { useAuthStore } from '@/store/authStore'
 
@@ -36,6 +36,8 @@ interface VerificationRecord { id: number; status: string; user?: { full_name: s
 interface SKBarangay { id: number; barangay_name: string; overdue_count: number; submitted_count: number; pending_count: number }
 
 interface WorkItemProps {
+  /** review: a submission or application LYDO has to decide on. alert: something to look into, with nothing to approve. */
+  tag?: 'review' | 'alert'
   label: string
   count: number
   description: string
@@ -45,7 +47,7 @@ interface WorkItemProps {
   onClick: () => void
 }
 
-function WorkItem({ label, count, description, urgency, icon: Icon, onClick }: WorkItemProps) {
+function WorkItem({ tag, label, count, description, urgency, icon: Icon, onClick }: WorkItemProps) {
   const urgencyStyle = {
     high:   { dot: 'bg-red-500',    badge: 'bg-red-100 text-red-700 border-red-200',    border: 'border-l-red-500' },
     medium: { dot: 'bg-amber-500',  badge: 'bg-amber-100 text-amber-700 border-amber-200', border: 'border-l-amber-500' },
@@ -68,6 +70,7 @@ function WorkItem({ label, count, description, urgency, icon: Icon, onClick }: W
       <div className="flex-1 min-w-0">
         <p className="font-semibold text-gray-900 text-sm">{label}</p>
         <p className="text-xs text-gray-500 mt-0.5">{description}</p>
+        {tag && <span className={cn('mt-1.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide', tag === 'review' ? 'bg-primary-100 text-primary-800' : 'bg-gray-100 text-gray-600')}>{tag === 'review' ? 'To review' : 'Reminder'}</span>}
       </div>
       <div className="flex items-center gap-3 flex-shrink-0">
         <span className={cn('inline-flex items-center justify-center min-w-[28px] h-7 px-2 rounded-lg text-sm font-bold border', urgencyStyle.badge)}>
@@ -254,15 +257,17 @@ export default function AdminDashPage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <WorkItem
-              label={plural(reviewCount, 'Program submission pending review', 'Program submissions pending review')}
+              tag="review"
+              label={plural(reviewCount, 'Submission pending review', 'Submissions pending review')}
               count={reviewCount}
-              description={plural(reviewCount, 'Submitted report waiting for admin action', 'Submitted reports waiting for admin action')}
+              description="PPA proposals, accomplishment reports and policies, listed below"
               to="/admin/projects"
               urgency="high"
               icon={ClipboardList}
               onClick={() => navigate('/admin/projects')}
             />
             <WorkItem
+              tag="review"
               label={plural(pendingVerifs.length, 'Identity verification pending', 'Identity verifications pending')}
               count={pendingVerifs.length}
               description="Youth waiting for ID verification approval"
@@ -272,6 +277,7 @@ export default function AdminDashPage() {
               onClick={() => navigate('/admin/verification')}
             />
             <WorkItem
+              tag="alert"
               label={plural(overdueSkCount, 'SK council with overdue reports', 'SK councils with overdue reports')}
               count={overdueSkCount}
               description={plural(overdueSkCount, 'Barangay with at least one overdue requirement', 'Barangays with at least one overdue requirement')}
@@ -281,6 +287,7 @@ export default function AdminDashPage() {
               onClick={() => navigate('/admin/sk-compliance')}
             />
             <WorkItem
+              tag="review"
               label={plural(pendingOrgs, 'Youth org registration pending', 'Youth org registrations pending')}
               count={pendingOrgs}
               description={plural(pendingOrgs, 'YORP application awaiting approval', 'YORP applications awaiting approval')}
@@ -290,6 +297,7 @@ export default function AdminDashPage() {
               onClick={() => navigate('/admin/yorp')}
             />
             <WorkItem
+              tag="review"
               label={plural(pendingApps, 'Job or scholarship application', 'Job and scholarship applications')}
               count={pendingApps}
               description={plural(pendingApps, 'Application waiting for a decision', 'Applications waiting for a decision')}
@@ -299,6 +307,7 @@ export default function AdminDashPage() {
               onClick={() => navigate('/admin/applications')}
             />
             <WorkItem
+              tag="alert"
               label={plural(openTickets, 'Open support request', 'Open support requests')}
               count={openTickets}
               description={plural(openTickets, 'Concern from youth that needs a reply', 'Concerns from youth that need a reply')}
@@ -331,27 +340,35 @@ export default function AdminDashPage() {
         </ChartCard>
       </div>
 
-      {/* ── Submissions table ──────────────────────────────────────────── */}
+      {/* ── Submissions waiting for LYDO: reviewed in Project Monitoring, never here ──────────────── */}
       <div>
-        <div className="flex items-center justify-between mb-3">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="section-title mb-0 flex items-center gap-2">
-            Reports Needing Action
+            Submissions Needing Review
             {reviewCount > 0 && (
-              <span className="ml-1 inline-flex items-center justify-center w-5 h-5 rounded-full bg-yellow-500 text-white text-[10px] font-bold">
-                {reviewCount}
-              </span>
+              <span className="ml-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-yellow-500 text-[10px] font-bold text-white">{reviewCount}</span>
             )}
           </h3>
-          <button onClick={() => navigate('/admin/projects')} className="btn-secondary btn-sm text-xs">
-            View All
-          </button>
+          <button onClick={() => navigate('/admin/projects')} className="btn-secondary btn-sm text-xs">Open Project Monitoring</button>
         </div>
+        {reviewCount > 0 && (
+          <div className="mb-3 flex flex-wrap gap-2 text-xs">
+            {([['proposal', 'PPA proposal', 'PPA proposals', 'review'], ['accomplishment', 'Accomplishment report', 'Accomplishment reports', 'accomplishment'], ['activity', 'Activity without proposal', 'Activities without proposal', 'other'], ['policy', 'Policy', 'Policies', 'policy']] as const)
+              .filter(([k]) => totals.submissions.by_kind[k] > 0)
+              .map(([k, one, many, section]) => (
+                <button key={k} type="button" onClick={() => navigate(`/admin/projects?section=${section}`)}
+                  className="rounded-full border border-primary-200 bg-primary-50 px-3 py-1 font-semibold text-primary-800 hover:bg-primary-100">
+                  {totals.submissions.by_kind[k]} {totals.submissions.by_kind[k] === 1 ? one : many}
+                </button>
+              ))}
+          </div>
+        )}
         <div className="table-wrap">
           {actionableSubs.length === 0 ? (
             <EmptyState
               icon={ClipboardList}
-              title="No pending reports"
-              description="All submitted reports have been reviewed."
+              title="No submissions waiting"
+              description="PPA proposals, accomplishment reports and policies appear here when they wait for LYDO."
               className="py-10"
             />
           ) : (
@@ -359,24 +376,22 @@ export default function AdminDashPage() {
               <thead>
                 <tr>
                   <th>Title</th>
-                  <th>Submitter Type</th>
-                  <th>Submitted At</th>
-                  <th>Status</th>
+                  <th>Type</th>
+                  <th>Submitted by</th>
+                  <th>Submitted</th>
                   <th>Action</th>
                 </tr>
               </thead>
               <tbody>
                 {actionableSubs.map(sub => (
                   <tr key={sub.id}>
-                    <td className="font-medium">{sub.title}</td>
-                    <td className="capitalize">{sub.submitter_type?.replace('_', ' ') ?? '—'}</td>
-                    <td>{formatDateTime(sub.submitted_at)}</td>
-                    <td>
-                      <span className={getStatusColor(sub.status)}>{sub.status.replace('_', ' ')}</span>
-                    </td>
+                    <td className="max-w-[260px] font-medium [overflow-wrap:anywhere]">{sub.title}</td>
+                    <td className="whitespace-nowrap">{sub.kind_label}</td>
+                    <td>{sub.submitter}</td>
+                    <td className="whitespace-nowrap">{formatDateTime(sub.submitted_at)}</td>
                     <td>
                       <button
-                        onClick={() => navigate('/admin/projects')}
+                        onClick={() => navigate(`/admin/projects?section=${sub.section}&review=${sub.id}`)}
                         className="btn-secondary btn-sm text-xs"
                       >
                         <Eye size={13} /> Review
@@ -386,6 +401,9 @@ export default function AdminDashPage() {
                 ))}
               </tbody>
             </table>
+          )}
+          {reviewCount > actionableSubs.length && (
+            <p className="border-t border-ink-100 px-4 py-2 text-xs text-ink-500">Showing the latest {actionableSubs.length} of {reviewCount}. The rest are in Project Monitoring.</p>
           )}
         </div>
       </div>

@@ -326,7 +326,7 @@ const NAV_GROUPS = [
     { label: 'Reports', icon: FileText, to: '/admin/reports' },
   ] },
   { title: 'System', items: [
-    { label: 'Policies', icon: Scale, to: '/admin/policies' },
+    { label: 'Website Policies', icon: Scale, to: '/admin/policies' },
     { label: 'Audit Log', icon: History, to: '/admin/audit-log' },
     { label: 'Assistant Data', icon: Database, to: '/admin/assistant-data' },
   ] },

@@ -209,7 +209,7 @@ class ProgramSubmissionViewSet(viewsets.ModelViewSet):
         return super().list(request, *args, **kwargs)
 
     ADMIN_ACTIONS = ('review', 'approve', 'reject', 'request_revision', 'complete', 'generate_report', 'receive', 'acknowledge',
-                     'request_report_revision', 'verify', 'monitoring_summary', 'participants_monthly')
+                     'request_report_revision', 'verify', 'monitoring_summary', 'participants_monthly', 'gender_recent')
 
     def get_permissions(self):
         if self.action in self.ADMIN_ACTIONS:
@@ -521,6 +521,13 @@ class ProgramSubmissionViewSet(viewsets.ModelViewSet):
         from . import reporting
 
         return Response(reporting.monthly_participants(request.query_params))
+
+    @action(detail=False, methods=['get'], url_path='gender-recent', permission_classes=[IsAuthenticated, IsAdminRole])
+    def gender_recent(self, request):
+        """Male and female participants of the latest accepted accomplishment reports (see reporting.py)."""
+        from . import reporting
+
+        return Response(reporting.recent_gender(request.query_params))
 
     # ── Descriptive Report Generation ─────────────────────────────────────────
 

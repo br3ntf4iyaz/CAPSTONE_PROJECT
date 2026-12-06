@@ -1,16 +1,17 @@
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { BarChart3, ClipboardCheck as HeroIcon, ClipboardList, FileText } from 'lucide-react'
+import { ClipboardCheck as HeroIcon, ClipboardList, FileText } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { submissionsApi, type Submission } from '@/api/submissions'
 import AdminHero from '@/components/ui/AdminHero'
 import { cn } from '@/utils'
 import PpaReviewDialog from '../components/PpaReviewDialog'
-import PpaStage, { PpaStatistics, SummaryCards, inStage, useProposals } from '../components/PpaMonitoring'
+import PpaStage, { SummaryCards, inStage, useProposals } from '../components/PpaMonitoring'
 import ReportReviewDialog from '../components/ReportReviewDialog'
 import ReportsList, { useReports } from '../components/ReportsList'
 
-type Section = 'review' | 'implementation' | 'accomplishment' | 'other' | 'policy' | 'statistics'
-type Area = 'ppa' | 'policy' | 'statistics'
+type Section = 'review' | 'implementation' | 'accomplishment' | 'other' | 'policy'
+type Area = 'ppa' | 'policy'
 
 const PPA_SECTIONS: { key: Section; label: string }[] = [
   { key: 'review', label: '1. Proposal Review' },
@@ -18,7 +19,7 @@ const PPA_SECTIONS: { key: Section; label: string }[] = [
   { key: 'accomplishment', label: '3. Accomplishment Review (Approved PPAs)' },
   { key: 'other', label: 'Activities Without Proposal' },
 ]
-const ALL: Section[] = [...PPA_SECTIONS.map(s => s.key), 'policy', 'statistics']
+const ALL: Section[] = [...PPA_SECTIONS.map(s => s.key), 'policy']
 
 // the list a record is waiting in; a proposal moves along the three PPA stages
 function sectionOf(s: Submission): Section {
@@ -41,7 +42,7 @@ export default function AdminProjectsPage() {
   const { data: linked, isError: linkedGone } = useQuery<Submission>({ queryKey: ['admin-linked', reviewId], queryFn: () => submissionsApi.get(reviewId!), enabled: !!reviewId, retry: false })
   const fromLink: Section | null = !asked && linked ? sectionOf(linked) : null
   const section: Section = ALL.find(s => s === asked) ?? fromLink ?? 'review'
-  const area: Area = section === 'policy' ? 'policy' : section === 'statistics' ? 'statistics' : 'ppa'
+  const area: Area = section === 'policy' ? 'policy' : 'ppa'
 
   const change = (patch: Record<string, string | null>) => setQuery(prev => {
     const next = new URLSearchParams(prev)
@@ -62,15 +63,15 @@ export default function AdminProjectsPage() {
 
   const AREAS: { key: Area; label: string; hint: string; icon: React.ElementType; go: Section; n?: number }[] = [
     { key: 'ppa', label: 'PPA', hint: 'Programs, projects and activities', icon: ClipboardList, go: 'review', n: ppaWaiting },
-    { key: 'policy', label: 'Policy', hint: 'Resolutions and other policies', icon: FileText, go: 'policy', n: waiting.policy },
-    { key: 'statistics', label: 'Statistics', hint: 'PPA figures and exports', icon: BarChart3, go: 'statistics' },
+    { key: 'policy', label: 'Policy', hint: 'Policies sent by SK and organizations, for review', icon: FileText, go: 'policy', n: waiting.policy },
   ]
 
   return (
     <div className="space-y-5">
-      <AdminHero eyebrow="Programs and content" title="Project Monitoring" description="PPAs and policies from SK officials and youth organizations, each in its own place" icon={HeroIcon} />
+      <AdminHero eyebrow="Programs and content" title="Project Monitoring" description="Review and follow PPAs and policies from SK officials and youth organizations, each in its own place." icon={HeroIcon} />
+      <p className="-mt-2 text-xs text-ink-500">Figures, charts and exports of what was reported are in <Link to="/admin/reports" className="font-semibold text-primary-700 underline">Reports</Link> and <Link to="/admin/analytics" className="font-semibold text-primary-700 underline">Analytics</Link>.</p>
 
-      <div role="tablist" aria-label="What to monitor" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div role="tablist" aria-label="What to monitor" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {AREAS.map(a => (
           <button key={a.key} role="tab" aria-selected={area === a.key} onClick={() => change({ section: a.go, review: null })}
             className={cn('flex items-center gap-3 rounded-2xl border-2 bg-white p-4 text-left transition-colors', area === a.key ? 'border-primary-600 shadow-sm' : 'border-transparent hover:border-primary-200')}>
@@ -100,7 +101,6 @@ export default function AdminProjectsPage() {
 
       {section === 'policy' ? <ReportsList key="policy" kind="policy" onOpen={open} />
         : section === 'other' ? <ReportsList key="ppa" kind="ppa" onOpen={open} />
-        : section === 'statistics' ? <PpaStatistics onOpen={open} />
         : <PpaStage key={section} stage={section} onOpen={open} />}
 
       {reviewId && linked?.submission_type === 'proposal' && <PpaReviewDialog id={reviewId} onClose={close} />}

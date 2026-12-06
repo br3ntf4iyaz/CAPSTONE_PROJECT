@@ -23,8 +23,8 @@ export default function AdminPoliciesPage() {
   const [slug, setSlug] = useState<PolicySlug>('terms')
   return (
     <div className="space-y-5">
-      <AdminHero eyebrow="System" title="Policies" icon={Scale}
-        description="The Terms of Use, Privacy Policy and Cookie Policy shown to the public. Changes appear on the website right away. The starting text is a draft: it must be reviewed by LYDO or the City Government before it is treated as final." />
+      <AdminHero eyebrow="System" title="Website Policies" icon={Scale}
+        description="The official Terms of Use, Privacy Policy and Cookie Policy of the website, kept here with their versions. (Policies sent by SK councils and organizations are reviewed in Project Monitoring, under Policy.) Changes appear on the website right away. The starting text is a draft: it must be reviewed by LYDO or the City Government before it is treated as final." />
       <div className="flex flex-wrap gap-2" role="tablist">
         {TABS.map(t => (
           <button key={t.slug} type="button" role="tab" aria-selected={slug === t.slug} onClick={() => setSlug(t.slug)}

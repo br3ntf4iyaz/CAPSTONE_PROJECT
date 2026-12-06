@@ -36,3 +36,24 @@ class AdminOverviewTests(APITestCase):
         self.assertEqual(self.client.get(URL).status_code, 401)
         self.client.force_authenticate(self.youth)
         self.assertEqual(self.client.get(URL).status_code, 403)
+
+    def test_each_waiting_record_says_what_it_is_and_where_it_is_reviewed(self):
+        ProgramSubmission.objects.all().delete()
+        mk = lambda title, **kw: ProgramSubmission.objects.create(title=title, submitter_type='sk', submitted_by=self.youth, barangay='Cotta', **kw)
+        mk('Proposal', submission_type='proposal', status='pending')
+        mk('Proposal sent again', submission_type='proposal', status='resubmitted')
+        mk('Its report', submission_type='proposal', status='approved', implementation_status='completion_submitted')
+        mk('Approved, ongoing', submission_type='proposal', status='approved', implementation_status='ongoing')   # nothing to review
+        mk('Sent back', submission_type='proposal', status='revision_requested')                                    # waits for the sender
+        mk('Activity', submission_type='ppa', status='pending')
+        mk('Policy', submission_type='policy', status='pending')
+        mk('Policy accepted', submission_type='policy', status='approved')
+        self.client.force_authenticate(self.admin)
+        s = self.client.get(URL).data['submissions']
+        self.assertEqual(s['needs_review'], 5)
+        self.assertEqual(s['by_kind'], {'proposal': 2, 'accomplishment': 1, 'activity': 1, 'policy': 1})
+        self.assertEqual(sum(s['by_kind'].values()), s['needs_review'])   # one record is never counted twice
+        by_title = {r['title']: r for r in s['recent']}
+        self.assertEqual((by_title['Its report']['kind'], by_title['Its report']['section']), ('accomplishment', 'accomplishment'))
+        self.assertEqual((by_title['Policy']['section'], by_title['Activity']['section'], by_title['Proposal']['section']), ('policy', 'other', 'review'))
+        self.assertEqual(by_title['Proposal']['submitter'], 'SK Cotta')
