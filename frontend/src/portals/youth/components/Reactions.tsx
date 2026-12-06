@@ -55,8 +55,14 @@ function LikeBadge() {
   )
 }
 
-export function LikeButton({ value, onPick, disabled, count = 0 }: {
+/** The slim buttons of the row under a post (like, comment, share): an icon and how many, no pill. */
+export const ACTION_PLAIN = 'inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-2.5 text-[15px] font-semibold transition-colors hover:bg-ink-100 active:scale-[0.97]'
+export const ACTION_PLAIN_ICON = { size: 22, strokeWidth: 1.8 } as const
+
+export function LikeButton({ value, onPick, disabled, count = 0, plain = false }: {
   count?: number
+  /** the slim look of the row under a post, instead of the wide pill */
+  plain?: boolean
   value: string | null | undefined
   onPick: (r: ReactionKey) => void
   disabled?: boolean
@@ -107,7 +113,7 @@ export function LikeButton({ value, onPick, disabled, count = 0 }: {
   return (
     <div
       ref={wrapRef}
-      className="relative min-w-0 flex-1"
+      className={cn('relative', plain ? 'shrink-0' : 'min-w-0 flex-1')}
       onPointerLeave={e => { if (e.pointerType === 'mouse' && open) { clear(); timer.current = window.setTimeout(close, CLOSE_DELAY) } }}
       onPointerEnter={e => { if (e.pointerType === 'mouse') clear() }}
       onKeyDown={e => {
@@ -203,7 +209,7 @@ export function LikeButton({ value, onPick, disabled, count = 0 }: {
         }}
         aria-label={`${current ? current.label : 'Like'}${count > 0 ? `, ${count} reaction${count === 1 ? '' : 's'}` : ''}`}
         className={cn(
-          ACTION_PILL,
+          plain ? ACTION_PLAIN : ACTION_PILL,
           'select-none [touch-action:none] [-webkit-touch-callout:none]',
           current ? (current.key === 'like' ? 'text-[#0866ff]' : current.text) : 'text-[#1c1e21]',
           disabled ? 'cursor-default' : 'cursor-pointer',
@@ -211,7 +217,7 @@ export function LikeButton({ value, onPick, disabled, count = 0 }: {
       >
         {current && current.key !== 'like'
           ? <span className="text-[22px] leading-none">{current.emoji}</span>
-          : <ThumbsUp {...ACTION_ICON} fill={current ? 'currentColor' : 'none'} className="shrink-0" />}
+          : <ThumbsUp {...(plain ? ACTION_PLAIN_ICON : ACTION_ICON)} fill={current ? 'currentColor' : 'none'} className="shrink-0" />}
         {count > 0 && <span className="truncate">{shortCount(count)}</span>}
       </button>
     </div>
@@ -219,21 +225,25 @@ export function LikeButton({ value, onPick, disabled, count = 0 }: {
 }
 
 /** The little row of the emojis actually used, with the total (the total opens the list of people). */
-export function ReactionSummary({ summary, total, onOpen }: {
+export function ReactionSummary({ summary, total, onOpen, bare = false }: {
   summary: { type: string; count: number }[]
   total: number
   onOpen: () => void
+  /** only the emojis of the three most used reactions (no total): they open the list of people */
+  bare?: boolean
 }) {
   if (total <= 0) return null
+  const top = [...summary].filter(s => s.count > 0).sort((a, b) => b.count - a.count)
   return (
     <button
       type="button"
       onClick={onOpen}
       aria-label={`See who reacted (${total})`}
-      className="flex items-center gap-1.5 text-[15px] text-[#4b4f56] hover:text-primary-700 hover:underline transition-colors"
+      title="See who reacted"
+      className="flex items-center gap-1.5 rounded-full px-1 py-1 text-[15px] text-[#4b4f56] hover:text-primary-700 hover:underline transition-colors"
     >
       <span className="flex -space-x-1">
-        {summary.slice(0, 3).map(s => (s.type === 'like'
+        {top.slice(0, 3).map(s => (s.type === 'like'
           ? <LikeBadge key={s.type} />
           : (
             <span key={s.type} className="w-[22px] h-[22px] rounded-full bg-white ring-2 ring-white flex items-center justify-center text-[15px] leading-none">
@@ -241,7 +251,7 @@ export function ReactionSummary({ summary, total, onOpen }: {
             </span>
           )))}
       </span>
-      <span>{shortCount(total)}</span>
+      {!bare && <span>{shortCount(total)}</span>}
     </button>
   )
 }

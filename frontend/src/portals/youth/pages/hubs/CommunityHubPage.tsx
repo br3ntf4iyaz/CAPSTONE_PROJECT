@@ -21,7 +21,9 @@ import MapLink from '@/components/ui/MapLink'
 import { compliancePercent, complianceTile } from '@/components/ui/ComplianceBadge'
 import apiClient from '@/api/client'
 import { communityApi } from '@/api/community'
-import { LikeButton, ReactionSummary, ACTION_PILL, ACTION_ICON, ShareArrow, shortCount, REACTIONS, REACTION_BY_KEY, type ReactionKey } from '../../components/Reactions'
+import { LikeButton, ReactionSummary, ACTION_PLAIN, ACTION_PLAIN_ICON, ShareArrow, shortCount, REACTIONS, REACTION_BY_KEY, type ReactionKey } from '../../components/Reactions'
+import { useHiddenPosts } from '../../components/feed/hiddenPosts'
+import HiddenPostCard from '../../components/feed/HiddenPostCard'
 import type { CommunityPost, CommunityPostImage, CommunityPostPage, CommunityComment, CommunityReactor, PostVisibility, SharedPost } from '@/api/community'
 import { useAuthStore } from '@/store/authStore'
 import ReportDialog from '../../components/ReportDialog'
@@ -128,7 +130,9 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
   const [showPostForm, setShowPostForm] = useState(false)
   const [selectedBarangay, setSelectedBarangay] = useState<string | null>(null)
   const [barangayOptions, setBarangayOptions] = useState<string[]>([])
-  const [openCommentIds, setOpenCommentIds] = useState<Set<number>>(new Set())
+  const [commentsOfId, setCommentsOfId] = useState<number | null>(null)   // the post whose comments are open in the dialog
+  const hidden = useHiddenPosts(auth.user?.id)
+  const [panels, setPanels] = useState<Record<number, { snoozed: boolean }>>({})   // posts that show "Why aren't you interested?" until the page is left
   const [editingPostId, setEditingPostId] = useState<number | null>(null)
   const [postToDelete, setPostToDelete] = useState<number | null>(null)
   const [editContent, setEditContent] = useState('')
@@ -148,13 +152,6 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
   const linkedPostId = scope === 'all' ? (Number(searchParams.get('post')) || null) : null
   const linkedCommentId = Number(searchParams.get('comment')) || null
 
-  const toggleComments = (id: number) => {
-    setOpenCommentIds(prev => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id); else next.add(id)
-      return next
-    })
-  }
   const sentinelRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -195,10 +192,18 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
     refetchInterval: 10000,
   })
   // the post a notification points to is always shown, even when it is not in the pages loaded so far
-  const posts = useMemo(
+  const allPosts = useMemo(
     () => (linkedPost && !loadedPosts.some(p => p.id === linkedPost.id) ? [linkedPost, ...loadedPosts] : loadedPosts),
     [linkedPost, loadedPosts],
   )
+  // posts the person hid (the X) or whose writer is snoozed are left out of the main feed; a post just hidden stays as its "Why aren't you interested?" card until the page is left
+  const canTidy = scope === 'all' && !authorId && !!auth.user
+  const posts = useMemo(
+    () => (canTidy ? allPosts.filter(p => !!panels[p.id] || p.id === linkedPostId || (!hidden.isHidden(p.id) && (p.is_own || !(p.author_id != null && hidden.isSnoozed(p.author_id))))) : allPosts),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allPosts, canTidy, panels, linkedPostId, hidden.isHidden, hidden.isSnoozed],
+  )
+  const commentsPost = commentsOfId !== null ? allPosts.find(p => p.id === commentsOfId) ?? null : null
 
   useEffect(() => {
     if (linkedPostId && linkedMissing) {
@@ -210,7 +215,7 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
   // open the linked post's comments and scroll to the post (or to the comment itself)
   useEffect(() => {
     if (!linkedPost) return
-    setOpenCommentIds(prev => (prev.has(linkedPost.id) ? prev : new Set(prev).add(linkedPost.id)))
+    setCommentsOfId(linkedPost.id)
     const t = window.setTimeout(() => {
       const el = (linkedCommentId && document.getElementById('comment-' + linkedCommentId)) || document.getElementById('post-' + linkedPost.id)
       el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -285,6 +290,12 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
     },
     onError: (e) => failToast(e, 'Could not save your reaction.'),
   })
+
+  const reactTo = (post: CommunityPost, reaction: ReactionKey) => {
+    if (!requireSignIn('react to posts', '/community')) return
+    if (post.my_reaction !== reaction) setBurst({ post: post.id, emoji: REACTION_BY_KEY[reaction].emoji, n: Date.now() })
+    likeMutation.mutate({ id: post.id, reaction })
+  }
 
   /** Throw away the previews of photos that were added while editing. */
   const releaseEditPhotos = (items: PhotoItem[]) => items.forEach(it => { if (it.file) URL.revokeObjectURL(it.url) })
@@ -556,7 +567,21 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
           )}
 
           {/* Posts list */}
-          {posts.map(post => (
+          {posts.map(post => panels[post.id] ? (
+            <HiddenPostCard
+              key={post.id}
+              authorName={post.author_name}
+              mine={post.is_own}
+              snoozed={panels[post.id].snoozed}
+              onSnooze={() => { if (post.author_id != null) hidden.snooze(post.author_id); setPanels(p => ({ ...p, [post.id]: { snoozed: true } })) }}
+              onReport={() => setReportPostId(post.id)}
+              onUnhide={() => {
+                hidden.unhide(post.id)
+                if (panels[post.id].snoozed && post.author_id != null) hidden.unsnooze(post.author_id)
+                setPanels(p => { const n = { ...p }; delete n[post.id]; return n })
+              }}
+            />
+          ) : (
             <div
               key={post.id}
               id={'post-' + post.id}
@@ -621,6 +646,7 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                         </span>
                       )}
                       {auth.user && editingPostId !== post.id && (
+                        <>
                         <PostMenu
                           mine={post.is_own}
                           isAdmin={isAdmin}
@@ -645,6 +671,18 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                           onFeature={post.is_featured || (post.visibility === 'public' && !post.is_share) ? () => featureMutation.mutate(post.id) : undefined}
                           onReport={() => setReportPostId(post.id)}
                         />
+                        {canTidy && (
+                          <button
+                            type="button"
+                            aria-label="Hide post"
+                            title="Hide post"
+                            onClick={() => { hidden.hide(post.id); setPanels(p => ({ ...p, [post.id]: { snoozed: false } })) }}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-500 transition-colors hover:bg-primary-50 hover:text-primary-700"
+                          >
+                            <X size={19} />
+                          </button>
+                        )}
+                        </>
                       )}
                     </div>
                   </div>
@@ -707,56 +745,16 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
                   {post.video_url && editingPostId !== post.id && <div className="feed-cinema"><FeedVideo src={post.video_url} className="mt-3 rounded-xl" /></div>}
                   {post.video_embed && editingPostId !== post.id && <div className="feed-cinema"><LinkedVideo embed={post.video_embed} className="mt-3" /></div>}
 
-                  {/* Reaction summary (opens the list of people) and comment count, under a thin line */}
-                  <div className="relative mt-3 border-t border-ink-200">
-                    {burst?.post === post.id && <ReactionBurst key={burst.n} emoji={burst.emoji} onDone={endBurst} />}
-                    {(post.like_count > 0 || post.comment_count > 0) && (
-                      <div className="flex min-h-[40px] items-center justify-between gap-3 pt-1">
-                        <ReactionSummary summary={post.reaction_summary ?? []} total={post.like_count} onOpen={() => setReactorsPostId(post.id)} />
-                        {post.comment_count > 0 && (
-                          <button onClick={() => toggleComments(post.id)} className="ml-auto text-[15px] text-[#4b4f56] hover:text-primary-700 hover:underline">
-                            {shortCount(post.comment_count)} {post.comment_count === 1 ? 'comment' : 'comments'}
-                          </button>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Like (hover or long-press for all seven reactions), Comment and Share: each shows how many */}
-                    <div className="grid auto-cols-fr grid-flow-col gap-2 pt-1.5">
-                      <LikeButton
-                        value={post.my_reaction}
-                        count={post.like_count}
-                        onPick={reaction => {
-                          if (!requireSignIn('react to posts', '/community')) return
-                          if (post.my_reaction !== reaction) setBurst({ post: post.id, emoji: REACTION_BY_KEY[reaction].emoji, n: Date.now() })
-                          likeMutation.mutate({ id: post.id, reaction })
-                        }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => toggleComments(post.id)}
-                        aria-label={`Comment, ${post.comment_count} comment${post.comment_count === 1 ? '' : 's'}`}
-                        title="Comment"
-                        aria-expanded={openCommentIds.has(post.id)}
-                        className={cn(ACTION_PILL, 'min-w-0 flex-1 text-[#1c1e21]')}
-                      >
-                        <MessageCircle {...ACTION_ICON} className="shrink-0 -scale-x-100" /> {post.comment_count > 0 && <span className="truncate">{shortCount(post.comment_count)}</span>}
-                      </button>
-                      {(auth.user ? post.can_share : post.visibility === 'public') && (
-                        <button
-                          type="button"
-                          onClick={() => { if (requireSignIn('share posts', '/community')) setShareOf(post) }}
-                          aria-label={`Share, shared ${post.share_count} time${post.share_count === 1 ? '' : 's'}`}
-                          title="Share"
-                          className={cn(ACTION_PILL, 'min-w-0 flex-1 text-[#1c1e21]')}
-                        >
-                          <ShareArrow {...ACTION_ICON} /> {post.share_count > 0 && <span className="truncate">{shortCount(post.share_count)}</span>}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <CommentsSection postId={post.id} currentUser={auth.user} showList={openCommentIds.has(post.id)} highlightCommentId={post.id === linkedPostId ? linkedCommentId : null} />
+                  <PostActionBar
+                    post={post}
+                    signedIn={!!auth.user}
+                    burst={burst?.post === post.id ? burst : null}
+                    onBurstDone={endBurst}
+                    onReact={reaction => reactTo(post, reaction)}
+                    onComments={() => setCommentsOfId(post.id)}
+                    onShare={() => { if (requireSignIn('share posts', '/community')) setShareOf(post) }}
+                    onReactors={() => setReactorsPostId(post.id)}
+                  />
                   </div>
                 </div>
               </div>
@@ -785,6 +783,21 @@ export function CommunityFeed({ scope = 'all', authorId, title = 'Community Feed
 
         </div>
       </section>
+
+      {commentsPost && (
+        <PostDialog
+          post={commentsPost}
+          currentUser={auth.user}
+          isAdmin={isAdmin}
+          highlightCommentId={commentsPost.id === linkedPostId ? linkedCommentId : null}
+          burst={burst?.post === commentsPost.id ? burst : null}
+          onBurstDone={endBurst}
+          onReact={reaction => reactTo(commentsPost, reaction)}
+          onShare={() => { if (requireSignIn('share posts', '/community')) setShareOf(commentsPost) }}
+          onReactors={() => setReactorsPostId(commentsPost.id)}
+          onClose={() => setCommentsOfId(null)}
+        />
+      )}
 
       {reactorsPostId !== null && <ReactorsModal postId={reactorsPostId} onClose={() => setReactorsPostId(null)} />}
 
@@ -1426,6 +1439,126 @@ function HubCard({
   )
 }
 
+/** The one row under a post: Like (left, hover or long-press for all reactions), comments and shares with how many, and on the right the emojis of the most used reactions, which open the list of people. */
+function PostActionBar({ post, signedIn, burst, onBurstDone, onReact, onComments, onShare, onReactors }: {
+  post: CommunityPost
+  signedIn: boolean
+  burst: { emoji: string; n: number } | null
+  onBurstDone: () => void
+  onReact: (r: ReactionKey) => void
+  onComments: () => void
+  onShare: () => void
+  onReactors: () => void
+}) {
+  const canShare = signedIn ? post.can_share : post.visibility === 'public'
+  return (
+    <div className="relative mt-3 border-t border-ink-200">
+      {burst && <ReactionBurst key={burst.n} emoji={burst.emoji} onDone={onBurstDone} />}
+      <div className="flex min-h-[48px] items-center justify-between gap-2 pt-1">
+        <div className="flex min-w-0 items-center gap-0.5 text-[#1c1e21]">
+          <LikeButton plain value={post.my_reaction} count={post.like_count} onPick={onReact} />
+          <button type="button" onClick={onComments} aria-label={`Comments, ${post.comment_count}`} title="Comments" className={ACTION_PLAIN}>
+            <MessageCircle {...ACTION_PLAIN_ICON} className="shrink-0 -scale-x-100" />{post.comment_count > 0 && <span>{shortCount(post.comment_count)}</span>}
+          </button>
+          {canShare && (
+            <button type="button" onClick={onShare} aria-label={`Share, shared ${post.share_count} time${post.share_count === 1 ? '' : 's'}`} title="Share" className={ACTION_PLAIN}>
+              <ShareArrow {...ACTION_PLAIN_ICON} />{post.share_count > 0 && <span>{shortCount(post.share_count)}</span>}
+            </button>
+          )}
+        </div>
+        <ReactionSummary bare summary={post.reaction_summary ?? []} total={post.like_count} onOpen={onReactors} />
+      </div>
+    </div>
+  )
+}
+
+/** One post with all its comments, opened by the comment icon: the post and the thread scroll together, the box to write stays at the bottom. */
+function PostDialog({ post, currentUser, isAdmin, highlightCommentId, burst, onBurstDone, onReact, onShare, onReactors, onClose }: {
+  post: CommunityPost
+  currentUser: any
+  isAdmin: boolean
+  highlightCommentId: number | null
+  burst: { emoji: string; n: number } | null
+  onBurstDone: () => void
+  onReact: (r: ReactionKey) => void
+  onShare: () => void
+  onReactors: () => void
+  onClose: () => void
+}) {
+  useEffect(() => {
+    // Esc closes the dialog, but not while a smaller dialog (sticker box, confirmation) is open above it
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && document.querySelectorAll('[role="dialog"],[role="alertdialog"]').length <= 1) onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    const before = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = before }
+  }, [onClose])
+
+  // a link from a notification scrolls to the comment inside the dialog
+  useEffect(() => {
+    if (!highlightCommentId) return
+    const t = window.setTimeout(() => document.getElementById('comment-' + highlightCommentId)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 700)
+    return () => window.clearTimeout(t)
+  }, [highlightCommentId])
+
+  const face = post.author_avatar
+    ? <img src={post.author_avatar} alt="" className="h-full w-full object-cover" />
+    : <span className="flex h-full w-full items-center justify-center text-sm font-semibold text-primary-600">{post.author_name[0]}</span>
+
+  return createPortal(
+    <div className="fixed inset-0 z-[55] flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4" onMouseDown={onClose}>
+      <div
+        role="dialog" aria-modal="true" aria-label={`${post.author_name}'s post`}
+        onMouseDown={e => e.stopPropagation()}
+        className="flex h-[94vh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:h-[min(92vh,56rem)] sm:max-w-[40rem] sm:rounded-2xl"
+      >
+        <div className="relative flex shrink-0 items-center justify-center border-b border-ink-100 px-12 py-3.5">
+          <h2 className="truncate font-display text-[17px] font-bold text-ink-900">{post.author_name}'s Post</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-ink-100 text-ink-700 transition-colors hover:bg-ink-200">
+            <X size={18} />
+          </button>
+        </div>
+
+        <CommentsSection postId={post.id} currentUser={currentUser} showList dialog highlightCommentId={highlightCommentId} dialogTop={<>
+          <div className="flex items-center gap-3">
+            <Link to={profilePath(post.author_id, post.is_own, isAdmin)} onClick={onClose} className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-primary-100">{face}</Link>
+            <div className="min-w-0">
+              <Link to={profilePath(post.author_id, post.is_own, isAdmin)} onClick={onClose} className="block truncate font-display text-[15px] font-bold text-ink-900 hover:text-primary-700">{post.author_name}</Link>
+              <p className="flex flex-wrap items-center gap-x-1 text-xs text-ink-500">
+                {post.author_barangay && <span>{post.author_barangay} ·</span>}
+                <span>{timeAgo(post.created_at)}</span>
+                <span aria-hidden>·</span>
+                <VisibilityBadge value={post.visibility} />
+              </p>
+            </div>
+          </div>
+
+          <PostContent content={post.content} />
+          {post.is_share && <SharedCard shared={post.shared} />}
+          <div className="feed-photos"><PhotoGrid images={post.images} /></div>
+          {post.video_url && <FeedVideo src={post.video_url} className="mt-3 rounded-xl" />}
+          {post.video_embed && <LinkedVideo embed={post.video_embed} className="mt-3" />}
+
+          <PostActionBar
+            post={post}
+            signedIn={!!currentUser}
+            burst={burst}
+            onBurstDone={onBurstDone}
+            onReact={onReact}
+            onComments={() => document.querySelector<HTMLElement>('[role="dialog"] textarea')?.focus()}
+            onShare={onShare}
+            onReactors={onReactors}
+          />
+
+        </>} />
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
 /** Everyone who reacted to one post: photo, name, account type and reaction, with a filter per reaction. */
 function ReactorsModal({ postId, onClose }: { postId: number; onClose: () => void }) {
   const [filter, setFilter] = useState<'all' | ReactionKey>('all')
@@ -1505,7 +1638,7 @@ function ReactorsModal({ postId, onClose }: { postId: number; onClose: () => voi
   )
 }
 
-function CommentsSection({ postId, currentUser, showList, highlightCommentId = null }: { postId: number; currentUser: any; showList: boolean; highlightCommentId?: number | null }) {
+function CommentsSection({ postId, currentUser, showList, highlightCommentId = null, dialog = false, dialogTop = null }: { postId: number; currentUser: any; showList: boolean; highlightCommentId?: number | null; dialog?: boolean; dialogTop?: React.ReactNode }) {
   const queryClient = useQueryClient()
   const viewerIsAdmin = currentUser?.role === 'lgu_admin' || currentUser?.role === 'super_admin'
   const [replyTo, setReplyTo] = useState<{ id: number; name: string } | null>(null)
@@ -1660,8 +1793,10 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
   const menuComment = menu ? byId.get(menu.id) : undefined
 
   return (
-    <div className="mt-3 border-t border-ink-100 pt-3 space-y-2">
-      {/* Thread — only loaded and shown when showList is true */}
+    <div className={dialog ? 'flex min-h-0 flex-1 flex-col' : 'mt-3 border-t border-ink-100 pt-3 space-y-2'}>
+      {/* Thread — only loaded and shown when showList is true. In the dialog the post above it scrolls with it, and the box to write stays below. */}
+      <div className={cn(dialog && 'min-h-0 flex-1 space-y-2 overflow-y-auto px-4 pb-3 pt-3')}>
+      {dialogTop}
       {showList && (
         isLoading ? (
           <div className="flex justify-center py-2">
@@ -1681,6 +1816,7 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
           </div>
         )
       )}
+      </div>
 
       {/* Options of one comment (rendered on the page body so nothing clips it) */}
       {menu && menuComment && createPortal(
@@ -1768,15 +1904,17 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
 
       {/* a visitor can read the comments; writing one needs an account */}
       {!currentUser && showList && (
+        <div className={cn(dialog && 'shrink-0 border-t border-ink-100 bg-white px-4 pb-3 pt-2.5')}>
         <button type="button" onClick={() => requireSignIn('comment on posts', '/community')}
           className="w-full rounded-full border border-ink-200 bg-ink-50 px-4 py-2 text-left text-xs font-semibold text-ink-500 transition-colors hover:border-primary-300 hover:text-primary-700">
           Sign in to write a comment…
         </button>
+        </div>
       )}
 
       {/* Input — always visible for logged-in users */}
       {currentUser && (
-        <div>
+        <div className={cn(dialog && 'shrink-0 border-t border-ink-100 bg-white px-4 pb-3 pt-2.5')}>
           {replyTo && (
             <p className="mb-1 ml-9 flex items-center gap-1 text-[11px] text-ink-500">
               <CornerDownRight size={11} /> Replying to <span className="font-semibold text-ink-700">{replyTo.name}</span>

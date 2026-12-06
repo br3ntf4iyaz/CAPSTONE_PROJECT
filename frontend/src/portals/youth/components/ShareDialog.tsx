@@ -51,7 +51,7 @@ export default function ShareDialog({ post, pending, onClose, onShare }: {
   const verifyNeeded = (found.error as any)?.response?.status === 403
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:px-4" onClick={() => { if (!pending) onClose() }}>
+    <div className="fixed inset-0 z-[75] flex items-end justify-center bg-black/50 sm:items-center sm:px-4" onClick={() => { if (!pending) onClose() }}>
       <div role="dialog" aria-modal="true" aria-label="Share this post" onClick={e => e.stopPropagation()}
         className="max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:max-w-lg sm:rounded-3xl">
         {/* me, and who may see it */}
