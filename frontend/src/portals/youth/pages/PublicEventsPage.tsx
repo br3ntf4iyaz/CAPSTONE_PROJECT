@@ -22,6 +22,57 @@ interface PublicEvent {
   registration_count: number
 }
 
+function EventCard({ evt, past = false, onRegister }: { evt: PublicEvent; past?: boolean; onRegister?: () => void }) {
+  const dt = new Date(evt.start_datetime)
+  const mon = dt.toLocaleString('en-US', { month: 'short' }).toUpperCase()
+  const day = dt.getDate()
+  const year = dt.getFullYear()
+  const time = dt.toLocaleString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
+  return (
+    <div className={cn(
+      'bg-white border border-ink-100 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all group flex flex-col',
+      evt.is_featured && !past && 'ring-2 ring-accent-400'
+    )}>
+      {/* Date strip */}
+      <div className="border-b border-ink-100 bg-white text-center">
+        <span className={cn('block py-1 text-[11px] font-extrabold tracking-widest text-white', past ? 'bg-ink-500' : 'bg-alert-500')}>{past ? `${mon} ${year}` : mon}</span>
+        <span className="block py-2 text-4xl font-extrabold leading-tight tabular-nums text-ink-900">{day}</span>
+      </div>
+      {/* Primary Event Cover Photo, or a placeholder of the same size */}
+      <div className="aspect-video w-full overflow-hidden bg-ink-100">
+        {evt.thumbnail
+          ? <img src={evt.thumbnail} alt={evt.title} loading="lazy" className="h-full w-full object-cover" />
+          : <div aria-hidden className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 text-primary-300"><CalendarDays size={36} /></div>}
+      </div>
+      <div className="p-5 flex flex-col gap-3 flex-1">
+        {past
+          ? <span className="chip bg-ink-100 text-ink-700 self-start text-[10px]">Completed</span>
+          : evt.is_featured && <span className="chip bg-accent-100 text-accent-800 self-start text-[10px]">Featured</span>}
+        <h3 className="font-bold text-base text-ink-900 leading-snug group-hover:text-primary-700 transition-colors">
+          {evt.title}
+        </h3>
+        {evt.description && (
+          <p className="text-sm text-ink-500 line-clamp-2">{evt.description}</p>
+        )}
+        <div className="space-y-1 text-xs text-ink-400 mt-auto">
+          {evt.location && (
+            <p className="flex items-center gap-1.5"><MapPin size={11} /> <MapLink place={evt.location} /></p>
+          )}
+          <p className="flex items-center gap-1.5"><Clock size={11} /> {time}</p>
+          {!past && <p className="flex items-center gap-1.5"><Users size={11} /> {evt.registration_count} registered</p>}
+        </div>
+        {!past && (
+          <button
+            onClick={onRegister}
+            className="mt-2 w-full flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold transition-colors"
+          >
+            Register <ArrowRight size={14} />
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
 export default function PublicEventsPage() {
   const navigate = useNavigate()
   const { isAuthenticated } = useAuthStore()
@@ -36,14 +87,19 @@ export default function PublicEventsPage() {
     }
   }
 
+  // every published event; the ones that ended are shown apart, as a record of what LYDO already did
   const eventsQ = useQuery({
-    queryKey: ['public-events-page'],
+    queryKey: ['public-events-page-all'],
     queryFn: () =>
-      apiClient.get('/events/?upcoming=1&ordering=start_datetime&page_size=100')
-        .then(r => toArray<PublicEvent>(r.data).filter(isUpcomingEvent)),  // past events are not upcoming
+      apiClient.get('/events/?ordering=start_datetime&page_size=200').then(r => toArray<PublicEvent>(r.data)),
   })
 
-  const events = eventsQ.data ?? []
+  const [showAllPast, setShowAllPast] = useState(false)
+  const all = eventsQ.data ?? []
+  const events = all.filter(isUpcomingEvent)
+  const past = all.filter(e => !isUpcomingEvent(e)).sort((a, b) => b.start_datetime.localeCompare(a.start_datetime))   // the newest first
+  const PAST_FIRST = 6
+  const shownPast = showAllPast ? past : past.slice(0, PAST_FIRST)
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -62,64 +118,38 @@ export default function PublicEventsPage() {
         <ListSkeleton />
       ) : eventsQ.isError ? (
         <QueryError onRetry={() => eventsQ.refetch()} />
-      ) : events.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-ink-100 p-16 text-center">
-          <CalendarDays size={48} className="text-ink-200 mx-auto mb-4" />
-          <p className="text-ink-500">No upcoming events right now — check back soon.</p>
-        </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {events.map(evt => {
-            const dt = new Date(evt.start_datetime)
-            const mon = dt.toLocaleString('en-US', { month: 'short' }).toUpperCase()
-            const day = dt.getDate()
-            const time = dt.toLocaleString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
-            return (
-              <div key={evt.id} className={cn(
-                'bg-white border border-ink-100 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all group flex flex-col',
-                evt.is_featured && 'ring-2 ring-accent-400'
-              )}>
-                {/* Date strip */}
-                <div className="border-b border-ink-100 bg-white text-center">
-                  <span className="block bg-alert-500 py-1 text-[11px] font-extrabold tracking-widest text-white">{mon}</span>
-                  <span className="block py-2 text-4xl font-extrabold leading-tight tabular-nums text-ink-900">{day}</span>
-                </div>
-                {/* Primary Event Cover Photo, or a placeholder of the same size */}
-                <div className="aspect-video w-full overflow-hidden bg-ink-100">
-                  {evt.thumbnail
-                    ? <img src={evt.thumbnail} alt={evt.title} loading="lazy" className="h-full w-full object-cover" />
-                    : <div aria-hidden className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 text-primary-300"><CalendarDays size={36} /></div>}
-                </div>
-                <div className="p-5 flex flex-col gap-3 flex-1">
-                  {evt.is_featured && (
-                    <span className="chip bg-accent-100 text-accent-800 self-start text-[10px]">Featured</span>
-                  )}
-                  <h3 className="font-bold text-base text-ink-900 leading-snug group-hover:text-primary-700 transition-colors">
-                    {evt.title}
-                  </h3>
-                  {evt.description && (
-                    <p className="text-sm text-ink-500 line-clamp-2">{evt.description}</p>
-                  )}
-                  <div className="space-y-1 text-xs text-ink-400 mt-auto">
-                    {evt.location && (
-                      <p className="flex items-center gap-1.5"><MapPin size={11} /> <MapLink place={evt.location} /></p>
-                    )}
-                    <p className="flex items-center gap-1.5"><Clock size={11} /> {time}</p>
-                    <p className="flex items-center gap-1.5"><Users size={11} /> {evt.registration_count} registered</p>
-                  </div>
-                  <button
-                    onClick={gated('/calendar')}
-                    className="mt-2 w-full flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold transition-colors"
-                  >
-                    Register <ArrowRight size={14} />
+        <>
+          {events.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-ink-100 p-12 text-center">
+              <CalendarDays size={48} className="text-ink-200 mx-auto mb-4" />
+              <p className="text-ink-500">No upcoming events right now — check back soon.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {events.map(evt => <EventCard key={evt.id} evt={evt} onRegister={gated('/calendar')} />)}
+            </div>
+          )}
+
+          {/* What LYDO already did: kept visible, without registration */}
+          {past.length > 0 && (
+            <section className="mt-14" aria-labelledby="past-events">
+              <h2 id="past-events" className="font-display font-bold text-2xl text-ink-900 tracking-tight mb-1">Past events</h2>
+              <p className="text-ink-500 text-sm mb-5">A look back at what LYDO and the youth of Lucena have already done.</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {shownPast.map(evt => <EventCard key={evt.id} evt={evt} past />)}
+              </div>
+              {past.length > PAST_FIRST && (
+                <div className="mt-6 text-center">
+                  <button type="button" className="btn-secondary" onClick={() => setShowAllPast(v => !v)} aria-expanded={showAllPast}>
+                    {showAllPast ? 'Show fewer' : `Show all ${past.length} past events`}
                   </button>
                 </div>
-              </div>
-            )
-          })}
-        </div>
+              )}
+            </section>
+          )}
+        </>
       )}
-
       {/* CTA to full calendar when logged in */}
       <div className="mt-10 text-center">
         <button
