@@ -11,6 +11,7 @@ from apps.events.models import Event
 
 MEDIA = tempfile.mkdtemp(prefix='lydop-seed-events-')
 gawad = importlib.import_module('apps.events.migrations.0010_seed_gawad_suhay_event')
+peer = importlib.import_module('apps.events.migrations.0011_seed_peer_advocates_event')
 
 
 @override_settings(MEDIA_ROOT=MEDIA)
@@ -47,3 +48,17 @@ class GawadSuhayEventTests(APITestCase):
         self.assertEqual(len(upcoming['results'] if isinstance(upcoming, dict) else upcoming), 0)   # it is a past event, never an upcoming one
         one = self.client.get(f'/api/events/{rows[0]["id"]}/')
         self.assertEqual((one.status_code, len(one.data['photos'])), (200, 2))
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class PeerAdvocatesEventTests(APITestCase):
+    def test_it_is_a_finished_published_training_with_a_cover_and_three_photos(self):
+        peer.create_event(django_apps)
+        peer.create_event(django_apps)
+        e = Event.objects.get()
+        self.assertEqual((e.event_type, e.is_published, e.requires_approval), ('training', True, False))
+        self.assertTrue(e.end_datetime < timezone.now())
+        self.assertEqual(e.start_datetime.astimezone(peer.MANILA).date().isoformat(), '2026-11-04')
+        self.assertTrue(e.thumbnail and e.thumbnail.storage.exists(e.thumbnail.name))
+        self.assertEqual(e.photos.count(), 3)
+        self.assertNotIn('http', e.description)
