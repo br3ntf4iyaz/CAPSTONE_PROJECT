@@ -46,6 +46,14 @@ class ActivitySlideTests(APITestCase):
         seed.create_slides(django_apps)
         self.assertEqual(FeaturedSlide.objects.count(), 5)
 
+    def test_the_health_advocacy_campaign_is_added_once_and_never_to_a_missing_picture(self):
+        hppac = importlib.import_module('apps.programs.migrations.0017_seed_hppac_slide')
+        hppac.create_slide(django_apps)
+        hppac.create_slide(django_apps)
+        slide = FeaturedSlide.objects.get()
+        self.assertTrue(slide.title.startswith('Healthy Public Policy Advocacy Campaign'))
+        self.assertTrue(slide.image.storage.exists(slide.image.name) and 'Agosto 30' in slide.body and slide.is_active)
+
     def test_everyone_reads_active_slides_with_their_story_and_one_slide_by_id(self):
         seed.create_slides(django_apps)
         hidden = FeaturedSlide.objects.create(title='Draft', description='d', organizer='o', is_active=False)
