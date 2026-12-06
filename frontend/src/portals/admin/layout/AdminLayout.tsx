@@ -310,7 +310,7 @@ const NAV_GROUPS = [
   { title: 'Programs and content', items: [
     { label: 'Programs', icon: FolderOpen, to: '/admin/programs' },
     { label: 'Project Monitoring', icon: CheckCheck, to: '/admin/projects' },
-    { label: 'Calendar', icon: CalendarDays, to: '/admin/calendar' },
+    { label: 'Calendar & Events', icon: CalendarDays, to: '/admin/calendar' },
     { label: 'Featured Posts', icon: Newspaper, to: '/admin/featured' },
     { label: 'Library', icon: Library, to: '/admin/library' },
     { label: 'Surveys', icon: ClipboardList, to: '/admin/surveys' },

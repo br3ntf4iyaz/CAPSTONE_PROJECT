@@ -12,6 +12,7 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
+from apps.accounts.gallery import GalleryMixin
 from apps.accounts.permissions import IsAdminRole
 from apps.accounts.words import count_of
 from apps.notifications.views import create_notification
@@ -19,6 +20,7 @@ from apps.notifications.views import create_notification
 from .throttles import CheckinThrottle
 from .models import (
     Event,
+    EventPhoto,
     EventRegistration,
     FeaturedPost,
     Poll,
@@ -74,13 +76,17 @@ def _registration_details(data):
     return {'reg_full_name': name, 'reg_age': age, 'reg_barangay': barangay, 'reg_gender': gender}, None
 
 
-class EventViewSet(viewsets.ModelViewSet):
+class EventViewSet(GalleryMixin, viewsets.ModelViewSet):
     """
     list/retrieve: authenticated users see published+active events.
     create/update/destroy: admin only.
     register / unregister: authenticated users.
     attendance: admin only.
     """
+
+    gallery_photo_model = EventPhoto
+    gallery_owner_field = 'event'
+    gallery_noun = 'event'
 
     pagination_class = EventPagination
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
@@ -89,7 +95,7 @@ class EventViewSet(viewsets.ModelViewSet):
     ordering = ['start_datetime']
 
     def get_queryset(self):
-        qs = Event.objects.select_related('organizer').annotate(
+        qs = Event.objects.select_related('organizer').prefetch_related('photos').annotate(
             registration_count=Count('registrations', filter=~Q(registrations__status='declined'), distinct=True),
             pending_count=Count('registrations', filter=Q(registrations__status='pending'), distinct=True),
         )

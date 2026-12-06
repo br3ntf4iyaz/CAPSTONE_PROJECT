@@ -51,6 +51,23 @@ class Event(models.Model):
         return f'{self.title} ({self.get_event_type_display()}) — {self.start_datetime.strftime("%Y-%m-%d")}'
 
 
+class EventPhoto(models.Model):
+    """An Additional Photo of an event, shown in its gallery in `order`. The Primary Event Cover Photo is the event's own `thumbnail`.
+
+    Only the photos are stored here: registrations, capacity, schedule and publication are never touched by a photo.
+    """
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='photos')
+    image = models.ImageField(upload_to='events/photos/')
+    order = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['order', 'id']
+
+    def __str__(self):
+        return f'Photo {self.order} of event {self.event_id}'
+
+
 class EventRegistration(models.Model):
     event = models.ForeignKey(
         Event,
@@ -314,3 +331,13 @@ class FeaturedPost(models.Model):
 
     def __str__(self):
         return f'[{self.get_post_type_display()}] {self.title}'
+
+from django.db.models.signals import post_delete  # noqa: E402
+from django.dispatch import receiver  # noqa: E402
+
+
+@receiver(post_delete, sender=EventPhoto)
+def _remove_event_photo_file(sender, instance, **kwargs):
+    """A deleted photo (or a deleted event, with its photos) leaves no file behind on the storage."""
+    if instance.image:
+        instance.image.delete(save=False)

@@ -249,6 +249,9 @@ class ProgramDetailSerializer(_Video, _Categories, _FromProposal, serializers.Mo
         return sanitize(value)
 
     def validate(self, attrs):
+        # saving the words of a program never removes its cover: that is done on purpose, by the cover endpoint of its own
+        if not attrs.get('thumbnail'):
+            attrs.pop('thumbnail', None)
         first = attrs.get('category', getattr(self.instance, 'category', ''))
         second = attrs.get('second_category', getattr(self.instance, 'second_category', ''))
         if second and second == first:

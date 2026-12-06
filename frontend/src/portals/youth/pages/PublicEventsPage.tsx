@@ -18,6 +18,7 @@ interface PublicEvent {
   start_datetime: string
   end_datetime: string
   is_featured: boolean
+  thumbnail?: string | null
   registration_count: number
 }
 
@@ -82,6 +83,12 @@ export default function PublicEventsPage() {
                 <div className="border-b border-ink-100 bg-white text-center">
                   <span className="block bg-alert-500 py-1 text-[11px] font-extrabold tracking-widest text-white">{mon}</span>
                   <span className="block py-2 text-4xl font-extrabold leading-tight tabular-nums text-ink-900">{day}</span>
+                </div>
+                {/* Primary Event Cover Photo, or a placeholder of the same size */}
+                <div className="aspect-video w-full overflow-hidden bg-ink-100">
+                  {evt.thumbnail
+                    ? <img src={evt.thumbnail} alt={evt.title} loading="lazy" className="h-full w-full object-cover" />
+                    : <div aria-hidden className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 text-primary-300"><CalendarDays size={36} /></div>}
                 </div>
                 <div className="p-5 flex flex-col gap-3 flex-1">
                   {evt.is_featured && (

@@ -13,6 +13,7 @@ from rest_framework.response import Response
 
 from django.contrib.auth import get_user_model
 
+from apps.accounts.gallery import GalleryMixin
 from apps.accounts.permissions import IsAdminRole
 from apps.accounts.uploads import DOC_EXTS, IMAGE_EXTS, check_upload
 from apps.notifications.models import Notification
@@ -71,123 +72,17 @@ def _notify_submitter(submission: ProgramSubmission, title: str, message: str) -
 # YouthProgramViewSet
 # ---------------------------------------------------------------------------
 
-# ---------------------------------------------------------------------------
-# Photos of a program: their own endpoints, so saving the words of a program never touches them.
-# The Primary Cover Photo is the program's `thumbnail`; the Additional Photos are ProgramPhoto rows.
-# ---------------------------------------------------------------------------
-
-MAX_ADDITIONAL_PHOTOS = 12
-
-
-def _photo_json(request, photo):
-    return {'id': photo.pk, 'url': request.build_absolute_uri(photo.image.url), 'order': photo.order}
-
-
-def _cover_json(request, program):
-    return {'url': request.build_absolute_uri(program.thumbnail.url)} if program.thumbnail else None
-
-
-class ProgramPhotosMixin:
-    @action(detail=True, methods=['get', 'post', 'delete'], url_path='cover', parser_classes=[MultiPartParser, FormParser, JSONParser])
-    def cover(self, request, pk=None):
-        """GET: the cover. POST (image): set or replace the Primary Cover Photo. DELETE: remove it. Nothing else of the program changes."""
-        from apps.accounts.uploads import checked_photo
-
-        program = self.get_object()
-        if request.method == 'GET':
-            return Response(_cover_json(request, program))
-        if request.method == 'DELETE':
-            if program.thumbnail:
-                program.thumbnail.delete(save=False)
-                program.thumbnail = None
-                program.save(update_fields=['thumbnail'])
-            return Response(status=status.HTTP_204_NO_CONTENT)
-        image = checked_photo(request)
-        if program.thumbnail:
-            program.thumbnail.delete(save=False)   # the old file goes; nothing is left behind
-        program.thumbnail = image
-        program.save(update_fields=['thumbnail'])
-        return Response(_cover_json(request, program), status=status.HTTP_201_CREATED)
-
-    @action(detail=True, methods=['get', 'post'], url_path='photos', parser_classes=[MultiPartParser, FormParser, JSONParser])
-    def photos(self, request, pk=None):
-        """GET: the Additional Photos. POST (image): add one at the end."""
-        from rest_framework.exceptions import ValidationError
-
-        from apps.accounts.uploads import checked_photo
-
-        program = self.get_object()
-        if request.method == 'GET':
-            return Response([_photo_json(request, p) for p in program.photos.all()])
-        image = checked_photo(request)
-        if program.photos.count() >= MAX_ADDITIONAL_PHOTOS:
-            raise ValidationError({'image': f'A program can have up to {MAX_ADDITIONAL_PHOTOS} additional photos.'})
-        last = program.photos.order_by('-order').values_list('order', flat=True).first()
-        photo = ProgramPhoto.objects.create(program=program, image=image, order=(last + 1) if last is not None else 0)
-        return Response(_photo_json(request, photo), status=status.HTTP_201_CREATED)
-
-    @action(detail=True, methods=['patch', 'delete'], url_path=r'photos/(?P<photo_id>\d+)', parser_classes=[MultiPartParser, FormParser, JSONParser])
-    def photo(self, request, pk=None, photo_id=None):
-        """PATCH with an image: replace that picture (same place). PATCH with is_cover=true: make it the Primary Cover Photo; the former
-        cover takes its place in the gallery, so no picture is lost. DELETE: remove it."""
-        from django.db import transaction
-
-        from apps.accounts.uploads import checked_photo
-
-        program = self.get_object()
-        photo = get_object_or_404(ProgramPhoto, pk=photo_id, program=program)
-        if request.method == 'DELETE':
-            photo.delete()
-            return Response(status=status.HTTP_204_NO_CONTENT)
-        demoted = None
-        with transaction.atomic():
-            if 'image' in request.FILES:
-                image = checked_photo(request)
-                old_name = photo.image.name
-                photo.image = image
-                photo.save(update_fields=['image'])
-                if old_name and old_name != photo.image.name:
-                    photo.image.storage.delete(old_name)   # the replaced file goes; the new one takes its place
-            flag = request.data.get('is_cover')
-            if flag is not None and str(flag).lower() in ('true', '1'):
-                # the two files change places by name: no file is copied or deleted
-                old_name, new_name = program.thumbnail.name if program.thumbnail else '', photo.image.name
-                program.thumbnail.name = new_name
-                program.save(update_fields=['thumbnail'])
-                if old_name:
-                    photo.image.name = old_name
-                    photo.save(update_fields=['image'])
-                    demoted = photo
-                else:
-                    photo.image.name = ''   # nothing to keep in the gallery; the file now belongs to the cover
-                    photo.delete()
-        return Response({'cover': _cover_json(request, program), 'demoted': _photo_json(request, demoted) if demoted else None,
-                         'photo': _photo_json(request, photo) if not request.data.get('is_cover') and photo.pk else None})
-
-    @action(detail=True, methods=['post'], url_path='photos/reorder', parser_classes=[JSONParser])
-    def photos_reorder(self, request, pk=None):
-        """POST {order: [id, id, ...]}: the order of the Additional Photos. Every additional photo must be named once."""
-        from django.db import transaction
-        from rest_framework.exceptions import ValidationError
-
-        program = self.get_object()
-        ids = request.data.get('order')
-        mine = {p.pk for p in program.photos.all()}
-        if not isinstance(ids, list) or sorted(ids) != sorted(mine):
-            raise ValidationError({'order': 'List every additional photo of this program once.'})
-        with transaction.atomic():
-            for position, photo_id in enumerate(ids):
-                ProgramPhoto.objects.filter(pk=photo_id).update(order=position)
-        return Response([_photo_json(request, p) for p in program.photos.all()])
-
-
-class YouthProgramViewSet(ProgramPhotosMixin, viewsets.ModelViewSet):
+class YouthProgramViewSet(GalleryMixin, viewsets.ModelViewSet):
     """
     list: public — filter by category, status, barangay, submitter_type, is_featured.
     retrieve: public.
     create/update/destroy: admin only.
     featured_completed: public — completed programs with is_featured=True (for homepage).
     """
+
+    gallery_photo_model = ProgramPhoto
+    gallery_owner_field = 'program'
+    gallery_noun = 'program'
 
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['title', 'description', 'barangay', 'location', 'category', 'second_category']

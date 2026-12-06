@@ -15,6 +15,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import CalendarIcon from '@/components/ui/CalendarIcon'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
 import EventRegisterModal, { type RegistrationDetails } from '../components/EventRegisterModal'
+import GalleryViewer from '@/components/ui/GalleryViewer'
 
 interface Event {
   id: number
@@ -24,6 +25,7 @@ interface Event {
   location?: string
   meeting_link?: string
   thumbnail?: string | null
+  photos?: { id: number; url: string }[]
   start_datetime: string
   end_datetime?: string
   capacity?: number
@@ -96,6 +98,7 @@ export default function YouthCalendarPage() {
   const [showPast, setShowPast] = useState(false) // the events that already ended are folded away until asked for
   // /events?event=12 opens the details of that event (the calendars link here)
   const [searchParams] = useSearchParams()
+  const [viewing, setViewing] = useState<number | null>(null)   // the photo of the open event shown larger
   const [selectedId, setSelectedId] = useState<number | null>(() => { const n = Number(searchParams.get('event')); return Number.isInteger(n) && n > 0 ? n : null })
 
   const { data: events = [], isLoading, isError, refetch } = useQuery<Event[]>({
@@ -339,16 +342,16 @@ export default function YouthCalendarPage() {
                 isPast ? 'border-gray-200 border-l-gray-300 bg-gray-50/70 opacity-80' : 'border-primary-100 border-l-primary-500 hover:border-primary-300',
                 event.is_registered && 'ring-1 ring-emerald-200',
               )}>
-                {/* Thumbnail */}
-                {event.thumbnail && (
-                  <div className="h-40 w-full overflow-hidden bg-ink-100">
-                    <img
-                      src={event.thumbnail}
-                      alt={event.title}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                )}
+                {/* Primary Event Cover Photo, or a placeholder of the same size */}
+                <div className="h-40 w-full overflow-hidden bg-ink-100 sm:h-44">
+                  {event.thumbnail
+                    ? <img src={event.thumbnail} alt={event.title} loading="lazy" className="h-full w-full object-cover" />
+                    : (
+                      <div aria-hidden className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 text-primary-300">
+                        <CalendarDays size={40} />
+                      </div>
+                    )}
+                </div>
 
                 <div className="p-4 sm:p-6">
                   <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
@@ -566,7 +569,7 @@ export default function YouthCalendarPage() {
         if (!ev) return null
         const past = !isUpcomingEvent(ev)
         const full = ev.capacity != null && ev.registration_count >= ev.capacity
-        const close = () => setSelectedId(null)
+        const close = () => { setSelectedId(null); setViewing(null) }
         return (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-primary-950/60 backdrop-blur-sm" onClick={close}>
             <div role="dialog" aria-modal="true" aria-label={ev.title} onClick={e => e.stopPropagation()}
@@ -583,7 +586,38 @@ export default function YouthCalendarPage() {
                   </div>
                 </div>
               </div>
-              {ev.thumbnail && <img src={ev.thumbnail} alt={ev.title} className="w-full h-44 object-cover" />}
+              {/* the Primary Event Cover Photo in 16:9, or a placeholder of the same size */}
+              {(() => {
+                const everyPhoto = [...(ev.thumbnail ? [{ id: -1, url: ev.thumbnail }] : []), ...(ev.photos ?? [])]
+                return (
+                  <>
+                    <div className="relative aspect-video w-full overflow-hidden bg-ink-100">
+                      {ev.thumbnail
+                        ? <img src={ev.thumbnail} alt={ev.title} className="h-full w-full object-cover" />
+                        : <div aria-hidden className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 text-primary-300"><CalendarDays size={48} /></div>}
+                      {ev.thumbnail && everyPhoto.length > 1 && (
+                        <button type="button" onClick={() => setViewing(0)} aria-label="View the photos larger" className="absolute inset-0 cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white" />
+                      )}
+                    </div>
+                    {(ev.photos?.length ?? 0) > 0 && (
+                      <section className="px-6 pt-4" aria-label="Photos">
+                        <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-primary-600">Photos</h3>
+                        <ul className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
+                          {ev.photos!.map((ph, n) => (
+                            <li key={ph.id}>
+                              <button type="button" onClick={() => setViewing((ev.thumbnail ? 1 : 0) + n)} aria-label={`View photo ${n + 1} larger`}
+                                className="block aspect-square w-full cursor-zoom-in overflow-hidden rounded-xl border border-ink-100 bg-ink-50">
+                                <img src={ph.url} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-200 hover:scale-105" />
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    )}
+                    {viewing !== null && everyPhoto.length > 0 && <GalleryViewer photos={everyPhoto} start={Math.min(viewing, everyPhoto.length - 1)} onClose={() => setViewing(null)} layer={90} />}
+                  </>
+                )
+              })()}
               <div className="p-6 space-y-4">
                 {ev.description && <p className="text-sm text-ink-700 leading-relaxed whitespace-pre-line">{ev.description}</p>}
                 <div className="flex flex-col gap-2 text-sm text-primary-900">

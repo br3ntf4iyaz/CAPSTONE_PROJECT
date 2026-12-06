@@ -129,7 +129,7 @@ class ProgramPhotoTests(APITestCase):
         extra = self.add()
         before = self.detail()
         res = self.client.patch(self.base, {'title': 'Summit II', 'description': 'Changed', 'objectives': 'New', 'barangay': 'Barangay 5', 'status': 'completed',
-                                            'category': 'health', 'second_category': 'education', 'photos': [], 'thumbnail_url': None}, format='json')
+                                            'category': 'health', 'second_category': 'education', 'photos': [], 'thumbnail_url': None, 'thumbnail': None}, format='json')
         self.assertEqual(res.status_code, 200, res.data)
         d = self.detail()
         self.assertEqual((d['thumbnail_url'], [p['id'] for p in d['photos']]), (before['thumbnail_url'], [extra['id']]))

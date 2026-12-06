@@ -93,8 +93,20 @@ export function draftFromProgram(p: { thumbnail_url?: string | null; photos?: { 
  * Brings the photos of a program on the server to what the form shows: remove, replace, promote a photo to cover on purpose,
  * add, set a new cover, order. Only what the administrator changed is sent. The words of the program are not part of this.
  */
-export async function syncProgramPhotos(programId: number, original: PhotoDraft, draft: PhotoDraft, onStep?: (done: number, total: number) => void): Promise<void> {
-  const base = `/programs/${programId}/`
+export function syncProgramPhotos(programId: number, original: PhotoDraft, draft: PhotoDraft, onStep?: (done: number, total: number) => void): Promise<void> {
+  return syncGalleryPhotos(`/programs/${programId}/`, original, draft, onStep)
+}
+
+/** The same for an event. Each module keeps its own photos: only the address differs. */
+export function syncEventPhotos(eventId: number, original: PhotoDraft, draft: PhotoDraft, onStep?: (done: number, total: number) => void): Promise<void> {
+  return syncGalleryPhotos(`/events/${eventId}/`, original, draft, onStep)
+}
+
+export function draftFromEvent(e: { thumbnail?: string | null; photos?: { id: number; url: string }[] }): PhotoDraft {
+  return draftFromProgram({ thumbnail_url: e.thumbnail, photos: e.photos })
+}
+
+async function syncGalleryPhotos(base: string, original: PhotoDraft, draft: PhotoDraft, onStep?: (done: number, total: number) => void): Promise<void> {
   const real = (p: DraftPhoto | null | undefined) => !!p && p.id !== undefined && p.id > 0
   const keep = new Set([draft.cover, ...draft.extra].filter(real).map(p => p!.id!))
   const removed = original.extra.filter(p => !keep.has(p.id!))

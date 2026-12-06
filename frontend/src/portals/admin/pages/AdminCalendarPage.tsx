@@ -1,12 +1,12 @@
 import AdminHero from '@/components/ui/AdminHero'
 import { plural } from '@/utils/plural'
 import { CalendarDays as HeroIcon } from 'lucide-react'
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   CalendarDays, Plus, Edit2, Trash2, Eye, EyeOff, X, Star,
-  Users, CheckCircle2, Circle, UserCheck, Hash, PlayCircle, StopCircle,
+  Users, CheckCircle2, Circle, UserCheck, Hash, PlayCircle, StopCircle, Image as ImageIcon,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
@@ -14,6 +14,9 @@ import { PageSpinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { formatDateTime, cn, toArray } from '@/utils'
 import { confirmDeletion } from '@/components/ui/ConfirmDialog'
+import { titleCase } from '@/utils/formalLabels'
+import PhotoManager from '../components/PhotoManager'
+import { draftFromEvent, emptyDraft, photoProblem, photosChanged, syncEventPhotos, type PhotoDraft } from '../components/jobPhotos'
 
 interface Event {
   id: number
@@ -23,6 +26,7 @@ interface Event {
   location: string
   meeting_link: string
   thumbnail: string | null
+  photos?: { id: number; url: string }[]
   start_datetime: string
   end_datetime: string
   capacity: number | null
@@ -54,6 +58,7 @@ const EMPTY_FORM = {
   title: '', event_type: 'webinar', description: '', location: '',
   meeting_link: '', start_datetime: '', end_datetime: '', capacity: '',
   is_featured: false,
+  is_published: false,
   requires_approval: false,
 }
 
@@ -283,11 +288,15 @@ export default function AdminCalendarPage() {
   const [showModal, setShowModal] = useState(false)
   const [editTarget, setEditTarget] = useState<Event | null>(null)
   const [form, setForm] = useState({ ...EMPTY_FORM })
-  const [thumbnailFile, setThumbnailFile] = useState<File | null>(null)
-  const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(null)
+  // the photos: what the server has, and what the form shows. Nothing is sent until Save.
+  const [photoOriginal, setPhotoOriginal] = useState<PhotoDraft>(emptyDraft())
+  const [photoDraft, setPhotoDraft] = useState<PhotoDraft>(emptyDraft())
+  const [loadingPhotos, setLoadingPhotos] = useState(false)
+  const [saving, setSaving] = useState('')   // '' when idle, else what is being saved
+  // an event already created in this window: pressing Save again after a failed photo must not create it twice
+  const [createdId, setCreatedId] = useState<number | null>(null)
   const [filter, setFilter] = useState<'all' | 'featured'>('all')
   const [attendanceEvent, setAttendanceEvent] = useState<Event | null>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
   const [params, setParams] = useSearchParams()
 
   const { data: events = [], isLoading } = useQuery<Event[]>({
@@ -304,45 +313,67 @@ export default function AdminCalendarPage() {
     setParams({}, { replace: true })
   }, [params, events, setParams])
 
-  const buildFormData = () => {
-    const fd = new FormData()
-    fd.append('title', form.title)
-    fd.append('event_type', form.event_type)
-    fd.append('description', form.description)
-    fd.append('location', form.location)
-    fd.append('meeting_link', form.meeting_link)
-    fd.append('start_datetime', form.start_datetime)
-    if (form.end_datetime) fd.append('end_datetime', form.end_datetime)
-    if (form.capacity) fd.append('capacity', form.capacity)
-    fd.append('is_featured', String(form.is_featured))
-    fd.append('requires_approval', String(form.requires_approval))
-    if (thumbnailFile) fd.append('thumbnail', thumbnailFile)
-    return fd
+  /** The words of the event, as JSON. Photos are not part of it, so saving the words never changes a photo. */
+  const buildPayload = () => ({
+    title: form.title,
+    event_type: form.event_type,
+    description: form.description,
+    location: form.location,
+    meeting_link: form.meeting_link,
+    start_datetime: form.start_datetime,
+    ...(form.end_datetime ? { end_datetime: form.end_datetime } : {}),
+    capacity: form.capacity ? Number(form.capacity) : null,
+    is_featured: form.is_featured,
+    is_published: form.is_published,
+    requires_approval: form.requires_approval,
+  })
+
+  /** What the server said about a field it refused. */
+  const refusal = (err: any, fallback: string) => {
+    const d = err?.response?.data
+    if (!d || typeof d !== 'object') return fallback
+    const [field, problem] = Object.entries(d)[0] ?? []
+    const said = Array.isArray(problem) ? problem[0] : problem
+    return typeof said === 'string' ? `${field && field !== 'non_field_errors' && field !== 'detail' ? `${titleCase(String(field))}: ` : ''}${said}` : fallback
   }
 
-  const createEvent = useMutation({
-    mutationFn: () => apiClient.post('/events/', buildFormData(), {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    }),
-    onSuccess: () => {
+  /** Saves the words first, then only the photos that were changed (the event may already be published; nothing is unpublished). */
+  const saveEvent = async () => {
+    if (!form.title || !form.start_datetime || !form.description.trim()) {
+      toast.error('Title, start date and description are required')
+      return
+    }
+    setSaving('Saving…')
+    let id = editTarget?.id ?? createdId
+    try {
+      if (id) await apiClient.patch(`/events/${id}/`, buildPayload())
+      else { id = (await apiClient.post<Event>('/events/', buildPayload())).data.id; setCreatedId(id) }
+    } catch (err) {
+      toast.error(refusal(err, editTarget ? 'Failed to update event' : 'Failed to create event'))
+      setSaving('')
+      return
+    }
+    qc.invalidateQueries({ queryKey: ['admin-events-full'] })
+    if (id && photosChanged(photoOriginal, photoDraft)) {
+      try {
+        await syncEventPhotos(id, photoOriginal, photoDraft, (done, total) => setSaving(`Saving photos ${done} of ${total}…`))
+      } catch (err) {
+        // the event is saved; stay here, showing what the server has, so the photo can be tried again
+        toast.error(`The event was saved, but a photo was not: ${photoProblem(err)}`)
+        try {
+          const full = await apiClient.get<Event>(`/events/${id}/`).then(r => r.data)
+          setPhotoOriginal(draftFromEvent(full)); setPhotoDraft(draftFromEvent(full))
+        } catch { /* the form stays as it is */ }
+        qc.invalidateQueries({ queryKey: ['admin-events-full'] })
+        setSaving('')
+        return
+      }
       qc.invalidateQueries({ queryKey: ['admin-events-full'] })
-      toast.success('Event created')
-      closeModal()
-    },
-    onError: () => toast.error('Failed to create event'),
-  })
-
-  const updateEvent = useMutation({
-    mutationFn: (id: number) => apiClient.patch(`/events/${id}/`, buildFormData(), {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['admin-events-full'] })
-      toast.success('Event updated')
-      closeModal()
-    },
-    onError: () => toast.error('Failed to update event'),
-  })
+    }
+    toast.success(editTarget ? 'Event updated' : 'Event created')
+    setSaving('')
+    closeModal(true)
+  }
 
   const deleteEvent = useMutation({
     mutationFn: (id: number) => apiClient.delete(`/events/${id}/`),
@@ -376,13 +407,15 @@ export default function AdminCalendarPage() {
   const openCreate = () => {
     setEditTarget(null)
     setForm({ ...EMPTY_FORM })
-    setThumbnailFile(null)
-    setThumbnailPreview(null)
+    setPhotoOriginal(emptyDraft())
+    setPhotoDraft(emptyDraft())
+    setCreatedId(null)
     setShowModal(true)
   }
 
-  const openEdit = (e: Event) => {
+  const openEdit = async (e: Event) => {
     setEditTarget(e)
+    setCreatedId(null)
     setForm({
       title:          e.title,
       event_type:     e.event_type,
@@ -393,42 +426,35 @@ export default function AdminCalendarPage() {
       end_datetime:   e.end_datetime?.slice(0, 16) ?? '',
       capacity:       e.capacity?.toString() ?? '',
       is_featured:    e.is_featured,
+      is_published:   e.is_published,
       requires_approval: e.requires_approval,
     })
-    setThumbnailFile(null)
-    setThumbnailPreview(e.thumbnail ?? null)
+    setPhotoOriginal(draftFromEvent(e))
+    setPhotoDraft(draftFromEvent(e))
     setShowModal(true)
+    // the list may be a page old: the photos are read from the event itself before any can be changed
+    setLoadingPhotos(true)
+    try {
+      const full = await apiClient.get<Event>(`/events/${e.id}/`).then(r => r.data)
+      setPhotoOriginal(draftFromEvent(full)); setPhotoDraft(draftFromEvent(full))
+    } catch {
+      toast.error('The photos of this event could not be loaded. Close and open it again before changing photos.')
+    } finally {
+      setLoadingPhotos(false)
+    }
   }
 
-  const closeModal = () => {
+  const closeModal = (force = false) => {
+    if (saving && !force) return
     setShowModal(false)
     setEditTarget(null)
     setForm({ ...EMPTY_FORM })
-    setThumbnailFile(null)
-    setThumbnailPreview(null)
+    setPhotoOriginal(emptyDraft())
+    setPhotoDraft(emptyDraft())
+    setCreatedId(null)
   }
 
-  const handleThumbnailChange = (file: File | null) => {
-    setThumbnailFile(file)
-    if (file) {
-      const url = URL.createObjectURL(file)
-      setThumbnailPreview(url)
-    } else {
-      setThumbnailPreview(editTarget?.thumbnail ?? null)
-    }
-  }
-
-  const handleSubmit = () => {
-    if (!form.title || !form.start_datetime) {
-      toast.error('Title and start date are required')
-      return
-    }
-    if (editTarget) {
-      updateEvent.mutate(editTarget.id)
-    } else {
-      createEvent.mutate()
-    }
-  }
+  const handleSubmit = () => { void saveEvent() }
 
   if (isLoading) return <PageSpinner />
 
@@ -437,12 +463,12 @@ export default function AdminCalendarPage() {
   )
   const filtered    = filter === 'featured' ? sorted.filter(e => e.is_featured) : sorted
   const featuredCount = events.filter(e => e.is_featured).length
-  const isPending   = createEvent.isPending || updateEvent.isPending
+  const isPending   = !!saving
 
   return (
     <div className="space-y-5">
       {/* Header */}
-      <AdminHero eyebrow="Programs and content" title="Calendar & Events" description={`${events.length} total · ${featuredCount} featured`} icon={HeroIcon}
+      <AdminHero eyebrow="Programs and content" title="Calendar & Events" description={<>Create, publish, and manage youth events, registrations, schedules, and featured activities across Lucena City.<span className="mt-1 block text-xs font-semibold opacity-80">{events.length} total · {featuredCount} featured</span></>} icon={HeroIcon}
         actions={<button onClick={openCreate} className="btn-accent btn-sm"><Plus size={15} /> Create Event</button>} />
 
       {/* Registrations waiting for LYDO: shown here, so they never have to be searched for */}
@@ -551,9 +577,9 @@ export default function AdminCalendarPage() {
                   onClick={ev => { if (!(ev.target as HTMLElement).closest('button, a, input, select, label')) setAttendanceEvent(e) }}>
                   <td className="min-w-[10rem] font-medium">
                     <div className="flex items-center gap-2">
-                      {e.thumbnail && (
-                        <img src={e.thumbnail} alt="" className="w-8 h-8 rounded object-cover flex-shrink-0" />
-                      )}
+                      {e.thumbnail
+                        ? <img src={e.thumbnail} alt="" loading="lazy" className="h-8 w-14 flex-shrink-0 rounded object-cover" />
+                        : <span aria-hidden className="flex h-8 w-14 flex-shrink-0 items-center justify-center rounded bg-gray-100 text-gray-300"><ImageIcon size={14} /></span>}
                       <div className="flex items-center gap-1">
                         {e.is_featured && <Star size={12} className="text-yellow-500 fill-yellow-400 flex-shrink-0" />}
                         {e.title}
@@ -635,182 +661,133 @@ export default function AdminCalendarPage() {
 
       {/* Create / Edit Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6" onClick={closeModal}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-3 py-4 sm:px-4" onClick={() => closeModal()}>
           <div
-            className="bg-white rounded-xl shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto"
+            role="dialog" aria-modal="true" aria-label={editTarget ? 'Edit Event' : 'Create New Event'}
+            className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-white shadow-xl"
             onClick={e => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between mb-5">
+            <div className="flex items-center justify-between border-b border-gray-100 px-5 py-3.5 sm:px-6">
               <h2 className="text-base font-semibold">{editTarget ? 'Edit Event' : 'Create New Event'}</h2>
-              <button onClick={closeModal} className="p-1 rounded hover:bg-gray-100"><X size={18} className="text-gray-400" /></button>
+              <button onClick={() => closeModal()} aria-label="Close" className="rounded p-1 hover:bg-gray-100"><X size={18} className="text-gray-400" /></button>
             </div>
 
-            <div className="space-y-4">
-              {/* Title */}
-              <div>
-                <label className="label">Title *</label>
-                <input
-                  className="input"
-                  value={form.title}
-                  onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
-                  placeholder="Event title"
-                />
-              </div>
-
-              {/* Type */}
-              <div>
-                <label className="label">Event Type</label>
-                <select
-                  className="input"
-                  value={form.event_type}
-                  onChange={e => setForm(f => ({ ...f, event_type: e.target.value }))}
-                >
-                  {EVENT_TYPES.map(t => (
-                    <option key={t} value={t}>{t.replace('_', ' ')}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Description */}
-              <div>
-                <label className="label">Description</label>
-                <textarea
-                  className="input min-h-[80px]"
-                  value={form.description}
-                  onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-                  placeholder="Event details…"
-                />
-              </div>
-
-              {/* Date range */}
-              <div className="grid grid-cols-2 gap-3">
+            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5 sm:px-6">
+              {/* 1. Event Information */}
+              <fieldset className="space-y-3">
+                <legend className="mb-1 text-xs font-bold uppercase tracking-wider text-primary-700">1. Event Information</legend>
                 <div>
-                  <label className="label">Start Date &amp; Time *</label>
-                  <input
-                    type="datetime-local"
-                    className="input"
-                    value={form.start_datetime}
-                    onChange={e => setForm(f => ({ ...f, start_datetime: e.target.value }))}
-                  />
+                  <label className="label" htmlFor="ev-title">Title *</label>
+                  <input id="ev-title" className="input" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder="Event title" />
                 </div>
                 <div>
-                  <label className="label">End Date &amp; Time</label>
-                  <input
-                    type="datetime-local"
-                    className="input"
-                    value={form.end_datetime}
-                    onChange={e => setForm(f => ({ ...f, end_datetime: e.target.value }))}
-                  />
+                  <label className="label" htmlFor="ev-type">Event Type</label>
+                  <select id="ev-type" className="input" value={form.event_type} onChange={e => setForm(f => ({ ...f, event_type: e.target.value }))}>
+                    {EVENT_TYPES.map(t => <option key={t} value={t}>{titleCase(t)}</option>)}
+                  </select>
                 </div>
-              </div>
+                <div>
+                  <label className="label" htmlFor="ev-description">Description *</label>
+                  <textarea id="ev-description" className="input min-h-[80px]" value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder="Event details…" />
+                </div>
+              </fieldset>
 
-              {/* Location */}
-              <div>
-                <label className="label">Location</label>
-                <input
-                  className="input"
-                  value={form.location}
-                  onChange={e => setForm(f => ({ ...f, location: e.target.value }))}
-                  placeholder="Physical location"
-                />
-              </div>
-
-              {/* Meeting link */}
-              <div>
-                <label className="label">Meeting Link (online)</label>
-                <input
-                  className="input"
-                  type="url"
-                  value={form.meeting_link}
-                  onChange={e => setForm(f => ({ ...f, meeting_link: e.target.value }))}
-                  placeholder="https://meet.google.com/…"
-                />
-              </div>
-
-              {/* Capacity */}
-              <div>
-                <label className="label">Capacity (blank = unlimited)</label>
-                <input
-                  className="input"
-                  type="number"
-                  value={form.capacity}
-                  onChange={e => setForm(f => ({ ...f, capacity: e.target.value }))}
-                  placeholder="e.g. 100"
-                  min={1}
-                />
-              </div>
-
-              {/* Thumbnail */}
-              <div>
-                <label className="label">Thumbnail Image</label>
-                {thumbnailPreview && (
-                  <div className="mb-2 relative w-full h-32 rounded-xl overflow-hidden border border-ink-100 bg-ink-50">
-                    <img src={thumbnailPreview} alt="Thumbnail preview" className="w-full h-full object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => { setThumbnailFile(null); setThumbnailPreview(null); if (fileRef.current) fileRef.current.value = '' }}
-                      className="absolute top-2 right-2 bg-white/80 hover:bg-white rounded-full p-1 shadow"
-                    >
-                      <X size={14} className="text-gray-600" />
-                    </button>
+              {/* 2. Event Schedule */}
+              <fieldset className="space-y-3">
+                <legend className="mb-1 text-xs font-bold uppercase tracking-wider text-primary-700">2. Event Schedule</legend>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="label" htmlFor="ev-start">Start Date &amp; Time *</label>
+                    <input id="ev-start" type="datetime-local" className="input" value={form.start_datetime} onChange={e => setForm(f => ({ ...f, start_datetime: e.target.value }))} />
                   </div>
-                )}
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="image/*"
-                  className="input text-sm"
-                  onChange={e => handleThumbnailChange(e.target.files?.[0] ?? null)}
-                />
-                {editTarget?.thumbnail && !thumbnailPreview && (
-                  <p className="text-xs text-ink-400 mt-1">Current thumbnail removed. Upload a new one or leave blank to keep existing.</p>
-                )}
-              </div>
-
-              {/* Approval */}
-              <div className="flex items-start gap-3 p-4 rounded-xl border border-sky-200 bg-sky-50">
-                <input
-                  type="checkbox"
-                  id="requires_approval"
-                  checked={form.requires_approval}
-                  onChange={e => setForm(f => ({ ...f, requires_approval: e.target.checked }))}
-                  className="mt-0.5 h-4 w-4 rounded border-gray-300 text-sky-600 focus:ring-sky-400"
-                />
-                <label htmlFor="requires_approval" className="cursor-pointer">
-                  <div className="flex items-center gap-1.5 text-sm font-semibold text-sky-900">
-                    <UserCheck size={14} className="text-sky-600" />
-                    Registrations need LYDO approval
+                  <div>
+                    <label className="label" htmlFor="ev-end">End Date &amp; Time</label>
+                    <input id="ev-end" type="datetime-local" className="input" value={form.end_datetime} onChange={e => setForm(f => ({ ...f, end_datetime: e.target.value }))} />
                   </div>
-                  <p className="text-xs text-sky-800 mt-0.5">
-                    When on, a young person who registers is Pending until you approve them under Registrations. When off, they are registered right away.
-                  </p>
-                </label>
-              </div>
+                </div>
+              </fieldset>
 
-              {/* Featured */}
-              <div className="flex items-start gap-3 p-4 rounded-xl border-2 border-dashed border-yellow-300 bg-yellow-50">
-                <input
-                  type="checkbox"
-                  id="is_featured"
-                  checked={form.is_featured}
-                  onChange={e => setForm(f => ({ ...f, is_featured: e.target.checked }))}
-                  className="mt-0.5 h-4 w-4 rounded border-gray-300 text-yellow-500 focus:ring-yellow-400"
-                />
-                <label htmlFor="is_featured" className="cursor-pointer">
-                  <div className="flex items-center gap-1.5 text-sm font-semibold text-yellow-800">
-                    <Star size={14} className="fill-yellow-500 text-yellow-500" />
-                    Mark as Featured Event
-                  </div>
-                  <p className="text-xs text-yellow-700 mt-0.5">
-                    Featured events are highlighted on the public home page.
-                  </p>
-                </label>
-              </div>
+              {/* 3. Event Location */}
+              <fieldset className="space-y-3">
+                <legend className="mb-1 text-xs font-bold uppercase tracking-wider text-primary-700">3. Event Location</legend>
+                <div>
+                  <label className="label" htmlFor="ev-location">Location</label>
+                  <input id="ev-location" className="input" value={form.location} onChange={e => setForm(f => ({ ...f, location: e.target.value }))} placeholder="Physical location" />
+                </div>
+                <div>
+                  <label className="label" htmlFor="ev-link">Meeting Link (online)</label>
+                  <input id="ev-link" className="input" type="url" value={form.meeting_link} onChange={e => setForm(f => ({ ...f, meeting_link: e.target.value }))} placeholder="https://meet.google.com/…" />
+                </div>
+              </fieldset>
+
+              {/* 4. Registration Settings */}
+              <fieldset className="space-y-3">
+                <legend className="mb-1 text-xs font-bold uppercase tracking-wider text-primary-700">4. Registration Settings</legend>
+                <div>
+                  <label className="label" htmlFor="ev-capacity">Capacity (blank = unlimited)</label>
+                  <input id="ev-capacity" className="input" type="number" value={form.capacity} onChange={e => setForm(f => ({ ...f, capacity: e.target.value }))} placeholder="e.g. 100" min={1} />
+                </div>
+                <div className="flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50 p-4">
+                  <input type="checkbox" id="requires_approval" checked={form.requires_approval} onChange={e => setForm(f => ({ ...f, requires_approval: e.target.checked }))}
+                    className="mt-0.5 h-4 w-4 rounded border-gray-300 text-sky-600 focus:ring-sky-400" />
+                  <label htmlFor="requires_approval" className="cursor-pointer">
+                    <div className="flex items-center gap-1.5 text-sm font-semibold text-sky-900">
+                      <UserCheck size={14} className="text-sky-600" />
+                      Registrations need LYDO approval
+                    </div>
+                    <p className="mt-0.5 text-xs text-sky-800">
+                      When on, a young person who registers is Pending until you approve them under Registrations. When off, they are registered right away.
+                    </p>
+                  </label>
+                </div>
+              </fieldset>
+
+              {/* 5. Event Visibility and Publication */}
+              <fieldset className="space-y-3">
+                <legend className="mb-1 text-xs font-bold uppercase tracking-wider text-primary-700">5. Event Visibility and Publication</legend>
+                <div className="flex items-start gap-3 rounded-xl border border-green-200 bg-green-50 p-4">
+                  <input type="checkbox" id="is_published" checked={form.is_published} onChange={e => setForm(f => ({ ...f, is_published: e.target.checked }))}
+                    className="mt-0.5 h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-green-400" />
+                  <label htmlFor="is_published" className="cursor-pointer">
+                    <div className="flex items-center gap-1.5 text-sm font-semibold text-green-900"><Eye size={14} className="text-green-600" /> Published</div>
+                    <p className="mt-0.5 text-xs text-green-800">Visible to young people. Untick to keep it as a draft that only administrators see. Photos can be changed any time, even after it is published.</p>
+                  </label>
+                </div>
+                <div className="flex items-start gap-3 rounded-xl border-2 border-dashed border-yellow-300 bg-yellow-50 p-4">
+                  <input type="checkbox" id="is_featured" checked={form.is_featured} onChange={e => setForm(f => ({ ...f, is_featured: e.target.checked }))}
+                    className="mt-0.5 h-4 w-4 rounded border-gray-300 text-yellow-500 focus:ring-yellow-400" />
+                  <label htmlFor="is_featured" className="cursor-pointer">
+                    <div className="flex items-center gap-1.5 text-sm font-semibold text-yellow-800">
+                      <Star size={14} className="fill-yellow-500 text-yellow-500" />
+                      Mark as Featured Event
+                    </div>
+                    <p className="mt-0.5 text-xs text-yellow-700">Featured events are highlighted on the public home page, with their Primary Event Cover Photo.</p>
+                  </label>
+                </div>
+              </fieldset>
+
+              {/* 6. Event Photos */}
+              <fieldset className="space-y-2">
+                <legend className="mb-1 text-xs font-bold uppercase tracking-wider text-primary-700">6. Event Photos <span className="font-normal normal-case tracking-normal text-gray-500">(optional)</span></legend>
+                {loadingPhotos
+                  ? <p className="rounded-lg bg-gray-50 px-3 py-6 text-center text-sm text-gray-500">Loading the photos of this event…</p>
+                  : (
+                    <PhotoManager
+                      draft={photoDraft}
+                      onChange={setPhotoDraft}
+                      disabled={!!saving}
+                      tip="Add an event poster or photos to make this event more engaging and recognizable to young people. Photos are optional: the event can be saved and published without them, and they can be changed later, even after it is published."
+                      coverHint="Shown first, in 16:9. Best: the official event poster or a promotional graphic."
+                      extraHint="Venue, speakers, partners, activities or documentation. Drag to reorder."
+                    />
+                  )}
+              </fieldset>
             </div>
 
-            <div className="flex justify-end gap-3 mt-6">
-              <button onClick={closeModal} className="btn-secondary btn-sm">Cancel</button>
-              <button onClick={handleSubmit} disabled={isPending} className="btn-primary btn-sm">
+            <div className="flex items-center justify-end gap-3 border-t border-gray-100 px-5 py-3 sm:px-6">
+              {saving && <span role="status" className="mr-auto text-xs text-gray-500">{saving}</span>}
+              <button onClick={() => closeModal()} disabled={!!saving} className="btn-secondary btn-sm">Cancel</button>
+              <button onClick={handleSubmit} disabled={isPending || loadingPhotos} className="btn-primary btn-sm">
                 {isPending ? 'Saving…' : editTarget ? 'Save Changes' : 'Create Event'}
               </button>
             </div>

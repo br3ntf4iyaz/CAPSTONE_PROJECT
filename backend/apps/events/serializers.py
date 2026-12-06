@@ -49,6 +49,7 @@ class EventListSerializer(serializers.ModelSerializer):
     is_registered = serializers.SerializerMethodField()
     is_attended = serializers.SerializerMethodField()
     registration_status = serializers.SerializerMethodField()
+    photos = serializers.SerializerMethodField()
 
     class Meta:
         model = Event
@@ -62,6 +63,7 @@ class EventListSerializer(serializers.ModelSerializer):
             'location',
             'meeting_link',
             'thumbnail',
+            'photos',
             'capacity',
             'is_published',
             'is_featured',
@@ -76,6 +78,14 @@ class EventListSerializer(serializers.ModelSerializer):
 
     def get_registration_status(self, obj):
         return _my_registration_status(self.context.get('request'), obj)
+
+    def get_photos(self, obj):
+        """The Additional Photos, in the order set by LYDO. (The cover is `thumbnail`.)"""
+        request = self.context.get('request')
+        return [
+            {'id': p.pk, 'url': request.build_absolute_uri(p.image.url) if request else p.image.url, 'order': p.order}
+            for p in sorted(obj.photos.all(), key=lambda p: (p.order, p.pk)) if p.image
+        ]
 
     def get_is_registered(self, obj):
         request = self.context.get('request')
@@ -97,6 +107,7 @@ class EventDetailSerializer(serializers.ModelSerializer):
     is_registered = serializers.SerializerMethodField()
     is_attended = serializers.SerializerMethodField()
     registration_status = serializers.SerializerMethodField()
+    photos = serializers.SerializerMethodField()
 
     class Meta:
         model = Event
@@ -109,6 +120,7 @@ class EventDetailSerializer(serializers.ModelSerializer):
             'location',
             'meeting_link',
             'thumbnail',
+            'photos',
             'start_datetime',
             'end_datetime',
             'capacity',
@@ -144,6 +156,14 @@ class EventDetailSerializer(serializers.ModelSerializer):
     def get_registration_status(self, obj):
         return _my_registration_status(self.context.get('request'), obj)
 
+    def get_photos(self, obj):
+        """The Additional Photos, in the order set by LYDO. (The cover is `thumbnail`.)"""
+        request = self.context.get('request')
+        return [
+            {'id': p.pk, 'url': request.build_absolute_uri(p.image.url) if request else p.image.url, 'order': p.order}
+            for p in sorted(obj.photos.all(), key=lambda p: (p.order, p.pk)) if p.image
+        ]
+
     def validate_title(self, value):
         return sanitize(value)
 
@@ -154,6 +174,9 @@ class EventDetailSerializer(serializers.ModelSerializer):
         return sanitize(value)
 
     def validate(self, attrs):
+        # saving the words of an event never removes its cover: that is done on purpose, by the cover endpoint of its own
+        if not attrs.get('thumbnail'):
+            attrs.pop('thumbnail', None)
         start = attrs.get('start_datetime')
         end = attrs.get('end_datetime')
         if start and end and end <= start:
