@@ -14,6 +14,8 @@ gawad = importlib.import_module('apps.events.migrations.0010_seed_gawad_suhay_ev
 peer = importlib.import_module('apps.events.migrations.0011_seed_peer_advocates_event')
 anino = importlib.import_module('apps.events.migrations.0012_seed_anino_ng_suob_event')
 linggo = importlib.import_module('apps.events.migrations.0013_seed_linggo_ng_kabataan_contests_event')
+hppac = importlib.import_module('apps.events.migrations.0014_seed_hppac_event')
+summit = importlib.import_module('apps.events.migrations.0015_seed_calabarzon_summit_event')
 
 
 @override_settings(MEDIA_ROOT=MEDIA)
@@ -101,3 +103,24 @@ class LinggoNgKabataanContestsEventTests(APITestCase):
         self.assertNotIn('LOOK', e.description)
         self.assertNotIn('http', e.description)
         self.assertTrue(all(ord(c) < 0x2200 for c in e.description))   # no emoji or styled letters
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class MovedSlidesEventsTests(APITestCase):
+    def check(self, module, day, photos):
+        module.create_event(django_apps)
+        module.create_event(django_apps)
+        e = Event.objects.get()
+        self.assertEqual((e.is_published, e.requires_approval), (True, False))
+        self.assertTrue(e.end_datetime < timezone.now())
+        self.assertEqual(e.start_datetime.astimezone(module.MANILA).date().isoformat(), day)
+        self.assertTrue(e.thumbnail and e.thumbnail.storage.exists(e.thumbnail.name))
+        self.assertEqual(e.photos.count(), photos)
+        self.assertTrue(all(x.image.storage.exists(x.image.name) for x in e.photos.all()))
+        self.assertNotIn('http', e.description)
+        self.assertTrue(all(ord(c) < 0x2200 for c in e.description))   # no emoji or styled letters
+
+    def test_the_health_advocacy_campaign_is_a_past_event_with_nine_photos(self):
+        self.check(hppac, '2025-08-30', 8)   # the cover and eight more
+
+    def test_the_calabarzon_summit_is_a_past_event_with_thirteen_photos(self):
+        self.check(summit, '2026-11-29', 12)   # the cover and twelve more

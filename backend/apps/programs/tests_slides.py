@@ -73,6 +73,20 @@ class ActivitySlideTests(APITestCase):
         self.assertIn('Padayon, DLL!', slide.body)
         self.assertNotIn('http', slide.body)
 
+    def test_the_two_slides_that_moved_to_events_are_removed_with_their_pictures_and_no_other_slide(self):
+        removal = importlib.import_module('apps.programs.migrations.0023_remove_moved_event_slides')
+        importlib.import_module('apps.programs.migrations.0017_seed_hppac_slide').create_slide(django_apps)
+        importlib.import_module('apps.programs.migrations.0018_seed_calabarzon_summit_slide').create_slide(django_apps)
+        mine = FeaturedSlide.objects.create(title='Mine', description='d', organizer='o')
+        moved = list(FeaturedSlide.objects.exclude(pk=mine.pk))
+        self.assertEqual(len(moved), 2)
+        storage, files = moved[0].image.storage, [s.image.name for s in moved]
+        self.assertTrue(all(storage.exists(f) for f in files))
+        removal.remove_slides(django_apps)
+        removal.remove_slides(django_apps)   # again: nothing left, nothing breaks
+        self.assertEqual(list(FeaturedSlide.objects.values_list('title', flat=True)), ['Mine'])
+        self.assertFalse(any(storage.exists(f) for f in files))
+
     def test_everyone_reads_active_slides_with_their_story_and_one_slide_by_id(self):
         seed.create_slides(django_apps)
         hidden = FeaturedSlide.objects.create(title='Draft', description='d', organizer='o', is_active=False)
