@@ -64,6 +64,15 @@ class ActivitySlideTests(APITestCase):
         self.assertNotIn('http', slide.body)
         self.assertTrue(all(ord(c) < 0x2000 for c in slide.body))   # no emoji or styled letters
 
+    def test_the_congratulations_to_dll_is_added_once_with_its_picture_and_plain_text(self):
+        dll = importlib.import_module('apps.programs.migrations.0021_seed_dll_social_workers_slide')
+        dll.create_slide(django_apps)
+        dll.create_slide(django_apps)
+        slide = FeaturedSlide.objects.get()
+        self.assertTrue(slide.image.storage.exists(slide.image.name) and slide.is_active)
+        self.assertIn('Padayon, DLL!', slide.body)
+        self.assertNotIn('http', slide.body)
+
     def test_everyone_reads_active_slides_with_their_story_and_one_slide_by_id(self):
         seed.create_slides(django_apps)
         hidden = FeaturedSlide.objects.create(title='Draft', description='d', organizer='o', is_active=False)
