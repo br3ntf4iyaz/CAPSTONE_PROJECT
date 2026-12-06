@@ -1,0 +1,49 @@
+import importlib
+import shutil
+import tempfile
+
+from django.apps import apps as django_apps
+from django.test import override_settings
+from django.utils import timezone
+from rest_framework.test import APITestCase
+
+from apps.events.models import Event
+
+MEDIA = tempfile.mkdtemp(prefix='lydop-seed-events-')
+gawad = importlib.import_module('apps.events.migrations.0010_seed_gawad_suhay_event')
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class GawadSuhayEventTests(APITestCase):
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(MEDIA, ignore_errors=True)
+
+    def test_it_is_a_published_finished_event_with_a_cover_and_two_photos(self):
+        gawad.create_event(django_apps)
+        e = Event.objects.get()
+        self.assertTrue(e.is_published and e.is_active and not e.requires_approval and e.end_datetime < timezone.now())
+        self.assertEqual(e.start_datetime.astimezone(gawad.MANILA).date().isoformat(), '2026-11-25')
+        self.assertTrue(e.thumbnail and e.thumbnail.storage.exists(e.thumbnail.name))
+        photos = list(e.photos.all())
+        self.assertEqual([x.order for x in photos], [0, 1])
+        self.assertTrue(all(x.image.storage.exists(x.image.name) for x in photos))
+
+    def test_the_text_is_plain_and_it_is_added_only_once(self):
+        gawad.create_event(django_apps)
+        gawad.create_event(django_apps)
+        e = Event.objects.get()
+        self.assertIn('Plaque of Recognition', e.description)
+        self.assertNotIn('http', e.description)
+        self.assertTrue(all(ord(c) < 0x2000 for c in e.description))   # no styled letters
+
+    def test_everyone_sees_it_in_the_public_list_and_detail(self):
+        gawad.create_event(django_apps)
+        rows = self.client.get('/api/events/').data
+        rows = rows['results'] if isinstance(rows, dict) else rows
+        self.assertEqual(len(rows), 1)
+        upcoming = self.client.get('/api/events/?upcoming=1').data
+        self.assertEqual(len(upcoming['results'] if isinstance(upcoming, dict) else upcoming), 0)   # it is a past event, never an upcoming one
+        one = self.client.get(f'/api/events/{rows[0]["id"]}/')
+        self.assertEqual((one.status_code, len(one.data['photos'])), (200, 2))
