@@ -54,6 +54,16 @@ class ActivitySlideTests(APITestCase):
         self.assertTrue(slide.title.startswith('Healthy Public Policy Advocacy Campaign'))
         self.assertTrue(slide.image.storage.exists(slide.image.name) and 'Agosto 30' in slide.body and slide.is_active)
 
+    def test_the_calabarzon_summit_is_added_once_with_its_picture_and_plain_text(self):
+        summit = importlib.import_module('apps.programs.migrations.0018_seed_calabarzon_summit_slide')
+        summit.create_slide(django_apps)
+        summit.create_slide(django_apps)
+        slide = FeaturedSlide.objects.get()
+        self.assertTrue(slide.image.storage.exists(slide.image.name) and slide.is_active)
+        self.assertIn('Master of Ceremony', slide.body)
+        self.assertNotIn('http', slide.body)
+        self.assertTrue(all(ord(c) < 0x2000 for c in slide.body))   # no emoji or styled letters
+
     def test_everyone_reads_active_slides_with_their_story_and_one_slide_by_id(self):
         seed.create_slides(django_apps)
         hidden = FeaturedSlide.objects.create(title='Draft', description='d', organizer='o', is_active=False)
