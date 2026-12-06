@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ExternalLink, Link2, Play } from 'lucide-react'
 import type { VideoEmbed } from '@/api/community'
-import { canGoFull, goFull, pauseFeedVideo, useIsFull } from '@/components/ui/Video'
+import { pauseFeedVideo, useIsFull } from '@/components/ui/Video'
 import { hasPreferenceConsent } from '@/lib/consent'
 import { cn } from '@/utils'
 
@@ -74,12 +74,6 @@ function YouTubePlayer({ embed }: { embed: VideoEmbed }) {
     return () => watcher.disconnect()
   }, [tell])
 
-  const openFull = () => {
-    goFull(box.current)
-    tell({ event: 'command', func: 'unMute', args: [] })
-    tell({ event: 'command', func: 'playVideo', args: [] })
-  }
-
   return (
     <div ref={box} className={cn('relative w-full overflow-hidden bg-black', !full && 'rounded-xl', !full && (embed.vertical ? 'mx-auto aspect-[9/16] max-w-[22rem]' : 'aspect-video'))}>
       {started ? (
@@ -88,13 +82,12 @@ function YouTubePlayer({ embed }: { embed: VideoEmbed }) {
           allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"
           onLoad={() => tell({ event: 'listening' })} />
       ) : (
-        <button type="button" onClick={() => { setStarted('pressed'); goFull(box.current) }} aria-label="Play the YouTube video" className="absolute inset-0 flex items-center justify-center">
+        <button type="button" onClick={() => setStarted('pressed')} aria-label="Play the YouTube video" className="absolute inset-0 flex items-center justify-center">
           <img src={cover(embed.id)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
           <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-black/65 text-white ring-2 ring-white/70"><Play size={24} fill="currentColor" className="ml-0.5" /></span>
         </button>
       )}
-      {/* pressing the picture fills the screen; YouTube's own buttons at the top and bottom stay reachable */}
-      {started && !full && canGoFull() && <button type="button" tabIndex={-1} onClick={openFull} aria-label="Watch the video full screen" className="absolute inset-x-0 bottom-24 top-14 cursor-pointer" />}
+      {/* nothing lies over the player: a press plays or pauses it, and its own volume slider and full screen button work */}
     </div>
   )
 }
@@ -147,7 +140,6 @@ function FacebookPlayer({ embed }: { embed: VideoEmbed }) {
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
   const full = useIsFull(box)
-  const size = useRef({ width: 0, height: 0 })   // of Facebook's frame in the feed; full screen only enlarges it
 
   useEffect(() => {
     if (!box.current) return
@@ -192,21 +184,11 @@ function FacebookPlayer({ embed }: { embed: VideoEmbed }) {
     return () => { gone = true; waiting.delete(id); player.current = null; target.replaceChildren() }
   }, [wanted, embed.url, embed.vertical])
 
-  const openFull = () => {
-    if (host.current) size.current = { width: host.current.offsetWidth, height: host.current.offsetHeight }
-    goFull(box.current)
-    player.current?.unmute()
-    player.current?.play()
-  }
-  const enlarged = full && size.current.height
-    ? { width: size.current.width, transform: `scale(${Math.min(window.innerWidth / size.current.width, window.innerHeight / size.current.height)})` }
-    : undefined
 
   if (!embed.embeddable || failed) return <FacebookLink url={embed.url} />
   return (
     <div ref={box} className={cn('relative w-full overflow-hidden bg-black', full ? 'flex items-center justify-center' : 'rounded-xl', !full && embed.vertical && 'mx-auto max-w-[22rem]', !ready && 'aspect-video')}>
-      <div ref={host} style={enlarged} className={cn('flex justify-center [&_.fb-video]:max-w-full', full && 'shrink-0')} />
-      {ready && !full && canGoFull() && <button type="button" tabIndex={-1} onClick={openFull} aria-label="Watch the video full screen" className="absolute inset-x-0 bottom-14 top-12 cursor-pointer" />}
+      <div ref={host} className={cn('flex justify-center [&_.fb-video]:max-w-full', full && 'shrink-0')} />
       {!ready && (
         <button type="button" onClick={() => setWanted(true)} disabled={wanted} className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-gradient-to-br from-primary-700 to-primary-900 text-white">
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-black/45 ring-2 ring-white/70"><Play size={24} fill="currentColor" className="ml-0.5" /></span>

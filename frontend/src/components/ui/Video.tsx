@@ -76,8 +76,8 @@ function startQuietly(video: HTMLVideoElement) {
 }
 
 /**
- * A video in the Community Feed: it plays by itself while it is on screen and opens full screen, with sound, when
- * pressed (there a press pauses it, as the browser's own player does).
+ * A video in the Community Feed: it plays by itself while it is on screen; pressing it plays or pauses it (with sound),
+ * and the player's own button at the bottom opens it full screen.
  * A video the viewer paused stays paused, even after scrolling away and back.
  */
 export function FeedVideo({ src, className }: { src: string; className?: string }) {
@@ -111,15 +111,14 @@ export function FeedVideo({ src, className }: { src: string; className?: string 
     return () => document.removeEventListener('fullscreenchange', changed)
   }, [])
 
-  const openFull = () => {
-    const video = ref.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null
+  // pressing the picture plays or pauses it (the full screen button is in the player's own controls)
+  const toggle = () => {
+    const video = ref.current
     if (!video) return
+    if (!video.paused) { video.pause(); return }
     wantsSound = true
     video.muted = false
-    if (video.paused) video.play().catch(() => { video.muted = true; video.play().catch(() => {}) })
-    if (box.current) box.current.style.height = `${box.current.offsetHeight}px`
-    if (document.fullscreenEnabled) video.requestFullscreen().catch(() => { if (box.current) box.current.style.height = '' })
-    else video.webkitEnterFullscreen?.()   // iPhone
+    video.play().catch(() => { video.muted = true; video.play().catch(() => {}) })
   }
 
   return (
@@ -140,8 +139,8 @@ export function FeedVideo({ src, className }: { src: string; className?: string 
         onVolumeChange={e => { setMuted(e.currentTarget.muted); if (!e.currentTarget.paused) wantsSound = !e.currentTarget.muted }}>
         Your browser cannot play this video. <a href={src}>Download it</a>.
       </video>
-      {/* pressing the picture fills the screen; the strip at the bottom is left to the player's own controls */}
-      <button type="button" tabIndex={-1} onClick={openFull} aria-label="Watch the video full screen" className="absolute inset-x-0 bottom-16 top-0 flex cursor-pointer items-center justify-center">
+      {/* pressing the picture plays or pauses it; the strip at the bottom is left to the player's own controls */}
+      <button type="button" tabIndex={-1} onClick={toggle} aria-label={paused ? 'Play the video' : 'Pause the video'} className="absolute inset-x-0 bottom-16 top-0 flex cursor-pointer items-center justify-center">
         {paused && <span className="flex h-14 w-14 items-center justify-center rounded-full bg-black/55 text-white ring-2 ring-white/70"><Play size={24} fill="currentColor" className="ml-0.5" /></span>}
       </button>
       {!paused && muted && (
