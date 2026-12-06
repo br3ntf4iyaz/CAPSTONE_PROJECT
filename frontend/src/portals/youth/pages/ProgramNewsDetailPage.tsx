@@ -42,6 +42,8 @@ export default function ProgramNewsDetailPage() {
       related={others.filter(s => s.id !== slide.id).slice(0, 4).map(s => ({
         key: String(s.id), to: `/news-feed/${s.id}`, title: s.title, label: s.tag_label, image: s.image_url,
       }))}
+      back={{ to: '/programs', label: 'Back to Programs' }}
+      more={{ title: 'More activities & highlights', seeAll: 'See all programs' }}
       action={<Link to="/programs" className="btn-primary">View All Programs</Link>}
     />
   )

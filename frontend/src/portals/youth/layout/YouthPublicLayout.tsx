@@ -2,7 +2,7 @@
 import { Outlet, NavLink, Link, useLocation } from 'react-router-dom'
 import {
   Menu, X, LayoutDashboard, Home, Newspaper, BookOpen, CalendarDays, Briefcase, Users, Library, HandHeart,
-  MessageSquareWarning, ChevronDown,
+  MessageSquareWarning, ChevronDown, LayoutGrid,
 } from 'lucide-react'
 import { ViewableLogo } from '@/components/ui/LydoLogo'
 import { inSection } from '@/components/ui/navSection'
@@ -18,8 +18,9 @@ import { ConfirmDialogHost } from '@/components/ui/ConfirmDialog'
 const MAIN_LINKS = [
   { label: 'Home', icon: Home, to: '/' },
   { label: 'News', icon: Newspaper, to: '/news' },
-  { label: 'Learn', icon: BookOpen, to: '/learn' },
   { label: 'Events', icon: CalendarDays, to: '/events' },
+  { label: 'Programs', icon: LayoutGrid, to: '/programs' },
+  { label: 'Learn', icon: BookOpen, to: '/learn' },
   { label: 'Opportunities', icon: Briefcase, to: '/opportunities' },
   { label: 'Community', icon: Users, to: '/community' },
 ]

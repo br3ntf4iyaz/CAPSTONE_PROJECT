@@ -20,6 +20,10 @@ interface Props {
   related: RelatedItem[]
   /** a button under the story */
   action?: ReactNode
+  /** where Back goes and what it is called; News by default */
+  back?: { to: string; label: string }
+  /** the title of the list of other stories, and its "see all" button */
+  more?: { title: string; seeAll: string }
 }
 
 /** Signed-in people have their own News page; visitors the public one. */
@@ -31,15 +35,16 @@ export function useNewsHome() {
  * One news story: a card of comfortable reading width with the picture on top, and other stories beside it on a wide screen.
  * A photo is always shown whole (posters have words near their edges), over a soft blur of itself.
  */
-export default function NewsArticle({ title, label, image, type, meta, lead, paragraphs, related, action }: Props) {
-  const back = useNewsHome()
+export default function NewsArticle({ title, label, image, type, meta, lead, paragraphs, related, action, back: backTarget, more }: Props) {
+  const newsHome = useNewsHome()
+  const back = backTarget?.to ?? newsHome
   const { pathname } = useLocation()
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }) }, [pathname])
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
       <Link to={back} className="group mb-5 inline-flex min-h-[44px] items-center gap-2 rounded-full border border-ink-200 bg-white px-4 text-sm font-bold text-primary-700 shadow-sm transition-colors hover:border-primary-300 hover:bg-primary-50">
-        <ArrowLeft size={16} aria-hidden className="transition-transform group-hover:-translate-x-0.5" /> Back to News
+        <ArrowLeft size={16} aria-hidden className="transition-transform group-hover:-translate-x-0.5" /> {backTarget?.label ?? 'Back to News'}
       </Link>
 
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
@@ -78,8 +83,8 @@ export default function NewsArticle({ title, label, image, type, meta, lead, par
         </article>
 
         {related.length > 0 && (
-          <aside aria-label="More news" className="rounded-3xl border border-ink-100 bg-white p-5 shadow-sm lg:sticky lg:top-24">
-            <h2 className="font-display text-lg font-extrabold text-ink-900">More news</h2>
+          <aside aria-label={more?.title ?? 'More news'} className="rounded-3xl border border-ink-100 bg-white p-5 shadow-sm lg:sticky lg:top-24">
+            <h2 className="font-display text-lg font-extrabold text-ink-900">{more?.title ?? 'More news'}</h2>
             <ul className="mt-3 grid gap-1 sm:grid-cols-2 lg:grid-cols-1">
               {related.map(item => (
                 <li key={item.key}>
@@ -96,7 +101,7 @@ export default function NewsArticle({ title, label, image, type, meta, lead, par
               ))}
             </ul>
             <Link to={back} className="mt-3 inline-flex min-h-[40px] items-center gap-1.5 text-sm font-bold text-primary-700 hover:text-primary-900">
-              See all news <ArrowRight size={15} aria-hidden />
+              {more?.seeAll ?? 'See all news'} <ArrowRight size={15} aria-hidden />
             </Link>
           </aside>
         )}

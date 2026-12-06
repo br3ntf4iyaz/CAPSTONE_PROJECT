@@ -13,9 +13,9 @@ export function ActivitiesSection({ slides }: { slides: Slide[] }) {
     <section id="community" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
       <header className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
         <div>
-          <p className="eyebrow mb-3">Activities &amp; Highlights</p>
+          <p className="eyebrow mb-3">Programs &amp; Projects</p>
           <h2 className="font-display font-extrabold text-3xl sm:text-4xl text-ink-900 tracking-tighter2 max-w-2xl">
-            LYDO Activities &amp; Highlights
+            Activities &amp; Highlights
           </h2>
         </div>
         <Link to="/programs" className="btn-secondary self-start sm:self-end whitespace-nowrap">

@@ -25,6 +25,7 @@ import { formatDate, getStatusColor, cn, toArray } from '@/utils'
 import { ListSkeleton } from '@/components/ui/Skeleton'
 import { QueryError } from '@/components/ui/QueryError'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { useActivitySlides } from './activitySlides'
 
 interface Program {
   id: number
@@ -203,6 +204,7 @@ export default function ProgramsPage() {
   })
 
   const programs = data ?? []
+  const highlights = useActivitySlides().data ?? []   // the same Activity Slides as the home slider
   const featured = programs.filter(p => p.is_featured)
   const rest = programs.filter(p => !p.is_featured)
 
@@ -222,6 +224,24 @@ export default function ProgramsPage() {
           </Link>
         )}
       </div>
+
+      {/* Activities & Highlights: the photo stories that open the home page, kept here with the programs */}
+      {highlights.length > 0 && (
+        <section className="mb-8" aria-labelledby="activities-highlights">
+          <h2 id="activities-highlights" className="mb-3 font-display text-xl font-extrabold text-ink-900">Activities &amp; Highlights</h2>
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
+            {highlights.map(h => (
+              <Link key={h.id} to={`/news-feed/${h.id}`} className="group overflow-hidden rounded-xl border border-ink-100 bg-white shadow-sm transition-all hover:-translate-y-1 hover:border-primary-300 hover:shadow-lg">
+                <div className="relative aspect-video overflow-hidden bg-ink-100">
+                  {h.image_url && <img src={h.image_url} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />}
+                  <span className="absolute left-2 top-2 rounded-full bg-primary-700 px-2 py-0.5 text-[10px] font-bold text-white">{h.tag_label}</span>
+                </div>
+                <p className="line-clamp-2 p-3 text-[13px] font-bold leading-snug text-ink-900 group-hover:text-primary-700">{h.title}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Filters */}
       <div className="card p-4 mb-6">

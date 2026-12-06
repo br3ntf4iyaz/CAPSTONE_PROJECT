@@ -1,25 +1,23 @@
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import apiClient from '@/api/client'
-import { isUpcomingEvent } from '@/utils/events'
 import { toArray } from '@/utils'
 import { useAuthStore } from '@/store/authStore'
 import { HeroSection } from './home/HeroSection'
 import { Reveal } from '@/components/ui/Reveal'
 import { ActivitiesSection } from './home/ActivitiesSection'
-import { YouthOrgProgramsSection } from './home/YouthOrgProgramsSection'
+import { EventsHighlightsSection, pickHomeEvents, type HomeEvent } from './home/EventsHighlightsSection'
 import { FeaturedPostsSection } from './home/FeaturedPostsSection'
-import { highlightsQuery } from '@/components/ui/FeaturedHighlights'
+import { highlightsQuery, type Highlight } from '@/components/ui/FeaturedHighlights'
 import { HowItWorksSection } from './home/HowItWorksSection'
 import { OpportunitiesSection } from './home/OpportunitiesSection'
-import { EventsSection } from './home/EventsSection'
 import { ResourcesSection } from './home/ResourcesSection'
 import { SurveysSection } from './home/SurveysSection'
 import { ChatbotPromoSection } from './home/ChatbotPromoSection'
 import { CtaSection } from './home/CtaSection'
 import {
   apiSlidesToSlides, featuredToSlides,
-  type ApiSlide, type FeaturedEventApi, type FeaturedProgramApi, type PublicEvent, type PublicStats, type PublicSurvey, type Slide,
+  type ApiSlide, type FeaturedEventApi, type FeaturedProgramApi, type PublicStats, type PublicSurvey, type Slide,
 } from './home/types'
 
 /**
@@ -39,13 +37,19 @@ export default function YouthHomePage() {
 
   const featuredPostsQ = useQuery(highlightsQuery)
 
-  const publicEventsQ = useQuery({
+  // every published event, finished ones too: four of them are shown (the ones still to come first), and the newest created ones are the latest happenings
+  const allEventsQ = useQuery({
     queryKey: ['public-events-home'],
-    queryFn: () =>
-      apiClient.get('/events/?upcoming=1&ordering=start_datetime&page_size=4')
-        .then(r => toArray<PublicEvent>(r.data).filter(isUpcomingEvent).slice(0, 4))
-        .catch(() => []),
+    queryFn: () => apiClient.get('/events/', { params: { ordering: '-created_at', page_size: 200 } }).then(r => toArray<HomeEvent & { created_at: string }>(r.data)).catch(() => [] as (HomeEvent & { created_at: string })[]),
   })
+  const homeEvents = pickHomeEvents(allEventsQ.data ?? [])
+  const latest: Highlight[] = [
+    ...(allEventsQ.data ?? []).slice(0, 4).map((e): Highlight => ({
+      key: `event-${e.id}`, kind: 'lydo', title: e.title, excerpt: e.description, image: e.thumbnail ?? null, video: null,
+      author: 'New event', published: e.created_at ?? e.start_datetime, event_date: e.start_datetime, category: 'event', link: `/events?event=${e.id}`,
+    })),
+    ...(featuredPostsQ.data ?? []),
+  ].sort((a, b) => (b.published ?? '').localeCompare(a.published ?? '')).slice(0, 4)
 
   const publicSurveysQ = useQuery({
     queryKey: ['public-surveys-home'],
@@ -86,11 +90,10 @@ export default function YouthHomePage() {
     <div className="bg-paper-50">
       <HeroSection isAuthenticated={isAuthenticated} stats={statsQ.data} />
       {slides.length > 0 && <Reveal><ActivitiesSection slides={slides} /></Reveal>}
-      <Reveal><YouthOrgProgramsSection /></Reveal>
-      <Reveal><FeaturedPostsSection posts={featuredPostsQ.data ?? []} isLoading={featuredPostsQ.isLoading} /></Reveal>
+      <Reveal><EventsHighlightsSection events={homeEvents} isLoading={allEventsQ.isLoading} /></Reveal>
+      <Reveal><FeaturedPostsSection posts={latest} isLoading={allEventsQ.isLoading || featuredPostsQ.isLoading} /></Reveal>
       <Reveal><HowItWorksSection /></Reveal>
       <Reveal><OpportunitiesSection /></Reveal>
-      <Reveal><EventsSection events={publicEventsQ.data} isLoading={publicEventsQ.isLoading} gated={gated} /></Reveal>
       <Reveal><ResourcesSection /></Reveal>
       <Reveal><SurveysSection surveys={publicSurveysQ.data} isLoading={publicSurveysQ.isLoading} gated={gated} /></Reveal>
       <Reveal><ChatbotPromoSection gated={gated} /></Reveal>

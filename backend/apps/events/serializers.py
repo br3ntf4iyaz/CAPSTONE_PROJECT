@@ -69,6 +69,7 @@ class EventListSerializer(serializers.ModelSerializer):
             'is_featured',
             'check_in_active',
             'requires_approval',
+            'created_at',
             'registration_count',
             'pending_count',
             'is_registered',
