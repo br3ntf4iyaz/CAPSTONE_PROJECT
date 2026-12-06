@@ -8,6 +8,7 @@ from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
@@ -72,6 +73,13 @@ def _notify_submitter(submission: ProgramSubmission, title: str, message: str) -
 # YouthProgramViewSet
 # ---------------------------------------------------------------------------
 
+class ProgramPagination(PageNumberPagination):
+    """20 programs a page, but a page can ask for more (page_size=200), so the finished programs never hide the newer ones."""
+    page_size = 20
+    page_size_query_param = 'page_size'
+    max_page_size = 200
+
+
 class YouthProgramViewSet(GalleryMixin, viewsets.ModelViewSet):
     """
     list: public — filter by category, status, barangay, submitter_type, is_featured.
@@ -84,6 +92,7 @@ class YouthProgramViewSet(GalleryMixin, viewsets.ModelViewSet):
     gallery_owner_field = 'program'
     gallery_noun = 'program'
 
+    pagination_class = ProgramPagination
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['title', 'description', 'barangay', 'location', 'category', 'second_category']
     ordering_fields = ['title', 'start_date', 'created_at', 'is_featured']

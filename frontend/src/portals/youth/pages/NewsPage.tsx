@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Newspaper, MapPin, Users } from 'lucide-react'
+import { Newspaper, MapPin, Users, CalendarDays } from 'lucide-react'
 import apiClient from '@/api/client'
 import { formatDate, cn, toArray } from '@/utils'
+import { isUpcomingEvent } from '@/utils/events'
 import { ListSkeleton } from '@/components/ui/Skeleton'
 import NewsCover from '../components/NewsCover'
 import { useActivitySlides } from './activitySlides'
@@ -21,6 +23,40 @@ interface FeaturedPost {
   order: number
   created_at: string
 }
+
+interface NewsProgram {
+  id: number
+  title: string
+  description: string
+  status: string
+  thumbnail_url?: string | null
+  start_date?: string | null
+  created_at: string
+}
+
+interface NewsEvent {
+  id: number
+  title: string
+  description: string
+  location?: string
+  thumbnail?: string | null
+  start_datetime: string
+  end_datetime: string
+}
+
+const PROGRAM_STATUS_LABELS: Record<string, string> = { ongoing: 'Ongoing', completed: 'Completed', upcoming: 'Upcoming', cancelled: 'Cancelled' }
+
+/** What the page can show: each item has the day it belongs to, so everything can be listed newest first. */
+type Kind = 'program' | 'event' | 'news'
+interface Entry { key: string; kind: Kind; when: number; card: React.ComponentProps<typeof NewsCard> }
+
+const FILTERS: { value: 'all' | Kind; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'program', label: 'Programs' },
+  { value: 'event', label: 'Events' },
+  { value: 'news', label: 'News & Highlights' },
+]
+const FIRST_PAGE = 24
 
 const POST_TYPE_LABELS: Record<string, string> = {
   news:           'News',
@@ -95,6 +131,9 @@ function NewsCard({
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function NewsPage() {
+  const [filter, setFilter] = useState<'all' | Kind>('all')
+  const [shown, setShown] = useState(FIRST_PAGE)
+
   const postsQ = useQuery({
     queryKey: ['news-featured-posts'],
     queryFn: () =>
@@ -102,75 +141,99 @@ export default function NewsPage() {
         .then(r => toArray<FeaturedPost>(r.data))
         .catch(() => []),
   })
-
   const slidesQ = useActivitySlides()   // the same slides as the home slider, kept in the admin
-  const posts = postsQ.data ?? []
-  const slides = slidesQ.data ?? []
-  const hasContent = posts.length > 0 || slides.length > 0
+  // every published program and event, finished ones too: this is where people browse what already happened
+  const programsQ = useQuery({
+    queryKey: ['news-programs'],
+    queryFn: () => apiClient.get('/programs/', { params: { page_size: 200 } }).then(r => toArray<NewsProgram>(r.data)).catch(() => []),
+  })
+  const eventsQ = useQuery({
+    queryKey: ['news-events'],
+    queryFn: () => apiClient.get('/events/', { params: { page_size: 200 } }).then(r => toArray<NewsEvent>(r.data)).catch(() => []),
+  })
+
+  const entries: Entry[] = [
+    ...(postsQ.data ?? []).map((post): Entry => ({
+      key: `post-${post.id}`, kind: 'news', when: new Date(post.date_of_event ?? post.created_at).getTime(),
+      card: {
+        to: `/news/${post.id}`, image: post.thumbnail, type: post.post_type,
+        label: POST_TYPE_LABELS[post.post_type] ?? post.post_type, title: post.title, excerpt: post.content,
+        meta: post.source ? <span className="flex items-center gap-1 truncate"><MapPin size={9} /> {post.source}</span>
+          : post.date_of_event ? <span>{formatDate(post.date_of_event)}</span> : null,
+      },
+    })),
+    ...(slidesQ.data ?? []).map((slide): Entry => ({
+      key: `slide-${slide.id}`, kind: 'news', when: new Date((slide as { created_at?: string }).created_at ?? 0).getTime(),
+      card: {
+        to: `/news-feed/${slide.id}`, image: slide.image_url, type: 'program', label: slide.tag_label, title: slide.title,
+        excerpt: slide.description,
+        meta: <span className="flex items-center gap-1 truncate"><Users size={9} /> {slide.organizer}</span>,
+      },
+    })),
+    ...(programsQ.data ?? []).filter(p => p.status !== 'cancelled').map((program): Entry => ({
+      key: `program-${program.id}`, kind: 'program', when: new Date(program.start_date ?? program.created_at).getTime(),
+      card: {
+        to: `/programs?program=${program.id}`, image: program.thumbnail_url ?? undefined, type: 'program',
+        label: `Program \u00b7 ${PROGRAM_STATUS_LABELS[program.status] ?? program.status}`, title: program.title, excerpt: program.description,
+        meta: <span className="flex items-center gap-1 truncate"><CalendarDays size={9} /> {program.start_date ? formatDate(program.start_date) : 'Dates to be announced'}</span>,
+      },
+    })),
+    ...(eventsQ.data ?? []).map((event): Entry => ({
+      key: `event-${event.id}`, kind: 'event', when: new Date(event.start_datetime).getTime(),
+      card: {
+        to: `/events?event=${event.id}`, image: event.thumbnail ?? undefined, type: 'event',
+        label: `Event \u00b7 ${isUpcomingEvent(event) ? 'Upcoming' : 'Past event'}`, title: event.title, excerpt: event.description,
+        meta: <span className="flex items-center gap-1 truncate"><CalendarDays size={9} /> {formatDate(event.start_datetime)}{event.location ? <> <MapPin size={9} className="ml-1" /> {event.location}</> : null}</span>,
+      },
+    })),
+  ].sort((a, b) => (Number.isNaN(b.when) ? 0 : b.when) - (Number.isNaN(a.when) ? 0 : a.when))   // newest first
+
+  const visible = entries.filter(e => filter === 'all' || e.kind === filter)
+  const loading = postsQ.isLoading || slidesQ.isLoading || programsQ.isLoading || eventsQ.isLoading
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-10">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
 
       {/* Header */}
       <div>
         <h1 className="page-title flex items-center gap-2">
           <Newspaper size={22} className="text-primary-700" /> News &amp; Updates
         </h1>
-        <p className="page-subtitle">Latest happenings, announcements, and featured programs from LYDO</p>
+        <p className="page-subtitle">What LYDO and the youth of Lucena are doing and have already done: programs, events (finished ones too), news and highlights</p>
       </div>
 
-      {postsQ.isLoading || slidesQ.isLoading ? (
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
+        {FILTERS.map(f => (
+          <button key={f.value} type="button" aria-pressed={filter === f.value}
+            onClick={() => { setFilter(f.value); setShown(FIRST_PAGE) }}
+            className={cn('rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors',
+              filter === f.value ? 'border-primary-600 bg-primary-600 text-white' : 'border-ink-200 bg-white text-ink-700 hover:border-primary-300')}>
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      {loading ? (
         <ListSkeleton />
-      ) : !hasContent ? (
+      ) : visible.length === 0 ? (
         <div className="card p-16 text-center text-ink-500">
           <Newspaper size={40} className="mx-auto mb-3 opacity-30" />
-          <p className="font-semibold mb-1">No news yet</p>
+          <p className="font-semibold mb-1">Nothing here yet</p>
           <p className="text-sm">Fresh updates coming soon.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-
-          {/* News / featured posts */}
-          {posts.map(post => (
-            <NewsCard
-              key={`post-${post.id}`}
-              to={`/news/${post.id}`}
-              image={post.thumbnail}
-              type={post.post_type}
-              label={POST_TYPE_LABELS[post.post_type] ?? post.post_type}
-              title={post.title}
-              excerpt={post.content}
-              meta={
-                post.source ? (
-                  <span className="flex items-center gap-1 truncate">
-                    <MapPin size={9} /> {post.source}
-                  </span>
-                ) : post.date_of_event ? (
-                  <span>{formatDate(post.date_of_event)}</span>
-                ) : null
-              }
-            />
-          ))}
-
-          {/* Activity slides: the same ones as the home slider */}
-          {slides.map(slide => (
-            <NewsCard
-              key={`slide-${slide.id}`}
-              to={`/news-feed/${slide.id}`}
-              image={slide.image_url}
-              type="program"
-              label={slide.tag_label}
-              title={slide.title}
-              excerpt={slide.description}
-              meta={
-                <span className="flex items-center gap-1 truncate">
-                  <Users size={9} /> {slide.organizer}
-                </span>
-              }
-            />
-          ))}
-
-        </div>
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {visible.slice(0, shown).map(entry => <NewsCard key={entry.key} {...entry.card} />)}
+          </div>
+          {visible.length > shown && (
+            <div className="text-center">
+              <button type="button" className="btn-secondary" onClick={() => setShown(n => n + FIRST_PAGE)}>
+                Show more ({visible.length - shown} more)
+              </button>
+            </div>
+          )}
+        </>
       )}
     </div>
   )

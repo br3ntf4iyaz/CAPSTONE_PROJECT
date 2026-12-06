@@ -188,7 +188,7 @@ export default function ProgramsPage() {
     else setQuery(prev => { const next = new URLSearchParams(prev); next.delete('program'); return next }, { replace: true })
   }
 
-  const params = new URLSearchParams()
+  const params = new URLSearchParams({ page_size: '200' })   // all the programs, finished ones too, not only the first 20
   if (category) params.set('category', category)
   if (status) params.set('status', status)
   if (barangay) params.set('barangay', barangay)
