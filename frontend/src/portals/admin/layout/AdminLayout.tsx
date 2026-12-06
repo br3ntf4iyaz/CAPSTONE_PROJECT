@@ -392,7 +392,7 @@ function AdminAccountMenu({ onLogout }: { onLogout: () => void }) {
           <div className="p-1.5">
             {items.map(({ to, label, icon: Icon }) => (
               <Link key={to} to={to} role="menuitem" onClick={() => setOpen(false)}
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-ink-700 transition-colors hover:bg-primary-50 hover:text-primary-700">
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-ink-700 transition-colors hover:bg-primary-100 hover:text-primary-800">
                 <Icon size={16} className="text-ink-400" /> {label}
               </Link>
             ))}

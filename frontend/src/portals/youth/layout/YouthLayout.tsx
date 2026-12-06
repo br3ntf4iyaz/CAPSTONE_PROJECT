@@ -724,30 +724,30 @@ function UserMenu({ user }: { user: NonNullable<ReturnType<typeof useAuthStore>[
           <Link
             to="/profile"
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-ink-700 hover:bg-primary-50 hover:text-primary-700 transition-colors"
+            className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-ink-700 hover:bg-primary-100 hover:text-primary-800 transition-colors"
           >
             <User size={15} /> My Space
           </Link>
           <Link
             to="/my-id-card"
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-ink-700 hover:bg-primary-50 hover:text-primary-700 transition-colors"
+            className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-ink-700 hover:bg-primary-100 hover:text-primary-800 transition-colors"
           >
             <CreditCard size={15} /> My Digital ID
           </Link>
           <Link
             to="/my-participation"
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-ink-700 hover:bg-primary-50 hover:text-primary-700 transition-colors"
+            className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-ink-700 hover:bg-primary-100 hover:text-primary-800 transition-colors"
           >
             <ListChecks size={15} /> My Participation
           </Link>
           <Link
             to="/verify-identity"
             onClick={() => setOpen(false)}
-            className="flex items-center justify-between px-4 py-2.5 text-sm hover:bg-primary-50 transition-colors group"
+            className="flex items-center justify-between px-4 py-2.5 text-sm hover:bg-primary-100 transition-colors group"
           >
-            <span className="flex items-center gap-2.5 text-ink-700 group-hover:text-primary-700">
+            <span className="flex items-center gap-2.5 text-ink-700 group-hover:text-primary-800">
               {verification?.is_verified
                 ? <ShieldCheck size={15} className="text-emerald-500" />
                 : <ShieldAlert size={15} className="text-amber-500" />}
@@ -762,7 +762,7 @@ function UserMenu({ user }: { user: NonNullable<ReturnType<typeof useAuthStore>[
           <Link
             to="/help"
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-ink-700 hover:bg-primary-50 hover:text-primary-700 transition-colors"
+            className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-ink-700 hover:bg-primary-100 hover:text-primary-800 transition-colors"
           >
             <MessageSquareWarning size={15} /> Need help?
           </Link>
@@ -782,7 +782,7 @@ function UserMenu({ user }: { user: NonNullable<ReturnType<typeof useAuthStore>[
 function MobileAccountLinks({ user, onNavigate }: { user: NonNullable<ReturnType<typeof useAuthStore>['user']>; onNavigate: () => void }) {
   const qc = useQueryClient()
   const navigate = useNavigate()
-  const row = 'flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-semibold text-ink-700 hover:bg-primary-50 hover:text-primary-700'
+  const row = 'flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-semibold text-ink-700 hover:bg-primary-100 hover:text-primary-800'
   return (
     <div className="border-t border-ink-100 px-4 py-2">
       <p className="truncate px-4 pb-1 pt-1 text-xs text-ink-500">{user.first_name} {user.last_name} · {user.email}</p>
