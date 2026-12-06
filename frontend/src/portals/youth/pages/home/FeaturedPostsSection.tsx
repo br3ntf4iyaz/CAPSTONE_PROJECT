@@ -3,7 +3,7 @@ import { ArrowRight } from 'lucide-react'
 import { HighlightCard, type Highlight } from '@/components/ui/FeaturedHighlights'
 import { PageSpinner } from '@/components/ui/Spinner'
 
-/** What LYDO posted lately: the events it just created and the posts it published, newest first. */
+/** What already took place: the latest finished events and completed programs, newest first. */
 export function FeaturedPostsSection({ posts, isLoading }: { posts: Highlight[]; isLoading: boolean }) {
   return (
     <section className="bg-paper-50 border-y border-ink-100 py-20 sm:py-24 px-4 sm:px-6 lg:px-8">
@@ -16,7 +16,7 @@ export function FeaturedPostsSection({ posts, isLoading }: { posts: Highlight[];
             <h2 className="font-display font-extrabold text-3xl sm:text-4xl text-ink-900 tracking-tighter2 max-w-2xl">
               Stay informed with the latest happenings.
             </h2>
-            <p className="mt-3 max-w-2xl text-ink-600">The newest events and posts of the Local Youth Development Office.</p>
+            <p className="mt-3 max-w-2xl text-ink-600">The latest events and programs that already took place in Lucena City.</p>
           </div>
           <Link to="/news" className="btn-secondary self-start whitespace-nowrap sm:self-end">
             See all news &amp; updates <ArrowRight size={16} />

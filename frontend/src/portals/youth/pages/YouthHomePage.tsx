@@ -2,13 +2,14 @@ import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import apiClient from '@/api/client'
 import { toArray } from '@/utils'
+import { isUpcomingEvent } from '@/utils/events'
 import { useAuthStore } from '@/store/authStore'
 import { HeroSection } from './home/HeroSection'
 import { Reveal } from '@/components/ui/Reveal'
 import { ActivitiesSection } from './home/ActivitiesSection'
 import { EventsHighlightsSection, pickHomeEvents, type HomeEvent } from './home/EventsHighlightsSection'
 import { FeaturedPostsSection } from './home/FeaturedPostsSection'
-import { highlightsQuery, type Highlight } from '@/components/ui/FeaturedHighlights'
+import type { Highlight } from '@/components/ui/FeaturedHighlights'
 import { HowItWorksSection } from './home/HowItWorksSection'
 import { OpportunitiesSection } from './home/OpportunitiesSection'
 import { ResourcesSection } from './home/ResourcesSection'
@@ -17,7 +18,7 @@ import { ChatbotPromoSection } from './home/ChatbotPromoSection'
 import { CtaSection } from './home/CtaSection'
 import {
   apiSlidesToSlides, featuredToSlides,
-  type ApiSlide, type FeaturedEventApi, type FeaturedProgramApi, type PublicStats, type PublicSurvey, type Slide,
+  type ApiSlide, type FeaturedProgramApi, type PublicStats, type PublicSurvey, type Slide,
 } from './home/types'
 
 /**
@@ -25,6 +26,16 @@ import {
  * each section lives in ./home. Every query falls back to an empty value so the
  * page still renders when the API is unreachable.
  */
+interface CompletedProgram {
+  id: number
+  title: string
+  description?: string
+  thumbnail_url?: string | null
+  start_date?: string | null
+  end_date?: string | null
+  created_at: string
+}
+
 export default function YouthHomePage() {
   const navigate = useNavigate()
   const { isAuthenticated } = useAuthStore()
@@ -35,22 +46,31 @@ export default function YouthHomePage() {
     else navigate(`/login?next=${dest}`)
   }
 
-  const featuredPostsQ = useQuery(highlightsQuery)
-
   // every published event, finished ones too: four of them are shown (the ones still to come first), and the newest created ones are the latest happenings
   const allEventsQ = useQuery({
     queryKey: ['public-events-home'],
     queryFn: () => apiClient.get('/events/', { params: { ordering: '-created_at', page_size: 200 } }).then(r => toArray<HomeEvent & { created_at: string }>(r.data)).catch(() => [] as (HomeEvent & { created_at: string })[]),
   })
   const homeEvents = pickHomeEvents(allEventsQ.data ?? [])
-  const latest: Highlight[] = [
-    ...(allEventsQ.data ?? []).slice(0, 4).map((e): Highlight => ({
-      key: `event-${e.id}`, kind: 'lydo', title: e.title, excerpt: e.description, image: e.thumbnail ?? null, video: null,
-      author: 'New event', published: e.created_at ?? e.start_datetime, event_date: e.start_datetime, category: 'event', link: `/events?event=${e.id}`,
-    })),
-    ...(featuredPostsQ.data ?? []),
-  ].sort((a, b) => (b.published ?? '').localeCompare(a.published ?? '')).slice(0, 4)
 
+  // the programs that already happened; together with the events that already happened they are the latest happenings
+  const completedProgramsQ = useQuery({
+    queryKey: ['public-completed-programs-home'],
+    queryFn: () => apiClient.get('/programs/', { params: { status: 'completed', page_size: 200 } }).then(r => toArray<CompletedProgram>(r.data)).catch(() => [] as CompletedProgram[]),
+  })
+  const happened: { when: string; item: Highlight }[] = [
+    ...(allEventsQ.data ?? []).filter(e => !isUpcomingEvent(e)).map(e => ({
+      when: e.end_datetime ?? e.start_datetime,
+      item: { key: `event-${e.id}`, kind: 'lydo', title: e.title, excerpt: e.description, image: e.thumbnail ?? null, video: null, author: 'Event',
+        published: e.start_datetime, event_date: e.start_datetime, category: 'event', link: `/events?event=${e.id}` } as Highlight,
+    })),
+    ...(completedProgramsQ.data ?? []).map(p => ({
+      when: p.end_date ?? p.start_date ?? p.created_at,
+      item: { key: `program-${p.id}`, kind: 'lydo', title: p.title, excerpt: p.description ?? '', image: p.thumbnail_url ?? null, video: null, author: 'Program',
+        published: p.end_date ?? p.start_date ?? p.created_at, event_date: p.start_date ?? null, category: 'program', link: `/programs?program=${p.id}` } as Highlight,
+    })),
+  ]
+  const latest: Highlight[] = happened.sort((a, b) => b.when.localeCompare(a.when)).slice(0, 4).map(h => h.item)   // the newest first
   const publicSurveysQ = useQuery({
     queryKey: ['public-surveys-home'],
     queryFn: () =>
@@ -67,14 +87,10 @@ export default function YouthHomePage() {
         .catch(() => []),
   })
 
-  // the programs and events LYDO marked Featured in the admin (finished ones too): they open the slider, before the activity slides
+  // the programs LYDO marked Featured in the admin (finished ones too) open the slider, before the activity slides; events have their own section
   const featuredProgramsQ = useQuery({
     queryKey: ['public-featured-programs'],
     queryFn: () => apiClient.get('/programs/', { params: { is_featured: true, page_size: 20 } }).then(r => toArray<FeaturedProgramApi>(r.data)).catch(() => []),
-  })
-  const featuredEventsQ = useQuery({
-    queryKey: ['public-featured-events'],
-    queryFn: () => apiClient.get('/events/', { params: { is_featured: true, page_size: 20 } }).then(r => toArray<FeaturedEventApi>(r.data)).catch(() => []),
   })
 
   const statsQ = useQuery<PublicStats | null>({
@@ -84,14 +100,14 @@ export default function YouthHomePage() {
   })
 
   // the slides LYDO keeps in the admin (Featured Posts > Activity Slides); with none, the section is left out rather than showing something made up
-  const slides: Slide[] = [...featuredToSlides(featuredProgramsQ.data ?? [], featuredEventsQ.data ?? []), ...apiSlidesToSlides(featuredSlidesQ.data ?? [])]
+  const slides: Slide[] = [...featuredToSlides(featuredProgramsQ.data ?? []), ...apiSlidesToSlides(featuredSlidesQ.data ?? [])]
 
   return (
     <div className="bg-paper-50">
       <HeroSection isAuthenticated={isAuthenticated} stats={statsQ.data} />
       {slides.length > 0 && <Reveal><ActivitiesSection slides={slides} /></Reveal>}
       <Reveal><EventsHighlightsSection events={homeEvents} isLoading={allEventsQ.isLoading} /></Reveal>
-      <Reveal><FeaturedPostsSection posts={latest} isLoading={allEventsQ.isLoading || featuredPostsQ.isLoading} /></Reveal>
+      <Reveal><FeaturedPostsSection posts={latest} isLoading={allEventsQ.isLoading || completedProgramsQ.isLoading} /></Reveal>
       <Reveal><HowItWorksSection /></Reveal>
       <Reveal><OpportunitiesSection /></Reveal>
       <Reveal><ResourcesSection /></Reveal>
