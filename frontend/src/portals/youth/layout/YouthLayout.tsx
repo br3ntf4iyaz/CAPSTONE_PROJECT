@@ -1,4 +1,5 @@
-﻿import { useState, useRef, useEffect } from 'react'
+﻿import MenuRow from '@/components/ui/MenuRow'
+import { useState, useRef, useEffect } from 'react'
 import AccountRestrictions from '@/components/account/AccountRestrictions'
 import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
 import { createPortal } from 'react-dom'
@@ -709,7 +710,7 @@ function UserMenu({ user }: { user: NonNullable<ReturnType<typeof useAuthStore>[
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-1 w-56 bg-white rounded-2xl shadow-lg border border-ink-100 z-50 py-1.5 overflow-hidden">
+        <div className="absolute right-0 top-full mt-1 w-72 bg-white rounded-2xl shadow-lg border border-ink-100 z-50 pt-1.5 overflow-hidden">
           <div className="flex items-center gap-3 px-4 py-3 border-b border-ink-100">
             <div className="w-10 h-10 rounded-full bg-primary-600 flex items-center justify-center text-white text-sm font-bold flex-shrink-0 overflow-hidden">
               {avatarUrl
@@ -721,57 +722,21 @@ function UserMenu({ user }: { user: NonNullable<ReturnType<typeof useAuthStore>[
               <p className="text-xs text-ink-500 truncate">{user.email}</p>
             </div>
           </div>
-          <Link
-            to="/profile"
-            onClick={() => setOpen(false)}
-            className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-ink-700 hover:bg-primary-100 hover:text-primary-800 transition-colors"
-          >
-            <User size={15} /> My Space
-          </Link>
-          <Link
-            to="/my-id-card"
-            onClick={() => setOpen(false)}
-            className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-ink-700 hover:bg-primary-100 hover:text-primary-800 transition-colors"
-          >
-            <CreditCard size={15} /> My Digital ID
-          </Link>
-          <Link
-            to="/my-participation"
-            onClick={() => setOpen(false)}
-            className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-ink-700 hover:bg-primary-100 hover:text-primary-800 transition-colors"
-          >
-            <ListChecks size={15} /> My Participation
-          </Link>
-          <Link
-            to="/verify-identity"
-            onClick={() => setOpen(false)}
-            className="flex items-center justify-between px-4 py-2.5 text-sm hover:bg-primary-100 transition-colors group"
-          >
-            <span className="flex items-center gap-2.5 text-ink-700 group-hover:text-primary-800">
-              {verification?.is_verified
-                ? <ShieldCheck size={15} className="text-emerald-500" />
-                : <ShieldAlert size={15} className="text-amber-500" />}
-              ID Verification
-            </span>
-            {verification?.is_verified ? (
-              <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">Verified</span>
-            ) : (
-              <span className="text-[10px] font-bold text-amber-600 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">Pending</span>
-            )}
-          </Link>
-          <Link
-            to="/help"
-            onClick={() => setOpen(false)}
-            className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-ink-700 hover:bg-primary-100 hover:text-primary-800 transition-colors"
-          >
-            <MessageSquareWarning size={15} /> Need help?
-          </Link>
-          <button
-            onClick={handleLogout}
-            className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-alert-600 hover:bg-alert-50 transition-colors"
-          >
-            <LogOut size={15} /> Log out
-          </button>
+          <div className="p-1.5">
+            <MenuRow to="/profile" icon={User} onClick={() => setOpen(false)}>My Space</MenuRow>
+            <MenuRow to="/my-id-card" icon={CreditCard} onClick={() => setOpen(false)}>My Digital ID</MenuRow>
+            <MenuRow to="/my-participation" icon={ListChecks} onClick={() => setOpen(false)}>My Participation</MenuRow>
+            <MenuRow
+              to="/verify-identity"
+              icon={verification?.is_verified ? ShieldCheck : ShieldAlert}
+              onClick={() => setOpen(false)}
+              trailing={verification?.is_verified
+                ? <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-600">Verified</span>
+                : <span className="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-600">Pending</span>}
+            >ID Verification</MenuRow>
+            <MenuRow to="/help" icon={MessageSquareWarning} onClick={() => setOpen(false)}>Need help?</MenuRow>
+            <MenuRow icon={LogOut} danger onClick={handleLogout}>Log out</MenuRow>
+          </div>
         </div>
       )}
     </div>
@@ -782,15 +747,12 @@ function UserMenu({ user }: { user: NonNullable<ReturnType<typeof useAuthStore>[
 function MobileAccountLinks({ user, onNavigate }: { user: NonNullable<ReturnType<typeof useAuthStore>['user']>; onNavigate: () => void }) {
   const qc = useQueryClient()
   const navigate = useNavigate()
-  const row = 'flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-semibold text-ink-700 hover:bg-primary-100 hover:text-primary-800'
   return (
     <div className="border-t border-ink-100 px-4 py-2">
       <p className="truncate px-4 pb-1 pt-1 text-xs text-ink-500">{user.first_name} {user.last_name} · {user.email}</p>
-      <Link to="/my-id-card" onClick={onNavigate} className={row}><CreditCard size={17} /> My Digital ID</Link>
-      <Link to="/my-participation" onClick={onNavigate} className={row}><ListChecks size={17} /> My Participation</Link>
-      <button type="button" onClick={() => { authStore.logout(); qc.clear(); navigate('/login') }} className={cn(row, 'w-full !justify-start text-left text-alert-600 hover:bg-alert-50 hover:text-alert-600')}>
-        <LogOut size={17} /> Log out
-      </button>
+      <MenuRow to="/my-id-card" icon={CreditCard} onClick={onNavigate}>My Digital ID</MenuRow>
+      <MenuRow to="/my-participation" icon={ListChecks} onClick={onNavigate}>My Participation</MenuRow>
+      <MenuRow icon={LogOut} danger onClick={() => { authStore.logout(); qc.clear(); navigate('/login') }}>Log out</MenuRow>
     </div>
   )
 }

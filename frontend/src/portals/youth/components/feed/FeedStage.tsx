@@ -139,7 +139,7 @@ function MyCard() {
       </div>
       <nav aria-label="My shortcuts" className="border-t border-ink-100 p-2">
         {links.map(({ to, label, icon: Icon }) => (
-          <Link key={label} to={to} className="group flex items-center gap-3 rounded-2xl px-3 py-2 text-sm font-semibold text-ink-700 transition hover:bg-primary-100 hover:text-primary-800">
+          <Link key={label} to={to} className="group flex items-center gap-3 rounded-2xl px-3 py-2 text-sm font-semibold text-ink-700 transition hover:bg-primary-50 hover:text-primary-800">
             <span className="grid h-8 w-8 place-items-center rounded-xl bg-primary-50 text-primary-700 transition group-hover:scale-110 group-hover:bg-primary-700 group-hover:text-accent-300"><Icon size={15} /></span>
             <span className="min-w-0 flex-1">{label}</span>
             <ArrowRight size={13} className="opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100" />

@@ -1,3 +1,4 @@
+import MenuRow from '@/components/ui/MenuRow'
 import { countOf } from '@/utils/plural'
 import { useState, useRef, useEffect } from 'react'
 import { useCloseOnScroll } from '@/hooks/useCloseOnScroll'
@@ -390,18 +391,12 @@ function AdminAccountMenu({ onLogout }: { onLogout: () => void }) {
             </div>
           </div>
           <div className="p-1.5">
-            {items.map(({ to, label, icon: Icon }) => (
-              <Link key={to} to={to} role="menuitem" onClick={() => setOpen(false)}
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-ink-700 transition-colors hover:bg-primary-100 hover:text-primary-800">
-                <Icon size={16} className="text-ink-400" /> {label}
-              </Link>
+            {items.map(({ to, label, icon }) => (
+              <MenuRow key={to} to={to} role="menuitem" icon={icon} onClick={() => setOpen(false)}>{label}</MenuRow>
             ))}
           </div>
           <div className="border-t border-ink-100 p-1.5">
-            <button type="button" role="menuitem" onClick={() => { setOpen(false); onLogout() }}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50">
-              <LogOut size={16} /> Log out
-            </button>
+            <MenuRow role="menuitem" icon={LogOut} danger onClick={() => { setOpen(false); onLogout() }}>Log out</MenuRow>
           </div>
         </div>
       )}
