@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from django.db import models
 from .models import CommunityPost, CommunityPostImage, PostReaction, CommunityComment, SavedPost, REACTION_TYPES
 from .visibility import VISIBILITY_LABELS, visible_filter, can_view
+from .blocks import blocked_ids, block, BLOCK_REFUSED
 from .serializers import CommunityPostSerializer, CommunityCommentSerializer
 from . import notify
 from .links import clean_video_link, link_in_words
@@ -82,7 +83,7 @@ def taggable_people(user):
     """Who can be tagged: other active members whose identity is verified. LYDO admins are not members to tag."""
     from django.contrib.auth import get_user_model
     return (get_user_model().objects.filter(is_active=True, role='youth', id_verification__status='approved')
-            .exclude(pk=user.pk))
+            .exclude(pk=user.pk).exclude(pk__in=blocked_ids(user)))
 
 
 class CommunityPostViewSet(viewsets.ModelViewSet):
@@ -99,6 +100,12 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
         )
         my_reaction = PostReaction.objects.filter(post=OuterRef('pk'), user_id=user.pk).values('reaction_type')[:1]
         saved_by_me = SavedPost.objects.filter(post=OuterRef('pk'), user_id=user.pk)
+        # only comments this reader can see: hidden and emptied ones, and those of somebody blocked, are not counted
+        counted = Q(comments__is_hidden=False, comments__is_deleted=False)
+        blocked = blocked_ids(user)
+        if blocked:
+            unseen = CommunityComment.objects.filter(models.Q(author_id__in=blocked) | models.Q(parent__author_id__in=blocked))
+            counted &= ~Q(comments__in=unseen)
         qs = CommunityPost.objects \
             .filter(visible_filter(user)) \
             .select_related('author', 'author__profile', 'shared_post', 'shared_post__author', 'shared_post__author__profile') \
@@ -111,8 +118,7 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
                 like_count=Count('reactions', distinct=True),
                 share_count=Count('shares', distinct=True),
                 is_saved=Exists(saved_by_me) if user.is_authenticated else Value(False, output_field=BooleanField()),
-                # only comments everybody can see: hidden and emptied ones are not counted
-                comment_count=Count('comments', filter=Q(comments__is_hidden=False, comments__is_deleted=False), distinct=True),
+                comment_count=Count('comments', filter=counted, distinct=True),
                 my_reaction=Subquery(my_reaction, output_field=CharField()) if user.is_authenticated else Value(None, output_field=CharField()),
                 is_liked=Exists(reactions_for_user) if user.is_authenticated else Value(False, output_field=BooleanField()),
             ) \
@@ -316,7 +322,8 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
         """Everyone who reacted to this post. Public like the feed itself, so visitors who are not signed in can see it too:
         name, photo and account type only, never an email or any other private detail."""
         post = self.get_object()
-        rows = PostReaction.objects.filter(post=post).select_related('user').order_by('-updated_at', '-id')
+        rows = (PostReaction.objects.filter(post=post).exclude(user_id__in=blocked_ids(request.user))
+                .select_related('user').order_by('-updated_at', '-id'))
         people = []
         for r in rows:
             u = r.user
@@ -461,6 +468,10 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
         post = self.get_object()
         if request.method == 'GET':
             qs = post.comments.select_related('author', 'post').order_by('created_at')
+            blocked = blocked_ids(request.user)
+            if blocked:
+                # people who blocked each other do not see each other (nor the replies written under one)
+                qs = qs.exclude(author_id__in=blocked).exclude(parent__author_id__in=blocked)
             if not self._can_moderate(request.user, post):
                 # everybody else never sees hidden comments (or replies written under one)
                 qs = qs.filter(is_hidden=False).exclude(parent__is_hidden=True)
@@ -477,8 +488,8 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
             return Response({'detail': 'Attach only one thing to a comment: a photo, a video, a GIF or a sticker.'}, status=status.HTTP_400_BAD_REQUEST)
         if sticker:
             # a sticker or a GIF is one of the pack and is sent on its own, without text
-            from .stickers import ALL
-            if sticker not in ALL:
+            from .stickers import SENDABLE
+            if sticker not in SENDABLE:
                 return Response({'detail': 'That sticker does not exist.'}, status=status.HTTP_400_BAD_REQUEST)
             content = ''
         elif not (content or image or video):
@@ -488,7 +499,7 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
         parent = None
         parent_id = request.data.get('parent')
         if parent_id:
-            parent = post.comments.filter(pk=parent_id, is_deleted=False, is_hidden=False).first()
+            parent = post.comments.exclude(author_id__in=blocked_ids(request.user)).filter(pk=parent_id, is_deleted=False, is_hidden=False).first()
             if parent is None:
                 return Response({'detail': 'The comment you are replying to is no longer available.'}, status=status.HTTP_400_BAD_REQUEST)
         if image:
@@ -553,6 +564,18 @@ class CommunityPostViewSet(viewsets.ModelViewSet):
         if comment is None:
             return Response({'detail': 'Comment not found.'}, status=status.HTTP_404_NOT_FOUND)
         return make_report(request, post=post, comment=comment)
+
+    @action(detail=True, methods=['post'], url_path=r'comments/(?P<comment_id>[^/.]+)/block',
+            permission_classes=[permissions.IsAuthenticated])
+    def block_commenter(self, request, pk=None, comment_id=None):
+        """Block the writer of a comment I can read. A person is only ever blocked this way, so nobody can look people up by number."""
+        post = self.get_object()
+        comment = post.comments.select_related('author').filter(pk=comment_id, is_deleted=False).first()
+        if comment is None or (comment.is_hidden and not self._can_moderate(request.user, post)):
+            return Response({'detail': 'Comment not found.'}, status=status.HTTP_404_NOT_FOUND)
+        if not block(request.user, comment.author):
+            return Response({'detail': BLOCK_REFUSED}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'blocked': notify.name_of(comment.author)}, status=status.HTTP_201_CREATED)
 
     @staticmethod
     def _can_moderate(user, post):

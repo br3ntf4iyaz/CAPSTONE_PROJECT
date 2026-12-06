@@ -2,7 +2,7 @@
 
 A post is Public (everybody, including a visitor who is not signed in), or limited to SK officials, or limited to youth organization leaders.
 The writer and the LYDO admins always see it. Every list, every single post, every comment, reaction and share goes through these two
-functions, so a post that a person may not see is simply "not found" for them.
+functions, so a post that a person may not see is simply "not found" for them. Blocking (blocks.py) is applied here too.
 """
 from django.db.models import Q
 
@@ -31,10 +31,15 @@ def visible_filter(user) -> Q:
         q |= Q(visibility='sk')
     if youth_type == 'youth_org_leader':
         q |= Q(visibility='org_leaders')
-    return q
+    from .blocks import blocked_ids
+    blocked = blocked_ids(user)
+    return q & ~Q(author_id__in=blocked) if blocked else q
 
 
 def can_view(user, post) -> bool:
+    from .blocks import blocked_ids
+    if post.author_id in blocked_ids(user):
+        return False
     if post.visibility == 'public':
         return True
     if not user or not user.is_authenticated:

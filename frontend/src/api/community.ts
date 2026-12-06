@@ -29,7 +29,16 @@ export interface CommunityComment {
   is_deleted?: boolean
   can_delete?: boolean
   can_hide?: boolean
+  can_block?: boolean
   hidden_label?: string
+}
+
+export interface BlockedPerson {
+  id: number
+  name: string
+  avatar: string | null
+  account_type: string
+  blocked_at: string
 }
 
 export type PostVisibility = 'public' | 'sk' | 'org_leaders'
@@ -179,6 +188,14 @@ export const communityApi = {
 
   restoreComment: (postId: number, commentId: number) =>
     apiClient.post<CommunityComment>(`/community/posts/${postId}/comments/${commentId}/restore/`).then(r => r.data),
+
+  /** Block the writer of a comment: the two no longer see each other in the Community Feed. */
+  blockCommenter: (postId: number, commentId: number) =>
+    apiClient.post<{ blocked: string }>(`/community/posts/${postId}/comments/${commentId}/block/`).then(r => r.data),
+
+  listBlocked: () => apiClient.get<BlockedPerson[]>('/community/blocks/').then(r => r.data),
+
+  unblock: (id: number) => apiClient.delete<void>(`/community/blocks/${id}/`),
 
   deleteComment: (postId: number, commentId: number) =>
     apiClient.delete<void>(`/community/posts/${postId}/comments/${commentId}/`),

@@ -1,10 +1,11 @@
 import { cn } from '@/utils'
 
 /**
- * The LYDO sticker pack, in the sections shown in the picker. The keys are the same as in the server
- * (backend/apps/community/stickers.py); the pictures are in public/stickers/<key>.svg.
+ * Stickers and GIFs of the comment box. The keys are the same as in the server (backend/apps/community/stickers.py).
  */
-const SECTIONS: { title: string; items: [key: string, label: string][] }[] = [
+
+// The first LYDO sticker pack (public/stickers/<key>.svg). It can no longer be chosen; it stays so older comments still show it.
+const FIRST_PACK: { title: string; items: [key: string, label: string][] }[] = [
   { title: 'Pagbati at pasasalamat', items: [['mabuhay', 'Mabuhay!'], ['galing', 'Ang galing!'], ['salamat', 'Salamat!'], ['congrats', 'Congrats!'], ['proud', 'Proud!'], ['saludo', 'Saludo!'], ['kumusta', 'Kumusta!'], ['ingat', 'Ingat!']] },
   { title: 'Pamumuno', items: [['lider', 'Lider ka!'], ['plano', 'May plano!'], ['pagkakaisa', 'Pagkakaisa!'], ['inspirasyon', 'Inspirasyon!'], ['tanglaw', 'Tanglaw!']] },
   { title: 'Mga opisyal ng SK', items: [['go_sk', 'Go SK!'], ['opisyal', 'Opisyal!'], ['pulong', 'Pulong na!'], ['resolusyon', 'Resolusyon!'], ['pondo', 'Pondo!'], ['iskedyul', 'Iskedyul!'], ['ulat', 'Ulat!'], ['balita', 'Balita!'], ['bumoto', 'Bumoto!']] },
@@ -14,14 +15,42 @@ const SECTIONS: { title: string; items: [key: string, label: string][] }[] = [
   { title: 'Reaksyon', items: [['puso', 'Puso!'], ['haha', 'Haha!'], ['wow', 'Wow!'], ['okay', 'Okay!'], ['ayos', 'Ayos!'], ['kilig', 'Kilig!'], ['hala', 'Hala!'], ['sayang', 'Sayang!'], ['antok', 'Antok na!'], ['init', 'Ang init!'], ['ulan', 'Umuulan!']] },
 ]
 
-export const STICKERS: { key: string; label: string; group: string }[] = SECTIONS.flatMap(sec => sec.items.map(([key, label]) => ({ key, label, group: sec.title })))
-const GROUPS = SECTIONS.map(sec => sec.title)
+const OLD_STICKERS = FIRST_PACK.flatMap(sec => sec.items.map(([key, label]) => ({ key, label })))
 
 const names = (pairs: string) => pairs.split('|').map(p => p.split(':') as [string, string])
 
 /** Moving stickers: public/stickers/moving/<name>.webp, sent as "m_<name>". */
-export const MOVING_STICKERS = names('haha:Haha|rofl:Rolling with laughter|inlove:In love|hearteyes:Heart eyes|kiss:Kiss|starstruck:Star struck|party:Party|cool:Cool|think:Thinking|cry:Crying|please:Please|angry:Angry|shock:Shocked|sleep:Sleepy|pray:Thank you|clap:Applause|like:Thumbs up|strong:Strong|fire:Fire|heart:Heart|tada:Celebrate|rocket:Rocket|star:Star|wave:Hello|hug:Hug|hundred:One hundred|unicorn:Unicorn|flower:Flower|smile:Smile|sweat:Phew|mindblown:Mind blown')
+export const MOVING_STICKERS = names('haha:Haha|rofl:Rolling with laughter|inlove:In love|hearteyes:Heart eyes|kiss:Kiss|starstruck:Star struck|party:Party|cool:Cool|think:Thinking|cry:Crying|please:Please|angry:Angry|shock:Shocked|sleep:Sleepy|pray:Thank you|clap:Applause|like:Thumbs up|strong:Strong|fire:Fire|heart:Heart|tada:Celebrate|rocket:Rocket|star:Star|wave:Hello|hug:Hug|hundred:One hundred|unicorn:Unicorn|flower:Flower|smile:Smile|sweat:Phew|mindblown:Mind blown|grin:Big smile|beam:Beaming|teary:Teary|disappointed:Disappointed|pensive:Pensive|brokenheart:Broken heart|yum:Yummy|drool:Craving|popcorn:Popcorn|pizza:Pizza|burger:Burger|cake:Cake|coffee:Coffee|confetti:Confetti|balloon:Balloon|trophy:Champion|soccer:Football|basketball:Basketball|dancer:Dancing|nerd:Studying|idea:Idea|writing:Writing|laptop:On the laptop|books:Books|graduate:Graduate|sleepyface:Dozing off|yawn:Yawning|relieved:Resting|moon:Good night|mad:Mad|huff:Huffing|imp:Furious|eyebrow:Really?|dizzy:Dizzy|question:Question|upsidedown:Upside down|confused:Confused')
   .map(([n, label]) => ({ key: `m_${n}`, label }))
+
+/** The sections of the sticker window. `words` are what the search box also understands. */
+const CATEGORIES: [name: string, colour: string, cover: string, words: string, stickers: string][] = [
+  ['Happy', '#fdcb00', 'grin', 'masaya saya tawa smile laugh', 'haha rofl smile grin beam cool hug sweat wave flower unicorn'],
+  ['In Love', '#f44e88', 'inlove', 'mahal kilig puso heart crush', 'inlove hearteyes kiss starstruck heart'],
+  ['Sad', '#b8aea4', 'cry', 'malungkot lungkot iyak sorry', 'cry teary disappointed pensive brokenheart please'],
+  ['Eating', '#fb8c10', 'yum', 'kain gutom pagkain food meryenda', 'yum drool popcorn pizza burger cake coffee'],
+  ['Celebrating', '#95c740', 'party', 'party congrats panalo birthday selebrasyon', 'party tada confetti balloon trophy clap hundred star'],
+  ['Active', '#54c7e5', 'soccer', 'laro sports sayaw laban lakas', 'strong rocket fire soccer basketball dancer'],
+  ['Working', '#1db996', 'laptop', 'trabaho aral study school gawa', 'nerd idea writing laptop books graduate like pray'],
+  ['Sleepy', '#ad8cc2', 'sleep', 'antok tulog pagod tired night', 'sleep sleepyface yawn relieved moon'],
+  ['Angry', '#f0604f', 'angry', 'galit inis asar mad', 'angry mad huff imp'],
+  ['Confused', '#c58b45', 'think', 'lito isip ewan bakit what shocked gulat', 'think eyebrow dizzy question upsidedown confused shock mindblown'],
+]
+export const STICKER_CATEGORIES = CATEGORIES.map(([name, colour, cover, words, list]) => ({
+  name, colour, cover: `m_${cover}`, words: `${name} ${words}`.toLowerCase(),
+  stickers: list.split(' ').map(n => MOVING_STICKERS.find(s => s.key === `m_${n}`)!),
+}))
+
+/** Stickers whose name or section matches what was typed. */
+export function searchStickers(typed: string) {
+  const wanted = typed.trim().toLowerCase()
+  const found = new Map<string, { key: string; label: string }>()
+  for (const category of STICKER_CATEGORIES) {
+    const whole = category.words.split(' ').some(w => w.startsWith(wanted)) || category.name.toLowerCase().startsWith(wanted)
+    for (const s of category.stickers) if (whole || s.label.toLowerCase().includes(wanted)) found.set(s.key, s)
+  }
+  return [...found.values()]
+}
 
 /** GIFs: public/gifs/<name>.webp, sent as "gif_<name>". */
 export const GIFS = names('congrats:Congrats!|salamat:Salamat!|goodjob:Good job!|laban:Laban!|birthday:Happy birthday!|tara:Tara na!|haha:Hahaha|wow:Wow!|love:Love it!|morning:Good morning!|goodluck:Good luck!|yes:Yes!|sad:Huhu...|night:Good night!|welcome:Welcome!|fire:Ang init!')
@@ -39,7 +68,7 @@ export const AVATAR_STICKERS = AVATAR_STYLES.map(([n, label]) => ({ key: `av_${n
 export const stickerSrc = (key: string) =>
   key.startsWith('gif_') ? `/gifs/${key.slice(4)}.webp` : key.startsWith('m_') ? `/stickers/moving/${key.slice(2)}.webp` : `/stickers/${key}.svg`
 
-const labelFor = (key: string) => [...STICKERS, ...MOVING_STICKERS, ...GIFS, ...AVATAR_STICKERS].find(s => s.key === key)?.label || 'Sticker'
+const labelFor = (key: string) => [...OLD_STICKERS, ...MOVING_STICKERS, ...GIFS, ...AVATAR_STICKERS].find(s => s.key === key)?.label || 'Sticker'
 
 export function AvatarSticker({ stickerKey, avatar, name, className }: { stickerKey: string; avatar?: string | null; name?: string; className?: string }) {
   const [, label, emoji, from, to] = AVATAR_STYLES.find(s => `av_${s[0]}` === stickerKey) ?? AVATAR_STYLES[0]

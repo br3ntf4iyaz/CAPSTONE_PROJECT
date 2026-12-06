@@ -7,6 +7,7 @@ import { compliancePercent } from '@/components/ui/ComplianceBadge'
 import { useAuthStore } from '@/store/authStore'
 import { cn, toArray } from '@/utils'
 import { accentOf } from '../../orgAccent'
+import BlockedAccounts from './BlockedAccounts'
 
 /**
  * The stage around the Community Feed: the organizations as a row of glowing circles, a living banner, and on wide screens
@@ -242,7 +243,7 @@ export default function FeedStage({ orgs, barangays, children }: { orgs: StageOr
       <Banner />
       <div className="relative grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem] min-[1500px]:grid-cols-[15rem_minmax(0,1fr)_18rem]">
         <aside aria-label="About me" className="hidden min-[1500px]:sticky min-[1500px]:top-20 min-[1500px]:block"><MyCard /></aside>
-        <div className="min-w-0">{children}</div>
+        <div className="min-w-0"><BlockedAccounts />{children}</div>
         <aside aria-label="Around the community" className="hidden space-y-4 lg:block">
           <Upcoming />
           <Organizations orgs={orgs} />

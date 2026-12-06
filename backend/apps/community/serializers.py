@@ -17,6 +17,7 @@ class CommunityCommentSerializer(serializers.ModelSerializer):
     parent_id = serializers.IntegerField(read_only=True)
     can_delete = serializers.SerializerMethodField()
     can_hide = serializers.SerializerMethodField()
+    can_block = serializers.SerializerMethodField()
     hidden_label = serializers.SerializerMethodField()
     sticker_label = serializers.SerializerMethodField()
     image_url = serializers.SerializerMethodField()
@@ -25,7 +26,7 @@ class CommunityCommentSerializer(serializers.ModelSerializer):
     class Meta:
         model = CommunityComment
         fields = ['id', 'content', 'sticker', 'sticker_label', 'image_url', 'video_url', 'author_id', 'author_name', 'author_avatar', 'author_account_type', 'is_own', 'created_at',
-                  'parent_id', 'is_hidden', 'is_deleted', 'can_delete', 'can_hide', 'hidden_label']
+                  'parent_id', 'is_hidden', 'is_deleted', 'can_delete', 'can_hide', 'can_block', 'hidden_label']
         read_only_fields = ['id', 'created_at']
 
     def _file_url(self, file):
@@ -59,6 +60,10 @@ class CommunityCommentSerializer(serializers.ModelSerializer):
         u = self._user()
         return bool(u) and not obj.is_deleted and (
             _is_admin(u) or (obj.post.author_id == u.id and obj.author_id != u.id))
+
+    def get_can_block(self, obj):
+        u = self._user()
+        return bool(u) and not obj.is_deleted and obj.author_id != u.id and not _is_admin(u) and not _is_admin(obj.author)
 
     def get_hidden_label(self, obj):
         if not obj.is_hidden:

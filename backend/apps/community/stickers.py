@@ -1,8 +1,9 @@
-"""The LYDO sticker pack: the stickers a member can send in a comment instead of text.
+"""The stickers and GIFs a member can send in a comment instead of text.
 
 A sticker is stored by its key only. The pictures live in the frontend (frontend/public/stickers/<key>.svg), so nothing is
 fetched from a third party and nobody can send a picture that is not in this list.
 """
+# The first, still LYDO sticker pack. It can no longer be sent; it is kept so that comments already carrying one still show it.
 STICKERS = {
     'mabuhay': 'Mabuhay!', 'galing': 'Ang galing!', 'salamat': 'Salamat!', 'congrats': 'Congrats!',
     'laban': 'Laban!', 'tara': 'Tara na!', 'padayon': 'Padayon!', 'go_sk': 'Go SK!',
@@ -29,6 +30,12 @@ MOVING = {
     'pray': 'Thank you', 'clap': 'Applause', 'like': 'Thumbs up', 'strong': 'Strong', 'fire': 'Fire', 'heart': 'Heart', 'tada': 'Celebrate',
     'rocket': 'Rocket', 'star': 'Star', 'wave': 'Hello', 'hug': 'Hug', 'hundred': 'One hundred', 'unicorn': 'Unicorn', 'flower': 'Flower',
     'smile': 'Smile', 'sweat': 'Phew', 'mindblown': 'Mind blown',
+    'grin': 'Big smile', 'beam': 'Beaming', 'teary': 'Teary', 'disappointed': 'Disappointed', 'pensive': 'Pensive', 'brokenheart': 'Broken heart',
+    'yum': 'Yummy', 'drool': 'Craving', 'popcorn': 'Popcorn', 'pizza': 'Pizza', 'burger': 'Burger', 'cake': 'Cake', 'coffee': 'Coffee',
+    'confetti': 'Confetti', 'balloon': 'Balloon', 'trophy': 'Champion', 'soccer': 'Football', 'basketball': 'Basketball', 'dancer': 'Dancing',
+    'nerd': 'Studying', 'idea': 'Idea', 'writing': 'Writing', 'laptop': 'On the laptop', 'books': 'Books', 'graduate': 'Graduate',
+    'sleepyface': 'Dozing off', 'yawn': 'Yawning', 'relieved': 'Resting', 'moon': 'Good night', 'mad': 'Mad', 'huff': 'Huffing', 'imp': 'Furious',
+    'eyebrow': 'Really?', 'dizzy': 'Dizzy', 'question': 'Question', 'upsidedown': 'Upside down', 'confused': 'Confused',
 }
 # GIFs (frontend/public/gifs/<name>.webp, key "gif_<name>").
 GIFS = {
@@ -42,8 +49,9 @@ AVATAR = {
     'wow': 'Wow!', 'sad': 'Huhu...', 'party': 'Party time!', 'goodluck': 'Good luck!', 'agree': 'Agree!', 'proud': 'So proud!',
 }
 
-# every key a comment may carry
-ALL = {**STICKERS, **{f'm_{k}': v for k, v in MOVING.items()}, **{f'gif_{k}': v for k, v in GIFS.items()}, **{f'av_{k}': v for k, v in AVATAR.items()}}
+# what can be sent today, and every key a comment may already carry
+SENDABLE = {**{f'm_{k}': v for k, v in MOVING.items()}, **{f'gif_{k}': v for k, v in GIFS.items()}, **{f'av_{k}': v for k, v in AVATAR.items()}}
+ALL = {**STICKERS, **SENDABLE}
 
 
 def label_of(key: str) -> str:

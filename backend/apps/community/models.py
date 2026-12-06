@@ -112,6 +112,18 @@ class CommunityComment(models.Model):
         ordering = ['created_at']
 
 
+class UserBlock(models.Model):
+    """One member blocked another in the Community Feed (see blocks.py)."""
+    blocker = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='blocks_made')
+    blocked = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='blocks_received')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['blocker', 'blocked'], name='one_block_per_pair'),
+        ]
+
+
 REPORT_REASONS = [
     ('privacy_minor', 'Shows a minor or a person without their permission'),
     ('inappropriate', 'Inappropriate or offensive'),

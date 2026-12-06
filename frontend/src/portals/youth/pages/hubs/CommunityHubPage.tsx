@@ -16,7 +16,7 @@ import {
   Users, Building2, ArrowRight, MapPin, CheckCircle2,
   TrendingUp, Shield, Heart, Pin, ImagePlus, X, MessageSquare,
   ChevronLeft, ChevronRight, Trash2, Trophy, MoreVertical, EyeOff, Eye, CornerDownRight, Flag, Pencil, ShieldAlert,
-  Globe, Share2, Bookmark, BookmarkCheck, Lock, Check, MessageCircle, } from 'lucide-react'
+  Globe, Share2, Bookmark, BookmarkCheck, Lock, Check, MessageCircle, Ban, } from 'lucide-react'
 import MapLink from '@/components/ui/MapLink'
 import { compliancePercent, complianceTile } from '@/components/ui/ComplianceBadge'
 import apiClient from '@/api/client'
@@ -1155,12 +1155,14 @@ function PrivacyDialog({ current, pending, onClose, onSave }: {
 
 /** Centered confirmation for destructive actions. Cancel (also Esc or a click outside) changes nothing. */
 function ConfirmDeleteDialog({
-  id, title, description, confirmLabel, pending, onCancel, onConfirm,
+  id, title, description, confirmLabel, pendingLabel = 'Deleting...', icon: Icon = Trash2, pending, onCancel, onConfirm,
 }: {
   id: string
   title: string
   description: string
   confirmLabel: string
+  pendingLabel?: string
+  icon?: React.ElementType
   pending: boolean
   onCancel: () => void
   onConfirm: () => void
@@ -1185,7 +1187,7 @@ function ConfirmDeleteDialog({
         onClick={e => e.stopPropagation()}
       >
         <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-red-600">
-          <Trash2 size={22} />
+          <Icon size={22} />
         </div>
         <h2 id={`${id}-title`} className="text-center text-base font-bold text-ink-900">{title}</h2>
         <p id={`${id}-desc`} className="mt-2 text-center text-sm text-ink-500">{description}</p>
@@ -1199,7 +1201,7 @@ function ConfirmDeleteDialog({
             disabled={pending}
             className="inline-flex items-center justify-center rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:opacity-60 sm:min-w-[110px]"
           >
-            {pending ? 'Deleting...' : confirmLabel}
+            {pending ? pendingLabel : confirmLabel}
           </button>
         </div>
       </div>
@@ -1511,7 +1513,8 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
   const [commentToDelete, setCommentToDelete] = useState<number | null>(null)
   const [commentToHide, setCommentToHide] = useState<number | null>(null)
   const [reportComment, setReportComment] = useState<number | null>(null)
-  const [menu, setMenu] = useState<{ id: number; top: number; right: number } | null>(null)
+  const [commentToBlock, setCommentToBlock] = useState<{ id: number; name: string } | null>(null)
+  const [menu, setMenu] = useState<{ id: number; top?: number; bottom?: number; right: number } | null>(null)
   useCloseOnScroll(!!menu, () => setMenu(null))
 
   const { data: comments = [], isLoading } = useQuery<CommunityComment[]>({
@@ -1562,6 +1565,17 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
     onError: (e) => toast.error(serverMsg(e, 'Could not restore the comment.')),
   })
 
+  const blockCommenter = useMutation({
+    mutationFn: (commentId: number) => communityApi.blockCommenter(postId, commentId),
+    onSuccess: ({ blocked }) => {
+      for (const key of ['blocks', 'comments', 'community-posts', 'community-post']) queryClient.invalidateQueries({ queryKey: [key] })
+      setReplyTo(null)
+      toast.success(`${blocked} is blocked.`)
+    },
+    onError: (e) => toast.error(serverMsg(e, 'Could not block this person.')),
+    onSettled: () => setCommentToBlock(null),
+  })
+
   // top-level comments, each followed by every reply under it (oldest first)
   const byId = new Map(comments.map(c => [c.id, c]))
   const rootOf = (c: CommunityComment): CommunityComment | null => {
@@ -1603,7 +1617,7 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
               <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700"><EyeOff size={10} /> {c.hidden_label || 'Hidden by post owner'}</p>
             )}
           </div>
-          {currentUser && !c.is_deleted && (c.can_delete || c.can_hide || !c.is_own) && (
+          {currentUser && !c.is_deleted && (c.can_delete || c.can_hide || c.can_block || !c.is_own) && (
             <button
               type="button"
               aria-label="Comment options"
@@ -1611,7 +1625,12 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
               onClick={e => {
                 if (menu?.id === c.id) { setMenu(null); return }
                 const r = e.currentTarget.getBoundingClientRect()
-                setMenu({ id: c.id, top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) })
+                // the menu opens upward when there is no room under the button
+                const place = r.bottom + 230 > window.innerHeight ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }
+                // the menu is 16rem wide (the size of a rem differs between screens): it must not leave a narrow phone
+                const width = 16 * parseFloat(getComputedStyle(document.documentElement).fontSize)
+                const screen = document.documentElement.clientWidth
+                setMenu({ id: c.id, ...place, right: Math.max(8, Math.min(screen - r.right, screen - width - 8)) })
               }}
               className={cn(
                 'mt-1 w-7 h-7 shrink-0 inline-flex items-center justify-center rounded-full text-ink-500 hover:bg-primary-100 hover:text-primary-700 transition-all',
@@ -1668,25 +1687,34 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
       {menu && menuComment && createPortal(
         <div>
           <div className="fixed inset-0 z-[60]" onMouseDown={() => setMenu(null)} />
-          <div role="menu" className="fixed z-[61] min-w-[11rem] rounded-xl bg-white border border-ink-100 shadow-xl py-1" style={{ top: menu.top, right: menu.right }}>
+          <div role="menu" className="fixed z-[61] w-64 max-w-[calc(100vw-1rem)] rounded-xl bg-white border border-ink-100 shadow-xl py-1" style={{ top: menu.top, bottom: menu.bottom, right: menu.right }}>
+            {menuComment.can_delete && (
+              <button role="menuitem" onClick={() => { setCommentToDelete(menuComment.id); setMenu(null) }} className="w-full flex !justify-start items-center gap-2.5 px-3 py-2 text-left text-xs font-semibold text-red-600 hover:bg-red-50">
+                <Trash2 size={14} className="shrink-0" /> Delete comment
+              </button>
+            )}
             {menuComment.can_hide && !menuComment.is_hidden && (
-              <button role="menuitem" onClick={() => { setCommentToHide(menuComment.id); setMenu(null) }} className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-ink-700 hover:bg-primary-50">
-                <EyeOff size={14} /> Hide comment
+              <button role="menuitem" onClick={() => { setCommentToHide(menuComment.id); setMenu(null) }} className="w-full flex !justify-start items-center gap-2.5 px-3 py-2 text-left text-xs font-semibold text-ink-700 hover:bg-primary-50">
+                <EyeOff size={14} className="shrink-0" /> Hide comment
               </button>
             )}
             {menuComment.can_hide && menuComment.is_hidden && (
-              <button role="menuitem" onClick={() => { restoreComment.mutate(menuComment.id); setMenu(null) }} className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-ink-700 hover:bg-primary-50">
-                <Eye size={14} /> Restore comment
+              <button role="menuitem" onClick={() => { restoreComment.mutate(menuComment.id); setMenu(null) }} className="w-full flex !justify-start items-center gap-2.5 px-3 py-2 text-left text-xs font-semibold text-ink-700 hover:bg-primary-50">
+                <Eye size={14} className="shrink-0" /> Restore comment
+              </button>
+            )}
+            {menuComment.can_block && (
+              <button role="menuitem" onClick={() => { setCommentToBlock({ id: menuComment.id, name: menuComment.author_name }); setMenu(null) }} className="w-full flex !justify-start items-start gap-2.5 px-3 py-2 text-left text-xs font-semibold text-ink-700 hover:bg-primary-50">
+                <Ban size={14} className="mt-0.5 shrink-0" />
+                <span className="min-w-0">
+                  <span className="block break-words">Block {menuComment.author_name}</span>
+                  <span className="block text-[11px] font-normal text-ink-500">You won't be able to see each other's posts and comments.</span>
+                </span>
               </button>
             )}
             {!menuComment.is_own && (
-              <button role="menuitem" onClick={() => { setReportComment(menuComment.id); setMenu(null) }} className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-ink-700 hover:bg-primary-50">
-                <Flag size={14} /> Report comment
-              </button>
-            )}
-            {menuComment.can_delete && (
-              <button role="menuitem" onClick={() => { setCommentToDelete(menuComment.id); setMenu(null) }} className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50">
-                <Trash2 size={14} /> Delete comment
+              <button role="menuitem" onClick={() => { setReportComment(menuComment.id); setMenu(null) }} className="w-full flex !justify-start items-center gap-2.5 px-3 py-2 text-left text-xs font-semibold text-ink-700 hover:bg-primary-50">
+                <Flag size={14} className="shrink-0" /> Report comment
               </button>
             )}
           </div>
@@ -1717,9 +1745,25 @@ function CommentsSection({ postId, currentUser, showList, highlightCommentId = n
           title="Hide this comment?"
           description="This comment will no longer be visible in the public discussion. Authorized moderators and the post owner may still review it."
           confirmLabel="Hide Comment"
+          pendingLabel="Hiding..."
+          icon={EyeOff}
           pending={hideComment.isPending}
           onCancel={() => setCommentToHide(null)}
           onConfirm={() => hideComment.mutate(commentToHide)}
+        />
+      )}
+
+      {commentToBlock !== null && (
+        <ConfirmDeleteDialog
+          id={'block-comment-' + postId}
+          title={`Block ${commentToBlock.name}?`}
+          description="You will no longer see each other's posts and comments in the Community Feed, and neither of you can comment or react on the other's posts. You can unblock them later from Blocked accounts, above the feed."
+          confirmLabel="Block"
+          pendingLabel="Blocking..."
+          icon={Ban}
+          pending={blockCommenter.isPending}
+          onCancel={() => setCommentToBlock(null)}
+          onConfirm={() => blockCommenter.mutate(commentToBlock.id)}
         />
       )}
 

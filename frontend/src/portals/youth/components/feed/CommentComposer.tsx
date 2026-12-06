@@ -2,7 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom'
 import { Camera, Smile, X } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { AVATAR_STICKERS, GIFS, MOVING_STICKERS, STICKERS, SendIcon, StickerImage, stickerSrc } from '@/components/stickers'
+import { AVATAR_STICKERS, GIFS, SendIcon, StickerImage, stickerSrc } from '@/components/stickers'
+import StickerBrowser from './StickerBrowser'
 import { VIDEO_ACCEPT, videoProblem } from '@/components/ui/Video'
 import { cn } from '@/utils'
 
@@ -205,19 +206,8 @@ export default function CommentComposer({ placeholder, me, pending, focusKey, on
               </Section>
             </>
           )}
-          {panel === 'sticker' && (
-            <>
-              <Section title="Moving stickers" cols="grid-cols-4">
-                {MOVING_STICKERS.map(s => <Choice key={s.key} label={s.label} onPick={() => pick(s.key)}><img src={stickerSrc(s.key)} alt="" loading="lazy" className="h-14 w-14" /></Choice>)}
-              </Section>
-              {[...new Set(STICKERS.map(s => s.group))].map(group => (
-                <Section key={group} title={group} cols="grid-cols-4">
-                  {STICKERS.filter(s => s.group === group).map(s => <Choice key={s.key} label={s.label} onPick={() => pick(s.key)}><img src={stickerSrc(s.key)} alt="" loading="lazy" className="h-14 w-14" /></Choice>)}
-                </Section>
-              ))}
-            </>
-          )}
-          {panel !== 'emoji' && <p className="px-1 pt-2 text-[10px] text-ink-400">Animated emoji: Noto Emoji by Google, CC BY 4.0.</p>}
+          {panel === 'sticker' && <StickerBrowser onPick={pick} />}
+          {(panel === 'gif' || panel === 'avatar') && <p className="px-1 pt-2 text-[10px] text-ink-400">Animated emoji: Noto Emoji by Google, CC BY 4.0.</p>}
         </PickerSheet>
       )}
     </div>

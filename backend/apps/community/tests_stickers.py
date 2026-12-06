@@ -31,14 +31,14 @@ class StickerCommentTests(APITestCase):
         return self.client.post(self.url, data, format='json')
 
     def test_a_sticker_can_be_sent_without_text(self):
-        r = self.send(self.other, {'sticker': 'mabuhay'})
+        r = self.send(self.other, {'sticker': 'm_party'})
         self.assertEqual(r.status_code, 201)
-        self.assertEqual(r.data['sticker'], 'mabuhay')
-        self.assertEqual(r.data['sticker_label'], 'Mabuhay!')
+        self.assertEqual(r.data['sticker'], 'm_party')
+        self.assertEqual(r.data['sticker_label'], 'Party')
         self.assertEqual(r.data['content'], '')
 
     def test_text_sent_with_a_sticker_is_dropped(self):
-        r = self.send(self.other, {'sticker': 'puso', 'content': 'hi'})
+        r = self.send(self.other, {'sticker': 'm_heart', 'content': 'hi'})
         self.assertEqual(r.status_code, 201)
         self.assertEqual(CommunityComment.objects.get(pk=r.data['id']).content, '')
 
@@ -47,26 +47,31 @@ class StickerCommentTests(APITestCase):
             self.assertEqual(self.send(self.other, {'sticker': bad}).status_code, 400, bad)
         self.assertEqual(CommunityComment.objects.count(), 0)
 
+    def test_the_first_pack_can_no_longer_be_sent_but_old_comments_keep_their_name(self):
+        self.assertEqual(self.send(self.other, {'sticker': 'mabuhay'}).status_code, 400)
+        CommunityComment.objects.create(post=self.post, author=self.other, sticker='mabuhay')
+        self.assertEqual(self.client.get(self.url).json()[0]['sticker_label'], 'Mabuhay!')
+
     def test_a_comment_still_needs_text_or_a_sticker(self):
         self.assertEqual(self.send(self.other, {'content': '   '}).status_code, 400)
 
     def test_the_sticker_shows_in_the_list(self):
-        self.send(self.other, {'sticker': 'chami'})
+        self.send(self.other, {'sticker': 'm_yum'})
         self.client.force_authenticate(self.owner)
         rows = self.client.get(self.url).json()
-        self.assertEqual([x['sticker'] for x in rows], ['chami'])
+        self.assertEqual([x['sticker'] for x in rows], ['m_yum'])
 
     def test_the_owner_is_told_about_a_sticker(self):
-        self.send(self.other, {'sticker': 'galing'})
+        self.send(self.other, {'sticker': 'm_clap'})
         n = Notification.objects.get(user=self.owner, notification_type='community_comment')
-        self.assertEqual(n.message, 'Sent a sticker: Ang galing!')
+        self.assertEqual(n.message, 'Sent a sticker: Applause')
 
     def test_a_reply_can_be_a_sticker(self):
         parent = self.send(self.owner, {'content': 'first'}).data['id']
-        r = self.send(self.other, {'sticker': 'salamat', 'parent': parent})
+        r = self.send(self.other, {'sticker': 'm_pray', 'parent': parent})
         self.assertEqual(r.status_code, 201)
         n = Notification.objects.get(user=self.owner, notification_type='community_reply')
-        self.assertEqual(n.message, 'Sent a sticker: Salamat!')
+        self.assertEqual(n.message, 'Sent a sticker: Thank you')
 
     def test_every_sticker_of_the_pack_has_a_picture_in_the_frontend(self):
         import os
@@ -141,7 +146,7 @@ class AttachedCommentTests(APITestCase):
         self.assertEqual(CommunityComment.objects.count(), 0)
 
     def test_only_one_thing_can_be_attached(self):
-        self.assertEqual(self.send({'image': self.photo(), 'sticker': 'puso'}).status_code, 400)
+        self.assertEqual(self.send({'image': self.photo(), 'sticker': 'm_heart'}).status_code, 400)
         self.assertEqual(self.send({'image': self.photo(), 'video': self.video()}).status_code, 400)
 
     def test_the_file_leaves_the_disk_with_the_comment(self):
