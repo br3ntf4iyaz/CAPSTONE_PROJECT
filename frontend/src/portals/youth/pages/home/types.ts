@@ -46,6 +46,7 @@ export interface ApiSlide {
   id: number
   title: string
   description: string
+  body?: string
   organizer: string
   tag_label: string
   tag_color: string
@@ -66,15 +67,6 @@ export interface Slide {
   description: string
   organizer: string
 }
-
-/** Static fallback slides (shown when API has no slides yet) */
-export const FALLBACK_SLIDES: Slide[] = [
-  { id: 1, image: '/images/activities/youth-training.jpg', tag: 'LYDO Program', tagColor: 'bg-accent-400 text-white', title: 'Barangay-Level Youth Training & Orientation', description: 'Empowering youth across Lucena City barangays through skills training, rights awareness, and community engagement activities organized by LYDO.', organizer: 'Local Youth Development Office' },
-  { id: 2, image: '/images/activities/heritage-tour.jpg', tag: 'SK Activity', tagColor: 'bg-emerald-500 text-white', title: 'Heritage & Cultural Immersion Tour', description: 'SK youth leaders explore Lucena City history and culture through guided museum visits.', organizer: 'Sangguniang Kabataan Federation' },
-  { id: 3, image: '/images/activities/palarong-pinoy.jpg', tag: 'Community Event', tagColor: 'bg-amber-500 text-white', title: 'Palarong Pinoy \u2014 Car-Free Sunday', description: 'Celebrating Filipino traditional games every Car-Free Sunday on Quezon Avenue, in partnership with LYDO.', organizer: 'LYDO & City Government of Lucena' },
-  { id: 4, image: '/images/activities/lydc-meeting-1.jpg', tag: 'LYDO Assembly', tagColor: 'bg-primary text-white', title: 'LYDC 4th Quarterly Meeting & LYORP General Assembly', description: 'City youth leaders gathered at Lucena City Government Complex for the quarterly LYDC meeting.', organizer: 'Lucena Youth Development Council' },
-  { id: 5, image: '/images/activities/lydc-meeting-2.jpg', tag: 'LYDO Assembly', tagColor: 'bg-primary text-white', title: 'LYORP General Assembly cum Logo Making Contest', description: 'Youth organizations across Lucena City converged for the LYORP General Assembly, fostering collaboration and youth governance.', organizer: 'Lucena Youth Development Council' },
-]
 
 export function apiSlidesToSlides(apiSlides: ApiSlide[]): Slide[] {
   return apiSlides.map(s => ({

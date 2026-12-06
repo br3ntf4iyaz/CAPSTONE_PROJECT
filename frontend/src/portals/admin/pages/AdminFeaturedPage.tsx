@@ -30,6 +30,7 @@ interface FeaturedSlide {
   id: number
   title: string
   description: string
+  body?: string
   organizer: string
   tag_type: string
   tag_label: string
@@ -378,12 +379,12 @@ function FeaturedPostsTab() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 interface SlideForm {
-  title: string; description: string; organizer: string
+  title: string; description: string; body: string; organizer: string
   tag_type: string; order: number; is_active: boolean
 }
 
 const EMPTY_SLIDE: SlideForm = {
-  title: '', description: '', organizer: '', tag_type: 'lydo_program', order: 0, is_active: true,
+  title: '', description: '', body: '', organizer: '', tag_type: 'lydo_program', order: 0, is_active: true,
 }
 
 function ActivitySlidesTab() {
@@ -435,7 +436,7 @@ function ActivitySlidesTab() {
   function openCreate() { setEditSlide(null); setForm(EMPTY_SLIDE); resetImg(); createM.reset(); updateM.reset(); setModalOpen(true) }
   function openEdit(s: FeaturedSlide) {
     setEditSlide(s)
-    setForm({ title: s.title, description: s.description, organizer: s.organizer, tag_type: s.tag_type, order: s.order, is_active: s.is_active })
+    setForm({ title: s.title, description: s.description, body: s.body ?? '', organizer: s.organizer, tag_type: s.tag_type, order: s.order, is_active: s.is_active })
     resetImg()
     createM.reset(); updateM.reset()
     if (s.image_url) setImgPreview(s.image_url)
@@ -451,6 +452,7 @@ function ActivitySlidesTab() {
     const fd = new FormData()
     fd.append('title', form.title)
     fd.append('description', form.description)
+    fd.append('body', form.body)
     fd.append('organizer', form.organizer)
     fd.append('tag_type', form.tag_type)
     fd.append('order', String(form.order))
@@ -582,6 +584,10 @@ function ActivitySlidesTab() {
           <div>
             <label htmlFor="s-desc" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Description *</label>
             <textarea id="s-desc" className="input w-full min-h-[80px] resize-y" value={form.description} onChange={e => setF('description', e.target.value)} required placeholder="Short description of the activity" />
+          </div>
+          <div>
+            <label htmlFor="s-body" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Full story <span className="font-normal text-gray-500">(optional)</span></label>
+            <textarea id="s-body" className="input w-full min-h-[110px] resize-y" value={form.body} onChange={e => setF('body', e.target.value)} placeholder="Opened from News & Updates. Separate paragraphs with a blank line. When empty, the short description is shown." />
           </div>
           <div>
             <label htmlFor="s-org" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Organizer *</label>

@@ -18,7 +18,7 @@ import { SurveysSection } from './home/SurveysSection'
 import { ChatbotPromoSection } from './home/ChatbotPromoSection'
 import { CtaSection } from './home/CtaSection'
 import {
-  FALLBACK_SLIDES, apiSlidesToSlides,
+  apiSlidesToSlides,
   type ApiSlide, type PublicEvent, type PublicStats, type PublicSurvey, type Slide,
 } from './home/types'
 
@@ -69,14 +69,13 @@ export default function YouthHomePage() {
     staleTime: 1000 * 60 * 10,
   })
 
-  const slides: Slide[] = featuredSlidesQ.data && featuredSlidesQ.data.length > 0
-    ? apiSlidesToSlides(featuredSlidesQ.data)
-    : FALLBACK_SLIDES
+  // the slides LYDO keeps in the admin (Featured Posts > Activity Slides); with none, the section is left out rather than showing something made up
+  const slides: Slide[] = apiSlidesToSlides(featuredSlidesQ.data ?? [])
 
   return (
     <div className="bg-paper-50">
       <HeroSection isAuthenticated={isAuthenticated} stats={statsQ.data} />
-      <Reveal><ActivitiesSection slides={slides} /></Reveal>
+      {slides.length > 0 && <Reveal><ActivitiesSection slides={slides} /></Reveal>}
       <Reveal><YouthOrgProgramsSection /></Reveal>
       <Reveal><FeaturedPostsSection posts={featuredPostsQ.data ?? []} isLoading={featuredPostsQ.isLoading} /></Reveal>
       <Reveal><HowItWorksSection /></Reveal>

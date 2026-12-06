@@ -5,6 +5,7 @@ import apiClient from '@/api/client'
 import { formatDate, cn, toArray } from '@/utils'
 import { ListSkeleton } from '@/components/ui/Skeleton'
 import NewsCover from '../components/NewsCover'
+import { useActivitySlides } from './activitySlides'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -20,51 +21,6 @@ interface FeaturedPost {
   order: number
   created_at: string
 }
-
-// Same program slides shown in the home page carousel.
-// These are the static fallback images used when the DB has no slides yet.
-const PROGRAM_SLIDES = [
-  {
-    id: '1',
-    image: '/images/activities/youth-training.jpg',
-    tag: 'LYDO Program',
-    title: 'Barangay-Level Youth Training & Orientation',
-    description: 'Empowering youth across Lucena City barangays through skills training, rights awareness, and community engagement activities organized by LYDO.',
-    organizer: 'Local Youth Development Office',
-  },
-  {
-    id: '2',
-    image: '/images/activities/heritage-tour.jpg',
-    tag: 'SK Activity',
-    title: 'Heritage & Cultural Immersion Tour',
-    description: 'SK youth leaders explore Lucena City history and culture through guided museum visits.',
-    organizer: 'Sangguniang Kabataan Federation',
-  },
-  {
-    id: '3',
-    image: '/images/activities/palarong-pinoy.jpg',
-    tag: 'Community Event',
-    title: 'Palarong Pinoy — Car-Free Sunday',
-    description: 'Celebrating Filipino traditional games every Car-Free Sunday on Quezon Avenue, in partnership with LYDO.',
-    organizer: 'LYDO & City Government of Lucena',
-  },
-  {
-    id: '4',
-    image: '/images/activities/lydc-meeting-1.jpg',
-    tag: 'LYDO Assembly',
-    title: 'LYDC 4th Quarterly Meeting & LYORP General Assembly',
-    description: 'City youth leaders gathered at Lucena City Government Complex for the quarterly LYDC meeting.',
-    organizer: 'Lucena Youth Development Council',
-  },
-  {
-    id: '5',
-    image: '/images/activities/lydc-meeting-2.jpg',
-    tag: 'LYDO Assembly',
-    title: 'LYORP General Assembly cum Logo Making Contest',
-    description: 'Youth organizations across Lucena City converged for the LYORP General Assembly, fostering collaboration and youth governance.',
-    organizer: 'Lucena Youth Development Council',
-  },
-]
 
 const POST_TYPE_LABELS: Record<string, string> = {
   news:           'News',
@@ -147,8 +103,10 @@ export default function NewsPage() {
         .catch(() => []),
   })
 
+  const slidesQ = useActivitySlides()   // the same slides as the home slider, kept in the admin
   const posts = postsQ.data ?? []
-  const hasContent = posts.length > 0 || PROGRAM_SLIDES.length > 0
+  const slides = slidesQ.data ?? []
+  const hasContent = posts.length > 0 || slides.length > 0
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-10">
@@ -161,7 +119,7 @@ export default function NewsPage() {
         <p className="page-subtitle">Latest happenings, announcements, and featured programs from LYDO</p>
       </div>
 
-      {postsQ.isLoading ? (
+      {postsQ.isLoading || slidesQ.isLoading ? (
         <ListSkeleton />
       ) : !hasContent ? (
         <div className="card p-16 text-center text-ink-500">
@@ -194,14 +152,14 @@ export default function NewsPage() {
             />
           ))}
 
-          {/* Program slides — same photos as home page carousel */}
-          {PROGRAM_SLIDES.map(slide => (
+          {/* Activity slides: the same ones as the home slider */}
+          {slides.map(slide => (
             <NewsCard
-              key={slide.id}
+              key={`slide-${slide.id}`}
               to={`/news-feed/${slide.id}`}
-              image={slide.image}
+              image={slide.image_url}
               type="program"
-              label={slide.tag}
+              label={slide.tag_label}
               title={slide.title}
               excerpt={slide.description}
               meta={

@@ -63,7 +63,7 @@ class FeaturedSlideSerializer(_Video, serializers.ModelSerializer):
     class Meta:
         model = FeaturedSlide
         fields = [
-            'id', 'title', 'description', 'organizer',
+            'id', 'title', 'description', 'body', 'organizer',
             'tag_type', 'tag_label', 'tag_color',
             'image', 'image_url', 'video', 'video_url',
             'order', 'is_active',

@@ -5,7 +5,7 @@ import apiClient from '@/api/client'
 import { PageSpinner } from '@/components/ui/Spinner'
 import NewsArticle, { useNewsHome } from '../components/NewsArticle'
 import { toArray } from '@/utils'
-import { PROGRAM_SLIDES } from './ProgramNewsDetailPage'
+import { useActivitySlides } from './activitySlides'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -35,6 +35,7 @@ const POST_TYPE_LABELS: Record<string, string> = {
 export default function NewsDetailPage() {
   const { id } = useParams<{ id: string }>()
   const back = useNewsHome()
+  const slides = useActivitySlides().data ?? []
 
   const { data: post, isLoading, isError } = useQuery<FeaturedPost>({
     queryKey: ['featured-post', id],
@@ -81,7 +82,7 @@ export default function NewsDetailPage() {
         ...others.filter(o => o.id !== post.id).map(o => ({
           key: `post-${o.id}`, to: `/news/${o.id}`, title: o.title, label: POST_TYPE_LABELS[o.post_type] ?? o.post_type, image: o.thumbnail, type: o.post_type,
         })),
-        ...PROGRAM_SLIDES.map(s => ({ key: `program-${s.id}`, to: `/news-feed/${s.id}`, title: s.title, label: s.tag, image: s.image, type: 'program' })),
+        ...slides.map(s => ({ key: `program-${s.id}`, to: `/news-feed/${s.id}`, title: s.title, label: s.tag_label, image: s.image_url, type: 'program' })),
       ].slice(0, 4)}
     />
   )

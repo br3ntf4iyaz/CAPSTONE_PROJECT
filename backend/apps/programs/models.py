@@ -321,6 +321,8 @@ class FeaturedSlide(models.Model):
     title       = models.CharField(max_length=300)
     description = models.TextField()
     organizer   = models.CharField(max_length=200)
+    # the full story, opened from the News & Updates page; when blank the short description is shown
+    body        = models.TextField(blank=True)
     tag_type    = models.CharField(max_length=20, choices=TAG_CHOICES, default='lydo_program')
     image       = models.ImageField(upload_to='featured_slides/', null=True, blank=True)
     video       = models.FileField(upload_to=slide_video_path, null=True, blank=True)
