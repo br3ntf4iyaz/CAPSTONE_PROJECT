@@ -28,12 +28,6 @@ interface DoneEvent { id: number; title: string; description?: string; location?
 
 type Kind = 'program' | 'event' | 'news'
 interface Entry { key: string; kind: Kind; when: string; card: React.ComponentProps<typeof NewsCard> }
-const FILTERS: { value: 'all' | Kind; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'program', label: 'Programs' },
-  { value: 'event', label: 'Events' },
-  { value: 'news', label: 'News & Updates' },
-]
 const FIRST_PAGE = 24
 
 const POST_TYPE_LABELS: Record<string, string> = {
@@ -113,7 +107,6 @@ function NewsCard({
  * An event still to come is in Calendar & Events, and every program with its highlights is in Programs.
  */
 export default function NewsPage() {
-  const [filter, setFilter] = useState<'all' | Kind>('all')
   const [shown, setShown] = useState(FIRST_PAGE)
 
   const postsQ = useQuery({
@@ -158,7 +151,7 @@ export default function NewsPage() {
     })),
   ].sort((a, b) => b.when.localeCompare(a.when))   // the newest first
 
-  const visible = entries.filter(e => filter === 'all' || e.kind === filter)
+  const visible = entries
   const loading = postsQ.isLoading || programsQ.isLoading || eventsQ.isLoading
 
   return (
@@ -169,18 +162,7 @@ export default function NewsPage() {
         <h1 className="page-title flex items-center gap-2">
           <Newspaper size={22} className="text-primary-700" /> News &amp; Updates
         </h1>
-        <p className="page-subtitle">News and updates from the Local Youth Development Office, and the events and programs that already took place</p>
-      </div>
-
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
-        {FILTERS.map(f => (
-          <button key={f.value} type="button" aria-pressed={filter === f.value}
-            onClick={() => { setFilter(f.value); setShown(FIRST_PAGE) }}
-            className={cn('rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors',
-              filter === f.value ? 'border-primary-600 bg-primary-600 text-white' : 'border-ink-200 bg-white text-ink-700 hover:border-primary-300')}>
-            {f.label}
-          </button>
-        ))}
+        <p className="page-subtitle">The latest news, events and programs of the Local Youth Development Office and the youth of Lucena City</p>
       </div>
 
       {loading ? (

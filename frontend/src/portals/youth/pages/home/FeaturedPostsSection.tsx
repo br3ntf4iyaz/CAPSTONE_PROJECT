@@ -19,7 +19,7 @@ export function FeaturedPostsSection({ posts, isLoading }: { posts: Highlight[];
             <p className="mt-3 max-w-2xl text-ink-600">The latest events and programs that already took place in Lucena City.</p>
           </div>
           <Link to="/news" className="btn-secondary self-start whitespace-nowrap sm:self-end">
-            See all news &amp; updates <ArrowRight size={16} />
+            See all the latest news <ArrowRight size={16} />
           </Link>
         </header>
 
