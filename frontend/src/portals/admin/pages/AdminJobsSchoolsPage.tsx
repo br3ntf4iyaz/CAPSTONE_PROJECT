@@ -15,7 +15,7 @@ import { formatDate, cn, toArray } from '@/utils'
 import AdminSchoolCoursesModal from './AdminSchoolCoursesModal'
 import AdminSchoolOfferingsModal from './AdminSchoolOfferingsModal'
 import { confirmDeletion } from '@/components/ui/ConfirmDialog'
-import JobPhotoManager from '../components/JobPhotoManager'
+import PhotoManager from '../components/PhotoManager'
 import { draftFromJob, emptyDraft, photoProblem, photosChanged, syncPhotos, type PhotoDraft } from '../components/jobPhotos'
 import { INDUSTRY_LABELS, JOB_TYPE_LABELS, SCHOLARSHIP_CATEGORY_LABELS, SCHOLARSHIP_PROVIDER_LABELS, SCHOOL_TYPE_LABELS, formalLabel, titleCase } from '@/utils/formalLabels'
 
@@ -835,7 +835,7 @@ export default function AdminJobsSchoolsPage() {
                 <legend className="mb-1 text-xs font-bold uppercase tracking-wider text-primary-700">5. Job Photos <span className="font-normal normal-case tracking-normal text-gray-500">(optional)</span></legend>
                 {loadingPhotos
                   ? <p className="rounded-lg bg-gray-50 px-3 py-6 text-center text-sm text-gray-500">Loading the photos of this listing…</p>
-                  : <JobPhotoManager draft={photoDraft} onChange={setPhotoDraft} disabled={!!savingJob} />}
+                  : <PhotoManager draft={photoDraft} onChange={setPhotoDraft} disabled={!!savingJob} />}
               </fieldset>
             </div>
 

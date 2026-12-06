@@ -1,12 +1,13 @@
 import { countOf } from '@/utils/plural'
 import { VideoPlayer } from '@/components/ui/Video'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Building2, CalendarDays, Mail, MapPin, Phone, UserRound, Users, X } from 'lucide-react'
 import apiClient from '@/api/client'
 import MapLink from '@/components/ui/MapLink'
 import TopicCover from '@/components/ui/TopicCover'
+import GalleryViewer from '@/components/ui/GalleryViewer'
 import { Spinner } from '@/components/ui/Spinner'
 import { cn, formatDate, getStatusColor } from '@/utils'
 
@@ -29,6 +30,7 @@ interface ProgramDetail {
   start_date?: string
   end_date?: string
   thumbnail_url?: string | null
+  photos?: { id: number; url: string }[]
   video_url?: string | null
   contact_person?: string
   contact_email?: string
@@ -51,6 +53,7 @@ function Section({ title, text }: { title: string; text?: string }) {
 /** Everything published about one program, opened by pressing its card. */
 export default function ProgramDetailDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null)
+  const [viewing, setViewing] = useState<number | null>(null)
   const close = useRef(onClose)
   close.current = onClose
   const { data: p, isLoading, isError } = useQuery<ProgramDetail>({
@@ -71,6 +74,9 @@ export default function ProgramDetailDialog({ id, onClose }: { id: number; onClo
   const dates = p?.start_date ? `${formatDate(p.start_date)}${p.end_date && p.end_date !== p.start_date ? ` – ${formatDate(p.end_date)}` : ''}` : ''
   const place = [p?.location, p?.barangay].filter(Boolean).join(', ')
   const hasContact = !!(p?.contact_person || p?.contact_email || p?.contact_phone)
+  // the Primary Cover Photo first, then the Additional Photos in the order set by LYDO
+  const gallery = p?.photos ?? []
+  const everyPhoto = [...(p?.thumbnail_url ? [{ id: -1, url: p.thumbnail_url }] : []), ...gallery]
 
   return createPortal(
     <div className="fixed inset-0 z-[80] flex items-end justify-center bg-primary-950/70 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={onClose}>
@@ -92,8 +98,11 @@ export default function ProgramDetailDialog({ id, onClose }: { id: number; onClo
             {p.video_url ? (
               <VideoPlayer src={p.video_url} poster={p.thumbnail_url} className="aspect-video max-h-[50vh]" />
             ) : (
-              <div className="relative h-44 w-full overflow-hidden bg-primary-900 sm:h-56">
+              <div className="relative aspect-video w-full overflow-hidden bg-primary-900">
                 <TopicCover image={p.thumbnail_url ?? undefined} title={p.title} category={p.category} alt={p.title} labelClass="left-3 bottom-3" />
+                {p.thumbnail_url && everyPhoto.length > 1 && (
+                  <button type="button" onClick={() => setViewing(0)} aria-label="View the photos larger" className="absolute inset-0 cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white" />
+                )}
               </div>
             )}
             <div className="px-5 py-5 sm:px-7 sm:py-6">
@@ -109,6 +118,21 @@ export default function ProgramDetailDialog({ id, onClose }: { id: number; onClo
                 {p.organization_name && <li className="flex items-start gap-2"><Building2 size={16} className="mt-0.5 shrink-0 text-primary-600" /> {p.organization_name}</li>}
                 {!!p.total_participants && <li className="flex items-start gap-2"><Users size={16} className="mt-0.5 shrink-0 text-primary-600" /> {countOf(p.total_participants, 'participant')}</li>}
               </ul>
+              {gallery.length > 0 && (
+                <section className="mt-5" aria-label="Photos">
+                  <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-primary-600">Photos</h3>
+                  <ul className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
+                    {gallery.map((ph, n) => (
+                      <li key={ph.id}>
+                        <button type="button" onClick={() => setViewing((p.thumbnail_url ? 1 : 0) + n)} aria-label={`View photo ${n + 1} larger`}
+                          className="block aspect-square w-full cursor-zoom-in overflow-hidden rounded-xl border border-ink-100 bg-ink-50">
+                          <img src={ph.url} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-200 hover:scale-105" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
               <Section title="About" text={p.description} />
               <Section title="Objectives" text={p.objectives} />
               <Section title="Who it is for" text={p.target_beneficiaries} />
@@ -125,6 +149,7 @@ export default function ProgramDetailDialog({ id, onClose }: { id: number; onClo
           </div>
         )}
       </div>
+      {viewing !== null && everyPhoto.length > 0 && <GalleryViewer photos={everyPhoto} start={Math.min(viewing, everyPhoto.length - 1)} onClose={() => setViewing(null)} layer={90} />}
     </div>,
     document.body,
   )

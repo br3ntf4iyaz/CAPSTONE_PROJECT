@@ -38,7 +38,7 @@ const send = (blob: Blob, name: string, extra: Record<string, string> = {}) => {
 
 /** Does saving need to touch the pictures at all? */
 export function photosChanged(original: PhotoDraft, draft: PhotoDraft): boolean {
-  const ids = (d: PhotoDraft) => [d.cover?.id ?? 0, ...d.extra.map(p => p.id ?? 0)].join(',')
+  const ids = (d: PhotoDraft) => [d.cover ? String(d.cover.id ?? 'new') : 'none', ...d.extra.map(p => p.id ?? 'new')].join(',')
   const fresh = (d: PhotoDraft) => [d.cover, ...d.extra].some(p => p?.blob)
   return ids(original) !== ids(draft) || fresh(draft)
 }
@@ -73,5 +73,62 @@ export async function syncPhotos(jobId: number, original: PhotoDraft, draft: Pho
   step()
   const order = draft.extra.map(p => p.id!).filter(Boolean)
   if (order.length > 1 || added.length > 0) await apiClient.post(`${base}reorder/`, { order })
+  step()
+}
+
+
+// ── Programs ────────────────────────────────────────────────────────────────
+// The Primary Cover Photo of a program is the program's own picture (it has the id 0 here); the Additional Photos are gallery rows.
+
+export const PROGRAM_COVER_ID = 0
+
+export function draftFromProgram(p: { thumbnail_url?: string | null; photos?: { id: number; url: string }[] }): PhotoDraft {
+  return {
+    cover: p.thumbnail_url ? { key: 'cover', id: PROGRAM_COVER_ID, url: p.thumbnail_url } : null,
+    extra: (p.photos ?? []).map(x => ({ key: `s${x.id}`, id: x.id, url: x.url })),
+  }
+}
+
+/**
+ * Brings the photos of a program on the server to what the form shows: remove, replace, promote a photo to cover on purpose,
+ * add, set a new cover, order. Only what the administrator changed is sent. The words of the program are not part of this.
+ */
+export async function syncProgramPhotos(programId: number, original: PhotoDraft, draft: PhotoDraft, onStep?: (done: number, total: number) => void): Promise<void> {
+  const base = `/programs/${programId}/`
+  const real = (p: DraftPhoto | null | undefined) => !!p && p.id !== undefined && p.id > 0
+  const keep = new Set([draft.cover, ...draft.extra].filter(real).map(p => p!.id!))
+  const removed = original.extra.filter(p => !keep.has(p.id!))
+  const replaced = [draft.cover, ...draft.extra].filter(p => real(p) && p!.blob) as DraftPhoto[]
+  const promoted = real(draft.cover) ? draft.cover! : null
+  // a cover that is new, or the program's own cover that was replaced, is sent as a cover
+  const newCover = draft.cover && !real(draft.cover) && draft.cover.blob ? draft.cover : null
+  const added = draft.extra.filter(p => p.id === undefined && p.blob)
+  const total = removed.length + replaced.length + added.length + (promoted ? 1 : 0) + (newCover ? 1 : 0) + (original.cover && !draft.cover ? 1 : 0) + 1
+  let done = 0
+  const step = () => onStep?.(++done, total)
+
+  for (const p of removed) { await apiClient.delete(`${base}photos/${p.id}/`); step() }
+  if (original.cover && !draft.cover) { await apiClient.delete(`${base}cover/`); step() }
+  for (const p of replaced) { await apiClient.patch(`${base}photos/${p.id}/`, send(p.blob!, p.name ?? 'photo.jpg'), FILE); step() }
+  if (promoted) {
+    // chosen as the cover on purpose: the former cover takes its place in the gallery (the server tells which row it became)
+    const res = await apiClient.patch(`${base}photos/${promoted.id}/`, { is_cover: true })
+    const demoted = res.data?.demoted as { id: number } | null
+    const old = draft.extra.find(p => p.id === PROGRAM_COVER_ID)
+    if (old && demoted) {
+      old.id = demoted.id
+      if (old.blob) await apiClient.patch(`${base}photos/${demoted.id}/`, send(old.blob, old.name ?? 'photo.jpg'), FILE)
+    }
+    promoted.id = PROGRAM_COVER_ID
+    step()
+  }
+  for (const p of added) {
+    const res = await apiClient.post(`${base}photos/`, send(p.blob!, p.name ?? 'photo.jpg'), FILE)
+    p.id = res.data.id
+    step()
+  }
+  if (newCover) { await apiClient.post(`${base}cover/`, send(newCover.blob!, newCover.name ?? 'cover.jpg'), FILE); step() }
+  const order = draft.extra.map(p => p.id!).filter(id => id > 0)
+  if (order.length > 1 || added.length > 0) await apiClient.post(`${base}photos/reorder/`, { order })
   step()
 }

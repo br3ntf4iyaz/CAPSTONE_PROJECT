@@ -119,6 +119,23 @@ class YouthProgram(models.Model):
         return [names.get(key, key) for key in self.category_keys]
 
 
+class ProgramPhoto(models.Model):
+    """An Additional Photo of a program, shown in its gallery in `order`.
+
+    The Primary Cover Photo is the program's own `thumbnail`, so every cover saved so far keeps working and nothing is stored twice.
+    """
+    program = models.ForeignKey(YouthProgram, on_delete=models.CASCADE, related_name='photos')
+    image = models.ImageField(upload_to='program_photos/')
+    order = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['order', 'id']
+
+    def __str__(self):
+        return f'Photo {self.order} of program {self.program_id}'
+
+
 class ProgramSubmission(models.Model):
     """PDF file submissions for SK or Youth Org programs."""
     SUBMISSION_STATUS_CHOICES = [
@@ -360,3 +377,13 @@ class SubmissionReviewLog(models.Model):
 
 remove_with_record(YouthProgram)
 remove_with_record(FeaturedSlide)
+
+from django.db.models.signals import post_delete  # noqa: E402
+from django.dispatch import receiver  # noqa: E402
+
+
+@receiver(post_delete, sender=ProgramPhoto)
+def _remove_program_photo_file(sender, instance, **kwargs):
+    """A deleted photo (or a deleted program, with its photos) leaves no file behind on the storage."""
+    if instance.image:
+        instance.image.delete(save=False)

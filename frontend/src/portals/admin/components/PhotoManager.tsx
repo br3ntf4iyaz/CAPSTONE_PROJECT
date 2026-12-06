@@ -13,11 +13,24 @@ type Job =
   | { kind: 'extra'; file: File; rest: File[] }
   | { kind: 'replace'; file: File; key: string }
 
+/** The words for a job listing; a program gives its own. */
+const JOB_WORDS = {
+  tip: 'Adding a cover photo or official job poster can make this opportunity more informative and engaging for youth applicants. Photos are optional: the listing can be saved and published without them.',
+  coverHint: 'Shown first, in 16:9. Best: the official job poster or a workplace photo.',
+  extraHint: 'Logos, posters, workplace or office photos. Drag to reorder.',
+}
+
 let counter = 0
 const fresh = (blob: Blob, name: string, source: File, id?: number): DraftPhoto => ({ key: `n${++counter}`, id, url: URL.createObjectURL(blob), blob, name, source })
 
-/** The Job Photos part of the Add Job and Edit Job forms: one Primary Cover Photo (16:9) and Additional Photos. Nothing is sent until the listing is saved. */
-export default function JobPhotoManager({ draft, onChange, disabled }: { draft: PhotoDraft; onChange: (d: PhotoDraft) => void; disabled?: boolean }) {
+/**
+ * The photos part of the Add and Edit forms (jobs, programs): one Primary Cover Photo (16:9) and Additional Photos.
+ * Nothing is sent until the form is saved. The words that guide the person are given by the form.
+ */
+export default function PhotoManager({ draft, onChange, disabled, tip = JOB_WORDS.tip, coverHint = JOB_WORDS.coverHint, extraHint = JOB_WORDS.extraHint }: {
+  draft: PhotoDraft; onChange: (d: PhotoDraft) => void; disabled?: boolean
+  tip?: string; coverHint?: string; extraHint?: string
+}) {
   const [job, setJob] = useState<Job | null>(null)
   const [over, setOver] = useState<'cover' | 'extra' | null>(null)
   const [problem, setProblem] = useState('')
@@ -144,14 +157,14 @@ export default function JobPhotoManager({ draft, onChange, disabled }: { draft: 
     <div className="space-y-4">
       <p className="flex items-start gap-2 rounded-lg bg-primary-50 px-3 py-2 text-xs leading-relaxed text-primary-900">
         <Info size={14} className="mt-0.5 shrink-0" />
-        Adding a cover photo or official job poster can make this opportunity more informative and engaging for youth applicants. Photos are optional: the listing can be saved and published without them.
+        {tip}
       </p>
 
       {/* ── Primary Cover Photo ── */}
       <div>
         <div className="mb-1.5 flex items-baseline justify-between gap-2">
           <h4 className="text-sm font-semibold text-gray-800">Primary Cover Photo</h4>
-          <span className="text-[11px] text-gray-500">Shown first, in 16:9. Best: the official job poster or a workplace photo.</span>
+          <span className="text-[11px] text-gray-500">{coverHint}</span>
         </div>
         {draft.cover ? (
           <div className="max-w-md overflow-hidden rounded-xl border border-gray-200">
@@ -183,7 +196,7 @@ export default function JobPhotoManager({ draft, onChange, disabled }: { draft: 
       <div>
         <div className="mb-1.5 flex items-baseline justify-between gap-2">
           <h4 className="text-sm font-semibold text-gray-800">Additional Photos <span className="font-normal text-gray-500">({draft.extra.length} of {MAX_ADDITIONAL})</span></h4>
-          <span className="text-[11px] text-gray-500">Logos, posters, workplace or office photos. Drag to reorder.</span>
+          <span className="text-[11px] text-gray-500">{extraHint}</span>
         </div>
         <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
           {draft.extra.map((p, i) => (

@@ -46,6 +46,24 @@ def check_upload(file, allowed_exts, max_bytes, field="file"):
     return file
 
 
+def checked_photo(request, field="image", max_bytes=5 * 1024 * 1024):
+    """The uploaded picture of an admin photo form, or a ValidationError in plain words: a real JPG, PNG or WebP (by its content), 5 MB at most."""
+    from PIL import Image
+
+    file = request.FILES.get(field)
+    if file is None:
+        _fail(field, "Choose a picture first.")
+    check_upload(file, {".jpg", ".jpeg", ".png", ".webp"}, max_bytes, field=field)
+    try:
+        fmt = Image.open(file).format
+    except Exception:
+        _fail(field, "This file is not a picture that can be opened.")
+    file.seek(0)
+    if fmt not in {"JPEG", "PNG", "WEBP"}:
+        _fail(field, "Only JPG, PNG or WebP pictures can be used.")
+    return file
+
+
 _INLINE_TYPES = {
     ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
     ".webp": "image/webp", ".gif": "image/gif", ".pdf": "application/pdf",

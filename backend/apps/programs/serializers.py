@@ -163,6 +163,7 @@ class ProgramDetailSerializer(_Video, _Categories, _FromProposal, serializers.Mo
         source='submitted_by.email', read_only=True, default=None
     )
     thumbnail_url = serializers.SerializerMethodField()
+    photos = serializers.SerializerMethodField()
 
     class Meta:
         model = YouthProgram
@@ -198,6 +199,7 @@ class ProgramDetailSerializer(_Video, _Categories, _FromProposal, serializers.Mo
             'is_published',
             'thumbnail',
             'thumbnail_url',
+            'photos',
             'video',
             'video_url',
             'contact_person',
@@ -206,7 +208,16 @@ class ProgramDetailSerializer(_Video, _Categories, _FromProposal, serializers.Mo
             'created_at',
             'updated_at',
         ]
+        # the photos have their own endpoints, so saving the words of a program can never change them
         read_only_fields = ['submitted_by', 'source', 'created_at', 'updated_at']
+
+    def get_photos(self, obj):
+        """The Additional Photos, in the order the administrator set. (The cover is `thumbnail_url`.)"""
+        request = self.context.get('request')
+        return [
+            {'id': p.pk, 'url': request.build_absolute_uri(p.image.url) if request else p.image.url, 'order': p.order}
+            for p in sorted(obj.photos.all(), key=lambda p: (p.order, p.pk)) if p.image
+        ]
 
     def to_representation(self, obj):
         """Anyone may read a published program, but who submitted it (and their email) is for LYDO only."""

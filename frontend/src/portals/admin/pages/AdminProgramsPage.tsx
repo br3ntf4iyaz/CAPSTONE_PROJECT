@@ -1,6 +1,6 @@
 import AdminHero from '@/components/ui/AdminHero'
 import { UploadProgress, VideoPicker, uploadPercent } from '@/components/ui/Video'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Pencil, Trash2, X, FolderOpen } from 'lucide-react'
@@ -9,6 +9,8 @@ import apiClient from '@/api/client'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { formatDate, cn, toArray } from '@/utils'
+import PhotoManager from '../components/PhotoManager'
+import { draftFromProgram, emptyDraft, photoProblem, photosChanged, syncProgramPhotos, type PhotoDraft } from '../components/jobPhotos'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -180,17 +182,22 @@ function ProgramModal({ editProgram, onClose, onSaved }: ProgramModalProps) {
   const setF = <K extends keyof ProgramFormData>(k: K, v: ProgramFormData[K]) =>
     setForm(p => ({ ...p, [k]: v }))
 
-  // cover picture: choose, preview before saving, replace or remove
-  const [coverFile, setCoverFile] = useState<File | null>(null)
-  const [coverPreview, setCoverPreview] = useState<string | null>(editProgram?.thumbnail_url ?? null)
-  const [removeCover, setRemoveCover] = useState(false)
-  const pickCover = (f: File | undefined) => {
-    if (!f) return
-    if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { toast.error('Use a JPG, PNG or WebP picture.'); return }
-    if (f.size > 5 * 1024 * 1024) { toast.error('The picture is over 5 MB. Choose a smaller one.'); return }
-    setCoverFile(f); setRemoveCover(false)
-    const r = new FileReader(); r.onloadend = () => setCoverPreview(r.result as string); r.readAsDataURL(f)
-  }
+  // the photos: what the server has, and what the form shows. Nothing is sent until Save.
+  const [photoOriginal, setPhotoOriginal] = useState<PhotoDraft>(() => draftFromProgram(editProgram ?? {}))
+  const [photoDraft, setPhotoDraft] = useState<PhotoDraft>(() => draftFromProgram(editProgram ?? {}))
+  const [loadingPhotos, setLoadingPhotos] = useState(!!editProgram)   // the list does not carry the gallery: it is read before any photo can be changed
+  const [step, setStep] = useState('')
+  useEffect(() => {
+    if (!editProgram) return
+    let live = true
+    apiClient.get(`${PROGRAMS_URL}${editProgram.id}/`).then(r => {
+      if (!live) return
+      setPhotoOriginal(draftFromProgram(r.data)); setPhotoDraft(draftFromProgram(r.data))
+    }).catch(() => toast.error('The photos of this program could not be loaded. Close and open it again before changing photos.'))
+      .finally(() => { if (live) setLoadingPhotos(false) })
+    return () => { live = false }
+  }, [editProgram])
+
   // the program shows a picture or a video; with a video the picture, if any, is its cover
   const [media, setMedia] = useState<'image' | 'video'>(editProgram?.video_url ? 'video' : 'image')
   const [videoFile, setVideoFile] = useState<File | null>(null)
@@ -199,9 +206,8 @@ function ProgramModal({ editProgram, onClose, onSaved }: ProgramModalProps) {
   // a program already created in this window: pressing Save again after a failed upload must not create it twice
   const [createdId, setCreatedId] = useState<number | null>(null)
 
-  const saveCover = async (id: number) => {
+  const saveVideo = async (id: number) => {
     const fd = new FormData()
-    if (coverFile || removeCover) fd.append('thumbnail', coverFile ?? '')
     if (media === 'video' && videoFile) fd.append('video', videoFile)
     else if (editProgram?.video_url && (media === 'image' || removeVideo)) fd.append('video', '')
     if (Array.from(fd.keys()).length === 0) return
@@ -211,8 +217,26 @@ function ProgramModal({ editProgram, onClose, onSaved }: ProgramModalProps) {
       setUploading(null)
     }
   }
+
+  /** The photos that were changed, after the words are saved. A refused photo says why; the form then shows what the server has so it can be tried again. */
+  const savePhotos = async (id: number) => {
+    if (!photosChanged(photoOriginal, photoDraft)) return
+    try {
+      await syncProgramPhotos(id, photoOriginal, photoDraft, (done, total) => setStep(`Saving photos ${done} of ${total}…`))
+    } catch (e) {
+      try {
+        const full = await apiClient.get(`${PROGRAMS_URL}${id}/`).then(r => r.data)
+        setPhotoOriginal(draftFromProgram(full)); setPhotoDraft(draftFromProgram(full))
+      } catch { /* the form stays as it is */ }
+      throw new Error(`The program was saved, but a photo was not: ${photoProblem(e)}`)
+    } finally {
+      setStep('')
+    }
+  }
+
   /** What the server said about a file or a field it refused. */
   const refusal = (err: any, fallback: string) => {
+    if (err instanceof Error && !(err as any).response) return err.message
     const d = err?.response?.data
     if (!d || typeof d !== 'object') return fallback
     return Object.values(d).flat().filter(v => typeof v === 'string').join(' ') || fallback
@@ -222,7 +246,8 @@ function ProgramModal({ editProgram, onClose, onSaved }: ProgramModalProps) {
     mutationFn: async (data: ProgramFormData) => {
       const res = createdId ? await apiClient.patch(`${PROGRAMS_URL}${createdId}/`, data) : await apiClient.post(PROGRAMS_URL, data)
       setCreatedId(res.data.id)
-      await saveCover(res.data.id)
+      await saveVideo(res.data.id)
+      await savePhotos(res.data.id)
       return res
     },
     onSuccess: () => { toast.success('Program created'); onSaved(); onClose() },
@@ -232,11 +257,12 @@ function ProgramModal({ editProgram, onClose, onSaved }: ProgramModalProps) {
   const updateM = useMutation({
     mutationFn: async (data: ProgramFormData) => {
       const res = await apiClient.patch(`${PROGRAMS_URL}${editProgram!.id}/`, data)
-      await saveCover(editProgram!.id)
+      await saveVideo(editProgram!.id)
+      await savePhotos(editProgram!.id)
       return res
     },
     onSuccess: () => { toast.success('Program updated'); onSaved(); onClose() },
-    onError: (err: any) => toast.error(refusal(err, 'Failed to update program')),
+    onError: (err: any) => { onSaved(); toast.error(refusal(err, 'Failed to update program')) },
   })
 
   function handleSubmit(e: React.FormEvent) {
@@ -251,255 +277,179 @@ function ProgramModal({ editProgram, onClose, onSaved }: ProgramModalProps) {
   }
 
   const saving = createM.isPending || updateM.isPending
+  const section = 'text-xs font-bold uppercase tracking-wider text-primary-700'
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-3 py-4 sm:px-4">
       <div
-        className="bg-white rounded-xl shadow-xl w-full max-w-2xl my-auto"
+        role="dialog" aria-modal="true" aria-label={editProgram ? 'Edit Program' : 'New Program'}
+        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-white shadow-xl"
         onClick={e => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-          <h2 className="text-lg font-bold text-gray-900">
-            {editProgram ? 'Edit Program' : 'New Program'}
-          </h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+        <div className="flex items-center justify-between border-b border-gray-200 px-5 py-3.5 sm:px-6">
+          <h2 className="text-lg font-bold text-gray-900">{editProgram ? 'Edit Program' : 'New Program'}</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="text-gray-400 hover:text-gray-600">
             <X size={18} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 space-y-7 overflow-y-auto px-5 py-5 sm:px-6">
 
-          {/* Basic info */}
-          <div>
-            <label className="label">Title *</label>
-            <input
-              className="input w-full"
-              value={form.title}
-              onChange={e => setF('title', e.target.value)}
-              required
-              placeholder="Program title"
-            />
-          </div>
-
-          <CategoryPicker
-            value={[form.category, form.second_category].filter(Boolean)}
-            onChange={([first = '', second = '']) => setForm(p => ({ ...p, category: first, second_category: second }))}
-          />
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="label">Status *</label>
-              <select className="input w-full" value={form.status} onChange={e => setF('status', e.target.value)} required>
-                {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="label">Submitter Type *</label>
-              <select className="input w-full" value={form.submitter_type} onChange={e => setF('submitter_type', e.target.value)}>
-                {SUBMITTER_TYPE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="label">Barangay</label>
-              <input
-                className="input w-full"
-                value={form.barangay}
-                onChange={e => setF('barangay', e.target.value)}
-                placeholder="e.g. Barangay Ibabang Dupay"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="label">Description *</label>
-            <textarea
-              className="input w-full min-h-[80px] resize-y"
-              value={form.description}
-              onChange={e => setF('description', e.target.value)}
-              required
-              placeholder="Program description"
-            />
-          </div>
-
-          <div>
-            <label className="label">Objectives</label>
-            <textarea
-              className="input w-full min-h-[60px] resize-y"
-              value={form.objectives}
-              onChange={e => setF('objectives', e.target.value)}
-              placeholder="Program objectives"
-            />
-          </div>
-
-          <div>
-            <label className="label">Target Beneficiaries</label>
-            <textarea
-              className="input w-full min-h-[60px] resize-y"
-              value={form.target_beneficiaries}
-              onChange={e => setF('target_beneficiaries', e.target.value)}
-              placeholder="Who this program benefits"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="label">Male Participants</label>
-              <input
-                type="number"
-                min={0}
-                className="input w-full"
-                value={form.male_participants}
-                onChange={e => setF('male_participants', Number(e.target.value))}
-              />
-            </div>
-            <div>
-              <label className="label">Female Participants</label>
-              <input
-                type="number"
-                min={0}
-                className="input w-full"
-                value={form.female_participants}
-                onChange={e => setF('female_participants', Number(e.target.value))}
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="label">Start Date</label>
-              <input
-                type="date"
-                className="input w-full"
-                value={form.start_date}
-                onChange={e => setF('start_date', e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="label">End Date</label>
-              <input
-                type="date"
-                className="input w-full"
-                value={form.end_date}
-                onChange={e => setF('end_date', e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="label">Location / Venue</label>
-            <input
-              className="input w-full"
-              value={form.location}
-              onChange={e => setF('location', e.target.value)}
-              placeholder="e.g. Barangay Hall, Lucena City"
-            />
-          </div>
-
-          <label className="flex items-center gap-3 cursor-pointer">
-            <input
-              type="checkbox"
-              className="w-4 h-4 accent-primary-700"
-              checked={form.is_featured}
-              onChange={e => setF('is_featured', e.target.checked)}
-            />
-            <span className="text-sm font-medium text-gray-700">Featured (shown prominently on programs page)</span>
-          </label>
-
-          <label className="flex items-start gap-3 cursor-pointer rounded-xl border border-primary-100 bg-primary-50/40 p-3">
-            <input
-              type="checkbox"
-              className="mt-0.5 w-4 h-4 accent-primary-700"
-              checked={form.is_published}
-              onChange={e => setF('is_published', e.target.checked)}
-            />
-            <span className="text-sm text-gray-700">
-              <span className="font-semibold">Published</span> &mdash; visible to the public on the homepage, without signing in.
-              Untick to keep it as a draft that only administrators can see.
-            </span>
-          </label>
-
-          {/* Picture or video */}
-          <div className="pt-2">
-            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Picture or video</p>
-            <div className="mb-3 inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5" role="radiogroup" aria-label="Picture or video">
-              {(['image', 'video'] as const).map(m => (
-                <button key={m} type="button" role="radio" aria-checked={media === m} onClick={() => setMedia(m)}
-                  className={`rounded-md px-3 py-1 text-xs font-semibold ${media === m ? 'bg-white text-primary-700 shadow-sm' : 'text-gray-500'}`}>
-                  {m === 'image' ? 'Picture' : 'Video'}
-                </button>
-              ))}
-            </div>
-            {media === 'video' && (
-              <div className="mb-4">
-                <VideoPicker existing={editProgram?.video_url} file={videoFile} removed={removeVideo}
-                  onFile={f => { setVideoFile(f); setRemoveVideo(false) }} onRemove={() => { setVideoFile(null); setRemoveVideo(true) }} label="Choose video" />
-                <p className="mt-3 text-xs font-semibold text-gray-600">Cover picture of the video (optional)</p>
+            {/* 1. Program Information */}
+            <fieldset className="space-y-4">
+              <legend className={cn(section, 'mb-1')}>1. Program Information</legend>
+              <div>
+                <label className="label" htmlFor="prog-title">Title *</label>
+                <input id="prog-title" className="input w-full" value={form.title} onChange={e => setF('title', e.target.value)} required placeholder="Program title" />
               </div>
-            )}
-            {media === 'image' && editProgram?.video_url && <p className="mb-2 text-xs text-amber-700">Saving with “Picture” removes the video of this program.</p>}
-            <div className="flex flex-wrap items-start gap-3">
-              <div className="relative aspect-[16/9] w-48 overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
-                {coverPreview && !removeCover
-                  ? <img src={coverPreview} alt="Cover preview" className="absolute inset-0 h-full w-full object-cover" />
-                  : <span className="absolute inset-0 flex items-center justify-center px-2 text-center text-xs text-gray-500">No picture. A drawing that matches the topic is shown.</span>}
+
+              <CategoryPicker
+                value={[form.category, form.second_category].filter(Boolean)}
+                onChange={([first = '', second = '']) => setForm(p => ({ ...p, category: first, second_category: second }))}
+              />
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="label" htmlFor="prog-status">Status *</label>
+                  <select id="prog-status" className="input w-full" value={form.status} onChange={e => setF('status', e.target.value)} required>
+                    {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                </div>
               </div>
-              <div className="space-y-2 text-sm">
-                <label className="btn-secondary btn-sm inline-block cursor-pointer">
-                  {coverPreview && !removeCover ? 'Replace picture' : 'Choose picture'}
-                  <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={e => { pickCover(e.target.files?.[0]); e.target.value = '' }} />
-                </label>
-                {coverPreview && !removeCover && (
-                  <button type="button" className="block text-xs font-semibold text-red-600 hover:underline" onClick={() => { setRemoveCover(true); setCoverFile(null) }}>Remove picture</button>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="label" htmlFor="prog-submitter">Submitter Type *</label>
+                  <select id="prog-submitter" className="input w-full" value={form.submitter_type} onChange={e => setF('submitter_type', e.target.value)}>
+                    {SUBMITTER_TYPE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="label" htmlFor="prog-barangay">Barangay</label>
+                  <input id="prog-barangay" className="input w-full" value={form.barangay} onChange={e => setF('barangay', e.target.value)} placeholder="e.g. Barangay Ibabang Dupay" />
+                </div>
+              </div>
+
+              <label className="flex cursor-pointer items-center gap-3">
+                <input type="checkbox" className="h-4 w-4 accent-primary-700" checked={form.is_featured} onChange={e => setF('is_featured', e.target.checked)} />
+                <span className="text-sm font-medium text-gray-700">Featured (shown prominently on programs page, with its Primary Cover Photo)</span>
+              </label>
+
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-primary-100 bg-primary-50/40 p-3">
+                <input type="checkbox" className="mt-0.5 h-4 w-4 accent-primary-700" checked={form.is_published} onChange={e => setF('is_published', e.target.checked)} />
+                <span className="text-sm text-gray-700">
+                  <span className="font-semibold">Published</span> &mdash; visible to the public on the homepage, without signing in.
+                  Untick to keep it as a draft that only administrators can see.
+                </span>
+              </label>
+            </fieldset>
+
+            {/* 2. Program Description */}
+            <fieldset className="space-y-4">
+              <legend className={cn(section, 'mb-1')}>2. Program Description</legend>
+              <div>
+                <label className="label" htmlFor="prog-description">Description *</label>
+                <textarea id="prog-description" className="input min-h-[80px] w-full resize-y" value={form.description} onChange={e => setF('description', e.target.value)} required placeholder="Program description" />
+              </div>
+              <div>
+                <label className="label" htmlFor="prog-objectives">Objectives</label>
+                <textarea id="prog-objectives" className="input min-h-[60px] w-full resize-y" value={form.objectives} onChange={e => setF('objectives', e.target.value)} placeholder="Program objectives" />
+              </div>
+              <div>
+                <label className="label" htmlFor="prog-beneficiaries">Target Beneficiaries</label>
+                <textarea id="prog-beneficiaries" className="input min-h-[60px] w-full resize-y" value={form.target_beneficiaries} onChange={e => setF('target_beneficiaries', e.target.value)} placeholder="Who this program benefits" />
+              </div>
+            </fieldset>
+
+            {/* 3. Program Schedule and Other Details */}
+            <fieldset className="space-y-4">
+              <legend className={cn(section, 'mb-1')}>3. Program Schedule and Other Details</legend>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="label" htmlFor="prog-start">Start Date</label>
+                  <input id="prog-start" type="date" className="input w-full" value={form.start_date} onChange={e => setF('start_date', e.target.value)} />
+                </div>
+                <div>
+                  <label className="label" htmlFor="prog-end">End Date</label>
+                  <input id="prog-end" type="date" className="input w-full" value={form.end_date} onChange={e => setF('end_date', e.target.value)} />
+                </div>
+              </div>
+              <div>
+                <label className="label" htmlFor="prog-location">Location / Venue</label>
+                <input id="prog-location" className="input w-full" value={form.location} onChange={e => setF('location', e.target.value)} placeholder="e.g. Barangay Hall, Lucena City" />
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="label" htmlFor="prog-male">Male Participants</label>
+                  <input id="prog-male" type="number" min={0} className="input w-full" value={form.male_participants} onChange={e => setF('male_participants', Number(e.target.value))} />
+                </div>
+                <div>
+                  <label className="label" htmlFor="prog-female">Female Participants</label>
+                  <input id="prog-female" type="number" min={0} className="input w-full" value={form.female_participants} onChange={e => setF('female_participants', Number(e.target.value))} />
+                </div>
+              </div>
+              <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Contact Information</p>
+              <div className="space-y-4">
+                <div>
+                  <label className="label" htmlFor="prog-contact">Contact Person</label>
+                  <input id="prog-contact" className="input w-full" value={form.contact_person} onChange={e => setF('contact_person', e.target.value)} placeholder="Full name of the contact person" />
+                </div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="label" htmlFor="prog-email">Contact Email</label>
+                    <input id="prog-email" type="email" className="input w-full" value={form.contact_email} onChange={e => setF('contact_email', e.target.value)} placeholder="contact@example.com" />
+                  </div>
+                  <div>
+                    <label className="label" htmlFor="prog-phone">Contact Phone</label>
+                    <input id="prog-phone" type="tel" className="input w-full" value={form.contact_phone} onChange={e => setF('contact_phone', e.target.value)} placeholder="+63 912 345 6789" />
+                  </div>
+                </div>
+              </div>
+            </fieldset>
+
+            {/* 4. Program Photos (and the optional video) */}
+            <fieldset className="space-y-3">
+              <legend className={cn(section, 'mb-1')}>4. Program Photos <span className="font-normal normal-case tracking-normal text-gray-500">(optional)</span></legend>
+              <div>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Picture or video</p>
+                <div className="mb-3 inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5" role="radiogroup" aria-label="Picture or video">
+                  {(['image', 'video'] as const).map(m => (
+                    <button key={m} type="button" role="radio" aria-checked={media === m} onClick={() => setMedia(m)}
+                      className={`rounded-md px-3 py-1 text-xs font-semibold ${media === m ? 'bg-white text-primary-700 shadow-sm' : 'text-gray-500'}`}>
+                      {m === 'image' ? 'Picture' : 'Video'}
+                    </button>
+                  ))}
+                </div>
+                {media === 'video' && (
+                  <div className="mb-3">
+                    <VideoPicker existing={editProgram?.video_url} file={videoFile} removed={removeVideo}
+                      onFile={f => { setVideoFile(f); setRemoveVideo(false) }} onRemove={() => { setVideoFile(null); setRemoveVideo(true) }} label="Choose video" />
+                    <p className="mt-3 text-xs font-semibold text-gray-600">The Primary Cover Photo below is the cover picture of the video (optional).</p>
+                  </div>
                 )}
-                <p className="max-w-xs text-xs text-gray-500">Use a real photo of this program (JPG, PNG or WebP, under 5 MB, wide 16:9 works best). Only upload photos you have the right to use. The preview is saved when you press Save.</p>
+                {media === 'image' && editProgram?.video_url && <p className="mb-2 text-xs text-amber-700">Saving with “Picture” removes the video of this program.</p>}
               </div>
-            </div>
-          </div>
-          <UploadProgress percent={uploading} />
-
-          {/* Contact Information */}
-          <div className="pt-2">
-            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Contact Information</p>
-            <div className="space-y-4">
-              <div>
-                <label className="label">Contact Person</label>
-                <input
-                  className="input w-full"
-                  value={form.contact_person}
-                  onChange={e => setF('contact_person', e.target.value)}
-                  placeholder="Full name of the contact person"
-                />
-              </div>
-              <div>
-                <label className="label">Contact Email</label>
-                <input
-                  type="email"
-                  className="input w-full"
-                  value={form.contact_email}
-                  onChange={e => setF('contact_email', e.target.value)}
-                  placeholder="contact@example.com"
-                />
-              </div>
-              <div>
-                <label className="label">Contact Phone</label>
-                <input
-                  type="tel"
-                  className="input w-full"
-                  value={form.contact_phone}
-                  onChange={e => setF('contact_phone', e.target.value)}
-                  placeholder="+63 912 345 6789"
-                />
-              </div>
-            </div>
+              {loadingPhotos
+                ? <p className="rounded-lg bg-gray-50 px-3 py-6 text-center text-sm text-gray-500">Loading the photos of this program…</p>
+                : (
+                  <PhotoManager
+                    draft={photoDraft}
+                    onChange={setPhotoDraft}
+                    disabled={saving}
+                    tip="Adding a program poster or activity photos can help young people better understand and engage with this program. Photos are optional: the program can be saved and published without them, and they can be changed later, even after it is published."
+                    coverHint="Shown first, in 16:9. Best: the official program poster or a promotional graphic."
+                    extraHint="Activity, venue, speaker or partner photos. Drag to reorder."
+                  />
+                )}
+              <UploadProgress percent={uploading} />
+            </fieldset>
           </div>
 
-          <div className="flex justify-end gap-3 pt-2">
-            <button type="button" onClick={onClose} className="btn-secondary">Cancel</button>
-            <button type="submit" className="btn-primary" disabled={saving}>
+          <div className="flex items-center justify-end gap-3 border-t border-gray-200 px-5 py-3 sm:px-6">
+            {step && <span role="status" className="mr-auto text-xs text-gray-500">{step}</span>}
+            <button type="button" onClick={onClose} disabled={saving} className="btn-secondary">Cancel</button>
+            <button type="submit" className="btn-primary" disabled={saving || loadingPhotos}>
               {saving ? 'Saving…' : editProgram ? 'Save Changes' : 'Create Program'}
             </button>
           </div>

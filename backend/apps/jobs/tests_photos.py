@@ -92,6 +92,7 @@ class JobPhotoTests(APITestCase):
         a, b = self.add(), self.add()
         res = self.client.patch(f'{self.base}{a["id"]}/', {'image': picture('JPEG', name='new.jpg')}, format='multipart')
         self.assertEqual(res.status_code, 200, res.data)
+        self.assertIn('.jpg', res.data['url'])   # the answer names the new picture
         self.assertEqual([p['id'] for p in self.detail()['photos']], [a['id'], b['id']])
         self.assertEqual(len(self.files()), 2)
         self.assertTrue(JobPhoto.objects.get(pk=a['id']).image.name.endswith('.jpg'))

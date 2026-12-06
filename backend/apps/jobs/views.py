@@ -20,24 +20,10 @@ PHOTO_FORMATS = {'JPEG', 'PNG', 'WEBP'}
 
 
 def _checked_image(request):
-    """The uploaded picture, or a ValidationError in plain words. Real image (by its content), JPG, PNG or WebP, 5 MB at most."""
-    from PIL import Image
-    from rest_framework.exceptions import ValidationError
+    """The uploaded picture, or a ValidationError in plain words (the same check as for the photos of a program)."""
+    from apps.accounts.uploads import checked_photo
 
-    from apps.accounts.uploads import check_upload
-
-    file = request.FILES.get('image')
-    if file is None:
-        raise ValidationError({'image': 'Choose a picture first.'})
-    check_upload(file, {'.jpg', '.jpeg', '.png', '.webp'}, MAX_PHOTO_BYTES, field='image')
-    try:
-        fmt = Image.open(file).format
-    except Exception:
-        raise ValidationError({'image': 'This file is not a picture that can be opened.'})
-    file.seek(0)
-    if fmt not in PHOTO_FORMATS:
-        raise ValidationError({'image': 'Only JPG, PNG or WebP pictures can be used.'})
-    return file
+    return checked_photo(request)
 
 
 def _photo_json(request, photo):
@@ -89,11 +75,11 @@ class JobPhotosMixin:
         with transaction.atomic():
             if 'image' in request.FILES:
                 image = _checked_image(request)
-                old = photo.image
+                old_name = photo.image.name
                 photo.image = image
                 photo.save(update_fields=['image'])
-                if old:
-                    old.delete(save=False)   # the replaced file goes; the new one takes its place
+                if old_name and old_name != photo.image.name:
+                    photo.image.storage.delete(old_name)   # the replaced file goes; the new one takes its place
             flag = request.data.get('is_cover')
             if flag is not None and str(flag).lower() in ('true', '1') and not photo.is_cover:
                 last = job.photos.filter(is_cover=False).order_by('-order').values_list('order', flat=True).first() or 0
