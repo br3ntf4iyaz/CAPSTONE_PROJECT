@@ -13,6 +13,7 @@ MEDIA = tempfile.mkdtemp(prefix='lydop-seed-events-')
 gawad = importlib.import_module('apps.events.migrations.0010_seed_gawad_suhay_event')
 peer = importlib.import_module('apps.events.migrations.0011_seed_peer_advocates_event')
 anino = importlib.import_module('apps.events.migrations.0012_seed_anino_ng_suob_event')
+linggo = importlib.import_module('apps.events.migrations.0013_seed_linggo_ng_kabataan_contests_event')
 
 
 @override_settings(MEDIA_ROOT=MEDIA)
@@ -85,3 +86,18 @@ class AninoNgSuobEventTests(APITestCase):
         self.assertNotIn('RICKAM', e.description)
         self.assertNotIn('tickets', e.description.lower())
         self.assertTrue(all(ord(c) < 0x2000 for c in e.description))   # no emoji or styled letters
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class LinggoNgKabataanContestsEventTests(APITestCase):
+    def test_it_is_a_finished_published_event_on_the_8th_of_september_with_a_cover_and_five_photos(self):
+        linggo.create_event(django_apps)
+        linggo.create_event(django_apps)
+        e = Event.objects.get()
+        self.assertEqual((e.is_published, e.requires_approval), (True, False))
+        self.assertTrue(e.end_datetime < timezone.now())
+        self.assertEqual(e.start_datetime.astimezone(linggo.MANILA).date().isoformat(), '2026-09-08')
+        self.assertTrue(e.thumbnail and e.thumbnail.storage.exists(e.thumbnail.name))
+        self.assertEqual([x.order for x in e.photos.all()], [0, 1, 2, 3, 4])
+        self.assertNotIn('LOOK', e.description)
+        self.assertNotIn('http', e.description)
+        self.assertTrue(all(ord(c) < 0x2200 for c in e.description))   # no emoji or styled letters
