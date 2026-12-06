@@ -1280,16 +1280,16 @@ function PhotoGrid({ images }: { images: CommunityPostImage[] }) {
       <div className="mt-3 rounded-xl overflow-hidden">
         {count === 1 && (
           <div
-            className={cn('relative cursor-pointer overflow-hidden bg-ink-900 group', portrait && 'mx-auto max-w-md rounded-xl')}
+            className="relative cursor-pointer overflow-hidden bg-ink-100 group"
             onClick={() => setLightboxIdx(0)} title="Open the photo"
           >
-            {/* a wide photo is shown whole with a soft blurred copy at its sides; a tall (portrait) photo gets a narrower, taller frame instead of wide empty bands */}
-            {!portrait && <img src={images[0].url} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-2xl" />}
+            {/* the photo fills the whole width of the box at its own shape; only a very tall photo is capped, with a soft blurred copy of itself at the sides instead of black bands */}
+            {portrait && <img src={images[0].url} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-70 blur-2xl" />}
             <img
               src={images[0].url}
               alt="Photo in the post. Click to open it larger."
-              onLoad={e => setPortrait(e.currentTarget.naturalHeight > e.currentTarget.naturalWidth * 1.1)}
-              className={cn('relative mx-auto block max-w-full object-contain transition-transform duration-200 group-hover:scale-[1.02]', portrait ? 'max-h-[600px] w-auto' : 'max-h-[560px] w-full')}
+              onLoad={e => setPortrait(e.currentTarget.naturalHeight > e.currentTarget.naturalWidth * 1.25)}
+              className={cn('relative mx-auto block transition-transform duration-200 group-hover:scale-[1.02]', portrait ? 'max-h-[620px] w-auto max-w-full object-contain' : 'h-auto w-full max-h-[620px] object-cover')}
             />
           </div>
         )}
