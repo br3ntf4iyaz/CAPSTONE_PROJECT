@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Newspaper, MapPin, ArrowRight } from 'lucide-react'
+import { Newspaper, MapPin, ArrowRight, CalendarDays } from 'lucide-react'
 import apiClient from '@/api/client'
 import { formatDate, cn, toArray } from '@/utils'
+import { isUpcomingEvent } from '@/utils/events'
 import { ListSkeleton } from '@/components/ui/Skeleton'
 import NewsCover from '../components/NewsCover'
 
@@ -20,6 +22,19 @@ interface FeaturedPost {
   order: number
   created_at: string
 }
+
+interface DoneProgram { id: number; title: string; description?: string; thumbnail_url?: string | null; start_date?: string | null; end_date?: string | null; created_at: string }
+interface DoneEvent { id: number; title: string; description?: string; location?: string; thumbnail?: string | null; start_datetime: string; end_datetime: string }
+
+type Kind = 'program' | 'event' | 'news'
+interface Entry { key: string; kind: Kind; when: string; card: React.ComponentProps<typeof NewsCard> }
+const FILTERS: { value: 'all' | Kind; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'program', label: 'Programs' },
+  { value: 'event', label: 'Events' },
+  { value: 'news', label: 'News & Updates' },
+]
+const FIRST_PAGE = 24
 
 const POST_TYPE_LABELS: Record<string, string> = {
   news:           'News',
@@ -93,8 +108,14 @@ function NewsCard({
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-/** The news and updates LYDO posts. Events are in Calendar & Events and programs with their highlights are in Programs, so they are not repeated here. */
+/**
+ * What LYDO posted and what already took place: the news and updates, the finished events and the completed programs, newest first.
+ * An event still to come is in Calendar & Events, and every program with its highlights is in Programs.
+ */
 export default function NewsPage() {
+  const [filter, setFilter] = useState<'all' | Kind>('all')
+  const [shown, setShown] = useState(FIRST_PAGE)
+
   const postsQ = useQuery({
     queryKey: ['news-featured-posts'],
     queryFn: () =>
@@ -102,7 +123,43 @@ export default function NewsPage() {
         .then(r => toArray<FeaturedPost>(r.data))
         .catch(() => []),
   })
-  const posts = postsQ.data ?? []
+  const programsQ = useQuery({
+    queryKey: ['news-completed-programs'],
+    queryFn: () => apiClient.get('/programs/', { params: { status: 'completed', page_size: 200 } }).then(r => toArray<DoneProgram>(r.data)).catch(() => [] as DoneProgram[]),
+  })
+  const eventsQ = useQuery({
+    queryKey: ['news-events'],
+    queryFn: () => apiClient.get('/events/', { params: { page_size: 200 } }).then(r => toArray<DoneEvent>(r.data)).catch(() => [] as DoneEvent[]),
+  })
+
+  const entries: Entry[] = [
+    ...(postsQ.data ?? []).map((post): Entry => ({
+      key: `post-${post.id}`, kind: 'news', when: post.date_of_event ?? post.created_at,
+      card: {
+        to: `/news/${post.id}`, image: post.thumbnail, type: post.post_type,
+        label: POST_TYPE_LABELS[post.post_type] ?? post.post_type, title: post.title, excerpt: post.content,
+        meta: post.source ? <span className="flex items-center gap-1 truncate"><MapPin size={9} /> {post.source}</span>
+          : post.date_of_event ? <span>{formatDate(post.date_of_event)}</span> : null,
+      },
+    })),
+    ...(programsQ.data ?? []).map((p): Entry => ({
+      key: `program-${p.id}`, kind: 'program', when: p.end_date ?? p.start_date ?? p.created_at,
+      card: {
+        to: `/programs?program=${p.id}`, image: p.thumbnail_url ?? undefined, type: 'program', label: 'Program \u00b7 Completed', title: p.title, excerpt: p.description ?? '',
+        meta: <span className="flex items-center gap-1 truncate"><CalendarDays size={9} /> {formatDate(p.start_date ?? p.created_at)}</span>,
+      },
+    })),
+    ...(eventsQ.data ?? []).filter(e => !isUpcomingEvent(e)).map((e): Entry => ({
+      key: `event-${e.id}`, kind: 'event', when: e.end_datetime ?? e.start_datetime,
+      card: {
+        to: `/events?event=${e.id}`, image: e.thumbnail ?? undefined, type: 'event', label: 'Event \u00b7 Completed', title: e.title, excerpt: e.description ?? '',
+        meta: <span className="flex items-center gap-1 truncate"><CalendarDays size={9} /> {formatDate(e.start_datetime)}{e.location ? <> <MapPin size={9} className="ml-1" /> {e.location}</> : null}</span>,
+      },
+    })),
+  ].sort((a, b) => b.when.localeCompare(a.when))   // the newest first
+
+  const visible = entries.filter(e => filter === 'all' || e.kind === filter)
+  const loading = postsQ.isLoading || programsQ.isLoading || eventsQ.isLoading
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
@@ -112,44 +169,45 @@ export default function NewsPage() {
         <h1 className="page-title flex items-center gap-2">
           <Newspaper size={22} className="text-primary-700" /> News &amp; Updates
         </h1>
-        <p className="page-subtitle">News, announcements and updates from the Local Youth Development Office</p>
+        <p className="page-subtitle">News and updates from the Local Youth Development Office, and the events and programs that already took place</p>
       </div>
 
-      {postsQ.isLoading ? (
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
+        {FILTERS.map(f => (
+          <button key={f.value} type="button" aria-pressed={filter === f.value}
+            onClick={() => { setFilter(f.value); setShown(FIRST_PAGE) }}
+            className={cn('rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors',
+              filter === f.value ? 'border-primary-600 bg-primary-600 text-white' : 'border-ink-200 bg-white text-ink-700 hover:border-primary-300')}>
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      {loading ? (
         <ListSkeleton />
-      ) : posts.length === 0 ? (
+      ) : visible.length === 0 ? (
         <div className="card p-12 sm:p-16 text-center text-ink-500">
           <Newspaper size={40} className="mx-auto mb-3 opacity-30" />
-          <p className="font-semibold mb-1">No news posted yet</p>
-          <p className="text-sm">Fresh updates coming soon. Meanwhile, see what is happening and what already happened:</p>
+          <p className="font-semibold mb-1">Nothing here yet</p>
+          <p className="text-sm">Fresh updates coming soon. Meanwhile, see what is coming up and the programs of LYDO:</p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
             <Link to="/events" className="btn-secondary">Calendar &amp; Events <ArrowRight size={15} /></Link>
             <Link to="/programs" className="btn-secondary">Programs &amp; Highlights <ArrowRight size={15} /></Link>
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {posts.map(post => (
-            <NewsCard
-              key={`post-${post.id}`}
-              to={`/news/${post.id}`}
-              image={post.thumbnail}
-              type={post.post_type}
-              label={POST_TYPE_LABELS[post.post_type] ?? post.post_type}
-              title={post.title}
-              excerpt={post.content}
-              meta={
-                post.source ? (
-                  <span className="flex items-center gap-1 truncate">
-                    <MapPin size={9} /> {post.source}
-                  </span>
-                ) : post.date_of_event ? (
-                  <span>{formatDate(post.date_of_event)}</span>
-                ) : null
-              }
-            />
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {visible.slice(0, shown).map(entry => <NewsCard key={entry.key} {...entry.card} />)}
+          </div>
+          {visible.length > shown && (
+            <div className="text-center">
+              <button type="button" className="btn-secondary" onClick={() => setShown(n => n + FIRST_PAGE)}>
+                Show more ({visible.length - shown} more)
+              </button>
+            </div>
+          )}
+        </>
       )}
     </div>
   )
