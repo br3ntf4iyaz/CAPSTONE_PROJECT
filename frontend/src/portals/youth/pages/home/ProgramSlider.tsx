@@ -14,7 +14,7 @@ export function ProgramSlider({
   setCurrent: (i: number) => void
 }) {
   const [paused, setPaused] = useState(false)
-  const [imgErrors, setImgErrors] = useState<Record<number, boolean>>({})
+  const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({})
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const [watching, setWatching] = useState<Slide | null>(null)
 
