@@ -19,6 +19,19 @@ def sanitize(value):
     return value
 
 
+def _url(request, photo):
+    return request.build_absolute_uri(photo.image.url) if request and photo.image else None
+
+
+def _photo(request, photo):
+    return {'id': photo.pk, 'url': _url(request, photo), 'is_cover': photo.is_cover, 'order': photo.order}
+
+
+def _cover_of(job):
+    """The Primary Cover Photo, found among the photos already loaded (no extra query per job)."""
+    return next((p for p in job.photos.all() if p.is_cover), None)
+
+
 # ---------------------------------------------------------------------------
 # JobOpportunity — List
 # ---------------------------------------------------------------------------
@@ -40,6 +53,7 @@ class JobListSerializer(serializers.ModelSerializer):
     industry_display = serializers.CharField(source='get_industry_display', read_only=True)
     is_saved = serializers.SerializerMethodField()
     deadline_status = serializers.SerializerMethodField()
+    cover_url = serializers.SerializerMethodField()
 
     class Meta:
         model = JobOpportunity
@@ -55,10 +69,16 @@ class JobListSerializer(serializers.ModelSerializer):
             'salary_range',
             'application_deadline',
             'is_featured',
+            'is_active',
             'is_saved',
             'deadline_status',
+            'cover_url',
             'created_at',
         ]
+
+    def get_cover_url(self, obj):
+        cover = _cover_of(obj)
+        return _url(self.context.get('request'), cover) if cover else None
 
     def get_is_saved(self, obj):
         request = self.context.get('request')
@@ -82,6 +102,9 @@ class JobDetailSerializer(serializers.ModelSerializer):
     )
     is_saved = serializers.SerializerMethodField()
     deadline_status = serializers.SerializerMethodField()
+    cover = serializers.SerializerMethodField()
+    cover_url = serializers.SerializerMethodField()
+    photos = serializers.SerializerMethodField()
 
     class Meta:
         model = JobOpportunity
@@ -106,10 +129,27 @@ class JobDetailSerializer(serializers.ModelSerializer):
             'is_featured',
             'is_saved',
             'deadline_status',
+            'cover',
+            'cover_url',
+            'photos',
             'created_at',
             'updated_at',
         ]
+        # the photos have their own endpoints, so saving a job's words can never change them
         read_only_fields = ['posted_by', 'created_at', 'updated_at']
+
+    def get_cover(self, obj):
+        cover = _cover_of(obj)
+        return _photo(self.context.get('request'), cover) if cover else None
+
+    def get_cover_url(self, obj):
+        cover = _cover_of(obj)
+        return _url(self.context.get('request'), cover) if cover else None
+
+    def get_photos(self, obj):
+        """The Additional Photos, in the order the administrator set."""
+        request = self.context.get('request')
+        return [_photo(request, p) for p in sorted((p for p in obj.photos.all() if not p.is_cover), key=lambda p: (p.order, p.pk))]
 
     def get_is_saved(self, obj):
         request = self.context.get('request')

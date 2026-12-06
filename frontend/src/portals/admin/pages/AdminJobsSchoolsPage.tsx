@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Briefcase, School as SchoolIcon, Award, Plus, Edit2, Trash2, X,
-  Star, ExternalLink, CheckCircle2, XCircle, BookOpen,
+  Star, ExternalLink, CheckCircle2, XCircle, BookOpen, Image as ImageIcon,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
@@ -15,6 +15,9 @@ import { formatDate, cn, toArray } from '@/utils'
 import AdminSchoolCoursesModal from './AdminSchoolCoursesModal'
 import AdminSchoolOfferingsModal from './AdminSchoolOfferingsModal'
 import { confirmDeletion } from '@/components/ui/ConfirmDialog'
+import JobPhotoManager from '../components/JobPhotoManager'
+import { draftFromJob, emptyDraft, photoProblem, photosChanged, syncPhotos, type PhotoDraft } from '../components/jobPhotos'
+import { INDUSTRY_LABELS, JOB_TYPE_LABELS, SCHOLARSHIP_CATEGORY_LABELS, SCHOLARSHIP_PROVIDER_LABELS, SCHOOL_TYPE_LABELS, formalLabel, titleCase } from '@/utils/formalLabels'
 
 // ─── Jobs ─────────────────────────────────────────────────────────────────────
 interface Job {
@@ -34,6 +37,9 @@ interface Job {
   requirements?: string
   is_active: boolean
   is_featured: boolean
+  cover_url?: string | null
+  cover?: { id: number; url: string; is_cover: boolean; order: number } | null
+  photos?: { id: number; url: string; is_cover: boolean; order: number }[]
 }
 
 const initialJobForm = {
@@ -185,8 +191,8 @@ const TYPE_BADGE: Record<string, string> = {
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-const JOB_TYPES = ['full_time', 'part_time', 'internship', 'contract']
-const INDUSTRIES = ['government', 'private', 'ngo', 'education', 'health', 'tech', 'other']
+const JOB_TYPES = ['full_time', 'part_time', 'contract', 'internship', 'volunteer']
+const INDUSTRIES = ['government', 'private', 'tech', 'education', 'health', 'ngo', 'business', 'engineering', 'agriculture', 'other']
 const SCHOOL_TYPES = ['public', 'private', 'state_university', 'technical_vocational']
 
 type Tab = 'jobs' | 'scholarships' | 'schools'
@@ -199,6 +205,10 @@ export default function AdminJobsSchoolsPage() {
   const [showJobModal, setShowJobModal] = useState(false)
   const [editJob, setEditJob] = useState<Job | null>(null)
   const [jobForm, setJobForm] = useState({ ...initialJobForm })
+  const [photoOriginal, setPhotoOriginal] = useState<PhotoDraft>(emptyDraft())   // what the server has
+  const [photoDraft, setPhotoDraft] = useState<PhotoDraft>(emptyDraft())         // what the form shows
+  const [savingJob, setSavingJob] = useState('')                                 // '' when idle, else what is being saved
+  const [loadingPhotos, setLoadingPhotos] = useState(false)
 
   // ── Schools state ────────────────────────────────────────────────────────────
   const [showSchoolModal, setShowSchoolModal] = useState(false)
@@ -220,50 +230,90 @@ export default function AdminJobsSchoolsPage() {
     enabled: activeTab === 'jobs',
   })
 
-  const createJob = useMutation({
-    mutationFn: (data: typeof jobForm) => apiClient.post('/jobs/', data),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-jobs'] }); toast.success('Job listing added'); closeJobModal() },
-    onError: () => toast.error('Failed to add job'),
-  })
-
-  const updateJob = useMutation({
-    mutationFn: ({ id, data }: { id: number; data: typeof jobForm }) => apiClient.patch(`/jobs/${id}/`, data),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-jobs'] }); toast.success('Job updated'); closeJobModal() },
-    onError: () => toast.error('Failed to update job'),
-  })
-
   const deleteJob = useMutation({
     mutationFn: (id: number) => apiClient.delete(`/jobs/${id}/`),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-jobs'] }); toast.success('Job deleted') },
     onError: () => toast.error('Failed to delete job'),
   })
 
-  const openJobCreate = () => { setEditJob(null); setJobForm({ ...initialJobForm }); setShowJobModal(true) }
-  const openJobEdit = (j: Job) => {
+  const openJobCreate = () => { setEditJob(null); setJobForm({ ...initialJobForm }); setPhotoOriginal(emptyDraft()); setPhotoDraft(emptyDraft()); setShowJobModal(true) }
+  const fillJobForm = (j: Job) => setJobForm({
+    title: j.title,
+    company_or_org: j.company_or_org,
+    location: j.location,
+    job_type: j.job_type,
+    industry: j.industry,
+    salary_range: j.salary_range ?? '',
+    application_deadline: j.application_deadline ?? '',
+    application_link: j.application_link ?? '',
+    contact_email: j.contact_email ?? '',
+    description: j.description ?? '',
+    requirements: j.requirements ?? '',
+    is_featured: j.is_featured,
+    is_active: j.is_active,
+  })
+  const openJobEdit = async (j: Job) => {
     setEditJob(j)
-    setJobForm({
-      title: j.title,
-      company_or_org: j.company_or_org,
-      location: j.location,
-      job_type: j.job_type,
-      industry: j.industry,
-      salary_range: j.salary_range ?? '',
-      application_deadline: j.application_deadline ?? '',
-      application_link: j.application_link ?? '',
-      contact_email: j.contact_email ?? '',
-      description: j.description ?? '',
-      requirements: j.requirements ?? '',
-      is_featured: j.is_featured,
-      is_active: j.is_active,
-    })
+    fillJobForm(j)
+    setPhotoOriginal(emptyDraft())
+    setPhotoDraft(emptyDraft())
     setShowJobModal(true)
+    // the words come from the list; the photos (and the full text) from the listing itself
+    setLoadingPhotos(true)
+    try {
+      const full = await apiClient.get<Job>(`/jobs/${j.id}/`).then(r => r.data)
+      fillJobForm(full)
+      setPhotoOriginal(draftFromJob(full))
+      setPhotoDraft(draftFromJob(full))
+    } catch {
+      toast.error('The photos of this listing could not be loaded. Close and open it again before changing photos.')
+    } finally {
+      setLoadingPhotos(false)
+    }
   }
-  const closeJobModal = () => { setShowJobModal(false); setEditJob(null); setJobForm({ ...initialJobForm }) }
+  const closeJobModal = () => {
+    if (savingJob) return
+    setShowJobModal(false); setEditJob(null); setJobForm({ ...initialJobForm }); setPhotoOriginal(emptyDraft()); setPhotoDraft(emptyDraft())
+  }
 
-  const handleJobSubmit = () => {
+  /** Saves the words of the listing first, then only the photos that were changed. Saving the words never touches a photo. */
+  const handleJobSubmit = async () => {
     if (!jobForm.title || !jobForm.company_or_org) { toast.error('Title and company are required'); return }
-    if (editJob) updateJob.mutate({ id: editJob.id, data: jobForm })
-    else createJob.mutate(jobForm)
+    setSavingJob('Saving…')
+    let id = editJob?.id
+    // an empty deadline is "no deadline" (null), never an empty text the server cannot read as a date
+    const payload = { ...jobForm, application_deadline: jobForm.application_deadline || null }
+    try {
+      if (editJob) await apiClient.patch(`/jobs/${editJob.id}/`, payload)
+      else id = (await apiClient.post<Job>('/jobs/', payload)).data.id
+    } catch (e: any) {
+      const data = e?.response?.data
+      const [field, problem] = data && typeof data === 'object' ? (Object.entries(data)[0] ?? []) : []
+      const said = Array.isArray(problem) ? problem[0] : problem
+      toast.error(typeof said === 'string' ? `${field && field !== 'non_field_errors' && field !== 'detail' ? `${titleCase(String(field))}: ` : ''}${said}` : editJob ? 'Failed to update job' : 'Failed to add job')
+      setSavingJob('')
+      return
+    }
+    qc.invalidateQueries({ queryKey: ['admin-jobs'] })
+    if (id && photosChanged(photoOriginal, photoDraft)) {
+      try {
+        await syncPhotos(id, photoOriginal, photoDraft, (done, total) => setSavingJob(`Saving photos ${done} of ${total}…`))
+      } catch (e) {
+        // the listing is saved; stay here, showing what the server has, so the photo can be tried again (and a new listing is not added twice)
+        toast.error(`The listing was saved, but a photo was not: ${photoProblem(e)}`)
+        try {
+          const full = await apiClient.get<Job>(`/jobs/${id}/`).then(r => r.data)
+          setEditJob(full); setPhotoOriginal(draftFromJob(full)); setPhotoDraft(draftFromJob(full))
+        } catch { /* the form stays as it is */ }
+        qc.invalidateQueries({ queryKey: ['admin-jobs'] })
+        setSavingJob('')
+        return
+      }
+    }
+    qc.invalidateQueries({ queryKey: ['admin-jobs'] })   // again, now that the photos are saved too
+    toast.success(editJob ? 'Job updated' : 'Job listing added')
+    setSavingJob('')
+    setShowJobModal(false); setEditJob(null); setJobForm({ ...initialJobForm }); setPhotoOriginal(emptyDraft()); setPhotoDraft(emptyDraft())
   }
 
   // ─── Schools queries ──────────────────────────────────────────────────────
@@ -484,6 +534,9 @@ export default function AdminJobsSchoolsPage() {
                         <tr key={j.id}>
                           <td>
                             <div className="flex items-center gap-2">
+                              {j.cover_url
+                                ? <img src={j.cover_url} alt="" loading="lazy" className="h-8 w-14 flex-shrink-0 rounded object-cover" />
+                                : <span aria-hidden className="flex h-8 w-14 flex-shrink-0 items-center justify-center rounded bg-gray-100 text-gray-300"><ImageIcon size={14} /></span>}
                               {j.is_featured && <Star size={12} className="text-amber-500 flex-shrink-0" fill="currentColor" />}
                               <div>
                                 <p className="font-medium text-sm">{j.title}</p>
@@ -491,8 +544,8 @@ export default function AdminJobsSchoolsPage() {
                               </div>
                             </div>
                           </td>
-                          <td className="text-xs capitalize">{j.job_type?.replace('_', ' ')}</td>
-                          <td className="text-xs capitalize">{j.industry?.replace('_', ' ')}</td>
+                          <td className="text-xs">{j.job_type_display || formalLabel(JOB_TYPE_LABELS, j.job_type)}</td>
+                          <td className="text-xs">{formalLabel(INDUSTRY_LABELS, j.industry)}</td>
                           <td className="text-xs text-gray-500">{j.location}</td>
                           <td className="text-xs text-gray-500">{j.application_deadline ? formatDate(j.application_deadline) : '\u2014'}</td>
                           <td>
@@ -553,7 +606,7 @@ export default function AdminJobsSchoolsPage() {
                         <tr key={s.id}>
                           <td>
                             <p className="font-medium text-sm leading-snug">{s.title}</p>
-                            <p className="text-xs text-gray-400 mt-0.5 capitalize">{s.category.replace('_', ' ')}</p>
+                            <p className="text-xs text-gray-400 mt-0.5">{formalLabel(SCHOLARSHIP_CATEGORY_LABELS, s.category)}</p>
                           </td>
                           <td className="text-xs text-gray-600">{s.provider}</td>
                           <td>
@@ -639,7 +692,7 @@ export default function AdminJobsSchoolsPage() {
                               <p className="font-medium text-sm">{s.name}</p>
                             </div>
                           </td>
-                          <td className="text-xs capitalize">{s.school_type?.replace('_', ' ')}</td>
+                          <td className="text-xs">{formalLabel(SCHOOL_TYPE_LABELS, s.school_type)}</td>
                           <td className="text-xs text-gray-500">{[s.municipality, s.province].filter(Boolean).join(', ') || '\u2014'}</td>
                           <td className="text-center text-sm">{s.program_count}</td>
                           <td className="text-xs text-gray-600">
@@ -684,99 +737,117 @@ export default function AdminJobsSchoolsPage() {
 
       {/* ── Job Modal ──────────────────────────────────────────────────────────── */}
       {showJobModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-6" onClick={closeJobModal}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-3 py-4 sm:px-4" onClick={closeJobModal}>
           <div
-            className="bg-white rounded-xl shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto"
+            role="dialog" aria-modal="true" aria-label={editJob ? 'Edit Job Listing' : 'Add Job Listing'}
+            className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-white shadow-xl"
             onClick={e => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between mb-5">
+            <div className="flex items-center justify-between border-b border-gray-100 px-5 py-3.5 sm:px-6">
               <h2 className="text-base font-semibold">{editJob ? 'Edit Job Listing' : 'Add Job Listing'}</h2>
-              <button onClick={closeJobModal} aria-label="Close" className="p-1 rounded hover:bg-gray-100">
+              <button onClick={closeJobModal} aria-label="Close" className="rounded p-1 hover:bg-gray-100">
                 <X size={18} className="text-gray-400" />
               </button>
             </div>
 
-            <div className="space-y-4">
-              <div>
-                <label className="label">Job Title *</label>
-                <input className="input" value={jobForm.title} onChange={e => setJobForm(f => ({ ...f, title: e.target.value }))} placeholder="e.g., Junior Software Developer" />
-              </div>
-              <div>
-                <label className="label">Company / Organization *</label>
-                <input className="input" value={jobForm.company_or_org} onChange={e => setJobForm(f => ({ ...f, company_or_org: e.target.value }))} placeholder="Organization name" />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
+            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5 sm:px-6">
+              <fieldset className="space-y-3">
+                <legend className="mb-1 text-xs font-bold uppercase tracking-wider text-primary-700">1. Job Information</legend>
                 <div>
-                  <label className="label">Job Type</label>
-                  <select className="input" value={jobForm.job_type} onChange={e => setJobForm(f => ({ ...f, job_type: e.target.value }))}>
-                    {JOB_TYPES.map(t => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}
-                  </select>
+                  <label className="label" htmlFor="job-title">Job Title *</label>
+                  <input id="job-title" className="input" value={jobForm.title} onChange={e => setJobForm(f => ({ ...f, title: e.target.value }))} placeholder="e.g., Junior Software Developer" />
                 </div>
                 <div>
-                  <label className="label">Industry</label>
-                  <select className="input" value={jobForm.industry} onChange={e => setJobForm(f => ({ ...f, industry: e.target.value }))}>
-                    {INDUSTRIES.map(i => <option key={i} value={i}>{i.replace('_', ' ')}</option>)}
-                  </select>
+                  <label className="label" htmlFor="job-company">Company / Organization *</label>
+                  <input id="job-company" className="input" value={jobForm.company_or_org} onChange={e => setJobForm(f => ({ ...f, company_or_org: e.target.value }))} placeholder="Organization name" />
                 </div>
-              </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="label" htmlFor="job-type">Job Type</label>
+                    <select id="job-type" className="input" value={jobForm.job_type} onChange={e => setJobForm(f => ({ ...f, job_type: e.target.value }))}>
+                      {[...new Set([...JOB_TYPES, jobForm.job_type])].map(t => <option key={t} value={t}>{formalLabel(JOB_TYPE_LABELS, t)}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="label" htmlFor="job-industry">Industry</label>
+                    <select id="job-industry" className="input" value={jobForm.industry} onChange={e => setJobForm(f => ({ ...f, industry: e.target.value }))}>
+                      {[...new Set([...INDUSTRIES, jobForm.industry])].map(i => <option key={i} value={i}>{formalLabel(INDUSTRY_LABELS, i)}</option>)}
+                    </select>
+                  </div>
+                </div>
+              </fieldset>
 
-              <div>
-                <label className="label">Location</label>
-                <input className="input" value={jobForm.location} onChange={e => setJobForm(f => ({ ...f, location: e.target.value }))} placeholder="e.g., Lucena City / Remote" />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
+              <fieldset className="space-y-3">
+                <legend className="mb-1 text-xs font-bold uppercase tracking-wider text-primary-700">2. Location and Compensation</legend>
                 <div>
-                  <label className="label">Salary Range</label>
-                  <input className="input" value={jobForm.salary_range} onChange={e => setJobForm(f => ({ ...f, salary_range: e.target.value }))} placeholder="e.g., PHP 18,000/month" />
+                  <label className="label" htmlFor="job-location">Location</label>
+                  <input id="job-location" className="input" value={jobForm.location} onChange={e => setJobForm(f => ({ ...f, location: e.target.value }))} placeholder="e.g., Lucena City / Remote" />
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="label" htmlFor="job-salary">Salary Range</label>
+                    <input id="job-salary" className="input" value={jobForm.salary_range} onChange={e => setJobForm(f => ({ ...f, salary_range: e.target.value }))} placeholder="e.g., PHP 18,000/month" />
+                  </div>
+                  <div>
+                    <label className="label" htmlFor="job-deadline">Application Deadline</label>
+                    <input id="job-deadline" type="date" className="input" value={jobForm.application_deadline} onChange={e => setJobForm(f => ({ ...f, application_deadline: e.target.value }))} />
+                  </div>
+                </div>
+              </fieldset>
+
+              <fieldset className="space-y-3">
+                <legend className="mb-1 text-xs font-bold uppercase tracking-wider text-primary-700">3. Application Information</legend>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="label" htmlFor="job-link">Application Link</label>
+                    <input id="job-link" type="url" className="input" value={jobForm.application_link} onChange={e => setJobForm(f => ({ ...f, application_link: e.target.value }))} placeholder="https://…" />
+                  </div>
+                  <div>
+                    <label className="label" htmlFor="job-email">Contact Email</label>
+                    <input id="job-email" type="email" className="input" value={jobForm.contact_email} onChange={e => setJobForm(f => ({ ...f, contact_email: e.target.value }))} placeholder="hr@company.com" />
+                  </div>
+                </div>
+              </fieldset>
+
+              <fieldset className="space-y-3">
+                <legend className="mb-1 text-xs font-bold uppercase tracking-wider text-primary-700">4. Job Description and Requirements</legend>
+                <div>
+                  <label className="label" htmlFor="job-description">Description</label>
+                  <textarea id="job-description" className="input min-h-[80px]" value={jobForm.description} onChange={e => setJobForm(f => ({ ...f, description: e.target.value }))} placeholder="Job description…" />
                 </div>
                 <div>
-                  <label className="label">Application Deadline</label>
-                  <input type="date" className="input" value={jobForm.application_deadline} onChange={e => setJobForm(f => ({ ...f, application_deadline: e.target.value }))} />
+                  <label className="label" htmlFor="job-requirements">Requirements</label>
+                  <textarea id="job-requirements" className="input min-h-[60px]" value={jobForm.requirements} onChange={e => setJobForm(f => ({ ...f, requirements: e.target.value }))} placeholder="Qualifications and requirements…" />
                 </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="label">Application Link</label>
-                  <input type="url" className="input" value={jobForm.application_link} onChange={e => setJobForm(f => ({ ...f, application_link: e.target.value }))} placeholder="https://…" />
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                  <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700">
+                    <input type="checkbox" checked={jobForm.is_featured} onChange={e => setJobForm(f => ({ ...f, is_featured: e.target.checked }))} className="rounded" />
+                    Mark as Featured
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700">
+                    <input type="checkbox" checked={jobForm.is_active} onChange={e => setJobForm(f => ({ ...f, is_active: e.target.checked }))} className="rounded" />
+                    Active (visible to youth)
+                  </label>
                 </div>
-                <div>
-                  <label className="label">Contact Email</label>
-                  <input type="email" className="input" value={jobForm.contact_email} onChange={e => setJobForm(f => ({ ...f, contact_email: e.target.value }))} placeholder="hr@company.com" />
-                </div>
-              </div>
+              </fieldset>
 
-              <div>
-                <label className="label">Description</label>
-                <textarea className="input min-h-[80px]" value={jobForm.description} onChange={e => setJobForm(f => ({ ...f, description: e.target.value }))} placeholder="Job description…" />
-              </div>
-              <div>
-                <label className="label">Requirements</label>
-                <textarea className="input min-h-[60px]" value={jobForm.requirements} onChange={e => setJobForm(f => ({ ...f, requirements: e.target.value }))} placeholder="Qualifications and requirements…" />
-              </div>
-
-              <div className="flex items-center gap-6">
-                <label className="flex items-center gap-2 cursor-pointer text-sm text-gray-700">
-                  <input type="checkbox" checked={jobForm.is_featured} onChange={e => setJobForm(f => ({ ...f, is_featured: e.target.checked }))} className="rounded" />
-                  Mark as Featured
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer text-sm text-gray-700">
-                  <input type="checkbox" checked={jobForm.is_active} onChange={e => setJobForm(f => ({ ...f, is_active: e.target.checked }))} className="rounded" />
-                  Active (visible to youth)
-                </label>
-              </div>
+              <fieldset className="space-y-2">
+                <legend className="mb-1 text-xs font-bold uppercase tracking-wider text-primary-700">5. Job Photos <span className="font-normal normal-case tracking-normal text-gray-500">(optional)</span></legend>
+                {loadingPhotos
+                  ? <p className="rounded-lg bg-gray-50 px-3 py-6 text-center text-sm text-gray-500">Loading the photos of this listing…</p>
+                  : <JobPhotoManager draft={photoDraft} onChange={setPhotoDraft} disabled={!!savingJob} />}
+              </fieldset>
             </div>
 
-            <div className="flex justify-end gap-3 mt-6">
-              <button onClick={closeJobModal} className="btn-secondary btn-sm">Cancel</button>
+            <div className="flex items-center justify-end gap-3 border-t border-gray-100 px-5 py-3 sm:px-6">
+              {savingJob && <span role="status" className="mr-auto text-xs text-gray-500">{savingJob}</span>}
+              <button onClick={closeJobModal} disabled={!!savingJob} className="btn-secondary btn-sm">Cancel</button>
               <button
                 onClick={handleJobSubmit}
-                disabled={createJob.isPending || updateJob.isPending}
+                disabled={!!savingJob || loadingPhotos}
                 className="btn-primary btn-sm"
               >
-                {(createJob.isPending || updateJob.isPending) ? 'Saving…' : editJob ? 'Save Changes' : 'Add Job'}
+                {savingJob ? 'Saving…' : editJob ? 'Save Changes' : 'Add Job'}
               </button>
             </div>
           </div>
@@ -811,13 +882,13 @@ export default function AdminJobsSchoolsPage() {
                 <div>
                   <label className="label">Provider Type</label>
                   <select className="input" value={scholarshipForm.provider_type} onChange={e => setScholarshipForm(f => ({ ...f, provider_type: e.target.value }))}>
-                    {PROVIDER_TYPES.map(t => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}
+                    {PROVIDER_TYPES.map(t => <option key={t} value={t}>{formalLabel(SCHOLARSHIP_PROVIDER_LABELS, t)}</option>)}
                   </select>
                 </div>
                 <div>
                   <label className="label">Category</label>
                   <select className="input" value={scholarshipForm.category} onChange={e => setScholarshipForm(f => ({ ...f, category: e.target.value }))}>
-                    {SCHOLARSHIP_CATEGORIES.map(c => <option key={c} value={c}>{c.replace('_', ' ')}</option>)}
+                    {SCHOLARSHIP_CATEGORIES.map(c => <option key={c} value={c}>{formalLabel(SCHOLARSHIP_CATEGORY_LABELS, c)}</option>)}
                   </select>
                 </div>
               </div>
@@ -967,7 +1038,7 @@ export default function AdminJobsSchoolsPage() {
               <div>
                 <label className="label">School Type</label>
                 <select className="input" value={schoolForm.school_type} onChange={e => setSchoolForm(f => ({ ...f, school_type: e.target.value }))}>
-                  {SCHOOL_TYPES.map(t => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}
+                  {SCHOOL_TYPES.map(t => <option key={t} value={t}>{formalLabel(SCHOOL_TYPE_LABELS, t)}</option>)}
                 </select>
               </div>
 

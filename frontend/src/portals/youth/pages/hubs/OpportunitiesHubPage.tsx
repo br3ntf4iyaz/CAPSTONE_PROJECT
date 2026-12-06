@@ -34,6 +34,7 @@ interface Job {
   application_deadline?: string
   is_featured: boolean
   deadline_status: 'open' | 'soon' | 'closed' | 'none'
+  cover_url?: string | null
 }
 
 interface School {
@@ -293,6 +294,12 @@ function JobPreviewCard({ job }: { job: Job }) {
           : 'border-ink-100 hover:border-primary-300',
       )}
     >
+      {/* Primary Cover Photo in 16:9, or a placeholder of the same size */}
+      <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-ink-100">
+        {job.cover_url
+          ? <img src={job.cover_url} alt="" loading="lazy" className="h-full w-full object-cover" onError={e => { e.currentTarget.style.display = 'none' }} />
+          : <div aria-hidden className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary-50 via-white to-accent-50 text-3xl">{INDUSTRY_ICONS[job.industry] ?? '📋'}</div>}
+      </div>
       <div className="flex items-start gap-3">
         <div className="w-9 h-9 rounded-xl bg-ink-50 flex items-center justify-center text-base flex-shrink-0">
           {INDUSTRY_ICONS[job.industry] ?? '📋'}

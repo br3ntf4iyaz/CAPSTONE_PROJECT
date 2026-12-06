@@ -10,13 +10,17 @@ class JobOpportunity(models.Model):
         ('internship', 'Internship'),
         ('volunteer', 'Volunteer'),
     ]
+    # The stored keys never change (old records keep working); only the words shown to people are formal.
     INDUSTRIES = [
         ('government', 'Government'),
-        ('private', 'Private Sector'),
-        ('ngo', 'NGO/Non-Profit'),
+        ('private', 'Private'),
+        ('ngo', 'Nonprofit'),
         ('education', 'Education'),
-        ('health', 'Health'),
+        ('health', 'Healthcare'),
         ('tech', 'Technology'),
+        ('business', 'Business'),
+        ('engineering', 'Engineering'),
+        ('agriculture', 'Agriculture'),
         ('other', 'Other'),
     ]
 
@@ -56,6 +60,27 @@ class JobOpportunity(models.Model):
         return f'{self.title} — {self.company_or_org} ({self.get_job_type_display()})'
 
 
+class JobPhoto(models.Model):
+    """A picture of a job listing. At most one is the Primary Cover Photo; the others are Additional Photos, shown in `order`.
+
+    The pictures are files on the server's storage (like every other upload); the database only keeps their path.
+    """
+    job = models.ForeignKey(JobOpportunity, on_delete=models.CASCADE, related_name='photos')
+    image = models.ImageField(upload_to='job_photos/')
+    is_cover = models.BooleanField(default=False)
+    order = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-is_cover', 'order', 'id']
+        constraints = [
+            models.UniqueConstraint(fields=['job'], condition=models.Q(is_cover=True), name='one_cover_photo_per_job'),
+        ]
+
+    def __str__(self):
+        return f'{"Cover" if self.is_cover else "Photo"} of {self.job_id}'
+
+
 class SavedJob(models.Model):
     """Youth user bookmarks a job / scholarship posting."""
     user = models.ForeignKey(
@@ -76,3 +101,14 @@ class SavedJob(models.Model):
 
     def __str__(self):
         return f'{self.user} saved {self.job.title}'
+
+
+from django.db.models.signals import post_delete  # noqa: E402
+from django.dispatch import receiver  # noqa: E402
+
+
+@receiver(post_delete, sender=JobPhoto)
+def _remove_photo_file(sender, instance, **kwargs):
+    """A deleted photo (or a deleted job, with its photos) leaves no file behind on the storage."""
+    if instance.image:
+        instance.image.delete(save=False)

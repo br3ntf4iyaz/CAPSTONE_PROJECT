@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Briefcase, MapPin, Clock, DollarSign, Search,
   Star, ExternalLink, X, Calendar, ChevronRight,
-  Building2, Filter, Bookmark, BookmarkCheck,
+  Building2, Filter, Bookmark, BookmarkCheck, ChevronLeft,
 } from 'lucide-react'
 import MapLink from '@/components/ui/MapLink'
 import toast from 'react-hot-toast'
@@ -11,6 +11,7 @@ import ApplyModal, { splitRequirements } from '../components/ApplyModal'
 import { AppliedBadge, AppliedNotice, useApplied } from '../components/AppliedStatus'
 import apiClient from '@/api/client'
 import { formatDate, cn, toArray } from '@/utils'
+import { INDUSTRY_LABELS } from '@/utils/formalLabels'
 import { ListSkeleton } from '@/components/ui/Skeleton'
 import { QueryError } from '@/components/ui/QueryError'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -34,6 +35,9 @@ interface Job {
   is_saved: boolean
   deadline_status: 'open' | 'soon' | 'closed' | 'none'
   created_at: string
+  cover_url?: string | null
+  cover?: { id: number; url: string } | null
+  photos?: { id: number; url: string }[]
 }
 
 const JOB_TYPE_CHIPS = [
@@ -42,18 +46,13 @@ const JOB_TYPE_CHIPS = [
   { value: 'part_time', label: 'Part Time' },
   { value: 'contract', label: 'Contract' },
   { value: 'internship', label: 'Internship' },
+  { value: 'volunteer', label: 'Volunteer' },
   { value: '__saved__', label: '🔖 Saved' },
 ]
 
 const INDUSTRIES = [
   { value: '', label: 'All Industries' },
-  { value: 'government', label: 'Government' },
-  { value: 'private', label: 'Private Sector' },
-  { value: 'ngo', label: 'NGO/Non-Profit' },
-  { value: 'education', label: 'Education' },
-  { value: 'health', label: 'Health' },
-  { value: 'tech', label: 'Technology' },
-  { value: 'other', label: 'Other' },
+  ...Object.entries(INDUSTRY_LABELS).map(([value, label]) => ({ value, label })),
 ]
 
 const JOB_TYPE_COLORS: Record<string, string> = {
@@ -61,6 +60,7 @@ const JOB_TYPE_COLORS: Record<string, string> = {
   part_time:  'bg-blue-100 text-blue-800',
   contract:   'bg-amber-100 text-amber-800',
   internship: 'bg-purple-100 text-purple-800',
+  volunteer:  'bg-rose-100 text-rose-800',
 }
 
 const INDUSTRY_ICONS: Record<string, string> = {
@@ -70,6 +70,9 @@ const INDUSTRY_ICONS: Record<string, string> = {
   education:  '🎓',
   health:     '🏥',
   tech:       '💻',
+  business:   '💼',
+  engineering: '🛠️',
+  agriculture: '🌾',
   other:      '📋',
 }
 
@@ -81,6 +84,50 @@ function getDeadlineStatus(job: Pick<Job, 'deadline_status' | 'application_deadl
   if (ms < 0) return 'closed'
   if (ms < 7 * 86_400_000) return 'soon'
   return 'open'
+}
+
+// ─── Photos ──────────────────────────────────────────────────────────────────
+
+/** The Primary Cover Photo in 16:9, or a clean placeholder of the same size (never a broken picture). */
+function JobCover({ job, className, onOpen }: { job: Pick<Job, 'cover_url' | 'cover' | 'industry' | 'title'>; className?: string; onOpen?: () => void }) {
+  const [broken, setBroken] = useState(false)
+  const url = job.cover?.url ?? job.cover_url
+  const inner = url && !broken
+    ? <img src={url} alt={`Cover photo of ${job.title}`} loading="lazy" onError={() => setBroken(true)} className="h-full w-full object-cover" />
+    : (
+      <div aria-hidden className="flex h-full w-full flex-col items-center justify-center gap-1 bg-gradient-to-br from-primary-50 via-white to-accent-50 text-primary-300">
+        <span className="text-3xl leading-none">{INDUSTRY_ICONS[job.industry] ?? '📋'}</span>
+        <Briefcase size={16} />
+      </div>
+    )
+  const box = cn('relative aspect-video w-full overflow-hidden rounded-lg bg-ink-100', className)
+  return onOpen && url && !broken
+    ? <button type="button" onClick={onOpen} aria-label="View the photo larger" className={cn(box, 'block cursor-zoom-in')}>{inner}</button>
+    : <div className={box}>{inner}</div>
+}
+
+/** The photos of a listing, one at a time, larger: arrows or the keyboard to go to the next one. */
+function PhotoViewer({ photos, start, onClose }: { photos: { id: number; url: string }[]; start: number; onClose: () => void }) {
+  const [i, setI] = useState(start)
+  const go = (by: number) => setI(n => (n + by + photos.length) % photos.length)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.stopPropagation(); onClose() }
+      else if (e.key === 'ArrowRight' && photos.length > 1) go(1)
+      else if (e.key === 'ArrowLeft' && photos.length > 1) go(-1)
+    }
+    document.addEventListener('keydown', onKey, true)
+    return () => document.removeEventListener('keydown', onKey, true)
+  }, [photos.length, onClose])
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Job photos" className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 p-3" onClick={e => { e.stopPropagation(); onClose() }}>
+      <button type="button" onClick={e => { e.stopPropagation(); onClose() }} aria-label="Close" className="absolute right-3 top-3 rounded-full bg-white/15 p-2 text-white hover:bg-white/25"><X size={18} /></button>
+      {photos.length > 1 && <button type="button" onClick={e => { e.stopPropagation(); go(-1) }} aria-label="Previous photo" className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/15 p-2 text-white hover:bg-white/25"><ChevronLeft size={22} /></button>}
+      <img src={photos[i].url} alt={`Photo ${i + 1} of ${photos.length}`} onClick={e => e.stopPropagation()} className="max-h-[88vh] max-w-full rounded-lg object-contain" />
+      {photos.length > 1 && <button type="button" onClick={e => { e.stopPropagation(); go(1) }} aria-label="Next photo" className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/15 p-2 text-white hover:bg-white/25"><ChevronRight size={22} /></button>}
+      <p className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-xs text-white">{i + 1} / {photos.length}</p>
+    </div>
+  )
 }
 
 // ─── Bookmark button ─────────────────────────────────────────────────────────
@@ -120,6 +167,7 @@ function BookmarkButton({ job, size = 16 }: { job: Job; size?: number }) {
 
 function JobDetailDrawer({ job, onClose }: { job: Job; onClose: () => void }) {
   const [applying, setApplying] = useState(false)
+  const [viewing, setViewing] = useState<number | null>(null)
   const { data: detail } = useQuery<Job>({
     queryKey: ['job-detail', job.id],
     queryFn: () => apiClient.get(`/jobs/${job.id}/`).then(r => r.data),
@@ -128,6 +176,8 @@ function JobDetailDrawer({ job, onClose }: { job: Job; onClose: () => void }) {
   const j = detail ?? job
   const applied = useApplied('job', job.id)
   const dl = getDeadlineStatus(j)
+  const extraPhotos = j.photos ?? []
+  const everyPhoto = [...(j.cover?.url ? [{ id: -1, url: j.cover.url }] : []), ...extraPhotos]
 
   return (
     <div
@@ -167,6 +217,23 @@ function JobDetailDrawer({ job, onClose }: { job: Job; onClose: () => void }) {
           </div>
         </div>
         <div className="ph-stripe h-1 w-full" />
+        </div>
+
+        {/* Cover photo, then the other photos (only when there are any) */}
+        <div className="space-y-2 px-6 pt-4">
+          <JobCover job={j} onOpen={everyPhoto.length ? () => setViewing(0) : undefined} />
+          {extraPhotos.length > 0 && (
+            <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4" aria-label="More photos">
+              {extraPhotos.map((ph, n) => (
+                <li key={ph.id}>
+                  <button type="button" onClick={() => setViewing((j.cover?.url ? 1 : 0) + n)} aria-label={`View photo ${n + 1} larger`}
+                    className="block aspect-square w-full cursor-zoom-in overflow-hidden rounded-lg border border-ink-100 bg-ink-50">
+                    <img src={ph.url} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-200 hover:scale-105" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         {/* Meta pills */}
@@ -233,6 +300,7 @@ function JobDetailDrawer({ job, onClose }: { job: Job; onClose: () => void }) {
             </a>
           )}
         </div>
+        {viewing !== null && everyPhoto.length > 0 && <PhotoViewer photos={everyPhoto} start={Math.min(viewing, everyPhoto.length - 1)} onClose={() => setViewing(null)} />}
         {applying && (
           <ApplyModal kind="job" objectId={j.id} title={j.title} provider={j.company_or_org}
             resubmit={applied?.status === 'rejected' || applied?.status === 'revoked'}
@@ -263,11 +331,9 @@ function JobCard({ job, onClick }: { job: Job; onClick: () => void }) {
       onClick={onClick}
       className="w-full text-left"
     >
-      <div className="flex items-start gap-3">
-        {/* Icon */}
-        <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-ink-100 flex items-center justify-center text-lg">
-          {INDUSTRY_ICONS[job.industry] ?? '📋'}
-        </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+        {/* Primary Cover Photo (or a placeholder of the same size) */}
+        <JobCover job={job} className="sm:w-44 sm:flex-shrink-0" />
 
         <div className="flex-1 min-w-0">
           {/* Title row */}
