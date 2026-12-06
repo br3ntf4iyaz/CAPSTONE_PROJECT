@@ -79,9 +79,9 @@ export default function PublicEventsPage() {
                 evt.is_featured && 'ring-2 ring-accent-400'
               )}>
                 {/* Date strip */}
-                <div className="bg-primary-600 text-white text-center py-4">
-                  <span className="block text-[10px] font-extrabold tracking-widest">{mon}</span>
-                  <span className="block text-4xl font-extrabold leading-tight tabular-nums">{day}</span>
+                <div className="border-b border-ink-100 bg-white text-center">
+                  <span className="block bg-alert-500 py-1 text-[11px] font-extrabold tracking-widest text-white">{mon}</span>
+                  <span className="block py-2 text-4xl font-extrabold leading-tight tabular-nums text-ink-900">{day}</span>
                 </div>
                 <div className="p-5 flex flex-col gap-3 flex-1">
                   {evt.is_featured && (

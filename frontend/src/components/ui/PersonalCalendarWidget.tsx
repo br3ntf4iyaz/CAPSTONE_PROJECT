@@ -365,9 +365,9 @@ export default function PersonalCalendarWidget({ className }: { className?: stri
                   const d = new Date(ev.date + 'T00:00:00')
                   return (
                     <div key={ev.id} className="flex gap-3 items-start">
-                      <div className="flex-shrink-0 w-9 text-center bg-primary-50 rounded-lg py-1">
-                        <p className="text-[9px] font-bold text-primary-600 uppercase">{MONTH_NAMES[d.getMonth()].slice(0,3)}</p>
-                        <p className="text-sm font-extrabold text-primary-700 leading-none">{d.getDate()}</p>
+                      <div className="flex-shrink-0 w-9 overflow-hidden rounded-lg bg-white text-center shadow-sm ring-1 ring-ink-100">
+                        <p className="bg-alert-500 py-px text-[8px] font-extrabold uppercase text-white">{MONTH_NAMES[d.getMonth()].slice(0,3)}</p>
+                        <p className="py-0.5 text-sm font-extrabold leading-none text-ink-900">{d.getDate()}</p>
                       </div>
                       <div className="flex-1 min-w-0 pt-0.5">
                         <p className="text-xs font-semibold text-gray-800 truncate">{ev.title}</p>
