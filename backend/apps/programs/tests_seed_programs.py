@@ -10,6 +10,7 @@ from apps.programs.models import YouthProgram
 
 MEDIA = tempfile.mkdtemp(prefix='lydop-seed-programs-')
 bonifacio = importlib.import_module('apps.programs.migrations.0019_seed_bonifacio_day_program')
+dapc = importlib.import_module('apps.programs.migrations.0020_seed_dapc_week_program')
 
 
 @override_settings(MEDIA_ROOT=MEDIA)
@@ -43,3 +44,16 @@ class BonifacioDayProgramTests(APITestCase):
         self.assertEqual(len(rows), 1)
         one = self.client.get(f'/api/programs/{rows[0]["id"]}/')
         self.assertEqual((one.status_code, len(one.data['photos'])), (200, 3))
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class DapcWeekProgramTests(APITestCase):
+    def test_it_is_a_completed_health_program_with_its_poster_as_the_cover_and_no_made_up_dates(self):
+        dapc.create_program(django_apps)
+        dapc.create_program(django_apps)
+        p = YouthProgram.objects.get()
+        self.assertEqual((p.status, p.category, p.is_published, p.start_date, p.end_date), ('completed', 'health', True, None, None))
+        self.assertTrue(p.thumbnail and p.thumbnail.storage.exists(p.thumbnail.name))
+        self.assertIn('Lucenahin', p.description)
+        self.assertNotIn('http', p.description)
+        self.assertTrue(all(ord(c) < 0x2200 for c in p.description))   # no emoji or styled letters
