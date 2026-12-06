@@ -1283,8 +1283,7 @@ function PhotoGrid({ images }: { images: CommunityPostImage[] }) {
             className="relative cursor-pointer overflow-hidden bg-ink-100 group"
             onClick={() => setLightboxIdx(0)} title="Open the photo"
           >
-            {/* the photo fills the whole width of the box at its own shape; only a very tall photo is capped, with a soft blurred copy of itself at the sides instead of black bands */}
-            {portrait && <img src={images[0].url} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-70 blur-2xl" />}
+            {/* the photo fills the whole width of the box at its own shape; only a very tall photo is capped in height and centred on a plain light background (no second copy of the photo behind it) */}
             <img
               src={images[0].url}
               alt="Photo in the post. Click to open it larger."
