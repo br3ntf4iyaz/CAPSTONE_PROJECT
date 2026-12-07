@@ -68,7 +68,7 @@ export default function AdminOrgRegistryPage() {
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="page-title">Youth Organizations</h1>
+          <h1 className="page-title">Youth Organization Directory & Registration</h1>
           <p className="page-subtitle">Check the applications of youth organizations, register them with LYDO, and keep track of them afterwards.</p>
         </div>
         {(

@@ -301,7 +301,7 @@ const NAV_GROUPS = [
     { label: 'SK Compliance Monitoring', icon: Landmark, to: '/admin/sk-compliance' },
   ] },
   { title: 'Youth and community', items: [
-    { label: 'Youth Organizations', icon: Users, to: '/admin/yorp' },
+    { label: 'Youth Organization Directory & Registration', icon: Users, to: '/admin/yorp' },
     { label: 'Activity Credits', icon: UserCheck, to: '/admin/participation' },
     { label: 'SK Officials', icon: Users, to: '/admin/sk-officials' },
     { label: 'User Management', icon: UserCog, to: '/admin/users' },
@@ -582,7 +582,7 @@ export default function AdminLayout() {
                         {((unreadByPage[to] ?? 0) > 0 || (to === '/admin/sk-compliance' && skUnread > 0)) && collapsed && (
                           <span aria-hidden className="absolute right-2 top-1.5 hidden h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-primary-900 lg:block" />
                         )}
-                        <span className={cn('truncate flex-1', collapsed && 'lg:hidden')}>{label}</span>
+                        <span className={cn('min-w-0 flex-1 leading-snug', collapsed && 'lg:hidden')}>{label}</span>
                         {to === '/admin/sk-compliance' && skUnread > 0 && (
                           <span
                             className={cn('inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-extrabold text-white shadow-[0_0_0_2px_rgba(0,20,80,0.9)]', collapsed && 'lg:hidden')}

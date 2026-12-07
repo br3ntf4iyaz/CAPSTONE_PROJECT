@@ -35,7 +35,7 @@ export default function OrganizationKinds() {
         <KpiCard label={plural(k.yso.registered, 'Registered Youth-Serving Organization')} value={k.yso.registered} icon={HeartHandshake} tone="gold" hint={`${k.yso.active} active · ${k.yso.waiting} waiting for LYDO`} />
       </div>
       {k.unclassified > 0 && (
-        <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">{countOf(k.unclassified, 'older entry', 'older entries')} {plural(k.unclassified, 'has', 'have')} no kind yet, because {plural(k.unclassified, 'it was', 'they were')} made before registration asked for it, and {plural(k.unclassified, 'is', 'are')} not counted above. <Link to="/admin/yorp" className="font-semibold underline">Youth Organizations</Link></p>
+        <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">{countOf(k.unclassified, 'older entry', 'older entries')} {plural(k.unclassified, 'has', 'have')} no kind yet, because {plural(k.unclassified, 'it was', 'they were')} made before registration asked for it, and {plural(k.unclassified, 'is', 'are')} not counted above. <Link to="/admin/yorp" className="font-semibold underline">Youth Organization Directory & Registration</Link></p>
       )}
       <ChartCard title="Comparison" note="Registration and verification, Youth Organizations beside Youth-Serving Organizations">
         <GroupedBars data={compare} series={[{ key: 'Youth Organizations', color: '#0038a8' }, { key: 'Youth-Serving', color: '#fcd116' }]} />
