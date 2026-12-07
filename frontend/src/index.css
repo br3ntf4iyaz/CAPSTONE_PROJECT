@@ -792,3 +792,44 @@ a:hover > .fs-ring, button:hover > .fs-ring, a.fs-ring:hover { scale: 1.09; box-
 /* the comment box keeps its own compact sizes on phones (the general touch sizes would squeeze the words out of it) */
 div[data-comment-box] textarea { min-height: 0; }
 div[data-comment-box] button[class] { min-width: 32px; min-height: 36px; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Admin tables: one look everywhere. Deep navy text on a light-blue header, white and soft ice-blue rows, a clearer blue under the
+   pointer with a slim royal-blue mark on the left, and a rounded card with a very soft shadow around it.
+   A row that has its own colour (a total, a warning, an open month) keeps it; so does a status badge. Dark mode keeps its own colours.
+   ═══════════════════════════════════════════════════════════════════════════ */
+html:not(.dark) .admin-main .table-wrap {
+  border: 1px solid #d6e2f5;
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px rgba(0, 32, 96, 0.05), 0 6px 18px -10px rgba(0, 32, 96, 0.14);
+}
+html:not(.dark) .admin-main table thead th {
+  background-color: #e5edfc;
+  color: #0f2a6b;
+  font-weight: 700;
+  border-bottom: 1px solid #d6e2f5;
+}
+html:not(.dark) .admin-main table thead tr { background-color: #e5edfc; }
+html:not(.dark) .admin-main table tbody td { border-bottom: 1px solid rgba(214, 226, 245, 0.75); color: #1f2f4f; }
+html:not(.dark) .admin-main table tbody tr:last-child td { border-bottom: 0; }
+html:not(.dark) .admin-main table tbody tr:nth-child(odd):not([class^='bg-']):not([class*=' bg-']) { background-color: #ffffff; }
+html:not(.dark) .admin-main table tbody tr:nth-child(even):not([class^='bg-']):not([class*=' bg-']) { background-color: #eaf1fd; }
+html:not(.dark) .admin-main table tbody tr:nth-child(even) > td.sticky.bg-white { background-color: #eaf1fd; }
+html:not(.dark) .admin-main .zebra-list > :nth-child(even) { background-color: #eaf1fd; }
+html:not(.dark) .admin-main table[data-stack] tbody tr:nth-child(even):not([class^='bg-']):not([class*=' bg-']) { background-color: #eaf1fd; }
+/* the pointer: a slightly stronger blue and a slim royal-blue mark on the left of the row */
+.admin-main table tbody tr { transition: background-color 0.16s ease; }
+.admin-main table tbody tr > td:first-child { transition: box-shadow 0.16s ease; }
+html:not(.dark) .admin-main table tbody tr:hover:hover:nth-child(n):nth-child(n),
+html:not(.dark) .admin-main table tbody tr:hover:hover > td.sticky.bg-white.bg-white { background-color: #dce9ff; }
+html:not(.dark) .admin-main table tbody tr:hover > td:first-child { box-shadow: inset 3px 0 0 #1d4ed8; }
+/* an open or selected row: a light royal blue and the same mark, a little stronger */
+html:not(.dark) .admin-main table tbody tr[aria-selected='true'],
+html:not(.dark) .admin-main table tbody tr.is-selected,
+html:not(.dark) .admin-main table tbody tr.bg-primary-50 { background-color: #d3e3ff; }
+html:not(.dark) .admin-main table tbody tr[aria-selected='true'] > td:first-child,
+html:not(.dark) .admin-main table tbody tr.is-selected > td:first-child,
+html:not(.dark) .admin-main table tbody tr.bg-primary-50 > td:first-child { box-shadow: inset 4px 0 0 #1d4ed8; }
+/* a tool tucked in a cell gets a calm blue outline and a soft blue hover, the same in every table */
+html:not(.dark) .admin-main table tbody td button:not([class*='btn']):not([class*='bg-']):hover { background-color: rgba(29, 78, 216, 0.08); }
+@media (prefers-reduced-motion: reduce) { .admin-main table tbody tr, .admin-main table tbody tr > td:first-child { transition: none; } }
