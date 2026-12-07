@@ -77,6 +77,7 @@ class ResourceViewSet(viewsets.ModelViewSet):
             qs = Resource.objects.all()
         else:
             qs = Resource.objects.filter(is_published=True)
+        qs = qs.select_related('uploaded_by')   # the list shows who uploaded each one: one query, not one per row
 
         category = self.request.query_params.get('category')
         if category:

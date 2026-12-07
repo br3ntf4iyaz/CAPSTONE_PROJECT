@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.cache import cache
 from django.shortcuts import get_object_or_404
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -132,8 +133,15 @@ class AuditDaysView(APIView):
     permission_classes = [IsAuthenticated, IsAdminRole]
 
     def get(self, request):
-        payloads.anchor_audit_days()
-        return Response({**_backend_info(), 'days': payloads.recent_audit_days(30)})
+        # Fingerprinting every entry of 30 days is the slowest thing the admin opens, so the answer is kept for a minute (off in the tests)
+        seconds = getattr(settings, 'PUBLIC_CACHE_SECONDS', 0)
+        kept = cache.get('ledger-audit-days') if seconds else None
+        if kept is None:
+            payloads.anchor_audit_days()
+            kept = {**_backend_info(), 'days': payloads.recent_audit_days(30)}
+            if seconds:
+                cache.set('ledger-audit-days', kept, seconds)
+        return Response(kept)
 
 
 class LedgerStatusView(APIView):
