@@ -44,7 +44,7 @@ class AutomaticParticipationTests(TestCase):
         self.assertEqual(rec.reference_id, self.event.pk)
         self._checkin()  # a second try changes nothing
         self.assertEqual(ComplianceRecord.objects.filter(user=self.person, record_type='event_attendance').count(), 1)
-        note = Notification.objects.get(user=self.admin, title='New participation recorded')
+        note = Notification.objects.get(user=self.admin, title='New activity credits recorded')
         self.assertEqual(note.link, '/admin/participation')
         self.assertIn('Pat Cruz', note.message)
 

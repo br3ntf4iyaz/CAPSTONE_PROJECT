@@ -302,7 +302,7 @@ const NAV_GROUPS = [
   ] },
   { title: 'Youth and community', items: [
     { label: 'Youth Organizations', icon: Users, to: '/admin/yorp' },
-    { label: 'Youth Participation', icon: UserCheck, to: '/admin/participation' },
+    { label: 'Activity Credits', icon: UserCheck, to: '/admin/participation' },
     { label: 'SK Officials', icon: Users, to: '/admin/sk-officials' },
     { label: 'User Management', icon: UserCog, to: '/admin/users' },
     { label: 'Community Feed', icon: MessagesSquare, to: '/admin/community' },

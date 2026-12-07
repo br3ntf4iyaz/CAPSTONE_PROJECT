@@ -110,7 +110,7 @@ export default function AdminParticipationPage() {
 
   return (
     <div className="space-y-5">
-      <AdminHero eyebrow="Youth and community" title="Youth Participation" description="Record attendance at barangay council meetings, events, and other youth activities." icon={UserCheck} />
+      <AdminHero eyebrow="Youth and community" title="Activity Credits" description="Record the activities a youth took part in, and the credits they earn: barangay council meetings, events, and other youth activities." icon={UserCheck} />
 
       {/* New record */}
       <form

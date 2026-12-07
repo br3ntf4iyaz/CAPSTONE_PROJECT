@@ -725,7 +725,7 @@ function UserMenu({ user }: { user: NonNullable<ReturnType<typeof useAuthStore>[
           <div className="p-1.5">
             <MenuRow to="/profile" icon={User} onClick={() => setOpen(false)}>My Space</MenuRow>
             <MenuRow to="/my-id-card" icon={CreditCard} onClick={() => setOpen(false)}>My Digital ID</MenuRow>
-            <MenuRow to="/my-participation" icon={ListChecks} onClick={() => setOpen(false)}>My Participation</MenuRow>
+            <MenuRow to="/my-participation" icon={ListChecks} onClick={() => setOpen(false)}>Activity Credits</MenuRow>
             <MenuRow
               to="/verify-identity"
               icon={verification?.is_verified ? ShieldCheck : ShieldAlert}
@@ -751,7 +751,7 @@ function MobileAccountLinks({ user, onNavigate }: { user: NonNullable<ReturnType
     <div className="border-t border-ink-100 px-4 py-2">
       <p className="truncate px-4 pb-1 pt-1 text-xs text-ink-500">{user.first_name} {user.last_name} · {user.email}</p>
       <MenuRow to="/my-id-card" icon={CreditCard} onClick={onNavigate}>My Digital ID</MenuRow>
-      <MenuRow to="/my-participation" icon={ListChecks} onClick={onNavigate}>My Participation</MenuRow>
+      <MenuRow to="/my-participation" icon={ListChecks} onClick={onNavigate}>Activity Credits</MenuRow>
       <MenuRow icon={LogOut} danger onClick={() => { authStore.logout(); qc.clear(); navigate('/login') }}>Log out</MenuRow>
     </div>
   )

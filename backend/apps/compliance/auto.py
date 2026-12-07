@@ -1,6 +1,6 @@
 """Participation that is recorded by the system itself (no one types it in).
 
-A youth who checks in to an event or finishes a course earns credits in Youth Participation.
+A youth who checks in to an event or finishes a course earns credits in Activity Credits.
 Every automatic record has no "recorded_by" and points to what it came from (reference_id),
 so the same event or course can never be counted twice for the same person.
 """
@@ -39,19 +39,19 @@ def tell_youth(rec):
     try:
         from apps.notifications.views import create_notification
         credits = f'+{count_of(rec.value, "credit")}'
-        create_notification(rec.user, 'Participation credits added', f'{credits}: {rec.description or rec.get_record_type_display()}', 'system', link='/my-participation')
+        create_notification(rec.user, 'Activity credits added', f'{credits}: {rec.description or rec.get_record_type_display()}', 'system', link='/my-participation')
     except Exception:
         pass
 
 
 def _tell_lydo(rec):
-    """LYDO sees who earned credits, with a link to the Youth Participation page. Never blocks the activity."""
+    """LYDO sees who earned credits, with a link to the Activity Credits page. Never blocks the activity."""
     try:
         from django.contrib.auth import get_user_model
         from apps.notifications.views import create_notification
         who = rec.user.full_name or rec.user.email
         text = f'{who}: {rec.description} (+{count_of(rec.value, "credit")}).'
         for admin in get_user_model().objects.filter(role__in=['lgu_admin', 'super_admin'], is_active=True):
-            create_notification(admin, 'New participation recorded', text, 'system', link='/admin/participation')
+            create_notification(admin, 'New activity credits recorded', text, 'system', link='/admin/participation')
     except Exception:
         pass

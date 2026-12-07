@@ -23,7 +23,7 @@ export default function MyParticipationPage() {
 
   return (
     <div className="space-y-6">
-      <PageHero eyebrow="Participate" title="My Participation" description="The youth activities you took part in, and the credits you earned." icon={ListChecks}>
+      <PageHero eyebrow="Participate" title="Activity Credits" description="The youth activities you took part in, and the credits you earned." icon={ListChecks}>
         <HeroPill><Star size={15} className="text-accent-300" /> {countOf(d.total_credits, 'Credit')}</HeroPill>
         <HeroPill><ListChecks size={15} className="text-accent-300" /> {d.count.toLocaleString()} Recorded</HeroPill>
       </PageHero>

@@ -17,7 +17,7 @@ class MyParticipationTests(APITestCase):
         self.ana = User.objects.create_user(email='ana@t.local', password='x', role='youth', first_name='Ana')
 
     def told(self, user):
-        return Notification.objects.filter(user=user, title='Participation credits added')
+        return Notification.objects.filter(user=user, title='Activity credits added')
 
     def test_a_record_typed_by_lydo_tells_the_youth(self):
         self.client.force_authenticate(self.admin)
