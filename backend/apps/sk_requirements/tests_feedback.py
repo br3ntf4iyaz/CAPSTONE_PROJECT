@@ -416,6 +416,48 @@ class ModerationTests(Base):
         self.assertEqual(self.act(self.boss, self.admin, action='suspend').status_code, 201)
         self.assertEqual(self.as_(self.youth).get(MODERATION).status_code, 403)
 
+    def test_the_history_can_be_deleted_for_good_but_never_what_is_in_force(self):
+        self.act(self.admin, self.youth, action='restrict', features=['feedback'], duration_days=7)
+        self.act(self.admin, self.youth, action='restore')
+        self.act(self.admin, self.youth, action='suspend', duration_days=3)    # still in force
+        url = f'{MODERATION}{self.youth.pk}/'
+        history = self.as_(self.admin).get(url).data['history']
+        self.assertEqual(len(history), 3)
+        old = next(h['id'] for h in history if h['action'] == 'restrict')
+        # one line, chosen
+        r = self.as_(self.admin).delete(url, {'ids': [old]}, format='json')
+        self.assertEqual((r.status_code, r.data), (200, {'deleted': 1, 'kept_in_force': 0}))
+        self.assertEqual(sorted(h['action'] for h in self.as_(self.admin).get(url).data['history']), ['restore', 'suspend'])
+        # everything else: the suspension in force stays
+        r = self.as_(self.admin).delete(url, {}, format='json')
+        self.assertEqual((r.status_code, r.data), (200, {'deleted': 1, 'kept_in_force': 1}))
+        self.assertEqual([h['action'] for h in self.as_(self.admin).get(url).data['history']], ['suspend'])
+        self.assertEqual(AuditLog.objects.filter(action='account_history_deleted').count(), 2)
+        self.assertEqual(self.as_(self.admin).delete(url, {'ids': ['x']}, format='json').status_code, 400)
+
+    def test_who_may_delete_the_history(self):
+        self.act(self.admin, self.youth, action='suspend')
+        url = f'{MODERATION}{self.youth.pk}/'
+        for actor in (self.youth, self.sk, self.leader):
+            self.assertEqual(self.as_(actor).delete(url, {}, format='json').status_code, 403)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.delete(url, {}, format='json').status_code, 401)
+        self.assertEqual(self.as_(self.admin).delete(f'{MODERATION}{self.admin.pk}/', {}, format='json').status_code, 403)   # not on one's own account
+        self.assertEqual(self.as_(self.admin).delete(f'{MODERATION}{self.boss.pk}/', {}, format='json').status_code, 403)    # a staff account is for a Super Admin
+        self.assertEqual(AccountSanction.objects.count(), 1)
+
+    def test_deleting_a_feedback_deletes_the_history_that_came_from_it_but_not_what_is_in_force(self):
+        pk = self.send(self.youth)
+        other = self.send(self.youth, subject='Another one')
+        self.act(self.admin, self.youth, action='restrict', features=['feedback'], feedback=pk)
+        self.act(self.admin, self.youth, action='restore', feedback=pk)
+        self.act(self.admin, self.youth, action='restrict', features=['post'], feedback=other)      # decided from another feedback, still in force
+        self.act(self.admin, self.youth, action='suspend', feedback=pk)                              # from this one, still in force
+        self.assertEqual(AccountSanction.objects.filter(user=self.youth).count(), 4)
+        self.assertEqual(self.as_(self.admin).delete(f'{URL}{pk}/purge/').status_code, 204)
+        left = sorted(AccountSanction.objects.filter(user=self.youth).values_list('action', 'feedback_ref'))
+        self.assertEqual(left, [('restrict', other), ('suspend', pk)])
+
     def test_a_reason_is_required(self):
         for body in ({'action': 'suspend', 'reason': ''}, {'action': 'restrict', 'features': []}, {'action': 'restrict', 'features': ['login']},
                      {'action': 'suspend', 'duration_days': 999}, {'action': 'delete'}, {'action': 'restore'}):

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { Flag, History, MessageSquare, Save, ShieldAlert, ShieldCheck, ShieldX, Trash2, UserCheck } from 'lucide-react'
 import toast from 'react-hot-toast'
+import apiClient from '@/api/client'
 import { REPORT_COLORS, REPORT_STATUSES, STATUSES, feedbackApi, refusal, type AdminFeedbackDetail, type Report, type ReportStatus, type SanctionRecord } from '@/api/userFeedback'
 import { Body, ReportDialog } from '@/components/feedback/Parts'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
@@ -75,9 +76,13 @@ export function ReportCard({ report, onOpen }: { report: Report; onOpen?: () => 
   )
 }
 
-export function SanctionLine({ s }: { s: SanctionRecord }) {
+export function SanctionLine({ s, onDelete }: { s: SanctionRecord; onDelete?: () => void }) {
   return (
-    <li className="rounded-lg border border-ink-100 bg-white p-2.5 text-sm">
+    <li className="relative rounded-lg border border-ink-100 bg-white p-2.5 pr-10 text-sm">
+      {onDelete && !s.in_force && (
+        <button type="button" onClick={onDelete} aria-label="Delete this line of the history" title="Delete this line of the history"
+          className="absolute right-2 top-2 rounded-md p-1.5 text-ink-400 transition-colors hover:bg-red-50 hover:text-red-600"><Trash2 size={14} /></button>
+      )}
       <p className="font-semibold text-ink-900">{s.action_label}{s.in_force ? ' (in force)' : ''}{s.features.length ? `: ${s.features.join(', ').toLowerCase()}` : ''}</p>
       <p className="break-words text-ink-700">{s.reason}</p>
       <p className="text-xs text-ink-500">
@@ -110,7 +115,7 @@ export default function FeedbackDetail({ id }: { id: number }) {
   const [params, setParams] = useSearchParams()
   const erase = (subject: string, reports: number) => confirmDialog({
     title: 'Delete this feedback?',
-    description: `Feedback #${id} “${subject}” will be deleted for good${reports ? `, with its ${countOf(reports, 'report')}` : ''}. The sender and the recipient will no longer see it. This cannot be undone. The deletion is written in the audit log.`,
+    description: `Feedback #${id} “${subject}” will be deleted for good${reports ? `, with its ${countOf(reports, 'report')}` : ''}, and so will the lines of the sender’s account history that came from it (a restriction or suspension still in force stays). The sender and the recipient will no longer see it. This cannot be undone. The deletion is written in the audit log.`,
     confirmLabel: 'Delete Feedback', cancelLabel: 'Cancel', tone: 'danger', icon: 'trash', busyLabel: 'Deleting…',
     onConfirm: async () => {
       try { await feedbackApi.purge(id) } catch (e) { throw new Error(refusal(e, 'It could not be deleted.')) }
@@ -119,6 +124,21 @@ export default function FeedbackDetail({ id }: { id: number }) {
       await qc.invalidateQueries({ predicate: query => query.queryKey[0] === 'feedback' && !(['detail', 'linked'].includes(query.queryKey[1] as string) && query.queryKey[2] === id) })
       qc.invalidateQueries({ queryKey: ['admin-todo'] })
       toast.success('Feedback deleted')
+    },
+  })
+
+  /** Lines of the account's history, deleted for good after a confirmation. Not the ones in force: restore the account first. */
+  const eraseHistory = (accountId: number, who: string, lines?: SanctionRecord) => confirmDialog({
+    title: lines ? 'Delete this line of the history?' : 'Delete the whole history?',
+    description: lines
+      ? `“${lines.action_label}” of ${who} will be deleted for good. This cannot be undone. The deletion is written in the audit log.`
+      : `Every line of the moderation history of ${who} that is no longer in force will be deleted for good. This cannot be undone. The deletion is written in the audit log.`,
+    confirmLabel: lines ? 'Delete Line' : 'Delete History', cancelLabel: 'Cancel', tone: 'danger', icon: 'trash', busyLabel: 'Deleting…',
+    onConfirm: async () => {
+      try { await apiClient.delete(`/auth/admin/moderation/${accountId}/`, { data: lines ? { ids: [lines.id] } : {} }) } catch (e) { throw new Error(refusal(e, 'It could not be deleted.')) }
+      await qc.invalidateQueries({ queryKey: ['feedback'] })
+      qc.invalidateQueries({ queryKey: ['moderation'] })
+      toast.success('Deleted')
     },
   })
 
@@ -188,7 +208,7 @@ export default function FeedbackDetail({ id }: { id: number }) {
                 {history.reports.map(r => <li key={r.id}>• #{r.feedback} “{r.feedback_subject}”: {r.reason_label} ({r.status_label}), reported by {r.reporter_name}</li>)}
               </ul>
             )}
-            {history.moderation.length ? <ul className="space-y-1.5">{history.moderation.map(s => <SanctionLine key={s.id} s={s} />)}</ul> : <p className="text-sm text-ink-500">No restriction or suspension so far.</p>}
+            {history.moderation.length ? <ul className="space-y-1.5">{history.moderation.map(s => <SanctionLine key={s.id} s={s} onDelete={canModerate ? () => eraseHistory(account!.id, account!.name, s) : undefined} />)}</ul> : <p className="text-sm text-ink-500">No restriction or suspension so far.</p>}
           </>
         ) : <p className="text-sm text-ink-500">Not available.</p>}
         <div className="flex flex-wrap gap-2 pt-1">
@@ -197,6 +217,9 @@ export default function FeedbackDetail({ id }: { id: number }) {
             <button type="button" onClick={() => setAction('suspend')} className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"><ShieldX size={13} /> Suspend account</button>
             {account!.sanctions_in_force.length > 0 && <button type="button" onClick={() => setAction('restore')} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"><ShieldCheck size={13} /> Restore account</button>}
           </>)}
+          {canModerate && history && history.moderation.some(s => !s.in_force) && (
+            <button type="button" onClick={() => eraseHistory(account!.id, account!.name)} className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"><History size={13} /> Delete history</button>
+          )}
           <button type="button" onClick={() => erase(fb.subject, fb.reports.length)} className="inline-flex items-center gap-1.5 rounded-lg border border-red-600 bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"><Trash2 size={13} /> Delete feedback</button>
         </div>
       </Section>

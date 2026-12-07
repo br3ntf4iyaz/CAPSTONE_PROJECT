@@ -191,6 +191,26 @@ class AccountModerationView(APIView):
         return Response(as_record(sanction), status=status.HTTP_201_CREATED)
 
 
+    @transaction.atomic
+    def delete(self, request, user_id):
+        """DELETE /api/auth/admin/moderation/<user id>/ {ids: [...]} - removes lines of the history for good (all of them when no ids).
+        A restriction or suspension that is still in force is never removed: restore the account first. The deletion is written in the audit log."""
+        user = _target(request, user_id)
+        ids = request.data.get('ids') if hasattr(request.data, 'get') else None
+        lines = AccountSanction.objects.filter(user=user)
+        if ids is not None:
+            if not isinstance(ids, list) or not all(isinstance(i, int) for i in ids):
+                return Response({'detail': 'Choose which lines of the history to delete.'}, status=400)
+            lines = lines.filter(pk__in=ids)
+        running = in_force(lines)
+        removable = lines.exclude(pk__in=running.values_list('pk', flat=True))
+        gone = list(removable.values_list('pk', 'action'))
+        removable.delete()
+        if gone:
+            _audit(request, 'account_history_deleted', user, {'deleted': len(gone), 'lines': [f'#{pk} {action}' for pk, action in gone]})
+        return Response({'deleted': len(gone), 'kept_in_force': running.count()})
+
+
 class ModerationOverviewView(APIView):
     """GET /api/auth/admin/moderation/ - what is in force and who asked for a review."""
     permission_classes = [IsAuthenticated, IsAdminRole]

@@ -27,8 +27,8 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.accounts.models import AuditLog
-from apps.accounts.moderation import require_allowed
+from apps.accounts.models import AccountSanction, AuditLog
+from apps.accounts.moderation import in_force, require_allowed
 from apps.accounts.permissions import IsAdminRole
 from apps.accounts.uploads import IMAGE_EXTS, check_upload
 from apps.notifications.models import Notification
@@ -326,8 +326,8 @@ class SKFeedbackViewSet(viewsets.GenericViewSet):
     @action(detail=True, methods=['delete'])
     @transaction.atomic
     def purge(self, request, pk=None):
-        """LYDO only, for good: the feedback, its picture and its reports. Who erased what stays in the audit log, and
-        a restriction or suspension decided from it stays in the account's history."""
+        """LYDO only, for good: the feedback, its picture, its reports, and the lines of the sender's account history that came
+        from it (a restriction or suspension still in force is kept: restore the account first). Who erased what stays in the audit log."""
         if not is_admin(request.user):
             raise PermissionDenied('Only LYDO can delete feedback for good.')
         feedback = get_object_or_404(SKFeedback, pk=_number(pk))
@@ -341,6 +341,9 @@ class SKFeedbackViewSet(viewsets.GenericViewSet):
         if feedback.image:
             storage, name = feedback.image.storage, feedback.image.name
             transaction.on_commit(lambda: storage.delete(name))
+        if feedback.submitted_by_id:
+            lines =AccountSanction.objects.filter(user_id=feedback.submitted_by_id, feedback_ref=feedback.pk)
+            lines.exclude(pk__in=in_force(lines).values_list('pk', flat=True)).delete()
         feedback.delete()
         return Response(status=204)
 
