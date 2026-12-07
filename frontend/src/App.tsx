@@ -1,5 +1,5 @@
 ﻿import { Routes, Route, Navigate } from 'react-router-dom'
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { RouteErrorBoundary } from '@/components/RouteErrorBoundary'
 import { authStore, useAuthStore } from '@/store/authStore'
@@ -28,90 +28,109 @@ import PrivacyPage from '@/portals/youth/pages/PrivacyPage'
 import CookiePolicyPage from '@/portals/youth/pages/CookiePolicyPage'
 import CookieConsent from '@/components/CookieConsent'
 
+// Every page is its own file that is fetched the first time it is opened (the spinner). Once someone is signed in the rest are fetched
+// quietly in the background, so a click shows the page at once instead of waiting for its file.
+type Loader = () => Promise<{ default: React.ComponentType<any> }>
+const pageLoaders: Loader[] = []
+const adminLoaders: Loader[] = []
+const lazyPage = (load: Loader) => { pageLoaders.push(load); return lazy(load) }
+const lazyAdmin = (load: Loader) => { adminLoaders.push(load); return lazy(load) }
+
+function preloadPages(isAdmin: boolean) {
+  const queue = isAdmin ? [...adminLoaders, ...pageLoaders] : [...pageLoaders]
+  const next = () => {
+    const load = queue.shift()
+    if (!load) return
+    load().catch(() => undefined).finally(() => setTimeout(next, 150))   // one at a time, so it never competes with what the person is opening
+  }
+  const idle = (window as any).requestIdleCallback as ((cb: () => void) => void) | undefined
+  idle ? idle(next) : setTimeout(next, 1500)
+}
+
 // ─── Youth Portal pages (lazy) ────────────────────────────────────────────────
-const YouthDashboardPage   = lazy(() => import('@/portals/youth/pages/YouthDashboardPage'))
-const ProgramsPage         = lazy(() => import('@/portals/youth/pages/ProgramsPage'))
-const YouthCalendarPage    = lazy(() => import('@/portals/youth/pages/YouthCalendarPage'))
-const YouthLMSPage         = lazy(() => import('@/portals/youth/pages/YouthLMSPage'))
-const ChatbotPage          = lazy(() => import('@/portals/youth/pages/ChatbotPage'))
-const JobsPage             = lazy(() => import('@/portals/youth/pages/JobsPage'))
-const ScholarshipsPage     = lazy(() => import('@/portals/youth/pages/ScholarshipsPage'))
-const YouthSchoolsPage     = lazy(() => import('@/portals/youth/pages/YouthSchoolsPage'))
-const OrgDirectoryPage     = lazy(() => import('@/portals/youth/pages/OrgDirectoryPage'))
-const SKDirectoryPage      = lazy(() => import('@/portals/youth/pages/SKDirectoryPage'))
-const FeedbackInboxPage    = lazy(() => import('@/portals/youth/pages/FeedbackInboxPage'))
-const SKRequirementsPage   = lazy(() => import('@/portals/youth/pages/SKRequirementsPage'))
-const LibraryPage          = lazy(() => import('@/portals/youth/pages/LibraryPage'))
-const SubmissionsPage      = lazy(() => import('@/portals/youth/pages/SubmissionsPage'))
-const SubmissionWizardPage = lazy(() => import('@/portals/youth/pages/SubmissionWizardPage'))
-const ProposalFormPage = lazy(() => import('@/portals/youth/pages/ProposalFormPage'))
-const SubmissionDetailPage = lazy(() => import('@/portals/youth/pages/SubmissionDetailPage'))
-const YouthSurveysPage     = lazy(() => import('@/portals/youth/pages/YouthSurveysPage'))
-const PollsPage            = lazy(() => import('@/portals/youth/pages/PollsPage'))
-const MyParticipationPage  = lazy(() => import('@/portals/youth/pages/MyParticipationPage'))
-const FeedbackPage         = lazy(() => import('@/portals/youth/pages/FeedbackPage'))
-const YouthProfilePage     = lazy(() => import('@/portals/youth/pages/YouthProfilePage'))
-const PublicProfilePage    = lazy(() => import('@/portals/youth/pages/PublicProfilePage'))
-const VerifyIdentityPage   = lazy(() => import('@/portals/youth/pages/VerifyIdentityPage'))
+const YouthDashboardPage  = lazyPage(() => import('@/portals/youth/pages/YouthDashboardPage'))
+const ProgramsPage         = lazyPage(() => import('@/portals/youth/pages/ProgramsPage'))
+const YouthCalendarPage    = lazyPage(() => import('@/portals/youth/pages/YouthCalendarPage'))
+const YouthLMSPage         = lazyPage(() => import('@/portals/youth/pages/YouthLMSPage'))
+const ChatbotPage          = lazyPage(() => import('@/portals/youth/pages/ChatbotPage'))
+const JobsPage             = lazyPage(() => import('@/portals/youth/pages/JobsPage'))
+const ScholarshipsPage     = lazyPage(() => import('@/portals/youth/pages/ScholarshipsPage'))
+const YouthSchoolsPage     = lazyPage(() => import('@/portals/youth/pages/YouthSchoolsPage'))
+const OrgDirectoryPage     = lazyPage(() => import('@/portals/youth/pages/OrgDirectoryPage'))
+const SKDirectoryPage      = lazyPage(() => import('@/portals/youth/pages/SKDirectoryPage'))
+const FeedbackInboxPage    = lazyPage(() => import('@/portals/youth/pages/FeedbackInboxPage'))
+const SKRequirementsPage   = lazyPage(() => import('@/portals/youth/pages/SKRequirementsPage'))
+const LibraryPage          = lazyPage(() => import('@/portals/youth/pages/LibraryPage'))
+const SubmissionsPage      = lazyPage(() => import('@/portals/youth/pages/SubmissionsPage'))
+const SubmissionWizardPage = lazyPage(() => import('@/portals/youth/pages/SubmissionWizardPage'))
+const ProposalFormPage = lazyPage(() => import('@/portals/youth/pages/ProposalFormPage'))
+const SubmissionDetailPage = lazyPage(() => import('@/portals/youth/pages/SubmissionDetailPage'))
+const YouthSurveysPage     = lazyPage(() => import('@/portals/youth/pages/YouthSurveysPage'))
+const PollsPage            = lazyPage(() => import('@/portals/youth/pages/PollsPage'))
+const MyParticipationPage  = lazyPage(() => import('@/portals/youth/pages/MyParticipationPage'))
+const FeedbackPage         = lazyPage(() => import('@/portals/youth/pages/FeedbackPage'))
+const YouthProfilePage     = lazyPage(() => import('@/portals/youth/pages/YouthProfilePage'))
+const PublicProfilePage    = lazyPage(() => import('@/portals/youth/pages/PublicProfilePage'))
+const VerifyIdentityPage   = lazyPage(() => import('@/portals/youth/pages/VerifyIdentityPage'))
 
 // ─── Hub pages (Rick's 9-section nav) ─────────────────────────────────────────
-const LearnHubPage         = lazy(() => import('@/portals/youth/pages/hubs/LearnHubPage'))
-const CommunityHubPage     = lazy(() => import('@/portals/youth/pages/hubs/CommunityHubPage'))
-const OpportunitiesHubPage = lazy(() => import('@/portals/youth/pages/hubs/OpportunitiesHubPage'))
-const ParticipateHubPage   = lazy(() => import('@/portals/youth/pages/hubs/ParticipateHubPage'))
-const NeedHelpHubPage      = lazy(() => import('@/portals/youth/pages/hubs/NeedHelpHubPage'))
-const YORPRegistrationPage = lazy(() => import('@/portals/youth/pages/YORPRegistrationPage'))
-const PublicSurveyDetailPage    = lazy(() => import('@/portals/youth/pages/PublicSurveyDetailPage'))
+const LearnHubPage         = lazyPage(() => import('@/portals/youth/pages/hubs/LearnHubPage'))
+const CommunityHubPage     = lazyPage(() => import('@/portals/youth/pages/hubs/CommunityHubPage'))
+const OpportunitiesHubPage = lazyPage(() => import('@/portals/youth/pages/hubs/OpportunitiesHubPage'))
+const ParticipateHubPage   = lazyPage(() => import('@/portals/youth/pages/hubs/ParticipateHubPage'))
+const NeedHelpHubPage      = lazyPage(() => import('@/portals/youth/pages/hubs/NeedHelpHubPage'))
+const YORPRegistrationPage = lazyPage(() => import('@/portals/youth/pages/YORPRegistrationPage'))
+const PublicSurveyDetailPage    = lazyPage(() => import('@/portals/youth/pages/PublicSurveyDetailPage'))
 
 // ─── Learn deep pages ─────────────────────────────────────────────────────────
-const YouthBadgesPage       = lazy(() => import('@/portals/youth/pages/YouthBadgesPage'))
-const YouthCertificatesPage = lazy(() => import('@/portals/youth/pages/YouthCertificatesPage'))
-const CoursePage            = lazy(() => import('@/portals/youth/pages/CoursePage'))
-const LessonPlayerPage      = lazy(() => import('@/portals/youth/pages/LessonPlayerPage'))
-const ReviewCoursePage      = lazy(() => import('@/portals/youth/pages/ReviewCoursePage'))
-const CertificateViewPage   = lazy(() => import('@/portals/youth/pages/CertificateViewPage'))
-const YouthIDCardPage       = lazy(() => import('@/portals/youth/pages/YouthIDCardPage'))
+const YouthBadgesPage       = lazyPage(() => import('@/portals/youth/pages/YouthBadgesPage'))
+const YouthCertificatesPage = lazyPage(() => import('@/portals/youth/pages/YouthCertificatesPage'))
+const CoursePage            = lazyPage(() => import('@/portals/youth/pages/CoursePage'))
+const LessonPlayerPage      = lazyPage(() => import('@/portals/youth/pages/LessonPlayerPage'))
+const ReviewCoursePage      = lazyPage(() => import('@/portals/youth/pages/ReviewCoursePage'))
+const CertificateViewPage   = lazyPage(() => import('@/portals/youth/pages/CertificateViewPage'))
+const YouthIDCardPage       = lazyPage(() => import('@/portals/youth/pages/YouthIDCardPage'))
 
 // ─── Admin Portal ──────────────────────────────────────────────────────────────
 import AdminLayout from '@/portals/admin/layout/AdminLayout'
 import AdminLoginPage from '@/portals/admin/pages/AdminLoginPage'
 
-const AdminDashPage        = lazy(() => import('@/portals/admin/pages/AdminDashPage'))
-const AdminProjectsPage    = lazy(() => import('@/portals/admin/pages/AdminProjectsPage'))
-const AdminOrgRegistryPage        = lazy(() => import('@/portals/admin/pages/AdminOrgRegistryPage'))
-const AdminSKTrackerPage   = lazy(() => import('@/portals/admin/pages/AdminSKTrackerPage'))
-const AdminAnalyticsPage   = lazy(() => import('@/portals/admin/pages/AdminAnalyticsPage'))
-const AdminCalendarPage    = lazy(() => import('@/portals/admin/pages/AdminCalendarPage'))
-const AdminLMSPage             = lazy(() => import('@/portals/admin/pages/AdminLMSPage'))
-const AdminCourseBuilderPage   = lazy(() => import('@/portals/admin/pages/AdminCourseBuilderPage'))
-const AdminSurveysPage     = lazy(() => import('@/portals/admin/pages/AdminSurveysPage'))
-const AdminUsersPage       = lazy(() => import('@/portals/admin/pages/AdminUsersPage'))
-const AdminLibraryPage     = lazy(() => import('@/portals/admin/pages/AdminLibraryPage'))
-const AdminJobsSchoolsPage = lazy(() => import('@/portals/admin/pages/AdminJobsSchoolsPage'))
-const AdminNotifPage       = lazy(() => import('@/portals/admin/pages/AdminNotifPage'))
-const AdminFeaturedPage    = lazy(() => import('@/portals/admin/pages/AdminFeaturedPage'))
-const AdminReportsPage        = lazy(() => import('@/portals/admin/pages/AdminReportsPage'))
-const HelpCenterPage = lazy(() => import('@/portals/youth/pages/HelpCenterPage'))
-const AdminSupportPage = lazy(() => import('@/portals/admin/pages/AdminSupportPage'))
-const AdminSKOfficialsPage = lazy(() => import('@/portals/admin/pages/AdminSKOfficialsPage'))
-const MyApplicationsPage = lazy(() => import('@/portals/youth/pages/MyApplicationsPage'))
-const AdminApplicationsHubPage = lazy(() => import('@/portals/admin/pages/AdminApplicationsHubPage'))
-const AdminVerificationPage   = lazy(() => import('@/portals/admin/pages/AdminVerificationPage'))
-const AdminAuditLogPage       = lazy(() => import('@/portals/admin/pages/AdminAuditLogPage'))
-const AdminCommunityReportsPage = lazy(() => import('@/portals/admin/pages/AdminCommunityReportsPage'))
-const AdminFeedbackPage    = lazy(() => import('@/portals/admin/pages/AdminFeedbackPage'))
-const AdminUserFeedbackPage = lazy(() => import('@/portals/admin/pages/AdminUserFeedbackPage'))
-const AdminPollsPage       = lazy(() => import('@/portals/admin/pages/AdminPollsPage'))
-const AdminCommunityPage = lazy(() => import('@/portals/admin/pages/AdminCommunityPage'))
-const AdminMySpacePage = lazy(() => import('@/portals/admin/pages/AdminMySpacePage'))
-const AdminParticipationPage  = lazy(() => import('@/portals/admin/pages/AdminParticipationPage'))
-const AdminProgramsPage       = lazy(() => import('@/portals/admin/pages/AdminProgramsPage'))
-const TransparencyPage        = lazy(() => import('@/portals/youth/pages/TransparencyPage'))
-const SKCompliancePage        = lazy(() => import('@/portals/youth/pages/SKCompliancePage'))
-const MyOrganizationsPage  = lazy(() => import('@/portals/youth/pages/MyOrganizationsPage'))
-const AdminSKCompliancePage   = lazy(() => import('@/portals/admin/pages/AdminSKCompliancePage'))
-const AdminDisclosurePage     = lazy(() => import('@/portals/admin/pages/AdminDisclosurePage'))
-const AdminPoliciesPage       = lazy(() => import('@/portals/admin/pages/AdminPoliciesPage'))
+const AdminDashPage        = lazyAdmin(() => import('@/portals/admin/pages/AdminDashPage'))
+const AdminProjectsPage    = lazyAdmin(() => import('@/portals/admin/pages/AdminProjectsPage'))
+const AdminOrgRegistryPage        = lazyAdmin(() => import('@/portals/admin/pages/AdminOrgRegistryPage'))
+const AdminSKTrackerPage   = lazyAdmin(() => import('@/portals/admin/pages/AdminSKTrackerPage'))
+const AdminAnalyticsPage   = lazyAdmin(() => import('@/portals/admin/pages/AdminAnalyticsPage'))
+const AdminCalendarPage    = lazyAdmin(() => import('@/portals/admin/pages/AdminCalendarPage'))
+const AdminLMSPage             = lazyAdmin(() => import('@/portals/admin/pages/AdminLMSPage'))
+const AdminCourseBuilderPage   = lazyAdmin(() => import('@/portals/admin/pages/AdminCourseBuilderPage'))
+const AdminSurveysPage     = lazyAdmin(() => import('@/portals/admin/pages/AdminSurveysPage'))
+const AdminUsersPage       = lazyAdmin(() => import('@/portals/admin/pages/AdminUsersPage'))
+const AdminLibraryPage     = lazyAdmin(() => import('@/portals/admin/pages/AdminLibraryPage'))
+const AdminJobsSchoolsPage = lazyAdmin(() => import('@/portals/admin/pages/AdminJobsSchoolsPage'))
+const AdminNotifPage       = lazyAdmin(() => import('@/portals/admin/pages/AdminNotifPage'))
+const AdminFeaturedPage    = lazyAdmin(() => import('@/portals/admin/pages/AdminFeaturedPage'))
+const AdminReportsPage        = lazyAdmin(() => import('@/portals/admin/pages/AdminReportsPage'))
+const HelpCenterPage = lazyPage(() => import('@/portals/youth/pages/HelpCenterPage'))
+const AdminSupportPage = lazyAdmin(() => import('@/portals/admin/pages/AdminSupportPage'))
+const AdminSKOfficialsPage = lazyAdmin(() => import('@/portals/admin/pages/AdminSKOfficialsPage'))
+const MyApplicationsPage = lazyPage(() => import('@/portals/youth/pages/MyApplicationsPage'))
+const AdminApplicationsHubPage = lazyAdmin(() => import('@/portals/admin/pages/AdminApplicationsHubPage'))
+const AdminVerificationPage   = lazyAdmin(() => import('@/portals/admin/pages/AdminVerificationPage'))
+const AdminAuditLogPage       = lazyAdmin(() => import('@/portals/admin/pages/AdminAuditLogPage'))
+const AdminCommunityReportsPage = lazyAdmin(() => import('@/portals/admin/pages/AdminCommunityReportsPage'))
+const AdminFeedbackPage    = lazyAdmin(() => import('@/portals/admin/pages/AdminFeedbackPage'))
+const AdminUserFeedbackPage = lazyAdmin(() => import('@/portals/admin/pages/AdminUserFeedbackPage'))
+const AdminPollsPage       = lazyAdmin(() => import('@/portals/admin/pages/AdminPollsPage'))
+const AdminCommunityPage = lazyAdmin(() => import('@/portals/admin/pages/AdminCommunityPage'))
+const AdminMySpacePage = lazyAdmin(() => import('@/portals/admin/pages/AdminMySpacePage'))
+const AdminParticipationPage  = lazyAdmin(() => import('@/portals/admin/pages/AdminParticipationPage'))
+const AdminProgramsPage       = lazyAdmin(() => import('@/portals/admin/pages/AdminProgramsPage'))
+const TransparencyPage        = lazyPage(() => import('@/portals/youth/pages/TransparencyPage'))
+const SKCompliancePage        = lazyPage(() => import('@/portals/youth/pages/SKCompliancePage'))
+const MyOrganizationsPage  = lazyPage(() => import('@/portals/youth/pages/MyOrganizationsPage'))
+const AdminSKCompliancePage   = lazyAdmin(() => import('@/portals/admin/pages/AdminSKCompliancePage'))
+const AdminDisclosurePage     = lazyAdmin(() => import('@/portals/admin/pages/AdminDisclosurePage'))
+const AdminPoliciesPage       = lazyAdmin(() => import('@/portals/admin/pages/AdminPoliciesPage'))
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 /**
@@ -179,6 +198,8 @@ function MovedTo({ to }: { to: string }) {
 export default function App() {
   // a temporary password from an administrator opens only the screen that replaces it
   const auth = useAuthStore()
+  const signedInRole = auth.user?.role
+  useEffect(() => { if (signedInRole) preloadPages(signedInRole === 'lgu_admin' || signedInRole === 'super_admin') }, [signedInRole])
   if (auth.user?.must_change_password) return <ForcePasswordChange />
   if (auth.user?.account_notice?.suspended) return <SuspendedScreen />
 
