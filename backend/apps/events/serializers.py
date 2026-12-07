@@ -35,12 +35,24 @@ def sanitize(value):
 # Event
 # ---------------------------------------------------------------------------
 
+def _my_registration(request, event):
+    """The signed-in person's registration for this event, or None. All of their registrations are read once per request,
+    so a list of events does not ask the database three questions for every event."""
+    if not (request and request.user.is_authenticated):
+        return None
+    mine = getattr(request, '_my_event_registrations', None)
+    if mine is None:
+        mine = {}
+        for reg in EventRegistration.objects.filter(user=request.user).order_by('-pk'):
+            mine[reg.event_id] = reg   # ascending pk wins at the end, as .first() did
+        request._my_event_registrations = mine
+    return mine.get(event.pk)
+
+
 def _my_registration_status(request, event):
     """'pending', 'approved' or 'declined' for the signed-in person, or None when they have not registered."""
-    if request and request.user.is_authenticated:
-        reg = event.registrations.filter(user=request.user).first()
-        return reg.status if reg else None
-    return None
+    reg = _my_registration(request, event)
+    return reg.status if reg else None
 
 
 class EventListSerializer(serializers.ModelSerializer):
@@ -91,13 +103,14 @@ class EventListSerializer(serializers.ModelSerializer):
     def get_is_registered(self, obj):
         request = self.context.get('request')
         if request and request.user.is_authenticated:
-            return obj.registrations.filter(user=request.user, status='approved').exists()
+            reg = _my_registration(request, obj)
+            return bool(reg and reg.status == 'approved')
         return False
 
     def get_is_attended(self, obj):
         request = self.context.get('request')
         if request and request.user.is_authenticated:
-            reg = obj.registrations.filter(user=request.user).first()
+            reg = _my_registration(request, obj)
             return reg.attended if reg else False
         return False
 
@@ -144,13 +157,14 @@ class EventDetailSerializer(serializers.ModelSerializer):
     def get_is_registered(self, obj):
         request = self.context.get('request')
         if request and request.user.is_authenticated:
-            return obj.registrations.filter(user=request.user, status='approved').exists()
+            reg = _my_registration(request, obj)
+            return bool(reg and reg.status == 'approved')
         return False
 
     def get_is_attended(self, obj):
         request = self.context.get('request')
         if request and request.user.is_authenticated:
-            reg = obj.registrations.filter(user=request.user).first()
+            reg = _my_registration(request, obj)
             return reg.attended if reg else False
         return False
 
