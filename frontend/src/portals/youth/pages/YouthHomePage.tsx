@@ -49,14 +49,14 @@ export default function YouthHomePage() {
   // every published event, finished ones too: four of them are shown (the ones still to come first), and the newest created ones are the latest happenings
   const allEventsQ = useQuery({
     queryKey: ['public-events-home'],
-    queryFn: () => apiClient.get('/events/', { params: { ordering: '-created_at', page_size: 200 } }).then(r => toArray<HomeEvent & { created_at: string }>(r.data)).catch(() => [] as (HomeEvent & { created_at: string })[]),
+    queryFn: () => apiClient.get('/events/', { params: { ordering: '-start_datetime', page_size: 40 } }).then(r => toArray<HomeEvent & { created_at: string }>(r.data)).catch(() => [] as (HomeEvent & { created_at: string })[]),
   })
   const homeEvents = pickHomeEvents(allEventsQ.data ?? [])
 
   // the programs that already happened; together with the events that already happened they are the latest happenings
   const completedProgramsQ = useQuery({
     queryKey: ['public-completed-programs-home'],
-    queryFn: () => apiClient.get('/programs/', { params: { status: 'completed', page_size: 200 } }).then(r => toArray<CompletedProgram>(r.data)).catch(() => [] as CompletedProgram[]),
+    queryFn: () => apiClient.get('/programs/', { params: { status: 'completed', page_size: 12 } }).then(r => toArray<CompletedProgram>(r.data)).catch(() => [] as CompletedProgram[]),
   })
   const happened: { when: string; item: Highlight }[] = [
     ...(allEventsQ.data ?? []).filter(e => !isUpcomingEvent(e)).map(e => ({

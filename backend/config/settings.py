@@ -15,6 +15,10 @@ DEBUG = os.getenv("DEBUG", "True") == "True"
 if not DEBUG and SECRET_KEY.startswith("change-me"):
     raise RuntimeError("Set a real SECRET_KEY before running with DEBUG=False.")
 
+# Seconds a visitor's reading of a public list is kept (0 = never). Off while developing and in the tests, so a change is seen at once.
+import sys
+PUBLIC_CACHE_SECONDS = 0 if (DEBUG or 'test' in sys.argv[1:2]) else int(os.getenv("PUBLIC_CACHE_SECONDS", "60"))
+
 ALLOWED_HOSTS = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
 
 INSTALLED_APPS = [
@@ -61,6 +65,7 @@ MIDDLEWARE = [
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.gzip.GZipMiddleware",  # big lists (e.g. the SK directory) shrink ~10x on mobile data
+    "apps.accounts.publiccache.PublicReadCacheMiddleware",  # what a visitor reads on the public pages is kept for a minute (see that file)
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",

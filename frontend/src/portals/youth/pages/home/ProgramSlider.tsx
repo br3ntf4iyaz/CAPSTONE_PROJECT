@@ -66,6 +66,8 @@ export function ProgramSlider({
             <img
               src={s.image}
               alt={s.title}
+              loading={i === 0 ? 'eager' : 'lazy'}   // only the first picture is needed at once
+              decoding="async"
               className="absolute inset-0 w-full h-full object-cover"
               onError={() => setImgErrors(prev => ({ ...prev, [s.id]: true }))}
             />

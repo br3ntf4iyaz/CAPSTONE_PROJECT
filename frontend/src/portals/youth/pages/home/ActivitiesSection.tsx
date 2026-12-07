@@ -45,6 +45,8 @@ export function ActivitiesSection({ slides }: { slides: Slide[] }) {
               <img
                 src={s.image}
                 alt=""
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover"
                 onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}
               />
