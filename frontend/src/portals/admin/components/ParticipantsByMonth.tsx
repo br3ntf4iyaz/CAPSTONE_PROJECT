@@ -77,7 +77,7 @@ export default function ParticipantsByMonth({ data, year, onYear, filters, onFil
             {/* twelve months read best as one grid; a phone scrolls it sideways */}
             <table className="no-stack">
               <thead>
-                <tr><th>Month</th>{COLUMNS.map(([key, label]) => <th key={key} className="text-right">{label}</th>)}</tr>
+                <tr><th>Month</th>{COLUMNS.map(([key, label]) => <th key={key} className="text-center">{label}</th>)}</tr>
               </thead>
               <tbody>
                 {data.months.map(m => (
@@ -87,12 +87,12 @@ export default function ParticipantsByMonth({ data, year, onYear, filters, onFil
                         ? <button type="button" aria-expanded={open === m.month} onClick={() => setOpen(open === m.month ? null : m.month)} className="font-semibold text-primary-700 underline underline-offset-2">{m.label}</button>
                         : m.label}
                     </td>
-                    {COLUMNS.map(([key]) => <td key={key} className={cn('text-right tabular-nums', key === 'total' && 'font-bold')}>{m[key].toLocaleString()}</td>)}
+                    {COLUMNS.map(([key]) => <td key={key} className={cn('text-center tabular-nums', key === 'total' && 'font-bold')}>{m[key].toLocaleString()}</td>)}
                   </tr>
                 ))}
                 <tr className="bg-ink-50 font-bold">
                   <td>Total {data.year}</td>
-                  {COLUMNS.map(([key]) => <td key={key} className="text-right tabular-nums">{data.totals[key].toLocaleString()}</td>)}
+                  {COLUMNS.map(([key]) => <td key={key} className="text-center tabular-nums">{data.totals[key].toLocaleString()}</td>)}
                 </tr>
               </tbody>
             </table>
@@ -141,9 +141,9 @@ export default function ParticipantsByMonth({ data, year, onYear, filters, onFil
             {data.attendance.participations > 0 && (
               <div className="mt-3 table-wrap">
                 <table className="no-stack">
-                  <thead><tr><th>Month</th><th className="text-right">Unique participants</th><th className="text-right">Total participations</th></tr></thead>
+                  <thead><tr><th>Month</th><th className="text-center">Unique participants</th><th className="text-center">Total participations</th></tr></thead>
                   <tbody>
-                    {data.attendance.months.map(m => <tr key={m.month}><td>{m.label}</td><td className="text-right tabular-nums">{m.unique}</td><td className="text-right tabular-nums">{m.participations}</td></tr>)}
+                    {data.attendance.months.map(m => <tr key={m.month}><td>{m.label}</td><td className="text-center tabular-nums">{m.unique}</td><td className="text-center tabular-nums">{m.participations}</td></tr>)}
                   </tbody>
                 </table>
               </div>
