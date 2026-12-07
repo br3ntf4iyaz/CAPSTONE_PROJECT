@@ -96,7 +96,7 @@ TOPICS = [
              '"New Accomplishment Report" is for an activity already done: choose PPA, then say whether it has an approved proposal. With one, pick it and write the report on it. Without one, fill in the details and attach at least one file; it is not counted as an approved PPA. '
              '"New Policy Report" sends a policy your SK or organization passed, with the policy document as PDF up to 10 MB. '
              'LYDO reviews each one; follow its status and remarks on the "PPAs & Reports" page. SK compliance documents are separate and go through "SK Compliance".')),
-    ('credits', r'credits?|kredito|activity\s+credit\w*',
+    ('credits', r'\bcredits?\b|\bkredito\b|activity\s+credit\w*',
      _static('Activity Credits: they are earned in three ways. (1) Attending an event: register for it, and on the day enter the check-in code given at the event, or LYDO marks you present: 5 credits. '
              '(2) Completing a course in "Learn" (all its lessons): 10 credits. (3) LYDO adds credits for other activities, such as barangay council meetings, volunteer work, projects and internships. '
              'The same event or course is counted only once. See them in "Activity Credits" in the menu under your photo; you are notified when credits are added. Answering surveys and polls does not give credits.')),
