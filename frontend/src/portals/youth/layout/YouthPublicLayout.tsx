@@ -30,7 +30,7 @@ const MORE_LINKS = [
   { label: 'Need Help?', icon: MessageSquareWarning, to: '/help' },
 ]
 
-const navItemClass = (active: boolean) => cn('lyd-tab px-2.5 2xl:px-3.5 min-h-[44px]', active && 'is-active')
+const navItemClass = (active: boolean) => cn('lyd-tab px-1.5 min-[1180px]:px-2 min-[1280px]:px-2.5 2xl:px-3.5 min-h-[44px]', active && 'is-active')
 
 /** The less used places, in one menu. The button shows the name of the page when the person is on one of them. */
 function PublicMore() {
@@ -118,19 +118,20 @@ export default function YouthPublicLayout({ contained = false }: { contained?: b
             {/* Desktop nav */}
             {/* The links stay in the middle of the window, over the content below. On a wide window (or zoomed out) they run exactly
                 from the left edge to the right edge of the page content, while the logo and Sign in stay at the edges (see .pub-head-row). */}
-            <nav aria-label="Main" className="relative hidden min-w-0 flex-1 items-center justify-center gap-0.5 lg:flex min-[1280px]:w-full min-[1280px]:max-w-[76rem] min-[1280px]:justify-between min-[1280px]:justify-self-center">
+            {/* room on both sides: between the LYDO logo and Home, and between More and Sign in */}
+            <nav aria-label="Main" className="relative hidden min-w-0 flex-1 items-center justify-center gap-0.5 lg:flex min-[1280px]:w-full min-[1280px]:max-w-[76rem] min-[1280px]:justify-between min-[1280px]:justify-self-center min-[1536px]:mx-14">
               <NavGlider />
               {/* the gold pill is for a place the person pressed their way to, so Home stays plain on the first arrival */}
               {MAIN_LINKS.map(({ label, icon: Icon, to }) => (
                 <NavLink key={to} to={to} end={to === '/'} data-quiet={to === '/' && justArrived ? '' : undefined} className={navItemClass(inSection(to, pathname))}>
-                  <Icon size={16} className="hidden min-[1440px]:block" aria-hidden /> {label}
+                  <Icon size={16} className="hidden min-[1760px]:block" aria-hidden /> {label}
                 </NavLink>
               ))}
               <PublicMore />
             </nav>
 
             {/* Right side */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-[1536px]:ml-8">
               {isLoggedIn ? (
                 <>
                   <span className="hidden sm:block text-sm font-semibold text-primary-100 truncate max-w-[120px]">
