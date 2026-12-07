@@ -739,7 +739,7 @@ from .user_removal import delete_user_completely
 
 
 class UserAdminViewSet(viewsets.ModelViewSet):
-    queryset = User.objects.select_related("profile").all()
+    queryset = User.objects.select_related("profile", "id_verification").all()   # the list shows each person's verification: one query, not one per row
     serializer_class = UserAdminSerializer
     permission_classes = [IsAdminRole]
     search_fields = ["email", "username", "first_name", "last_name"]

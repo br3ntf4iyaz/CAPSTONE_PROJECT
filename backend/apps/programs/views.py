@@ -103,9 +103,11 @@ class YouthProgramViewSet(GalleryMixin, viewsets.ModelViewSet):
         # Visitors and ordinary accounts only ever see published programs. Administrators see drafts too.
         if not IsAdminRole().has_permission(self.request, self):
             qs = qs.filter(is_published=True)
+        else:
+            qs = qs.select_related('proposal')   # the admin list shows the proposal each program came from: one query, not one per row
 
         # Query-param filters
-        category = self.request.query_params.get('category')
+        category =self.request.query_params.get('category')
         prog_status = self.request.query_params.get('status')
         barangay = self.request.query_params.get('barangay')
         submitter_type = self.request.query_params.get('submitter_type')

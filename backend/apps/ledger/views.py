@@ -149,12 +149,18 @@ class LedgerStatusView(APIView):
     permission_classes = [IsAuthenticated, IsAdminRole]
 
     def get(self, request):
-        by_kind = {}
-        for a in Anchor.objects.all():
-            k = by_kind.setdefault(a.kind, {'anchored': 0, 'pending': 0, 'failed': 0})
-            k[a.status] += 1
-        return Response({
-            **_backend_info(),
-            'by_kind': by_kind,
-            'local_chain_intact': service.ledger_is_intact() if LedgerEntry.objects.exists() else True,
-        })
+        seconds = getattr(settings, 'PUBLIC_CACHE_SECONDS', 0)   # walking the whole chain is slow, so the answer is kept for a minute (off in the tests)
+        kept = cache.get('ledger-status') if seconds else None
+        if kept is None:
+            by_kind = {}
+            for a in Anchor.objects.all():
+                k = by_kind.setdefault(a.kind, {'anchored': 0, 'pending': 0, 'failed': 0})
+                k[a.status] += 1
+            kept = {
+                **_backend_info(),
+                'by_kind': by_kind,
+                'local_chain_intact': service.ledger_is_intact() if LedgerEntry.objects.exists() else True,
+            }
+            if seconds:
+                cache.set('ledger-status', kept, seconds)
+        return Response(kept)
