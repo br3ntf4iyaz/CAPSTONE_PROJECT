@@ -24,16 +24,31 @@ function isRepeatable(config: any): boolean {
   return method === 'post' && /\/auth\/(login|token\/refresh)\/?$/.test(String(config?.url ?? ''))
 }
 
-// Refresh token on 401, and repeat safe calls a few times when the network or a gateway (502/503/504) fails
+// When an access token expires, every call of the page that is waiting for the server gets a 401 at once. They must share ONE renewal:
+// a refresh token works once (the old one is blacklisted), so six renewals at the same time load the server six times, and five of them fail.
+let renewing: Promise<{ access: string; refresh: string }> | null = null
+function renewTokens(refresh: string) {
+  if (!renewing) {
+    renewing = axios.post(`${BASE_URL}/auth/token/refresh/`, { refresh })
+      .then(res => {
+        authStore.refreshTokens(res.data.access, res.data.refresh)
+        return res.data as { access: string; refresh: string }
+      })
+      .finally(() => { renewing = null })
+  }
+  return renewing
+}
+
+// Refresh token on 401, and repeat safe calls once or twice when the network or a gateway (502/503/504) fails
 apiClient.interceptors.response.use(
   (res) => res,
   async (error) => {
     const original = error.config
     const status = error.response?.status
     const gatewayProblem = !error.response || status === 502 || status === 503 || status === 504
-    if (original && gatewayProblem && isRepeatable(original) && (original._tries ?? 0) < 3) {
+    if (original && gatewayProblem && isRepeatable(original) && (original._tries ?? 0) < 2) {   // a slow server must not be asked four times for the same thing
       original._tries = (original._tries ?? 0) + 1
-      await new Promise(r => setTimeout(r, 400 * original._tries))
+      await new Promise(r => setTimeout(r, 1500 * original._tries))
       return apiClient(original)
     }
     // the password was made temporary while this tab was open: show the screen that replaces it
@@ -51,10 +66,14 @@ apiClient.interceptors.response.use(
     if (error.response?.status === 401 && !original._retry) {
       original._retry = true
       const refresh = authStore.refresh
+      // another call of this page already got a newer access token while this one was waiting: just repeat it with that token
+      if (authStore.access && original.headers?.Authorization !== `Bearer ${authStore.access}`) {
+        original.headers.Authorization = `Bearer ${authStore.access}`
+        return apiClient(original)
+      }
       if (refresh) {
         try {
-          const { data } = await axios.post(`${BASE_URL}/auth/token/refresh/`, { refresh })
-          authStore.refreshTokens(data.access, data.refresh)
+          const data = await renewTokens(refresh)
           original.headers.Authorization = `Bearer ${data.access}`
           return apiClient(original)
         } catch {
