@@ -290,10 +290,10 @@ export default function AdminSKCompliancePage() {
     placeholderData: prev => prev,
     refetchInterval: 15_000,
   })
-  const queue = useQuery({ queryKey: ['sk-compliance-queue'], refetchInterval: 6_000, queryFn: () => apiClient.get('/compliance/sk/queue/').then(r => r.data as { to_verify: QueueRow[]; ready_to_publish: QueueRow[] }) })
+  const queue = useQuery({ queryKey: ['sk-compliance-queue'], refetchInterval: 20_000, queryFn: () => apiClient.get('/compliance/sk/queue/').then(r => r.data as { to_verify: QueueRow[]; ready_to_publish: QueueRow[] }) })
   // the submissions of SK councils that nobody opened yet (the unread notifications), by submission key
   const unreadQ = useQuery({
-    queryKey: ['sk-submissions-unread'], refetchInterval: 5_000,
+    queryKey: ['sk-submissions-unread'], refetchInterval: 20_000,
     queryFn: () => apiClient.get('/notifications/', { params: { type: 'sk_compliance', unread: 1, page_size: 200 } }).then(r => {
       const d = r.data
       return ((Array.isArray(d) ? d : d.results ?? []) as { submission_key?: string | null }[]).map(n => String(n.submission_key ?? ''))

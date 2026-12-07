@@ -80,7 +80,7 @@ function useAdminNotifs(enabled = true) {
         return Array.isArray(d) ? d : (d.results ?? [])
       })
       .catch(() => []),
-    refetchInterval: 3000,
+    refetchInterval: 20_000,   // every 3 s kept the small server's only worker busy for each open tab
   })
 }
 
@@ -462,7 +462,7 @@ export default function AdminLayout() {
   const skUnreadQ = useQuery<number>({
     queryKey: ['admin-sk-unread'],
     enabled: isAdminUser,
-    refetchInterval: 4000,
+    refetchInterval: 20_000,
     queryFn: () => apiClient.get('/notifications/unread_count/', { params: { type: 'sk_compliance' } }).then(r => Number(r.data?.count ?? 0)).catch(() => 0),
   })
   const skUnread = skUnreadQ.data ?? 0
