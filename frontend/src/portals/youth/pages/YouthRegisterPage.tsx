@@ -24,7 +24,8 @@ export const LUCENA_BARANGAYS = [
   'Ibabang Talim', 'Ilayang Talim',
 ]
 
-const GOOGLE_ENABLED = !!import.meta.env.VITE_GOOGLE_CLIENT_ID
+// Google sign-in is turned off until the live site is added to the Google client's allowed origins. To turn it back on: remove "false && ".
+const GOOGLE_ENABLED = false && !!import.meta.env.VITE_GOOGLE_CLIENT_ID
 
 const schema = z.object({
   first_name:   z.string().min(2, 'First name is required'),
@@ -176,7 +177,7 @@ export default function YouthRegisterPage() {
             </div>
 
             {/* ── Google Sign-In ────────────────────────────────────── */}
-            <GoogleSignInButton label="Sign up with Google" />
+            {GOOGLE_ENABLED && <GoogleSignInButton label="Sign up with Google" />}
 
             {/* The divider only makes sense under the Google button: it is hidden when Google sign-in is not set up */}
             {GOOGLE_ENABLED ? (

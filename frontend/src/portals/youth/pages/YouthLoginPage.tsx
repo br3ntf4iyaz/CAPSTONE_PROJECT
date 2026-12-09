@@ -11,7 +11,8 @@ import { Spinner } from '@/components/ui/Spinner'
 import { GoogleSignInButton } from '@/components/ui/GoogleSignInButton'
 import { peekRememberedNext } from '../components/OrgJoin'
 
-const GOOGLE_ENABLED = !!import.meta.env.VITE_GOOGLE_CLIENT_ID
+// Google sign-in is turned off until the live site is added to the Google client's allowed origins. To turn it back on: remove "false && ".
+const GOOGLE_ENABLED = false && !!import.meta.env.VITE_GOOGLE_CLIENT_ID
 
 const schema = z.object({
   email: z.string().trim().min(1, 'Enter your email or username'),
@@ -121,7 +122,7 @@ export default function YouthLoginPage() {
             </div>
 
             {/* ── Google Sign-In ────────────────────────────────────── */}
-            <GoogleSignInButton label="Sign in with Google" redirectTo={redirectTo} />
+            {GOOGLE_ENABLED && <GoogleSignInButton label="Sign in with Google" redirectTo={redirectTo} />}
 
             {/* The divider only makes sense under the Google button: it is hidden when Google sign-in is not set up */}
             {GOOGLE_ENABLED ? (
