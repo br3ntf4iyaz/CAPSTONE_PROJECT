@@ -7,6 +7,9 @@ What it adds (all of 2025 and 2026 up to today):
   * LYDO programs with male and female participants: "Participants by Month", the stat tiles, "Most Active Category"
     and "Programs by Category". They are NOT published, so the public site never lists them.
   * Activity reports (no proposal) already accepted by LYDO: "Gender Breakdown of Recent Accomplishment Reports".
+  * SK compliance records of this year for every barangay (CBYDP, ABYIP, Annual Budget, RCB per quarter, MIL per month), in a mix
+    of Verified, Submitted, Under Verification and Returned: "SK Compliance Monitoring" and the SK charts of Analytics. None is
+    Published, so nothing reaches the public FPDPB. They have no file: opening one says the file was not found.
 
 Every record carries the DEMO_MARK in its description, which is how --remove finds them. Real records are never touched.
 """
@@ -16,9 +19,14 @@ from datetime import date, datetime, time, timedelta
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
+from apps.compliance import sk_compliance as sk
+from apps.compliance.models import SKComplianceRecord
 from apps.programs.models import ProgramSubmission, SubmissionReviewLog, YouthProgram
+from apps.sk_requirements.models import SKBarangay, SKRequirement
+from apps.sk_requirements.states import MONITORED
 
 DEMO_MARK = '[Sample data for the analytics demo]'
 
@@ -75,16 +83,110 @@ class Command(BaseCommand):
     def handle(self, *args, remove=False, **opts):
         programs = YouthProgram.objects.filter(description__startswith=DEMO_MARK)
         reports = ProgramSubmission.objects.filter(description__startswith=DEMO_MARK)
+        compliance = SKComplianceRecord.objects.filter(description__startswith=DEMO_MARK)
         if remove:
             with transaction.atomic():
                 n_reports = reports.delete()[0]
                 n_programs = programs.delete()[0]
-            self.stdout.write(self.style.SUCCESS(f'Removed the analytics sample data ({n_programs} program record(s), {n_reports} report record(s)).'))
+                n_compliance = compliance.delete()[0]
+                for req in self._demo_requirements():
+                    req.status, req.submitted_at, req.reviewed_at, req.reviewed_by, req.review_remarks = 'pending', None, None, None, ''
+                    req.notes = req.notes[len(DEMO_MARK):].strip()   # whatever note was there before comes back
+                    req.save(update_fields=['status', 'submitted_at', 'reviewed_at', 'reviewed_by', 'review_remarks', 'notes', 'updated_at'])
+                    n_compliance += 1
+            self.stdout.write(self.style.SUCCESS(
+                f'Removed the analytics sample data ({n_programs} program record(s), {n_reports} report record(s), '
+                f'{n_compliance} SK compliance record(s)).'))
             return
-        if programs.exists() or reports.exists():
-            self.stdout.write('The analytics sample data is already there. Run with --remove first to make it again.')
-            return
+        if not (programs.exists() or reports.exists()):
+            self._programs_and_reports()
+        else:
+            self.stdout.write('The sample programs and reports are already there.')
+        if not (compliance.exists() or self._demo_requirements().exists()):
+            self._sk_compliance()
+            self._other_requirements()
+        else:
+            self.stdout.write('The sample SK compliance records are already there.')
+        self.stdout.write('Remove all of it with: python manage.py seed_analytics_demo --remove')
 
+    def _sk_compliance(self):
+        """This year's periods for every barangay. Each barangay gets its own diligence, so the table is not uniform."""
+        User = get_user_model()
+        reviewer = User.objects.filter(role__in=('lgu_admin', 'super_admin'), is_active=True).first()
+        rng = random.Random(33)
+        today = timezone.localdate()
+        year = today.year
+        statuses = ['verified', 'submitted', 'under_verification', 'returned']
+        made = 0
+        with transaction.atomic():
+            for b in SKBarangay.objects.order_by('barangay_name'):
+                diligence = rng.choice([0.95, 0.9, 0.8, 0.7, 0.55, 0.4])
+                for slot in [s for c in sk.CATEGORIES for s in sk.slots_for(c['key'], year)]:
+                    if slot['start'] > today:
+                        continue  # a period that has not begun yet
+                    single = sk.CATEGORY_BY_KEY[slot['category']]['kind'] == 'single'
+                    current = not single and slot['end'] >= today  # the period still running: usually just sent, not checked yet
+                    if rng.random() > (diligence * (0.6 if current else 1)):
+                        continue  # not submitted
+                    roll = rng.random()
+                    if current:
+                        status = 'submitted' if roll < 0.7 else 'under_verification'
+                    else:
+                        status = statuses[0] if roll < diligence else rng.choice(statuses[1:])
+                    if single:
+                        sent_day = date(year, rng.randint(1, 3), rng.randint(1, 28))
+                    elif current:
+                        sent_day = today - timedelta(days=rng.randint(0, 3))
+                    else:
+                        sent_day = min(slot['end'] + timedelta(days=rng.randint(1, 10)), today)
+                    sent = timezone.make_aware(datetime.combine(sent_day, time(rng.randint(8, 16), rng.choice([0, 15, 30, 45]))))
+                    none = slot['category'] == 'monthly_pr' and rng.random() < 0.25
+                    reviewed = status != 'submitted'
+                    SKComplianceRecord.objects.create(
+                        barangay=b, category=slot['category'], year=year, quarter=slot['quarter'], month=slot['month'],
+                        period_end_year=year + 2 if slot['category'] == 'cbydp' else None,
+                        title=sk.CATEGORY_BY_KEY[slot['category']]['label'], is_none_declaration=none,
+                        description=f'{DEMO_MARK} {slot["label"]}',
+                        status=status, submitted_at=sent,
+                        reviewed_by=reviewer if reviewed else None, reviewed_at=sent + timedelta(days=2) if reviewed else None,
+                        review_remarks='Please attach the signed copy.' if status == 'returned' else '',
+                    )
+                    made += 1
+        self.stdout.write(self.style.SUCCESS(f'Added {made} sample SK compliance records for {year}.'))
+
+    @staticmethod
+    def _demo_requirements():
+        return SKRequirement.objects.filter(notes__startswith=DEMO_MARK)
+
+    def _other_requirements(self):
+        """The five documents LYDO checks on the SK Requirement row itself (Annex H, Policies, Minutes...). Only rows nobody has
+        touched (Not Yet Submitted, no file, never reviewed) are used; they are tagged in `notes`, and --remove puts them back."""
+        User = get_user_model()
+        reviewer = User.objects.filter(role__in=('lgu_admin', 'super_admin'), is_active=True).first()
+        rng = random.Random(10)
+        today = timezone.localdate()
+        untouched = (SKRequirement.objects.exclude(requirement_type__in=MONITORED)
+                     .filter(status='pending', reviewed_at__isnull=True, compliance_records__isnull=True)
+                     .filter(Q(file='') | Q(file__isnull=True)).order_by('id'))
+        made = 0
+        with transaction.atomic():
+            for req in untouched:
+                roll = rng.random()
+                if roll > 0.7:
+                    continue  # stays Not Yet Submitted
+                when = timezone.make_aware(datetime.combine(date(today.year, rng.randint(1, max(1, today.month - 1)), rng.randint(1, 28)), time(10)))
+                returned = roll > 0.6
+                req.status = 'pending' if returned else 'submitted'
+                req.submitted_at = when
+                req.reviewed_at = when + timedelta(days=2)
+                req.reviewed_by = reviewer
+                req.review_remarks = 'Please submit the signed copy.' if returned else 'Checked by LYDO.'
+                req.notes = f'{DEMO_MARK} {req.notes}'.strip()
+                req.save(update_fields=['status', 'submitted_at', 'reviewed_at', 'reviewed_by', 'review_remarks', 'notes', 'updated_at'])
+                made += 1
+        self.stdout.write(self.style.SUCCESS(f'Marked {made} SK requirement row(s) (Annex H, Policies, Minutes...) as checked or returned.'))
+
+    def _programs_and_reports(self):
         User = get_user_model()
         sender = (User.objects.filter(role='youth', youth_type='sk', is_active=True).first()
                   or User.objects.filter(is_superuser=True).first())
@@ -131,5 +233,4 @@ class Command(BaseCommand):
                 made_reports += 1
 
         self.stdout.write(self.style.SUCCESS(
-            f'Added {made_programs} sample programs and {made_reports} accepted sample reports for the Analytics page. '
-            f'Remove them with: python manage.py seed_analytics_demo --remove'))
+            f'Added {made_programs} sample programs and {made_reports} accepted sample reports for the Analytics page.'))
