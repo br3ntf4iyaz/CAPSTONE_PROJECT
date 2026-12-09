@@ -332,7 +332,7 @@ class Command(BaseCommand):
             barangay = rng.choice(BARANGAYS)
             sent = at(days_ago)
             held = (sent + timedelta(days=rng.randint(10, 30))).date()
-            people = rng.randint(40, 150)
+            people = rng.randint(20, 50)
             fields = dict(
                 submission_type=kind, submitter_type='youth_org' if by_org and org else 'sk', submitted_by=sender,
                 organization=org if by_org else None, barangay='' if by_org and org else barangay,
@@ -363,7 +363,7 @@ class Command(BaseCommand):
                 upd.update(progress_percent=rng.choice([30, 50, 70]), progress_notes='Preparations and venue are set.',
                            progress_updated_at=now - timedelta(days=2), actual_start_date=held)
             if stage in ('completion_submitted', 'completed'):
-                actual = people + rng.randint(-10, 25)
+                actual = people + rng.randint(-5, 8)
                 male = actual // 2 + rng.randint(-8, 8)
                 upd.update(progress_percent=100, actual_start_date=held, actual_end_date=held, actual_participants=actual,
                            male_participants=male, female_participants=actual - male,
@@ -416,7 +416,7 @@ class Command(BaseCommand):
                 ('Barangay Clean-Up Drive Activity Report', 'environment', 9, 'pending'),
                 ('Youth Fun Run Activity Report', 'health', 16, 'revision_requested'),
             ]:
-                make('ppa', title, cat, days, status, male_participants=rng.randint(20, 60), female_participants=rng.randint(20, 60),
+                make('ppa', title, cat, days, status, male_participants=rng.randint(8, 20), female_participants=rng.randint(8, 20),
                      revision_notes='Please add the attendance sheet.' if status == 'revision_requested' else '')
                 n += 1
             # Policy
@@ -482,10 +482,10 @@ class Command(BaseCommand):
             for year in (today.year - 1, today.year):
                 last_month = 12 if year < today.year else today.month
                 for month in range(1, last_month + 1):
-                    for title, cat, cat2 in rng.sample(PROGRAMS, rng.randint(2, 4)):
+                    for title, cat, cat2 in rng.sample(PROGRAMS, rng.randint(1, 2)):
                         last_day = today.day if (year, month) == (today.year, today.month) else 28
                         held = date(year, month, rng.randint(1, max(1, last_day)))
-                        male, female = rng.randint(15, 90), rng.randint(15, 100)
+                        male, female = rng.randint(8, 25), rng.randint(8, 25)
                         YouthProgram.objects.create(
                             title=title, category=cat, second_category=cat2, status='completed', source='lydo',
                             barangay=rng.choice(BARANGAYS), description=f'{DEMO_MARK} {title} held in Lucena City.',
@@ -503,7 +503,7 @@ class Command(BaseCommand):
                     submission_type='ppa', submitter_type='sk', submitted_by=sender, barangay=barangay,
                     title=f'SK {barangay} {title}', description=f'{DEMO_MARK} {title}.', category=cat,
                     start_date=held, end_date=held, actual_start_date=held, actual_end_date=held, location=barangay,
-                    male_participants=rng.randint(20, 80), female_participants=rng.randint(20, 90),
+                    male_participants=rng.randint(8, 25), female_participants=rng.randint(8, 25),
                     lgbtq_participants=rng.randint(0, 8), prefer_not_say_participants=rng.randint(0, 4),
                     status='approved', reviewed_by=reviewer,
                 )
