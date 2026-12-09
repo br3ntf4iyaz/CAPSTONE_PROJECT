@@ -7,6 +7,8 @@ What it adds (all of 2025 and 2026 up to today):
   * LYDO programs with male and female participants: "Participants by Month", the stat tiles, "Most Active Category"
     and "Programs by Category". They are NOT published, so the public site never lists them.
   * Activity reports (no proposal) already accepted by LYDO: "Gender Breakdown of Recent Accomplishment Reports".
+  * Project Monitoring: PPA proposals at every stage (review, implementation, accomplishment), policies, and activity
+    reports still waiting for LYDO.
   * SK compliance records of this year for every barangay (CBYDP, ABYIP, Annual Budget, RCB per quarter, MIL per month), in a mix
     of Verified, Submitted, Under Verification and Returned: "SK Compliance Monitoring" and the SK charts of Analytics. None is
     Published, so nothing reaches the public FPDPB. They have no file: opening one says the file was not found.
@@ -27,6 +29,7 @@ from apps.compliance.models import SKComplianceRecord
 from apps.programs.models import ProgramSubmission, SubmissionReviewLog, YouthProgram
 from apps.sk_requirements.models import SKBarangay, SKRequirement
 from apps.sk_requirements.states import MONITORED
+from apps.youth_orgs.models import YouthOrganization
 
 DEMO_MARK = '[Sample data for the analytics demo]'
 
@@ -102,6 +105,10 @@ class Command(BaseCommand):
             self._programs_and_reports()
         else:
             self.stdout.write('The sample programs and reports are already there.')
+        if not reports.filter(submission_type__in=('proposal', 'policy')).exists():
+            self._ppa_monitoring()
+        else:
+            self.stdout.write('The sample PPA proposals and policies are already there.')
         if not (compliance.exists() or self._demo_requirements().exists()):
             self._sk_compliance()
             self._other_requirements()
@@ -153,6 +160,129 @@ class Command(BaseCommand):
                     )
                     made += 1
         self.stdout.write(self.style.SUCCESS(f'Added {made} sample SK compliance records for {year}.'))
+
+    def _ppa_monitoring(self):
+        """Project Monitoring: PPA proposals at every stage, policies, and activity reports still waiting for LYDO."""
+        User = get_user_model()
+        sender = (User.objects.filter(role='youth', youth_type='sk', is_active=True).first()
+                  or User.objects.filter(is_superuser=True).first())
+        reviewer = User.objects.filter(role__in=('lgu_admin', 'super_admin'), is_active=True).first() or sender
+        if sender is None:
+            raise CommandError('There is no SK account or superuser to put as the sender of the sample proposals.')
+        org = YouthOrganization.objects.order_by('id').first()
+        rng = random.Random(7)
+        today = timezone.localdate()
+        now = timezone.now()
+
+        def at(days_ago, hour=9):
+            return timezone.make_aware(datetime.combine(today - timedelta(days=days_ago), time(hour, rng.choice([0, 15, 30, 45]))))
+
+        def make(kind, title, cat, days_ago, status, by_org=False, **extra):
+            barangay = rng.choice(BARANGAYS)
+            sent = at(days_ago)
+            held = (sent + timedelta(days=rng.randint(10, 30))).date()
+            people = rng.randint(40, 150)
+            fields = dict(
+                submission_type=kind, submitter_type='youth_org' if by_org and org else 'sk', submitted_by=sender,
+                organization=org if by_org else None, barangay='' if by_org and org else barangay,
+                title=title if by_org and org else f'SK {barangay} {title}', description=f'{DEMO_MARK} {title}.', category=cat,
+                objectives=f'To carry out the {title.lower()} for the youth of the barangay.',
+                target_beneficiaries='Youth aged 15 to 30', start_date=held, end_date=held, location=barangay,
+                expected_participants=people, estimated_budget=rng.choice([15000, 25000, 30000, 50000, 75000]),
+                responsible='SK Chairperson', status=status,
+            )
+            fields.update(extra)
+            if status not in ('pending',):
+                fields.setdefault('reviewed_by', reviewer)
+                fields.setdefault('reviewed_at', sent + timedelta(days=2))
+            sub = ProgramSubmission.objects.create(**fields)
+            ProgramSubmission.objects.filter(pk=sub.pk).update(submitted_at=sent)
+            log = SubmissionReviewLog.objects.create(submission=sub, action='submitted', actor=sender)
+            SubmissionReviewLog.objects.filter(pk=log.pk).update(created_at=sent)
+            return sub, sent, held, people
+
+        def approved(title, cat, days_ago, stage, by_org=False):
+            sub, sent, held, people = make('proposal', title, cat, days_ago, 'approved', by_org)
+            program = YouthProgram.objects.create(
+                title=sub.title, category=cat, status={'not_started': 'upcoming', 'ongoing': 'ongoing'}.get(stage, 'completed'),
+                submitter_type=sub.submitter_type, source=sub.submitter_type, organization=sub.organization, barangay=sub.barangay,
+                description=sub.description, start_date=held, end_date=held, location=sub.location, submitted_by=sender, is_published=False)
+            upd = dict(registry_program=program, implementation_status=stage, approved_at=sent + timedelta(days=2))
+            if stage == 'ongoing':
+                upd.update(progress_percent=rng.choice([30, 50, 70]), progress_notes='Preparations and venue are set.',
+                           progress_updated_at=now - timedelta(days=2), actual_start_date=held)
+            if stage in ('completion_submitted', 'completed'):
+                actual = people + rng.randint(-10, 25)
+                male = actual // 2 + rng.randint(-8, 8)
+                upd.update(progress_percent=100, actual_start_date=held, actual_end_date=held, actual_participants=actual,
+                           male_participants=male, female_participants=actual - male,
+                           actual_activities='Orientation, workshop proper and closing program.',
+                           outcomes_narrative='The activity was held as planned and the participants gave good feedback.',
+                           actual_disbursement=sub.estimated_budget - rng.choice([0, 1500, 3200]),
+                           completion_submitted_at=timezone.make_aware(datetime.combine(held + timedelta(days=3), time(14))))
+            if stage == 'completed':
+                upd.update(completed_at=timezone.make_aware(datetime.combine(held + timedelta(days=6), time(10))),
+                           completion_notes='Verified by LYDO.')
+            ProgramSubmission.objects.filter(pk=sub.pk).update(**upd)
+
+        n = 0
+        with transaction.atomic():
+            # 1. Proposal Review
+            for title, cat, days, status in [
+                ('Youth Mental Health Caravan Proposal', 'health', 3, 'pending'),
+                ('Barangay Sports League Proposal', 'peace_building', 5, 'pending'),
+                ('Out-of-School Youth Tutorial Proposal', 'education', 8, 'pending'),
+                ('Coastal Clean-Up Proposal', 'environment', 12, 'resubmitted'),
+                ('Youth Entrepreneurship Fair Proposal', 'economic', 20, 'revision_requested'),
+                ('Leadership Camp Proposal', 'governance', 26, 'revision_requested'),
+                ('Inter-Barangay Concert Proposal', 'active_citizenship', 40, 'rejected'),
+                ('Summer Swimming Lessons Proposal', 'health', 55, 'cancelled'),
+            ]:
+                extra = {}
+                if status == 'revision_requested':
+                    extra['revision_notes'] = 'Please attach the detailed budget breakdown.'
+                if status == 'rejected':
+                    extra['admin_notes'] = 'Not part of the approved ABYIP for this year.'
+                make('proposal', title, cat, days, status, by_org=(n % 3 == 2), **extra)
+                n += 1
+            # 2. Implementation and 3. Accomplishment Review
+            for title, cat, days, stage in [
+                ('Digital Literacy Workshop', 'education', 15, 'not_started'),
+                ('Tree Growing Activity', 'environment', 18, 'not_started'),
+                ('Youth Health Fair', 'health', 35, 'ongoing'),
+                ('Values Formation Seminar', 'active_citizenship', 45, 'ongoing'),
+                ('Livelihood Skills Training', 'economic', 60, 'completion_submitted'),
+                ('Anti-Drug Abuse Symposium', 'peace_building', 70, 'awaiting_verification'),
+                ('Youth Volunteer Blood Drive', 'health', 90, 'completed'),
+                ('SK Youth Assembly', 'governance', 110, 'completed'),
+                ('Urban Gardening Program', 'agriculture', 130, 'completed'),
+            ]:
+                approved(title, cat, days, stage, by_org=(n % 4 == 3))
+                n += 1
+            # Activities Without Proposal: reports that still wait for LYDO
+            for title, cat, days, status in [
+                ('Christmas Gift-Giving Activity Report', 'social_inclusion', 4, 'pending'),
+                ('Barangay Clean-Up Drive Activity Report', 'environment', 9, 'pending'),
+                ('Youth Fun Run Activity Report', 'health', 16, 'revision_requested'),
+            ]:
+                make('ppa', title, cat, days, status, male_participants=rng.randint(20, 60), female_participants=rng.randint(20, 60),
+                     revision_notes='Please add the attendance sheet.' if status == 'revision_requested' else '')
+                n += 1
+            # Policy
+            for title, ptype, days, status in [
+                ('Ordinance on Youth Curfew Hours', 'Ordinance', 6, 'pending'),
+                ('Resolution Supporting the Local Youth Development Plan', 'Resolution', 10, 'pending'),
+                ('Resolution Creating the SK Committee on Education', 'Resolution', 30, 'approved'),
+                ('Ordinance Promoting Youth Volunteerism', 'Ordinance', 50, 'approved'),
+                ('Resolution on the Youth Sports Program', 'Resolution', 65, 'revision_requested'),
+                ('Ordinance on Youth Night Market', 'Ordinance', 80, 'rejected'),
+            ]:
+                make('policy', title, 'governance', days, status, policy_type=ptype,
+                     policy_date_passed=today - timedelta(days=days + 7),
+                     revision_notes='Please attach the signed copy of the resolution.' if status == 'revision_requested' else '',
+                     admin_notes='This is outside the powers of the SK.' if status == 'rejected' else '')
+                n += 1
+        self.stdout.write(self.style.SUCCESS(f'Added {n} sample PPA proposals, policies and activity reports for Project Monitoring.'))
 
     @staticmethod
     def _demo_requirements():
