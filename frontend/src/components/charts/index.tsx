@@ -79,14 +79,13 @@ export function KpiCard({ label, value, icon: Icon, tone = 'blue', hint, onClick
 }
 
 /** The frame of one chart: title, a small note, and the total as a chip. */
-export function ChartCard({ title, note, total, children, className }: { title: string; note?: string; total?: string | number; children: React.ReactNode; className?: string }) {
+export function ChartCard({ title, total, children, className }: { title: string; note?: string; total?: string | number; children: React.ReactNode; className?: string }) {
   return (
     <section data-chart-card className={cn('relative overflow-hidden rounded-2xl border border-ink-100 bg-white p-5 shadow-sm dark:bg-slate-800', className)}>
       <span aria-hidden data-chart-edge className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary-700 via-primary-500 to-accent-400" />
       <div className="mb-4 flex flex-col items-start gap-2 min-[400px]:flex-row min-[400px]:justify-between min-[400px]:gap-3">
         <div className="min-w-0">
           <h3 className="font-display text-lg font-bold leading-tight text-ink-900 dark:text-white">{title}</h3>
-          {note && <p className="mt-0.5 text-xs text-ink-500">{note}</p>}
         </div>
         {total !== undefined && <span className="flex-shrink-0 rounded-full bg-primary-50 px-3 py-1 text-xs font-extrabold text-primary-700">{total}</span>}
       </div>

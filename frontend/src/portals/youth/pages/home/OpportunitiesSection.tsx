@@ -17,13 +17,9 @@ export function OpportunitiesSection() {
     <section id="opportunities" className="mx-2 rounded-[2rem] bg-primary-50/70 py-20 sm:mx-4 sm:rounded-[3rem] sm:py-24 px-2 sm:px-2 lg:px-4">
       <div className="max-w-[76rem] mx-auto">
         <header className="mb-10">
-          <p className="eyebrow mb-3">Opportunities Finder</p>
           <h2 className="font-display font-extrabold text-3xl sm:text-4xl text-ink-900 tracking-tighter2 max-w-2xl">
-            Jobs, scholarships, and schools — all in one place.
+            Jobs, scholarships, and schools — all in one place
           </h2>
-          <p className="text-ink-600 mt-3 max-w-xl">
-            Discover what's open to Lucena youth right now. Anyone can browse the school list; sign in to see jobs and scholarships.
-          </p>
         </header>
         <OpportunityCards jobs={openJobs} scholarships={openScholarships} schools={schools.length} />
       </div>

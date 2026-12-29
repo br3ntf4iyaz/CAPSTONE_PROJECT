@@ -280,19 +280,17 @@ class SKFeedbackViewSet(viewsets.GenericViewSet):
     @transaction.atomic
     def partial_update(self, request, pk=None):
         feedback = get_object_or_404(self._readable(), pk=_number(pk))
-        # LYDO manages every feedback; the SK keeps marking what is addressed to its barangay. Others only read.
-        mine_to_mark = feedback.recipient == 'sk' and feedback.barangay and \
-            feedback.barangay.barangay_name.lower() == sk_barangay_of(request.user).lower()
+        # LYDO manages every feedback. For the SK, only the representative of the barangay it is addressed to answers it; the other SK officials read.
+        from . import representative
+        mine_to_mark = feedback.recipient == 'sk' and feedback.barangay and representative.is_representative(request.user, feedback.barangay)
         if not (is_admin(request.user) or mine_to_mark):
-            raise PermissionDenied('Only LYDO can change this feedback.')
+            raise PermissionDenied('Only LYDO, or the SK representative of the barangay it is addressed to, can answer this feedback.')
         new_status = request.data.get('status')
         answer = request.data.get('response')
         if new_status is None and answer is None:
             return Response({'detail': 'Nothing to change.'}, status=400)
         if new_status is not None and new_status not in dict(SKFeedback.FEEDBACK_STATUS_CHOICES):
             return Response({'detail': 'Invalid status.'}, status=400)
-        if answer is not None and not is_admin(request.user):
-            raise PermissionDenied('Only LYDO can write a response.')
         before, changed, answered = feedback.status, [], False
         if new_status and new_status != feedback.status:
             feedback.status = new_status
@@ -308,8 +306,9 @@ class SKFeedbackViewSet(viewsets.GenericViewSet):
             _audit(request, 'feedback_updated', feedback, {'from': before, 'to': feedback.status, 'response_changed': 'response' in changed})
         # one notice for what changed now; saving the same thing again tells nobody anything
         if feedback.submitted_by_id != request.user.pk:
+            who = 'LYDO' if is_admin(request.user) else 'Your SK'
             if answered:
-                tell_sender(feedback, 'LYDO responded to your feedback', f'“{feedback.subject}”: {answer[:200]}')
+                tell_sender(feedback, f'{who} responded to your feedback', f'“{feedback.subject}”: {answer[:200]}')
             elif 'status' in changed and feedback.status in ('acknowledged', 'resolved'):
                 tell_sender(feedback, f'Your feedback was {feedback.status}', f'“{feedback.subject}” is now marked {feedback.get_status_display().lower()}.')
         return self._render(feedback, self._reader_serializer())

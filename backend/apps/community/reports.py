@@ -33,6 +33,24 @@ def _excerpt(text: str, n: int = 160) -> str:
     return text if len(text) <= n else text[: n - 1] + '…'
 
 
+# Reports about a person's safety or dignity go to LYDO at once. The others wait in the reports inbox.
+URGENT_REASONS = ('privacy_minor', 'harassment')
+
+
+def alert_lydo(report):
+    """One notice to every LYDO administrator, with a link to that report. Never blocks the report."""
+    try:
+        from django.contrib.auth import get_user_model
+        what = 'comment' if report.target_kind == 'comment' else 'post'
+        for admin in get_user_model().objects.filter(role__in=('lgu_admin', 'super_admin'), is_active=True):
+            Notification.objects.create(
+                user=admin, title='Urgent community report',
+                message=f'A {what} by {report.target_author} was reported: {report.get_reason_display()}. Please look at it now.',
+                notification_type='system', link=f'/admin/community-reports?report={report.pk}')
+    except Exception:
+        pass
+
+
 def make_report(request, *, post, comment=None):
     """Creates the report from the body {reason, details}. Returns a DRF Response."""
     reason = request.data.get('reason')
@@ -48,7 +66,7 @@ def make_report(request, *, post, comment=None):
         return Response({'detail': 'You have sent many reports in a short time. Please try again later.'}, status=status.HTTP_429_TOO_MANY_REQUESTS)
     try:
         with transaction.atomic():
-            ContentReport.objects.create(
+            report = ContentReport.objects.create(
                 reporter=request.user, post=None if comment else post, comment=comment,
                 reason=reason, details=details, target_kind='comment' if comment else 'post',
                 target_author=notify.name_of(author),
@@ -56,6 +74,8 @@ def make_report(request, *, post, comment=None):
             )
     except IntegrityError:
         return Response({'detail': 'You already reported this. LYDO will look at it.'}, status=status.HTTP_409_CONFLICT)
+    if reason in URGENT_REASONS:
+        alert_lydo(report)
     return Response({'detail': 'Thank you. LYDO will look at your report. The person is not told who reported.'}, status=status.HTTP_201_CREATED)
 
 

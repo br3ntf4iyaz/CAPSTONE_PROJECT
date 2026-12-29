@@ -298,7 +298,6 @@ function OrgDetailModal({ orgId, onClose, onJoin, onManage, viewer }: { orgId: n
                   {org.org_kind_display && <p className="mt-0.5 text-xs font-normal text-ink-600">NYC / YORP: {org.nyc_registered ? 'registered (confirmed by NYC)' : 'not registered yet (separate from LYDO local registration)'}</p>}
                   {org.advocacy && <p className="mt-0.5 whitespace-pre-line break-words text-xs font-normal text-ink-600">Advocacy: {org.advocacy}{org.primary_center_label ? ` · ${org.primary_center_label}` : ''}</p>}
                   {org.registration_number && <p className="mt-0.5 text-xs font-normal text-ink-600">Registration no. <span className="font-mono font-semibold">{org.registration_number}</span></p>}
-                  {org.registration_valid_until && <p className="text-xs font-normal text-ink-600">Valid until {new Date(org.registration_valid_until).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' })}</p>}
                 </Fact>
                 {org.barangay && (
                   <Fact icon={MapPin} label="Barangay">
@@ -731,9 +730,7 @@ export default function OrgDirectoryPage() {
         <div aria-hidden className="pointer-events-none absolute -bottom-20 -right-10 h-72 w-72 rounded-full bg-accent-400/20 blur-3xl" />
         <div className="relative flex flex-wrap items-end justify-between gap-6">
           <div className="max-w-2xl">
-            <p className="eyebrow-on-dark mb-2 flex items-center gap-1.5"><Building2 size={13} /> Youth organizations</p>
             <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">Youth Organizations of Lucena</h1>
-            <p className="mt-2 text-base text-primary-100">Find a group, join it, or register your own.</p>
             <div className="mt-5 flex flex-wrap gap-3">
               {[
                 [directoryOrgs.length, plural(directoryOrgs.length, 'Registered organization')],

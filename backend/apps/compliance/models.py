@@ -54,6 +54,8 @@ class ComplianceRecord(models.Model):
         ('volunteer_activity', 'Volunteer Activity'),
         ('internship_completion', 'Internship Completion'),
         ('governance_participation', 'Governance Participation'),
+        ('poll_vote', 'Poll Vote'),
+        ('survey_response', 'Survey Response'),
     ]
 
     user = models.ForeignKey(

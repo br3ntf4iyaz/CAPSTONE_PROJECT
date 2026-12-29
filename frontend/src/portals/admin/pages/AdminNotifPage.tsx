@@ -168,7 +168,7 @@ export default function AdminNotifPage() {
 
   return (
     <div className="space-y-6">
-      <AdminHero eyebrow="Programs and content" title="Reminder" description="Send reminders, announcements and important updates to LYDOP users, and see new submissions." icon={Bell} />
+      <AdminHero eyebrow="Programs and content" title="Reminder" description="Send reminders, announcements and important updates to LYDOP users, and see new submissions" icon={Bell} />
 
       {/* Tab switcher */}
       <div className="flex gap-1 bg-gray-100 p-1 rounded-xl w-fit">
@@ -227,7 +227,7 @@ export default function AdminNotifPage() {
             <EmptyState
               icon={Inbox}
               title="No submission reminders yet"
-              description="You'll be notified here when users submit or update accomplishment reports."
+              description="You'll be notified here when users submit or update accomplishment reports"
             />
           ) : (
             <div className="space-y-2">
@@ -434,7 +434,7 @@ export default function AdminNotifPage() {
           {historyLoading ? (
             <PageSpinner />
           ) : history.length === 0 ? (
-            <EmptyState icon={Bell} title="No reminders sent yet" description="Sent reminders will appear here." />
+            <EmptyState icon={Bell} title="No reminders sent yet" description="Sent reminders will appear here" />
           ) : (
             <div className="table-wrap">
               <table>

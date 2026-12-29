@@ -17,13 +17,9 @@ export function EventsSection({ events, isLoading, gated }: { events?: PublicEve
       <div className="max-w-[76rem] mx-auto">
         <header className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-10">
           <div>
-            <p className="eyebrow mb-3">Events Calendar</p>
             <h2 className="font-display font-extrabold text-3xl sm:text-4xl text-ink-900 tracking-tighter2">
-              Upcoming events in Lucena City.
+              Upcoming events in Lucena City
             </h2>
-            <p className="text-ink-600 mt-2 max-w-lg">
-              Browse what's coming up — sign in to register your spot.
-            </p>
           </div>
           <button
             onClick={gated('/calendar')}
@@ -62,7 +58,6 @@ export function EventsSection({ events, isLoading, gated }: { events?: PublicEve
                           <Link to={`/events?event=${evt.id}`} className="text-lg font-bold text-primary-900 hover:text-primary-600">{evt.title}</Link>
                           {evt.event_type && <span className={cn('badge capitalize', EVENT_TYPE_COLORS[evt.event_type] || 'badge-gray')}>{evt.event_type.replace('_', ' ')}</span>}
                           <span className={cn('badge', isFull ? 'badge-red' : 'badge-green')}>{isFull ? 'Full' : 'Open'}</span>
-                          {evt.requires_approval && <span className="badge badge-gray" title="LYDO reviews each registration">Needs approval</span>}
                         </div>
                         {evt.description && <p className="mb-4 line-clamp-2 text-ink-700">{evt.description}</p>}
                         <div className="flex flex-wrap items-center gap-2 text-sm text-primary-900">

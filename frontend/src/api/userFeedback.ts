@@ -42,6 +42,7 @@ export interface Feedback {
   organization_name: string
   is_anonymous: boolean
   response: string
+  responder?: 'LYDO' | 'SK' | ''
   responded_at: string | null
   created_at: string
 }

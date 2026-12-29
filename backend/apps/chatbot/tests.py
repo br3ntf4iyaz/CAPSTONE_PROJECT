@@ -67,7 +67,7 @@ class AssistantKnowsTheFlowsTests(APITestCase):
         for question, expected in (
             ('paano mag register?', 'Creating an account'),
             ('paano ako mag verify ng ID', 'Identity verification: open'),
-            ('how do I apply for a scholarship', 'Applying for jobs or scholarships'),
+            ('how do I apply for a scholarship', 'Jobs and scholarships: LYDO only posts the openings'),
             ('paano sumali sa organization', 'Joining a youth organization'),
             ('paano mag create ng isang organization', 'Registering (creating) an organization'),
             ('paano mag comply ng SK compliance', 'SK compliance (SK officials only'),

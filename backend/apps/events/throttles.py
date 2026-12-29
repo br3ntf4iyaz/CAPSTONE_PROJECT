@@ -1,10 +1,10 @@
 from rest_framework.throttling import SimpleRateThrottle
 
 
-class CheckinThrottle(SimpleRateThrottle):
-    """Limit check-in code guesses per user (the code is only 6 digits)."""
+class ScanThrottle(SimpleRateThrottle):
+    """Limit scans per staff account (a code that is guessed at is not a scan)."""
 
-    scope = "event_checkin"
+    scope = "event_scan"
 
     def get_cache_key(self, request, view):
         user = getattr(request, "user", None)

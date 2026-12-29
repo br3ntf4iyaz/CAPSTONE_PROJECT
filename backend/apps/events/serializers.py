@@ -235,6 +235,31 @@ class AttendanceSerializer(serializers.ModelSerializer):
 # Poll
 # ---------------------------------------------------------------------------
 
+def check_audience(serializer, attrs):
+    """Who a poll or survey is for. The SK representative's are always for their own barangay; LYDO chooses."""
+    from apps.sk_requirements.models import SKBarangay
+    from .audience import is_admin, represented_barangay
+    request = serializer.context.get('request')
+    user = request.user if request else None
+    if user is not None and not is_admin(user):
+        own = represented_barangay(user)
+        if own is None:
+            raise serializers.ValidationError('Only LYDO or an SK representative can do this.')
+        attrs['audience'], attrs['audience_barangay'] = 'barangay', own.barangay_name
+        return attrs
+    instance = serializer.instance
+    audience = attrs.get('audience', getattr(instance, 'audience', 'all'))
+    name = (attrs.get('audience_barangay', getattr(instance, 'audience_barangay', '')) or '').strip()
+    if audience == 'barangay':
+        found = SKBarangay.objects.filter(barangay_name__iexact=name).first()
+        if not found:
+            raise serializers.ValidationError({'audience_barangay': 'Choose the barangay this is for.'})
+        attrs['audience_barangay'] = found.barangay_name
+    else:
+        attrs['audience_barangay'] = ''
+    return attrs
+
+
 class PollOptionSerializer(serializers.ModelSerializer):
     vote_count = serializers.IntegerField(read_only=True)
 
@@ -255,6 +280,7 @@ class PollSerializer(serializers.ModelSerializer):
     edited_options = serializers.ListField(child=serializers.DictField(), write_only=True, required=False)
     user_vote = serializers.SerializerMethodField()
     total_votes = serializers.SerializerMethodField()
+    created_by_name = serializers.SerializerMethodField()
 
     class Meta:
         model = Poll
@@ -266,6 +292,9 @@ class PollSerializer(serializers.ModelSerializer):
             'is_active',
             'created_at',
             'ends_at',
+            'audience',
+            'audience_barangay',
+            'created_by_name',
             'options',
             'choices',
             'edited_options',
@@ -280,6 +309,9 @@ class PollSerializer(serializers.ModelSerializer):
             return None
         vote = PollResponse.objects.filter(poll=obj, user=request.user).first()
         return vote.option_id if vote else None
+
+    def get_created_by_name(self, obj):
+        return (obj.created_by.full_name or obj.created_by.email) if obj.created_by_id else ''
 
     def get_total_votes(self, obj):
         return sum(opt.vote_count for opt in obj.options.all())
@@ -322,6 +354,7 @@ class PollSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
+        attrs = check_audience(self, attrs)
         if self.instance is None:
             if 'choices' not in attrs:
                 raise serializers.ValidationError({'choices': 'A poll needs 2 to 10 choices.'})
@@ -417,6 +450,7 @@ class SurveySerializer(serializers.ModelSerializer):
     created_by = serializers.HiddenField(default=serializers.CurrentUserDefault())
     response_count = serializers.SerializerMethodField()
     has_responded = serializers.SerializerMethodField()
+    created_by_name = serializers.SerializerMethodField()
 
     class Meta:
         model = Survey
@@ -428,6 +462,10 @@ class SurveySerializer(serializers.ModelSerializer):
             'created_by',
             'is_active',
             'created_at',
+            'ends_at',
+            'audience',
+            'audience_barangay',
+            'created_by_name',
             'questions',
             'response_count',
             'has_responded',
@@ -439,6 +477,17 @@ class SurveySerializer(serializers.ModelSerializer):
 
     def validate_description(self, value):
         return sanitize(value)
+
+    def get_created_by_name(self, obj):
+        return (obj.created_by.full_name or obj.created_by.email) if obj.created_by_id else ''
+
+    def validate_ends_at(self, value):
+        if value and value <= timezone.now():
+            raise serializers.ValidationError('The closing date must be in the future.')
+        return value
+
+    def validate(self, attrs):
+        return check_audience(self, attrs)
 
     def get_response_count(self, obj):
         return obj.responses.count()
@@ -467,6 +516,8 @@ class SurveyResponseSerializer(serializers.ModelSerializer):
         user = attrs.get('user')
         if not survey.is_active:
             raise serializers.ValidationError('This survey is no longer active.')
+        if survey.ends_at and survey.ends_at < timezone.now():
+            raise serializers.ValidationError('This survey has already ended.')
         if SurveyResponse.objects.filter(survey=survey, user=user).exists():
             raise serializers.ValidationError('You have already submitted a response for this survey.')
         return attrs

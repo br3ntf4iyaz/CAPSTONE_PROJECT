@@ -82,7 +82,6 @@ export default function PolicyPage({ slug }: { slug: PolicySlug }) {
           <div className="mb-6 flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-50"><Icon size={20} className="text-primary-600" /></span>
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-ink-400">Policies</p>
               <h1 className="font-display text-2xl font-extrabold text-ink-900">{p?.title ?? meta.fallbackTitle}</h1>
             </div>
           </div>

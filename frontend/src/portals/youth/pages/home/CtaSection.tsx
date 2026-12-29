@@ -11,14 +11,9 @@ export function CtaSection() {
 
         <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-8">
-            <p className="eyebrow-on-dark mb-3">Get started</p>
             <h2 className="font-display font-extrabold text-3xl sm:text-4xl lg:text-5xl tracking-tighter2 leading-[1.05] mb-4">
-              Your seat at the table is ready.
+              Your seat at the table is ready
             </h2>
-            <p className="text-primary-100 text-lg leading-relaxed max-w-xl">
-              Create a free LYDO account and get programs, events, and
-              opportunities delivered right to your dashboard.
-            </p>
           </div>
           <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col gap-3 lg:items-stretch">
             <Link to="/register" className="btn-accent text-base whitespace-nowrap">

@@ -19,7 +19,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.youth_orgs.models import (
-    OrgDocument, OrgLydcNomination, OrgMemberRecord, OrgOfficerRecord, OrgOpportunity, OrgRegistryEvent, OrgReport, YouthOrganization,
+    OrgDocument, OrgLydcNomination, OrgMemberRecord, OrgOfficerRecord, OrgOpportunity, OrgRegistryEvent, YouthOrganization,
     ensure_registry_documents,
 )
 from apps.youth_orgs.registry import next_registry_number
@@ -195,8 +195,7 @@ class Command(BaseCommand):
         if stage == 'registered':
             org.local_reg_number = org.local_reg_number or next_registry_number('DEMO-LR', 'local_reg_number')
             org.certificate_number = org.certificate_number or next_registry_number('DEMO-CERT', 'certificate_number')
-            org.local_reg_date = today - timedelta(days=1095 - 45)         # three years minus 45 days: its renewal is due soon
-            org.registration_valid_until = today + timedelta(days=45)
+            org.local_reg_date = today - timedelta(days=400)
             org.registration_category = 'lydo'
             org.nyc_status, org.nyc_endorsement_ref, org.nyc_endorsed_at = 'submitted', 'DEMO-NYC-END-0001', today - timedelta(days=10)
             org.nyc_remarks = 'Sample tracking only. NOT a real endorsement; NYC has not confirmed anything.'
@@ -204,10 +203,6 @@ class Command(BaseCommand):
             ev('approved', 'under_evaluation', 'approved', 'Sample approval for LOCAL registration.')
             OrgRegistryEvent.objects.create(organization=org, kind='nyc', action='NYC status', from_value='not_endorsed', to_value='submitted',
                                             note='Sample endorsement tracking (demo).')
-            OrgReport.objects.get_or_create(organization=org, kind='annual', year=today.year - 1, defaults=dict(
-                title='Sample annual accomplishment report (demo)', activities='Sample: 4 clean-up drives, 1 tree planting.',
-                description='Synthetic report for the demonstration.', beneficiaries=180, accomplishments='Sample accomplishments.',
-                challenges='Sample challenges.', status='accepted'))
             if not org.lydc_nominations.exists():
                 OrgLydcNomination.objects.create(organization=org, representative='Sample President (demo)', position='President', contact='09000000000',
                                                  nominated_at=today - timedelta(days=5), remarks='Sample nomination. No council seat or vote is implied.')

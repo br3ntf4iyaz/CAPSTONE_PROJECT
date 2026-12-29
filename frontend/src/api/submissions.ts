@@ -28,6 +28,8 @@ export interface Submission {
   actual_end_date?: string | null
   actual_activities?: string
   actual_beneficiaries?: string
+  submitter_note?: string
+  report_note?: string
   completion_submitted_at?: string | null
   completion_notes?: string
   can_work_on?: boolean
@@ -41,6 +43,7 @@ export interface Submission {
   barangay: string
   estimated_budget: string | null
   admin_notes: string
+  approval_conditions?: string
   revision_notes: string
   actual_participants: number | null
   outcomes_narrative: string
@@ -159,8 +162,8 @@ export const submissionsApi = {
       .then(r => r.data) as Promise<Submission>,
 
   // Admin actions
-  approve: (id: number, admin_notes: string) =>
-    apiClient.post(`/programs/submissions/${id}/approve/`, { admin_notes }).then(r => r.data),
+  approve: (id: number, conditions: string) =>
+    apiClient.post(`/programs/submissions/${id}/approve/`, { conditions }).then(r => r.data),
 
   reject: (id: number, admin_notes: string) =>
     apiClient.post(`/programs/submissions/${id}/reject/`, { admin_notes }).then(r => r.data),

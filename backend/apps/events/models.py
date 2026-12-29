@@ -121,6 +121,10 @@ class Poll(models.Model):
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     ends_at = models.DateTimeField(null=True, blank=True)
+    # who may see it and answer: everyone signed in, the youth of one barangay, or SK officials only
+    AUDIENCES = [('all', 'Everyone'), ('barangay', 'Youth of one barangay'), ('sk', 'SK officials only')]
+    audience = models.CharField(max_length=10, choices=AUDIENCES, default='all')
+    audience_barangay = models.CharField(max_length=100, blank=True)
 
     class Meta:
         ordering = ['-created_at']
@@ -198,6 +202,11 @@ class Survey(models.Model):
     )
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    ends_at = models.DateTimeField(null=True, blank=True)
+    # who may see it and answer: everyone signed in, the youth of one barangay, or SK officials only
+    AUDIENCES = [('all', 'Everyone'), ('barangay', 'Youth of one barangay'), ('sk', 'SK officials only')]
+    audience = models.CharField(max_length=10, choices=AUDIENCES, default='all')
+    audience_barangay = models.CharField(max_length=100, blank=True)
 
     class Meta:
         ordering = ['-created_at']

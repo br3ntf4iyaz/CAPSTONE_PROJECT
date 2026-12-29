@@ -126,7 +126,6 @@ export default function ReviewCoursePage() {
       <Link to={`/lms/${courseId}`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-500 hover:text-ink-800"><ArrowLeft size={15} /> Back to the course</Link>
 
       <header className="rounded-3xl bg-gradient-to-br from-primary-700 to-primary-900 p-7 text-white sm:p-9">
-        <p className="eyebrow-on-dark mb-2">Review course</p>
         <h1 className="font-display text-3xl font-extrabold leading-tight">{review.course_title}</h1>
         <p className="mt-2 text-sm text-primary-100">
           Completed{review.completed_at ? ` on ${fmtDate(review.completed_at)}` : ''}. Reviewing does not change your progress, scores or certificate.

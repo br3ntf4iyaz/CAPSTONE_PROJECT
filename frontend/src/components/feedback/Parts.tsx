@@ -37,7 +37,7 @@ export function Body({ fb }: { fb: Feedback }) {
       )}
       {fb.response && (
         <div className="rounded-xl border border-primary-200 bg-primary-50 p-3">
-          <p className="text-xs font-bold uppercase tracking-wide text-primary-700">Response of LYDO{fb.responded_at ? ` · ${formatDateTime(fb.responded_at)}` : ''}</p>
+          <p className="text-xs font-bold uppercase tracking-wide text-primary-700">Response of {fb.responder === 'SK' ? 'the SK' : 'LYDO'}{fb.responded_at ? ` · ${formatDateTime(fb.responded_at)}` : ''}</p>
           <p className="mt-1 whitespace-pre-line break-words text-sm text-ink-900">{fb.response}</p>
         </div>
       )}

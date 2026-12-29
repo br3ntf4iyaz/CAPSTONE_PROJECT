@@ -129,11 +129,8 @@ export default function YouthCertificatesPage() {
               <ArrowLeft size={12} /> Back to Learn
             </Link>
             <h1 className="font-display font-extrabold text-4xl sm:text-5xl tracking-tighter2 leading-[1.05] mb-3">
-              Your certificates.
+              Your certificates
             </h1>
-            <p className="text-primary-100 text-lg max-w-xl leading-relaxed">
-              Official records of completed courses, programs, and recognized accomplishments.
-            </p>
           </div>
 
           <aside className="bg-white/10 backdrop-blur-md border border-white/15 rounded-3xl p-5 min-w-[200px]">

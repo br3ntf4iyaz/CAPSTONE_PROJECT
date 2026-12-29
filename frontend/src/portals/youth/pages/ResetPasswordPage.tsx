@@ -77,9 +77,8 @@ export default function ResetPasswordPage() {
       <div className="flex-1 flex items-center justify-center px-4 py-16">
         <div className="w-full max-w-md">
           <div className="mb-10">
-            <p className="eyebrow mb-3">Set new password</p>
             <h1 className="font-display font-extrabold text-4xl text-ink-900 tracking-tighter2 mb-3">
-              Choose a new password.
+              Choose a new password
             </h1>
             <p className="text-ink-600 leading-relaxed">
               Pick something strong — at least 8 characters with a mix of letters, numbers, and symbols.

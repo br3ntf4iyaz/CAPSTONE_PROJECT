@@ -5,7 +5,7 @@ import { ArrowLeft, Edit3, Send } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { submissionsApi, type Submission } from '@/api/submissions'
 import { cn, formatDate, formatDateTime } from '@/utils'
-import { DeleteRecord, Facts, Files, History, ImplementationBadge, ProposalBadge, peso, problem, schedule, submitterName } from '../../ppa/shared'
+import { DeleteRecord, Facts, Files, History, ImplementationBadge, ProposalBadge, peso, problem, schedule, submitterName, BENEFICIARIES, ChoiceOrOther } from '../../ppa/shared'
 
 const STEPS = ['Proposal', 'LYDO review', 'Implementation', 'Accomplishment', 'Verified']
 
@@ -52,7 +52,7 @@ function Progress({ sub, done }: { sub: Submission; done: () => void }) {
 }
 
 const REPORT = {
-  actual_start_date: '', actual_end_date: '', actual_activities: '', actual_beneficiaries: '', outcomes_narrative: '',
+  actual_start_date: '', actual_end_date: '', actual_beneficiaries: '', report_note: '',
   male_participants: '', female_participants: '', lgbtq_participants: '', prefer_not_say_participants: '', actual_disbursement: '',
 }
 
@@ -75,22 +75,18 @@ function Accomplishment({ sub, done }: { sub: Submission; done: () => void }) {
   const num = (k: keyof typeof REPORT, label: string) => (
     <div><label className="label" htmlFor={`r-${k}`}>{label}</label><input id={`r-${k}`} type="number" min={0} inputMode="numeric" className="input" value={f[k]} onChange={set(k)} /></div>
   )
-  const text = (k: keyof typeof REPORT, label: string, placeholder: string) => (
-    <div><label className="label" htmlFor={`r-${k}`}>{label} <span className="text-red-600">*</span></label><textarea id={`r-${k}`} className="input min-h-[80px]" maxLength={5000} placeholder={placeholder} value={f[k]} onChange={set(k)} /></div>
-  )
   return (
     <section id="accomplishment" className="card space-y-4 p-5">
       <div>
         <h2 className="text-base font-bold text-ink-900">Accomplishment report</h2>
-        <p className="text-sm text-ink-600">Send this after the activity has been done. The title, category, objectives and beneficiaries come from your approved proposal.</p>
+        <p className="text-sm text-ink-600">Send this after the activity has been done. The title and category come from your approved proposal. Write the activities and results in your report document and attach it below.</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div><label className="label" htmlFor="r-start">Actual implementation date <span className="text-red-600">*</span></label><input id="r-start" type="date" className="input" value={f.actual_start_date} onChange={set('actual_start_date')} /></div>
         <div><label className="label" htmlFor="r-end">Actual end date</label><input id="r-end" type="date" className="input" value={f.actual_end_date} min={f.actual_start_date || undefined} onChange={set('actual_end_date')} /></div>
       </div>
-      {text('actual_activities', 'Actual activities conducted', 'What took place?')}
-      {text('actual_beneficiaries', 'Actual beneficiaries', 'Who benefited?')}
-      {text('outcomes_narrative', 'Actual outcomes and accomplishments', 'What was achieved, compared with what was expected?')}
+      <div><label className="label" htmlFor="r-actual_beneficiaries">Actual beneficiaries <span className="text-red-600">*</span></label>
+        <ChoiceOrOther id="r-actual_beneficiaries" value={f.actual_beneficiaries} onChange={v => setF(x => ({ ...x, actual_beneficiaries: v }))} options={BENEFICIARIES} placeholder="Who benefited?" /></div>
       <fieldset>
         <legend className="label">Actual participants <span className="text-red-600">*</span> <span className="font-normal text-ink-500">(total {total})</span></legend>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -103,14 +99,16 @@ function Accomplishment({ sub, done }: { sub: Submission; done: () => void }) {
         <p className="mt-1 text-xs text-ink-500">Proposed: {peso(sub.estimated_budget)}</p>
       </div>
       <div>
-        <p className="label">Evidence <span className="text-red-600">*</span> <span className="font-normal text-ink-500">(at least one)</span></p>
+        <p className="label">Accomplishment report <span className="text-red-600">*</span> <span className="font-normal text-ink-500">(plus photographs and the attendance sheet, if you have them)</span></p>
         <Files sub={sub} kinds={['completion_photo', 'attendance', 'completion_document', 'progress_photo']} onChange={done} empty="No photographs or documents yet."
           upload={[
             { kind: 'completion_photo', label: 'Photographs', accept: '.jpg,.jpeg,.png,.webp' },
             { kind: 'attendance', label: 'Attendance sheet', accept: '.pdf,.doc,.docx,.jpg,.jpeg,.png' },
-            { kind: 'completion_document', label: 'Other document', accept: '.pdf,.doc,.docx,.jpg,.jpeg,.png' },
+            { kind: 'completion_document', label: 'Report document', accept: '.pdf,.doc,.docx' },
           ]} />
       </div>
+      <div><label className="label" htmlFor="r-report_note">Note to LYDO <span className="font-normal text-ink-500">(optional)</span></label>
+        <textarea id="r-report_note" className="input min-h-[60px]" maxLength={500} value={f.report_note} onChange={set('report_note')} /></div>
       <button type="button" className="btn-primary w-full justify-center sm:w-auto" disabled={send.isPending} onClick={() => send.mutate()}><Send size={15} /> {send.isPending ? 'Sending…' : 'Submit accomplishment report'}</button>
     </section>
   )
@@ -161,6 +159,7 @@ export default function ProposalView({ sub, userId, refresh }: { sub: Submission
 
       {sub.status === 'revision_requested' && <Note tone="orange" title="LYDO asked for a revision" text={sub.revision_notes} />}
       {sub.status === 'rejected' && <Note tone="red" title="Not approved" text={sub.admin_notes} />}
+      {sub.status === 'approved' && sub.approval_conditions && <Note tone="orange" title="Approved with conditions. Follow them when you carry out the activity" text={sub.approval_conditions} />}
       {impl === 'revision_requested' && <Note tone="orange" title="LYDO asked you to correct the accomplishment report" text={sub.completion_notes} />}
       {['completion_submitted', 'awaiting_verification'].includes(impl) && <Note tone="blue" title={impl === 'awaiting_verification' ? 'LYDO received your report and is verifying it' : 'Your accomplishment report is with LYDO'} text="" />}
       {impl === 'completed' && <Note tone="green" title={`Verified and completed${sub.completed_at ? ` on ${formatDate(sub.completed_at)}` : ''}`} text={sub.completion_notes} />}
@@ -178,7 +177,7 @@ export default function ProposalView({ sub, userId, refresh }: { sub: Submission
                 ['Actual participants', `${sub.actual_participants ?? 0} (expected ${sub.expected_participants ?? '—'})`],
                 ['Actual expenditure', `${peso(sub.actual_disbursement)} (proposed ${peso(sub.estimated_budget)})`],
                 ['Sent', formatDateTime(sub.completion_submitted_at)],
-                ['Activities conducted', sub.actual_activities], ['Beneficiaries', sub.actual_beneficiaries], ['Outcomes and accomplishments', sub.outcomes_narrative],
+                ['Activities conducted', sub.actual_activities], ['Beneficiaries', sub.actual_beneficiaries], ['Outcomes and accomplishments', sub.outcomes_narrative], ['Your note', sub.report_note],
               ]} />
               <Files sub={sub} kinds={['completion_photo', 'attendance', 'completion_document', 'progress_photo']} onChange={done} />
             </section>
@@ -188,7 +187,7 @@ export default function ProposalView({ sub, userId, refresh }: { sub: Submission
             <Facts items={[
               ['Proposed schedule', schedule(sub)], ['Location or venue', sub.location], ['Proposed budget', peso(sub.estimated_budget)], ['Expected participants', sub.expected_participants],
               ['Target beneficiaries', sub.target_beneficiaries], ['Responsible', sub.responsible], ['ABYIP reference', sub.abyip_reference_code], ['Submitted by', sub.submitted_by_name],
-              ['Description', sub.description], ['Objectives', sub.objectives], ['Expected outcomes', sub.expected_result],
+              ['Description', sub.description], ['Objectives', sub.objectives], ['Expected outcomes', sub.expected_result], ['Your note', sub.submitter_note],
             ]} />
             <div>
               <p className="label">Supporting documents</p>

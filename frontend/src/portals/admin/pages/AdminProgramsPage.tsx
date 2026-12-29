@@ -499,7 +499,7 @@ export default function AdminProgramsPage() {
           <EmptyState
             icon={FolderOpen}
             title="No programs yet"
-            description="Click 'New Program' to add the first one."
+            description="Click 'New Program' to add the first one"
             className="py-12"
           />
         ) : (

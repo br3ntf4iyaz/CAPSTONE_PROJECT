@@ -125,7 +125,6 @@ function CompletionModal({ submission, onClose, onSuccess }: CompletionModalProp
     mutationFn: () => {
       if (!actualParticipants) throw new Error('Actual participants required')
       if (needsAmount && (amountSpent === '' || Number(amountSpent) < 0)) throw new Error('Amount spent is required')
-      if (!narrative.trim()) throw new Error('Outcomes narrative required')
       if (!reportFile && !hasExistingFile) throw new Error('Completion report file required')
       const fd = new FormData()
       fd.append('actual_participants', actualParticipants)
@@ -189,12 +188,12 @@ function CompletionModal({ submission, onClose, onSuccess }: CompletionModalProp
         )}
 
         <div>
-          <label className="label">Outcomes Narrative *</label>
+          <label className="label">Note to LYDO (optional)</label>
           <textarea
             className="input min-h-[120px]"
             value={narrative}
             onChange={e => setNarrative(e.target.value)}
-            placeholder="Describe what was accomplished, the impact achieved, and lessons learned. Aim for at least 3–5 sentences."
+            placeholder="Anything LYDO should know. What was done and achieved is in your report file."
           />
           <p className={cn('text-xs mt-1', wordCount < 30 ? 'text-ink-400' : 'text-emerald-600')}>
             {wordCount} word{wordCount !== 1 ? 's' : ''}

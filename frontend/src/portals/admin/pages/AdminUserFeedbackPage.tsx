@@ -209,7 +209,7 @@ function ReportsTab({ onOpen }: { onOpen: (feedback: number) => void }) {
         ))}
       </div>
       {list.isLoading ? <PageSpinner /> : list.isError ? <QueryError onRetry={() => list.refetch()} />
-        : !list.data?.results.length ? <EmptyState icon={Flag} title="No reports here" description="Reports on feedback appear here for review." className="py-12" />
+        : !list.data?.results.length ? <EmptyState icon={Flag} title="No reports here" description="Reports on feedback appear here for review" className="py-12" />
         : list.data.results.map(r => <ReportCard key={r.id} report={r} onOpen={() => onOpen(r.feedback)} />)}
       <Pager page={page} count={list.data?.count ?? 0} onChange={setPage} disabled={list.isPlaceholderData} />
     </div>
@@ -273,7 +273,7 @@ export default function AdminUserFeedbackPage() {
   const tab = ['reports', 'accounts'].includes(params.get('tab') ?? '') ? params.get('tab')! : 'feedback'
   return (
     <div className="space-y-5">
-      <AdminHero eyebrow="To review" title="User Feedback Management" description="Feedback from SK officials, youth organization leaders and general youth, with the verified sender, reports and moderation." icon={MessageSquare} />
+      <AdminHero eyebrow="To review" title="User Feedback Management" description="Feedback from SK officials, youth organization leaders and general youth, with the verified sender, reports and moderation" icon={MessageSquare} />
       <div role="tablist" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-ink-200">
         {([['feedback', 'Feedback'], ['reports', 'Reports'], ['accounts', 'Restricted accounts']] as const).map(([key, label]) => (
           <button key={key} role="tab" type="button" aria-selected={tab === key} onClick={() => setParams(key === 'feedback' ? {} : { tab: key }, { replace: true })}

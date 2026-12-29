@@ -27,6 +27,9 @@ const queryClient = new QueryClient({
 // Falls back to empty string when env var is not set &mdash; the button won't render
 const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? ''
 
+// the plain look (index.css) applies to every page, menu and dialog
+document.body.classList.add('plain-ui')
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <GoogleOAuthProvider clientId={googleClientId}>

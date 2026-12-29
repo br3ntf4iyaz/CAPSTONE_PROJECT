@@ -10,13 +10,9 @@ export function ChatbotPromoSection({ gated }: { gated: (dest: string) => () => 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
           {/* Left: copy */}
           <div>
-            <p className="eyebrow mb-3">AI Youth Assistant</p>
             <h2 className="font-display font-extrabold text-3xl sm:text-4xl text-ink-900 tracking-tighter2 mb-4">
-              Ask anything about<br />youth services in Lucena.
+              Ask anything about<br />youth services in Lucena
             </h2>
-            <p className="text-ink-600 leading-relaxed mb-6">
-              Scholarships, SK governance, youth rights, program requirements — our AI assistant knows Lucena City's youth ecosystem and answers instantly.
-            </p>
             <button
               onClick={gated('/chatbot')}
               className="btn-primary"

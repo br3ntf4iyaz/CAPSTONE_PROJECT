@@ -82,12 +82,7 @@ export default function MemberApplicationsPage({ orgId }: { orgId?: number } = {
     <div className={embedded ? 'space-y-4' : 'space-y-6 pb-12'}>
       {!embedded && <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 to-primary-900 p-7 text-white shadow-lg sm:p-9">
         <div aria-hidden className="pointer-events-none absolute -bottom-16 -right-12 h-56 w-56 rounded-full bg-accent-400/20 blur-2xl" />
-        <p className="text-[11px] font-bold uppercase tracking-wider text-accent-300">Your organization</p>
         <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Member applications</h1>
-        <p className="mt-2 max-w-2xl text-primary-100">
-          People who want to join your organization apply here. <strong className="text-white">You decide</strong> who becomes a member, not LYDO.
-          LYDO only verifies the organization itself.
-        </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-sm font-semibold"><Clock size={14} className="text-accent-300" /> {all.filter(a => a.status === 'pending' || a.status === 'reviewing').length} waiting for you</span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-sm font-semibold"><Users size={14} className="text-accent-300" /> {countOf(all.filter(a => a.status === 'accepted').length, 'member')}</span>

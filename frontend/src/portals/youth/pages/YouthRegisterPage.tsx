@@ -133,14 +133,9 @@ export default function YouthRegisterPage() {
           />
 
           <div className="relative">
-            <p className="eyebrow-on-dark mb-4">New here</p>
             <h1 className="font-display font-extrabold text-5xl xl:text-6xl tracking-tighter2 leading-[1.05] mb-6">
-              Join Lucena's youth network.
+              Join Lucena's youth network
             </h1>
-            <p className="text-primary-100 text-lg leading-relaxed max-w-md mb-10">
-              Free for every young Lucenahin. One account connects you to
-              programs, scholarships, events, and opportunities citywide.
-            </p>
           </div>
 
           <ul className="relative space-y-3 max-w-sm">
@@ -164,9 +159,8 @@ export default function YouthRegisterPage() {
         <main className="lg:col-span-3 px-4 sm:px-8 py-12 lg:py-16">
           <div className="w-full max-w-lg mx-auto">
             <div className="mb-10">
-              <p className="eyebrow mb-3">Create account</p>
               <h2 className="font-display font-extrabold text-4xl text-ink-900 tracking-tighter2 mb-3">
-                Tell us about yourself.
+                Tell us about yourself
               </h2>
               <p className="text-ink-600 leading-relaxed">
                 Already have an account?{' '}

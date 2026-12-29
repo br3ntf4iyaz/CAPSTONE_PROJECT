@@ -170,7 +170,7 @@ export function JoinFlow({ org, onClose }: { org: { id: number; name: string }; 
     return (
       <Shell onClose={onClose} title="Sign in to apply">
         <span className="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-primary-50 text-primary-700"><UserPlus size={22} /></span>
-        <h3 className="font-display text-xl font-extrabold text-ink-900">Join the youth organization community in Lucena City.</h3>
+        <h3 className="font-display text-xl font-extrabold text-ink-900">Join the youth organization community in Lucena City</h3>
         <p className="mt-2 text-sm leading-relaxed text-ink-600">
           To apply for membership in <strong>{orgName}</strong>, you need to sign in to your LYDOP account, or create an account if you don&apos;t have one yet.
           We will bring you back to this organization afterwards.

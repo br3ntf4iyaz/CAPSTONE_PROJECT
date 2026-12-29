@@ -37,7 +37,7 @@ export default function CertificateViewPage() {
   const c = q.data
   if (q.isError || !c) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 gap-3 text-center">
+      <div className="keep-caps flex flex-col items-center justify-center py-20 gap-3 text-center">
         <AlertCircle size={40} className="text-alert-400" />
         <p className="font-semibold text-ink-700">This certificate could not be found.</p>
         <Link to="/certificates" className="btn-primary btn-sm">My certificates</Link>
@@ -47,7 +47,7 @@ export default function CertificateViewPage() {
 
   const done = c.completed_on || c.issued_at
   return (
-    <div className="space-y-5 pb-12">
+    <div className="keep-caps space-y-5 pb-12">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link to="/certificates" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-500 hover:text-ink-800"><ArrowLeft size={15} /> My certificates</Link>
         <button

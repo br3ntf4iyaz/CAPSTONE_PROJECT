@@ -84,6 +84,12 @@ function downloadCsv(r: Report) {
     ['Participants of reports not yet accepted (not counted above)', s.participants_waiting],
     ['Barangays reached', s.barangays_reached], ['Budget allotted', s.budget], ['Actual spending', s.spent],
     [],
+    ['Summary', r.narrative],
+    [],
+    // the same breakdowns the page shows
+    ...([['Reports by category', r.by_category], ['Reports by barangay (top 10)', r.by_barangay], ['Reports by submitter', r.by_submitter_type],
+      ['PPA proposals per youth organization (top 10)', r.by_organization], [r.period === 'annual' ? 'Reports per month' : 'Reports per month of the quarter', r.by_month]] as [string, Tally[]][])
+      .flatMap(([title, list]) => list.length ? [[title, 'Count'], ...list.map(t => [t.label, t.count]), []] : []),
     ['Title', 'Record type', 'Category', 'Submitted by', 'Barangay', 'Submitted (reached LYDO)', 'Activity date', 'Status', 'Accepted by LYDO on', 'Participants', 'Actual spending'],
     ...r.items.map(i => [i.title, i.kind, i.category, i.submitter, i.barangay, i.reported_on, i.activity_on, i.status_label, i.accepted_on, i.type === 'policy' ? '' : i.participants, i.type === 'policy' ? '' : i.spent]),
   ]
@@ -110,12 +116,11 @@ function Stat({ label, value, sub, tone }: { label: string; value: string | numb
   )
 }
 
-function Group({ title, note, children, cols = 'sm:grid-cols-4' }: { title: string; note: string; children: React.ReactNode; cols?: string }) {
+function Group({ title, children, cols = 'sm:grid-cols-4' }: { title: string; note: string; children: React.ReactNode; cols?: string }) {
   return (
     <section className="space-y-2 print:break-inside-avoid">
       <div>
         <h3 className="text-sm font-bold text-gray-800">{title}</h3>
-        <p className="text-xs text-gray-500">{note}</p>
       </div>
       <div className={cn('grid grid-cols-2 gap-3', cols)}>{children}</div>
     </section>
@@ -320,7 +325,7 @@ export default function AdminReportsPage() {
                   )}
                 </div>
 
-                <div className="card overflow-hidden print:shadow-none">
+                <div className="card overflow-hidden print:overflow-visible print:shadow-none">
                   <h3 className="border-b border-gray-100 px-5 py-3 text-sm font-semibold text-gray-700">Records in this report ({report.items.length})</h3>
                   {report.items.length === 0 ? (
                     <p className="p-6 text-center text-sm text-gray-500">No accomplishment or policy report reached LYDO in this period. The PPA proposals above were only sent, not yet reported.</p>

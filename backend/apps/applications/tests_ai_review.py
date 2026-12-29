@@ -35,6 +35,7 @@ def model_answer(resume='verified', selfie='needs_review'):
 
 
 @override_settings(PRIVATE_MEDIA_ROOT=TMP, MEDIA_ROOT=TMP, ANTHROPIC_API_KEY='test-key', AI_SCREENING_NO_WAIT=True)
+@override_settings(ACCEPT_APPLICATIONS=True)   # the older application flow, off on the site
 class AIReviewTests(APITestCase):
     def setUp(self):
         cache.clear()

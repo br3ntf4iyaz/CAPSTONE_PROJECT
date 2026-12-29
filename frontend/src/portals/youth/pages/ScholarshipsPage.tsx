@@ -1,12 +1,10 @@
 import { useState, useCallback } from 'react'
 import { Link } from 'react-router-dom'
-import ScholarshipApplyFlow from '../components/ScholarshipApplyFlow'
-import { AppliedNotice, useApplied } from '../components/AppliedStatus'
 import { useQuery } from '@tanstack/react-query'
 import {
   Award, Search, X, ExternalLink, BookOpen,
-  Calendar, DollarSign, Users, ChevronRight, Star, Filter,
-  Bookmark, BookmarkCheck, AlertCircle,
+  Calendar, DollarSign, Users, ChevronRight, Filter,
+  AlertCircle,
 } from 'lucide-react'
 import { cn, toArray } from '@/utils'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -103,52 +101,15 @@ const STATUS_CHIP: Record<string, { label: string; cls: string }> = {
   not_yet_open: { label: 'Opens soon',   cls: 'bg-blue-100 text-blue-800' },
 }
 
-const LS_KEY = 'lydo_saved_scholarships'
-
-// ── Bookmark helpers ──────────────────────────────────────────────────────────
-
-function loadSaved(): Set<string> {
-  try {
-    const raw = prefStorage.getItem(LS_KEY)
-    return new Set(raw ? JSON.parse(raw) : [])
-  } catch {
-    return new Set()
-  }
-}
-
-function persistSaved(set: Set<string>) {
-  try { prefStorage.setItem(LS_KEY, JSON.stringify([...set])) } catch { /* storage blocked */ }
-}
-
-function useSavedScholarships() {
-  const [saved, setSaved] = useState<Set<string>>(loadSaved)
-
-  const toggle = useCallback((id: string) => {
-    setSaved(prev => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      persistSaved(next)
-      return next
-    })
-  }, [])
-
-  return { saved, toggle }
-}
-
 // ── Detail Drawer ─────────────────────────────────────────────────────────────
 
 function ScholarshipDetailDrawer({
-  s, onClose, isSaved, onToggleSave,
+  s, onClose,
 }: {
   s: Scholarship
   onClose: () => void
-  isSaved: boolean
-  onToggleSave: () => void
 }) {
   const passed = isClosed(s)
-  const [applying, setApplying] = useState(false)
-  const applied = useApplied('scholarship', s.id)
 
   return (
     <div
@@ -165,11 +126,6 @@ function ScholarshipDetailDrawer({
           <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
           <div className="relative flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1 flex-wrap">
-              {s.is_featured && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
-                  <Star size={9} fill="currentColor" /> Featured
-                </span>
-              )}
               <span className={cn('text-xs font-semibold px-2.5 py-0.5 rounded-full', TYPE_COLORS[s.provider_type] ?? 'bg-gray-100 text-gray-700')}>
                 {TYPE_LABELS[s.provider_type] ?? s.provider_type}
               </span>
@@ -178,16 +134,6 @@ function ScholarshipDetailDrawer({
             <p className="text-sm text-primary-100 mt-0.5">{s.provider}</p>
           </div>
           <div className="relative flex items-center gap-1.5 flex-shrink-0">
-            <button
-              onClick={onToggleSave}
-              title={isSaved ? 'Remove from saved' : 'Save for later'}
-              className={cn(
-                'p-1.5 rounded-lg transition-colors bg-white/90 hover:bg-white',
-                isSaved ? 'text-primary-700 ring-2 ring-accent-400' : 'text-primary-700'
-              )}
-            >
-              {isSaved ? <BookmarkCheck size={18} /> : <Bookmark size={18} />}
-            </button>
             <button onClick={onClose} aria-label="Close" className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white">
               <X size={18} />
             </button>
@@ -208,7 +154,7 @@ function ScholarshipDetailDrawer({
             <p className="text-sm font-bold text-primary-900">{s.slots}</p>
             <p className={cn('text-xs mt-0.5', passed ? 'text-red-600' : isSoon(s) ? 'text-amber-600 font-medium' : 'text-primary-700')}>
               {passed ? (s.application_status === 'not_yet_open' ? `Opens ${fmtDate(s.opens_on)}` : 'Applications closed')
-                : s.closes_on ? `Apply until ${fmtDate(s.closes_on)}` : s.deadline ? `Deadline: ${s.deadline}` : 'Open for applications'}
+                : s.closes_on ? `Closes ${fmtDate(s.closes_on)}` : s.deadline ? `Deadline: ${s.deadline}` : 'Open'}
             </p>
           </div>
         </div>
@@ -282,10 +228,8 @@ function ScholarshipDetailDrawer({
         <div className="sticky bottom-0 bg-white border-t border-primary-100 px-6 py-4 space-y-2 shadow-[0_-8px_16px_-12px_rgba(0,48,135,0.25)]">
           {passed ? (
             <p className="text-sm text-center text-gray-500">Applications for this scholarship are closed.</p>
-          ) : applied ? (
-            <AppliedNotice kind="scholarship" objectId={s.id} />
           ) : (
-            <button onClick={() => setApplying(true)} className="btn-primary w-full shadow-md shadow-primary-600/20">Apply Now</button>
+            <p className="text-center text-sm text-ink-700">LYDO only posts this scholarship. Apply directly with <strong>{s.provider}</strong>.</p>
           )}
           {s.application_url && (
             <a href={s.application_url} target="_blank" rel="noopener noreferrer"
@@ -294,12 +238,6 @@ function ScholarshipDetailDrawer({
             </a>
           )}
         </div>
-        {applying && (
-          <ScholarshipApplyFlow
-            scholarship={{ id: s.id, title: s.title, provider: s.provider, requires_gwa: !!s.requires_gwa, is_sample: s.is_sample,
-              instructions: s.instructions, document_requirements: s.document_requirements ?? [] }}
-            onClose={() => setApplying(false)} />
-        )}
       </div>
     </div>
   )
@@ -308,17 +246,13 @@ function ScholarshipDetailDrawer({
 // ── Scholarship Card ───────────────────────────────────────────────────────────
 
 function ScholarshipCard({
-  s, onClick, onApply, isSaved, onToggleSave,
+  s, onClick,
 }: {
   s: Scholarship
   onClick: () => void
-  onApply: () => void
-  isSaved: boolean
-  onToggleSave: (e: React.MouseEvent) => void
 }) {
   const passed = isClosed(s)
   const soon   = isSoon(s)
-  const applied = useApplied('scholarship', s.id)
   const chip = STATUS_CHIP[s.application_status ?? (passed ? 'closed' : 'open')]
 
   return (
@@ -327,7 +261,6 @@ function ScholarshipCard({
       passed
         ? 'border-gray-200 border-l-gray-300 opacity-60'
         : 'border-primary-100 border-l-primary-500 hover:border-primary-300 hover:border-l-primary-600 hover:shadow-lg hover:shadow-primary-600/10 hover:-translate-y-0.5',
-      s.is_featured && !passed && 'border-l-accent-400 bg-gradient-to-r from-accent-50/60 to-white',
       soon && !passed && 'ring-1 ring-amber-300',
     )}>
       <button onClick={onClick} className="w-full text-left">
@@ -339,11 +272,6 @@ function ScholarshipCard({
             <div className="flex items-start justify-between gap-2 mb-1">
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                  {s.is_featured && !passed && (
-                    <span className="inline-flex items-center gap-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-700">
-                      <Star size={8} fill="currentColor" /> Featured
-                    </span>
-                  )}
                   {soon && !passed && (
                     <span className="inline-flex items-center gap-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded-full border border-amber-200">
                       ⚠ Closing Soon
@@ -373,10 +301,10 @@ function ScholarshipCard({
               <span className={cn('flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-medium', passed ? 'border-red-200 bg-red-50 text-red-600' : soon ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-primary-200 bg-primary-50 text-primary-800')}>
                 <Calendar size={10} className={passed || soon ? '' : 'text-primary-500'} />
                 {passed ? 'Closed'
-                  : s.closes_on ? `Apply until ${fmtDate(s.closes_on)}`
+                  : s.closes_on ? `Closes ${fmtDate(s.closes_on)}`
                   : soon ? `Closing soon — ${s.deadline}`
                   : s.deadline ? `Due ${s.deadline}`
-                  : 'Open for applications'}
+                  : 'Open'}
               </span>
             </div>
           </div>
@@ -385,26 +313,8 @@ function ScholarshipCard({
 
       <div className="mt-3 flex flex-wrap items-center gap-2 pl-0 sm:pl-[60px]">
         <button onClick={onClick} className="btn-secondary btn-sm border-primary-200 text-primary-700 hover:bg-primary-50">View Details</button>
-        {applied ? (
-          <Link to="/my-applications" className="btn-secondary btn-sm text-emerald-700">Applied · Track</Link>
-        ) : !passed ? (
-          <button onClick={onApply} className="btn-primary btn-sm shadow-md shadow-primary-600/20">Apply Now</button>
-        ) : null}
       </div>
 
-      {/* Bookmark button */}
-      <button
-        onClick={onToggleSave}
-        title={isSaved ? 'Remove from saved' : 'Save for later'}
-        className={cn(
-          'absolute top-4 right-4 p-1.5 rounded-lg transition-colors',
-          isSaved
-            ? 'text-primary-600 bg-primary-50 hover:bg-primary-100'
-            : 'text-gray-300 hover:text-primary-600 hover:bg-gray-100'
-        )}
-      >
-        {isSaved ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
-      </button>
     </div>
   )
 }
@@ -415,12 +325,8 @@ export default function ScholarshipsPage() {
   const [search, setSearch]         = useState('')
   const [category, setCategory]     = useState('')
   const [provider, setProvider]     = useState<'' | 'government' | 'ngo' | 'private'>('')
-  const [showSaved, setShowSaved]   = useState(false)
   const [showFilters, setShowFilters] = useState(false)
   const [selected, setSelected]     = useState<Scholarship | null>(null)
-  const [applyFor, setApplyFor]     = useState<Scholarship | null>(null)
-
-  const { saved, toggle } = useSavedScholarships()
 
   const { data: scholarships = [], isLoading, isError, refetch } = useQuery<Scholarship[]>({
     queryKey: ['scholarships'],
@@ -432,11 +338,7 @@ export default function ScholarshipsPage() {
 
   const closingSoon = scholarships.filter(s => isSoon(s) && !isClosed(s))
 
-  const base = showSaved
-    ? scholarships.filter(s => saved.has(String(s.id)))
-    : scholarships
-
-  const filtered = base.filter(s => {
+  const filtered = scholarships.filter(s => {
     const matchesSearch = !search ||
       s.title.toLowerCase().includes(search.toLowerCase()) ||
       s.provider.toLowerCase().includes(search.toLowerCase()) ||
@@ -446,13 +348,11 @@ export default function ScholarshipsPage() {
     return matchesSearch && matchesCategory && matchesProvider
   })
 
-  const featuredOpen = filtered.filter(s => s.is_featured && !isClosed(s))
-  const open         = filtered.filter(s => !s.is_featured && !isClosed(s))
+  const open         = filtered.filter(s => !isClosed(s))
   const rolling      = open.filter(s => ROLLING_DEADLINES.has(s.deadline))
   const datedOpen    = open.filter(s => !ROLLING_DEADLINES.has(s.deadline))
-  const closed       = filtered.filter(s => isClosed(s))
 
-  const hasFilters = !!(category || search || showSaved || provider)
+  const hasFilters = !!(category || search || provider)
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-6">
@@ -465,7 +365,7 @@ export default function ScholarshipsPage() {
       </div>
 
       {/* Closing-soon alert */}
-      {closingSoon.length > 0 && !showSaved && (
+      {closingSoon.length > 0 && (
         <div className="flex items-start gap-3 p-4 bg-amber-50 border border-amber-200 rounded-2xl">
           <AlertCircle size={18} className="text-amber-600 flex-shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0">
@@ -503,32 +403,6 @@ export default function ScholarshipsPage() {
       </div>
 
       {/* Filter chips row */}
-      <div className="flex flex-wrap gap-2">
-        <button
-          onClick={() => setShowSaved(false)}
-          className={cn(
-            'text-xs px-3 py-1.5 rounded-full border font-medium transition-all',
-            !showSaved ? 'bg-primary-600 text-white border-primary-600' : 'bg-white text-gray-600 border-gray-200 hover:border-primary-300'
-          )}
-        >
-          All
-        </button>
-        <button
-          onClick={() => setShowSaved(v => !v)}
-          className={cn(
-            'text-xs px-3 py-1.5 rounded-full border font-medium transition-all flex items-center gap-1.5',
-            showSaved ? 'bg-primary-600 text-white border-primary-600' : 'bg-white text-gray-600 border-gray-200 hover:border-primary-300'
-          )}
-        >
-          <BookmarkCheck size={11} /> Saved
-          {saved.size > 0 && (
-            <span className={cn('ml-0.5', showSaved ? 'opacity-70' : 'opacity-50')}>
-              ({saved.size})
-            </span>
-          )}
-        </button>
-      </div>
-
       {/* Search + category filter */}
       <div className="space-y-3">
         <div className="flex gap-2">
@@ -570,7 +444,7 @@ export default function ScholarshipsPage() {
             {hasFilters && (
               <div className="flex items-end">
                 <button
-                  onClick={() => { setCategory(''); setSearch(''); setShowSaved(false); setProvider('') }}
+                  onClick={() => { setCategory(''); setSearch(''); setProvider('') }}
                   className="text-xs text-red-500 hover:text-red-700 flex items-center gap-1 py-1.5"
                 >
                   <X size={12} /> Clear all
@@ -584,47 +458,21 @@ export default function ScholarshipsPage() {
       {/* Results */}
       {filtered.length === 0 ? (
         <EmptyState
-          icon={showSaved ? BookmarkCheck : Award}
-          title={showSaved ? 'No saved scholarships' : 'No scholarships found'}
-          description={showSaved ? 'Bookmark scholarships to find them here quickly.' : 'Try adjusting your search or clearing filters.'}
+          icon={Award}
+          title="No scholarships found"
+          description="Try adjusting your search or clearing filters."
           className="py-16"
         />
       ) : (
         <div className="space-y-6">
-          {/* Featured */}
-          {featuredOpen.length > 0 && (
-            <section className="space-y-2">
-              <p className="text-xs font-bold uppercase tracking-widest text-amber-600 flex items-center gap-1.5">
-                <Star size={10} fill="currentColor" /> Featured
-              </p>
-              <div className="space-y-2">
-                {featuredOpen.map(s => (
-                  <ScholarshipCard
-                    key={s.id} s={s}
-                    onClick={() => setSelected(s)}
-                    onApply={() => setApplyFor(s)}
-                    isSaved={saved.has(String(s.id))}
-                    onToggleSave={e => { e.stopPropagation(); toggle(String(s.id)) }}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
-
           {/* Dated open */}
           {datedOpen.length > 0 && (
             <section className="space-y-2">
-              {featuredOpen.length > 0 && (
-                <p className="text-xs font-bold uppercase tracking-widest text-gray-400">Open for Applications</p>
-              )}
               <div className="space-y-2">
                 {datedOpen.map(s => (
                   <ScholarshipCard
                     key={s.id} s={s}
                     onClick={() => setSelected(s)}
-                    onApply={() => setApplyFor(s)}
-                    isSaved={saved.has(String(s.id))}
-                    onToggleSave={e => { e.stopPropagation(); toggle(String(s.id)) }}
                   />
                 ))}
               </div>
@@ -640,35 +488,12 @@ export default function ScholarshipsPage() {
                   <ScholarshipCard
                     key={s.id} s={s}
                     onClick={() => setSelected(s)}
-                    onApply={() => setApplyFor(s)}
-                    isSaved={saved.has(String(s.id))}
-                    onToggleSave={e => { e.stopPropagation(); toggle(String(s.id)) }}
                   />
                 ))}
               </div>
             </section>
           )}
 
-          {/* Closed */}
-          {closed.length > 0 && (
-            <details className="group">
-              <summary className="cursor-pointer text-xs font-semibold text-gray-400 hover:text-gray-600 select-none list-none flex items-center gap-1.5 py-2">
-                <span className="group-open:rotate-90 transition-transform inline-block">›</span>
-                {closed.length} scholarship{closed.length !== 1 ? 's' : ''} with passed deadline
-              </summary>
-              <div className="mt-2 space-y-2 opacity-60">
-                {closed.map(s => (
-                  <ScholarshipCard
-                    key={s.id} s={s}
-                    onClick={() => setSelected(s)}
-                    onApply={() => setApplyFor(s)}
-                    isSaved={saved.has(String(s.id))}
-                    onToggleSave={e => { e.stopPropagation(); toggle(String(s.id)) }}
-                  />
-                ))}
-              </div>
-            </details>
-          )}
 
           <p className="text-xs text-center text-gray-400 pt-2">
             Showing {filtered.length} scholarship{filtered.length !== 1 ? 's' : ''}
@@ -681,20 +506,11 @@ export default function ScholarshipsPage() {
         </div>
       )}
 
-      {applyFor && (
-        <ScholarshipApplyFlow
-          scholarship={{ id: applyFor.id, title: applyFor.title, provider: applyFor.provider, requires_gwa: !!applyFor.requires_gwa,
-            is_sample: applyFor.is_sample, instructions: applyFor.instructions, document_requirements: applyFor.document_requirements ?? [] }}
-          onClose={() => setApplyFor(null)} />
-      )}
-
       {/* Detail drawer */}
       {selected && (
         <ScholarshipDetailDrawer
           s={selected}
           onClose={() => setSelected(null)}
-          isSaved={saved.has(String(selected.id))}
-          onToggleSave={() => toggle(String(selected.id))}
         />
       )}
     </div>

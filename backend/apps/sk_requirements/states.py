@@ -23,6 +23,13 @@ MONITORED = ('cbydp', 'abyip', 'annual_budget', 'quarterly_cash', 'monthly_pr')
 LABELS = dict(REQUIREMENT_CHOICES)
 
 DONE = 'verified'
+
+# Only these key documents wait for LYDO to check them. Every other document counts as soon as the SK uploads it.
+KEY_DOCUMENTS = ('cbydp', 'abyip', 'annual_budget')
+
+
+def needs_review(code):
+    return code in KEY_DOCUMENTS
 IN_REVIEW = ('submitted', 'under_verification')
 
 
@@ -139,6 +146,17 @@ def directory_states(barangays, today=None):
             })
         out[b.id] = rows
     return out
+
+
+def percent_of(rows):
+    """How far a council is, the same number on every screen. A requirement with several periods counts in part (1 of 4 quarters of the
+    RCB verified is a quarter of that requirement). Any real progress shows at least 1%; 100% only when everything is verified."""
+    if not rows:
+        return 0
+    if all(r['status'] == DONE for r in rows):
+        return 100
+    share = 100 * sum(r.get('progress', 0.0) for r in rows) / len(rows)
+    return min(99, max(1, int(share + 0.5))) if share > 0 else 0   # half rounds up
 
 
 def counts_of(rows):

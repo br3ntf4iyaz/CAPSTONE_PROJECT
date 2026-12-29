@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { requireSignIn } from '@/utils/requireSignIn'
 import { useAuthStore, authStore } from '@/store/authStore'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, MapPin, Users, ExternalLink, ShieldCheck, Lock, UserMinus, Download, Hash, CheckCircle2, ChevronDown } from 'lucide-react'
+import { CalendarDays, MapPin, Users, ExternalLink, ShieldCheck, Lock, UserMinus, Download, CheckCircle2, ChevronDown } from 'lucide-react'
 import MapLink from '@/components/ui/MapLink'
 import { Link, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
@@ -32,8 +32,6 @@ interface Event {
   registration_count: number
   is_registered?: boolean
   is_attended?: boolean
-  check_in_active?: boolean
-  requires_approval?: boolean
   registration_status?: 'pending' | 'approved' | 'declined' | null
 }
 
@@ -81,10 +79,10 @@ function confirmCancelRequest(event: { title: string }) {
   })
 }
 
-function confirmUnregister(event: { title: string; requires_approval?: boolean }) {
+function confirmUnregister(event: { title: string }) {
   return confirmDialog({
     title: 'Are you sure you want to unregister?',
-    description: `You will give up your place in "${event.title}".${event.requires_approval ? ' If you register again, LYDO will have to approve you again.' : ''}`,
+    description: `You will give up your place in "${event.title}".`,
     confirmLabel: 'Yes, unregister',
     cancelLabel: 'Keep my place',
     tone: 'danger',
@@ -123,10 +121,9 @@ export default function YouthCalendarPage() {
 
   const registerMutation = useMutation({
     mutationFn: ({ eventId, details }: { eventId: number; details: RegistrationDetails }) => apiClient.post(`/events/${eventId}/register/`, details),
-    onSuccess: (res) => {
+    onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['youth-events'] })
-      if (res?.data?.status === 'pending') toast.success('Request sent. LYDO will review it, and you are not registered until it is approved.', { duration: 6000 })
-      else toast.success('Registered successfully!')
+      toast.success('Registered successfully!')
     },
     onError: (err: any) => {
       const msg = err?.response?.data?.detail ?? 'Registration failed.'
@@ -142,22 +139,6 @@ export default function YouthCalendarPage() {
     },
     onError: (err: any) => {
       const msg = err?.response?.data?.detail ?? 'Failed to unregister.'
-      toast.error(msg)
-    },
-  })
-
-  const [checkinState, setCheckinState] = useState<{ eventId: number; code: string } | null>(null)
-
-  const checkinMutation = useMutation({
-    mutationFn: ({ eventId, code }: { eventId: number; code: string }) =>
-      apiClient.post(`/events/${eventId}/checkin/`, { code }).then(r => r.data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['youth-events'] })
-      setCheckinState(null)
-      toast.success('Checked in successfully!')
-    },
-    onError: (err: any) => {
-      const msg = err?.response?.data?.detail ?? 'Incorrect code. Try again.'
       toast.error(msg)
     },
   })
@@ -207,9 +188,7 @@ export default function YouthCalendarPage() {
         <div className="absolute inset-0 opacity-[0.07] pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '24px 24px' }} />
         <div aria-hidden className="absolute -bottom-16 -right-16 w-64 h-64 rounded-full bg-accent-400/20 blur-2xl pointer-events-none" />
         <div className="relative max-w-3xl">
-          <p className="eyebrow-on-dark mb-3">Events</p>
           <h1 className="font-display font-extrabold text-4xl sm:text-5xl tracking-tighter2 leading-[1.05] mb-3">Calendar &amp; Events</h1>
-          <p className="text-primary-100 text-lg leading-relaxed">Stay updated on upcoming events and activities across Lucena City.</p>
           <span className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm">
             <CalendarDays size={15} className="text-accent-300" />
             {upcomingCount === 0 ? 'No Upcoming Events Yet' : `${upcomingCount} Upcoming Event${upcomingCount === 1 ? '' : 's'}`}
@@ -373,9 +352,6 @@ export default function YouthCalendarPage() {
                         {!isPast && !isFull && !event.registration_status && (
                           <span className="badge badge-green">Open</span>
                         )}
-                        {!event.registration_status && event.requires_approval && !isPast && (
-                          <span className="badge badge-gray" title="LYDO reviews each registration">Needs approval</span>
-                        )}
                         {event.registration_status === 'pending' && (
                           <span className="badge badge-yellow flex items-center gap-1">Pending approval</span>
                         )}
@@ -518,51 +494,10 @@ export default function YouthCalendarPage() {
                     </div>
                   </div>
 
-                  {/* ── Check-in section ── */}
+                  {/* attended: LYDO staff scan the digital ID at the event */}
                   {event.is_registered && event.is_attended && (
                     <div className="mt-4 pt-4 border-t border-emerald-100 flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
                       <CheckCircle2 size={13} /> Checked in
-                    </div>
-                  )}
-                  {event.is_registered && event.check_in_active && !event.is_attended && (
-                    <div className="mt-4 pt-4 border-t border-ink-100">
-                      <p className="text-xs font-semibold text-emerald-700 mb-2 flex items-center gap-1.5">
-                        <Hash size={12} /> Check-in is open
-                      </p>
-                      {checkinState?.eventId === event.id ? (
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            maxLength={6}
-                            value={checkinState.code}
-                            onChange={e => setCheckinState({ eventId: event.id, code: e.target.value.replace(/\D/g, '') })}
-                            placeholder="6-digit code"
-                            className="input text-sm w-36"
-                            autoFocus
-                          />
-                          <button
-                            onClick={() => checkinMutation.mutate({ eventId: event.id, code: checkinState.code })}
-                            disabled={checkinState.code.length !== 6 || checkinMutation.isPending}
-                            className="btn-primary btn-sm text-xs"
-                          >
-                            {checkinMutation.isPending ? 'Checking in…' : 'Submit'}
-                          </button>
-                          <button
-                            onClick={() => setCheckinState(null)}
-                            className="text-xs text-ink-500 hover:text-ink-700 transition-colors"
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          onClick={() => setCheckinState({ eventId: event.id, code: '' })}
-                          className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition-colors rounded-lg px-3 py-1.5"
-                        >
-                          <Hash size={12} /> Enter check-in code
-                        </button>
-                      )}
                     </div>
                   )}
                 </div>
@@ -590,7 +525,6 @@ export default function YouthCalendarPage() {
                 <div className="relative flex items-center gap-4 pr-8">
                   <CalendarIcon date={new Date(ev.start_datetime)} className="flex" />
                   <div className="min-w-0">
-                    <span className="inline-block mb-1 rounded-full bg-white/15 border border-white/30 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider">{ev.event_type.replace('_', ' ')}</span>
                     <h2 className="font-display font-extrabold text-xl leading-tight">{ev.title}</h2>
                   </div>
                 </div>

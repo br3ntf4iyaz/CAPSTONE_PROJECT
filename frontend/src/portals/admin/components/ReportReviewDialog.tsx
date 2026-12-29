@@ -61,7 +61,7 @@ export default function ReportReviewDialog({ id, onClose }: { id: number; onClos
         <header className="flex items-start justify-between gap-3 border-b border-ink-100 bg-white px-5 py-4">
           <div className="min-w-0">
             <h2 className="text-base font-bold text-ink-900 [overflow-wrap:anywhere]">{s?.title ?? 'Report'}</h2>
-            {s && <div className="mt-1.5 flex flex-wrap gap-1.5"><span className="badge-blue text-[10px]">{policy ? 'Policy' : 'Activity without proposal'}</span><ReportBadge sub={s} /></div>}
+            {s && <div className="mt-1.5 flex flex-wrap gap-1.5"><span className="badge-blue text-[10px]">{policy ? 'Policy' : 'Accomplishment report (no proposal)'}</span><ReportBadge sub={s} /></div>}
           </div>
           <button ref={closeRef} type="button" aria-label="Close" onClick={onClose} className="rounded-full p-2 text-ink-500 hover:bg-ink-100"><X size={18} /></button>
         </header>

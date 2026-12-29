@@ -61,7 +61,6 @@ export default function NewsArticle({ title, label, image, type, meta, lead, par
           </div>
 
           <div className="px-5 py-6 sm:px-9 sm:py-8">
-            <span className="inline-block rounded-full border border-primary-200 bg-primary-50 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-primary-700">{label}</span>
             <h1 className="mt-4 font-display text-2xl font-extrabold leading-tight tracking-tight text-ink-900 sm:text-[2.1rem]">{title}</h1>
             {meta.length > 0 && (
               <ul className="mt-4 flex flex-wrap gap-2">

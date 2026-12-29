@@ -77,13 +77,9 @@ export default function YouthLMSPage() {
         <div aria-hidden className="absolute -bottom-16 -right-16 w-64 h-64 rounded-full bg-accent-400/20 blur-2xl" />
         <div className="relative grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-6 items-end">
           <div>
-            <p className="eyebrow-on-dark mb-3">Learn · Courses</p>
             <h1 className="font-display font-extrabold text-4xl sm:text-5xl tracking-tighter2 leading-[1.05] mb-3">
-              Your courses, your pace.
+              Your courses, your pace
             </h1>
-            <p className="text-primary-100 text-lg max-w-xl leading-relaxed">
-              Self-paced learning built for Lucena youth. Earn certificates and badges as you progress.
-            </p>
           </div>
           <div className="flex flex-wrap gap-3 lg:flex-shrink-0">
             <Link to="/badges" className="btn-on-dark text-sm">

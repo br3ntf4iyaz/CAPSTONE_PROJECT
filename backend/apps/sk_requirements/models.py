@@ -55,6 +55,8 @@ class SKBarangay(models.Model):
     group_photo = models.ImageField(upload_to='sk_groups/', null=True, blank=True)  # the council group picture
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    # the ONE SK account that submits this barangay's requirements (LYDO approves who it is); the others can only look
+    representative = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='represents')
 
     class Meta:
         ordering = ['barangay_name']
@@ -361,3 +363,20 @@ class SKOfficialTerm(models.Model):
 
     def __str__(self):
         return f'{self.get_position_display()} {self.name} ({self.barangay_name})'
+
+
+class SKRepresentativeRequest(models.Model):
+    """An SK official asks to be the one who submits the requirements of their barangay. LYDO decides."""
+    STATUS = [('pending', 'Waiting for LYDO'), ('approved', 'Approved'), ('rejected', 'Not approved')]
+    barangay = models.ForeignKey(SKBarangay, on_delete=models.CASCADE, related_name='representative_requests')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='representative_requests')
+    status = models.CharField(max_length=10, choices=STATUS, default='pending')
+    position = models.CharField(max_length=60, blank=True, help_text='The seat the person holds, in their own words')
+    decision_note = models.CharField(max_length=500, blank=True)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    decided_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [models.UniqueConstraint(fields=['user', 'barangay'], condition=models.Q(status='pending'), name='one_pending_representative_request')]

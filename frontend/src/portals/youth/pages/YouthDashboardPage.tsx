@@ -22,7 +22,6 @@ import { useMe } from '@/hooks/useAuth'
 import { formatDate, cn } from '@/utils'
 import CalendarIcon from '@/components/ui/CalendarIcon'
 import { PageSpinner } from '@/components/ui/Spinner'
-import OpportunitiesTracker from './home/OpportunitiesTracker'
 import GetStarted from './home/GetStarted'
 import WaveTile from './home/WaveTile'
 import { SKCouncilCard, OrganizationCard } from './home/RoleCard'
@@ -251,13 +250,9 @@ export default function YouthDashboardPage() {
 
         <div className="relative grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-8 items-start">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-white/15 backdrop-blur-sm text-[12px] font-semibold mb-5">
-              <Sparkles size={14} className="text-accent-300" />
-              <span>Your dashboard</span>
-            </div>
             <div className="flex items-center gap-3 flex-wrap mb-3">
               <h1 className="font-display font-extrabold text-4xl sm:text-5xl tracking-tighter2 leading-[1.05]">
-                Hey, {user?.first_name ?? 'there'}.
+                Hey, {user?.first_name ?? 'there'}
               </h1>
               {isVerified && (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-400/20 border border-emerald-300/40 text-emerald-200 text-sm font-bold backdrop-blur-sm">
@@ -265,9 +260,6 @@ export default function YouthDashboardPage() {
                 </span>
               )}
             </div>
-            <p className="text-primary-100 text-lg max-w-xl leading-relaxed">
-              Here's what's happening across Lucena's youth programs today.
-            </p>
           </div>
 
           {/* The numbers of this person (all real) and the unread notifications */}
@@ -381,7 +373,6 @@ export default function YouthDashboardPage() {
         )}
 
 
-        <OpportunitiesTracker />
 
 
       {/* ── Submissions (SK/org leaders) OR Programs browse (everyone else) ─ */}
@@ -861,9 +852,8 @@ function Spotlight({
 
   return (
     <div className="bg-white rounded-3xl border border-ink-100 p-7">
-      <p className="eyebrow mb-2">All caught up</p>
       <h3 className="font-display font-extrabold text-2xl sm:text-3xl text-ink-900 leading-tight tracking-tighter2 mb-3">
-        Nothing pressing today.
+        Nothing pressing today
       </h3>
       <p className="text-ink-600 leading-relaxed max-w-2xl">
         Come back tomorrow, or browse{' '}

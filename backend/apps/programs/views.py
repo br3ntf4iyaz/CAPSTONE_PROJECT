@@ -334,7 +334,9 @@ class ProgramSubmissionViewSet(viewsets.ModelViewSet):
         from django.utils import timezone
         submission = self.get_object()
         if submission.submission_type == 'proposal':
-            return self._detail(ppa.approve(submission, request.user, str(request.data.get('admin_notes', '')).strip()))
+            import bleach
+            conditions = bleach.clean(str(request.data.get('conditions', '') or ''), tags=[], strip=True).strip()[:2000]
+            return self._detail(ppa.approve(submission, request.user, str(request.data.get('admin_notes', '')).strip(), conditions))
         if submission.status not in ('pending', 'revision_requested'):
             return Response({'detail': 'Submission is not pending review.'}, status=status.HTTP_400_BAD_REQUEST)
         notes = request.data.get('admin_notes', '')

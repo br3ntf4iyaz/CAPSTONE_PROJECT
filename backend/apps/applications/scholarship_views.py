@@ -19,6 +19,7 @@ from apps.accounts.views import get_client_ip
 from apps.notifications.models import Notification
 from apps.resources.models import Scholarship
 
+from .views import refuse_if_posting_only
 from .documents import DOCUMENT_TYPES
 from .models import ScholarshipApplication, ScholarshipApplicationDocument
 from .scholarship_logic import application_state, document_requirements
@@ -89,6 +90,7 @@ class ScholarshipApplicationViewSet(mixins.CreateModelMixin, mixins.ListModelMix
 
     # ── apply ────────────────────────────────────────────────────────────
     def create(self, request, *args, **kwargs):
+        refuse_if_posting_only()
         scholarship = Scholarship.objects.filter(pk=request.data.get('scholarship') or 0, is_published=True).first()
         if not scholarship:
             raise ValidationError({'detail': 'That scholarship is no longer available.'})
@@ -181,6 +183,7 @@ class ScholarshipApplicationViewSet(mixins.CreateModelMixin, mixins.ListModelMix
     @action(detail=True, methods=['post'])
     def comply(self, request, pk=None):
         """The applicant sends the missing documents or corrections the admin asked for."""
+        refuse_if_posting_only()
         app = self.get_object()
         if app.applicant_id != request.user.pk or app.status != 'for_compliance':
             raise ValidationError({'detail': 'This application is not waiting for additional documents.'})

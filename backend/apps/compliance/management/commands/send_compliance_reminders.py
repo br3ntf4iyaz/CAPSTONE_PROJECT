@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from apps.accounts.words import count_of
 from apps.compliance import sk_compliance as sk
+from apps.compliance.due_reminders import remind
 from apps.compliance.models import SKComplianceRecord
 from apps.sk_requirements.models import SKBarangay
 
@@ -39,9 +40,10 @@ class Command(BaseCommand):
                             due_soon.append((f"{cat['short']} {s['label']}", (s['deadline'] - today).days))
             if overdue:
                 overdue_by_barangay[b.barangay_name] = len(overdue)
-            users = list(sk.sk_users_of(b))
+            users = [b.representative] if b.representative_id and b.representative.is_active else list(sk.sk_users_of(b))   # the representative submits
             if not users:
                 continue
+            sent_sk += remind(users, b, today)      # what still has to be submitted
             if due_soon:
                 text = '; '.join(f'{label} (in {d} day{"s" if d != 1 else ""})' for label, d in due_soon[:6])
                 sent_sk += sk.notify(users, 'SK compliance deadline coming up', f'Due soon: {text}.', '/sk-compliance', within_days=7)

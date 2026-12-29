@@ -59,7 +59,6 @@ const YouthSchoolsPage     = lazyPage(() => import('@/portals/youth/pages/YouthS
 const OrgDirectoryPage     = lazyPage(() => import('@/portals/youth/pages/OrgDirectoryPage'))
 const SKDirectoryPage      = lazyPage(() => import('@/portals/youth/pages/SKDirectoryPage'))
 const FeedbackInboxPage    = lazyPage(() => import('@/portals/youth/pages/FeedbackInboxPage'))
-const SKRequirementsPage   = lazyPage(() => import('@/portals/youth/pages/SKRequirementsPage'))
 const LibraryPage          = lazyPage(() => import('@/portals/youth/pages/LibraryPage'))
 const SubmissionsPage      = lazyPage(() => import('@/portals/youth/pages/SubmissionsPage'))
 const SubmissionWizardPage = lazyPage(() => import('@/portals/youth/pages/SubmissionWizardPage'))
@@ -113,8 +112,6 @@ const AdminReportsPage        = lazyAdmin(() => import('@/portals/admin/pages/Ad
 const HelpCenterPage = lazyPage(() => import('@/portals/youth/pages/HelpCenterPage'))
 const AdminSupportPage = lazyAdmin(() => import('@/portals/admin/pages/AdminSupportPage'))
 const AdminSKOfficialsPage = lazyAdmin(() => import('@/portals/admin/pages/AdminSKOfficialsPage'))
-const MyApplicationsPage = lazyPage(() => import('@/portals/youth/pages/MyApplicationsPage'))
-const AdminApplicationsHubPage = lazyAdmin(() => import('@/portals/admin/pages/AdminApplicationsHubPage'))
 const AdminVerificationPage   = lazyAdmin(() => import('@/portals/admin/pages/AdminVerificationPage'))
 const AdminAuditLogPage       = lazyAdmin(() => import('@/portals/admin/pages/AdminAuditLogPage'))
 const AdminCommunityReportsPage = lazyAdmin(() => import('@/portals/admin/pages/AdminCommunityReportsPage'))
@@ -127,6 +124,7 @@ const AdminParticipationPage  = lazyAdmin(() => import('@/portals/admin/pages/Ad
 const AdminProgramsPage       = lazyAdmin(() => import('@/portals/admin/pages/AdminProgramsPage'))
 const TransparencyPage        = lazyPage(() => import('@/portals/youth/pages/TransparencyPage'))
 const SKCompliancePage        = lazyPage(() => import('@/portals/youth/pages/SKCompliancePage'))
+const SKPollsPage             = lazyPage(() => import('@/portals/youth/pages/SKPollsPage'))
 const MyOrganizationsPage  = lazyPage(() => import('@/portals/youth/pages/MyOrganizationsPage'))
 const AdminSKCompliancePage   = lazyAdmin(() => import('@/portals/admin/pages/AdminSKCompliancePage'))
 const AdminDisclosurePage     = lazyAdmin(() => import('@/portals/admin/pages/AdminDisclosurePage'))
@@ -262,7 +260,7 @@ export default function App() {
         <Route path="/certificates"     element={<Wrap><YouthCertificatesPage /></Wrap>} />
         <Route path="/certificates/:certId" element={<Wrap><CertificateViewPage /></Wrap>} />
         <Route path="/help-center"      element={<Wrap><HelpCenterPage /></Wrap>} />
-        <Route path="/my-applications"  element={<Wrap><MyApplicationsPage /></Wrap>} />
+        <Route path="/my-applications"  element={<Navigate to="/opportunities" replace />} />   {/* LYDO only posts openings */}
         <Route path="/chatbot"          element={<Wrap><ChatbotPage /></Wrap>} />
         <Route path="/jobs"             element={<Wrap><JobsPage /></Wrap>} />
         <Route path="/scholarships"     element={<Wrap><ScholarshipsPage /></Wrap>} />
@@ -285,8 +283,9 @@ export default function App() {
         <Route path="/submissions/new"    element={<SubmissionsGuard><SubmissionWizardPage /></SubmissionsGuard>} />
         <Route path="/submissions/proposal/new" element={<SubmissionsGuard><ProposalFormPage /></SubmissionsGuard>} />
         <Route path="/submissions/:id"    element={<SubmissionsGuard><SubmissionDetailPage /></SubmissionsGuard>} />
-        <Route path="/sk-requirements"    element={<SKGuard><SKRequirementsPage /></SKGuard>} />
+        <Route path="/sk-requirements"    element={<MovedTo to="/sk-compliance" />} />   {/* merged into SK Compliance; old notifications point here */}
         <Route path="/sk-compliance"      element={<SKGuard><SKCompliancePage /></SKGuard>} />
+        <Route path="/sk-polls"           element={<SKGuard><SKPollsPage /></SKGuard>} />
         <Route path="/yorp-registration"  element={<YORPGuard />} />
         <Route path="/member-applications" element={<Navigate to="/my-organizations" replace />} />
         <Route path="/notifications"      element={<Navigate to="/dashboard" replace />} />
@@ -317,8 +316,8 @@ export default function App() {
         <Route path="/admin/reports"         element={<Wrap><AdminReportsPage /></Wrap>} />
         <Route path="/admin/support"         element={<Wrap><AdminSupportPage /></Wrap>} />
         <Route path="/admin/assistant-data"  element={<Navigate to="/admin" replace />} />   {/* the page was removed; an old bookmark goes to the Dashboard */}
-        <Route path="/admin/applications"    element={<Wrap><AdminApplicationsHubPage /></Wrap>} />
-        <Route path="/admin/scholarship-applications" element={<Navigate to="/admin/applications?tab=scholarships" replace />} />
+        <Route path="/admin/applications"    element={<Navigate to="/admin/jobs-schools" replace />} />
+        <Route path="/admin/scholarship-applications" element={<Navigate to="/admin/jobs-schools" replace />} />
         <Route path="/admin/verification"    element={<Wrap><AdminVerificationPage /></Wrap>} />
         <Route path="/admin/audit-log"       element={<Wrap><AdminAuditLogPage /></Wrap>} />
         <Route path="/admin/community-reports" element={<Wrap><AdminCommunityReportsPage /></Wrap>} />

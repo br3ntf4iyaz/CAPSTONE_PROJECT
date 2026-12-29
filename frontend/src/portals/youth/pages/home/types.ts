@@ -13,7 +13,6 @@ export interface PublicEvent {
   registration_count: number
   event_type?: string
   capacity?: number | null
-  requires_approval?: boolean
 }
 
 export interface PublicSurvey {

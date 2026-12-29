@@ -181,7 +181,7 @@ function VerifyBadge() {
       <ShieldCheck size={19} />
     </Link>
   ) : (
-    <Link to="/verify-identity" title="Verify your ID to apply and join events" aria-label="Verify your ID"
+    <Link to="/verify-identity" title="Verify your ID to join events" aria-label="Verify your ID"
       className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-2.5 text-xs font-bold text-amber-800 sm:py-1.5 transition-colors hover:bg-amber-100">
       <ShieldAlert size={15} /> <span className="sr-only">Verify ID</span>
     </Link>
@@ -920,7 +920,7 @@ export default function YouthLayout() {
       )}
 
       {/* ── Page content ──────────────────────────────────────────────── */}
-      <main className="youth-main flex-1 max-w-screen-2xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-20 md:pb-6">
+      <main className="youth-main plain-ui flex-1 max-w-screen-2xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-20 md:pb-6">
         <AccountRestrictions />
         <Outlet />
         <ConfirmDialogHost />

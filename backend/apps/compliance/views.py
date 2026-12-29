@@ -72,21 +72,57 @@ class ComplianceRecordViewSet(viewsets.ModelViewSet):
         from .auto import tell_youth
         tell_youth(serializer.save(recorded_by=self.request.user))
 
+    @staticmethod
+    def _year(request):
+        from django.utils import timezone
+        try:
+            year = int(request.query_params.get('year') or timezone.localdate().year)
+        except (TypeError, ValueError):
+            year = timezone.localdate().year
+        return year if 2000 <= year <= 2100 else timezone.localdate().year
+
     @action(detail=False, methods=['get'])
     def mine(self, request):
-        """GET /compliance/records/mine/ - only ever the records of the person asking, whatever their role."""
+        """GET /compliance/records/mine/?year= - only ever the records of the person asking, whatever their role.
+        The credit total is for ONE year (this year unless another is asked for): it starts again every January, and the history stays."""
         from django.db.models import Count
-        from .auto import CREDITS
+        from django.utils import timezone
+        from .auto import CERTIFICATE_AT, CREDITS
 
-        own = ComplianceRecord.objects.filter(user=request.user)
+        year = self._year(request)
+        every = ComplianceRecord.objects.filter(user=request.user)
+        own = every.filter(recorded_at__year=year)
         labels = dict(ComplianceRecord._meta.get_field('record_type').choices)
         by_type = own.values('record_type').annotate(credits=Sum('value'), count=Count('id')).order_by('-credits', 'record_type')
         page = self.paginate_queryset(own.select_related('user', 'recorded_by').order_by('-recorded_at', '-id'))
         response = self.get_paginated_response(self.get_serializer(page, many=True).data)
-        response.data['total_credits'] = own.aggregate(n=Sum('value'))['n'] or 0
+        total = own.aggregate(n=Sum('value'))['n'] or 0
+        years = sorted({d.year for d in every.dates('recorded_at', 'year')} | {timezone.localdate().year}, reverse=True)
+        response.data['year'] = year
+        response.data['years'] = years
+        response.data['total_credits'] = total
+        response.data['lifetime_credits'] = every.aggregate(n=Sum('value'))['n'] or 0
+        response.data['certificate_at'] = CERTIFICATE_AT
+        response.data['certificate_ready'] = total >= CERTIFICATE_AT
         response.data['by_type'] = [{**row, 'label': labels.get(row['record_type'], row['record_type'])} for row in by_type]
         response.data['automatic_credits'] = CREDITS
         return response
+
+    @action(detail=False, methods=['get'])
+    def certificate(self, request):
+        """GET /compliance/records/certificate/?year= - the person's own Certificate of Participation, once they earned enough credits that year."""
+        from django.http import HttpResponse
+        from .auto import CERTIFICATE_AT
+        from .participation_certificate import build_pdf, number_for
+
+        year = self._year(request)
+        total = ComplianceRecord.objects.filter(user=request.user, recorded_at__year=year).aggregate(n=Sum('value'))['n'] or 0
+        if total < CERTIFICATE_AT:
+            return Response({'detail': f'The certificate is for a year with at least {CERTIFICATE_AT} credits. You have {total} for {year}.'}, status=400)
+        resp = HttpResponse(build_pdf(request.user, year, total), content_type='application/pdf')
+        resp['Content-Disposition'] = f'inline; filename="participation-{number_for(request.user, year)}.pdf"'
+        resp['Cache-Control'] = 'private, no-store'
+        return resp
 
 
 class ComplianceSummaryView(APIView):

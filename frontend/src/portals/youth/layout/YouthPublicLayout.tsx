@@ -208,7 +208,7 @@ export default function YouthPublicLayout({ contained = false }: { contained?: b
       </header>
 
       {/* Page content */}
-      <main className={cn('flex-1', contained && 'mx-auto w-full max-w-[80rem] px-4 py-6 sm:px-6 lg:px-8')}>
+      <main className={cn('plain-ui flex-1', contained && 'mx-auto w-full max-w-[80rem] px-4 py-6 sm:px-6 lg:px-8')}>
         <Outlet />
       </main>
       <ConfirmDialogHost />

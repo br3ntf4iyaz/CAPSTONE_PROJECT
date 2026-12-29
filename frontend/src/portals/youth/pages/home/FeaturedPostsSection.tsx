@@ -12,11 +12,9 @@ export function FeaturedPostsSection({ posts, isLoading }: { posts: Highlight[];
         {/* Header */}
         <header className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="eyebrow mb-3">Latest from LYDO</p>
             <h2 className="font-display font-extrabold text-3xl sm:text-4xl text-ink-900 tracking-tighter2 max-w-2xl">
-              Stay informed with the latest happenings.
+              Stay informed with the latest happenings
             </h2>
-            <p className="mt-3 max-w-2xl text-ink-600">The latest events and programs that already took place in Lucena City.</p>
           </div>
           <Link to="/news" className="btn-secondary self-start whitespace-nowrap sm:self-end">
             See all the latest news <ArrowRight size={16} />

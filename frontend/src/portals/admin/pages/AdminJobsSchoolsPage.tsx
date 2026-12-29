@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Briefcase, School as SchoolIcon, Award, Plus, Edit2, Trash2, X,
-  Star, ExternalLink, CheckCircle2, XCircle, BookOpen, Image as ImageIcon,
+  Star, ExternalLink, BookOpen, Image as ImageIcon,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
@@ -278,6 +278,7 @@ export default function AdminJobsSchoolsPage() {
 
   /** Saves the words of the listing first, then only the photos that were changed. Saving the words never touches a photo. */
   const handleJobSubmit = async () => {
+    // LYDO only posts the opening, so people need a way to reach the employer
     if (!jobForm.title || !jobForm.company_or_org) { toast.error('Title and company are required'); return }
     setSavingJob('Saving…')
     let id = editJob?.id
@@ -476,12 +477,7 @@ export default function AdminJobsSchoolsPage() {
 
   return (
     <div className="space-y-5">
-      <AdminHero eyebrow="Learning and opportunities" title="Jobs, Scholarships & Schools" icon={HeroIcon}
-        description={<>
-          Add and edit what young people can apply for: job listings, scholarships and the school directory. When someone applies, it appears under{' '}
-          <Link to="/admin/applications" className="font-semibold text-accent-300 underline-offset-2 hover:underline">Applications</Link>{' '}
-          (<Link to="/admin/applications?tab=scholarships" className="font-semibold text-accent-300 underline-offset-2 hover:underline">scholarship applications</Link>).
-        </>} />
+      <AdminHero eyebrow="Learning and opportunities" title="Jobs, Scholarships & Schools" icon={HeroIcon} />
 
       {/* Tabs */}
       <div className="flex gap-0 border-b border-gray-200 overflow-x-auto no-scrollbar" role="tablist">
@@ -515,7 +511,7 @@ export default function AdminJobsSchoolsPage() {
 
               <div className="table-wrap">
                 {jobs.length === 0 ? (
-                  <EmptyState icon={Briefcase} title="No job listings" description="Add job opportunities for youth." className="py-12" />
+                  <EmptyState icon={Briefcase} title="No job listings" description="Add job opportunities for youth" className="py-12" />
                 ) : (
                   <table>
                     <thead>
@@ -537,7 +533,6 @@ export default function AdminJobsSchoolsPage() {
                               {j.cover_url
                                 ? <img src={j.cover_url} alt="" loading="lazy" className="h-8 w-14 flex-shrink-0 rounded object-cover" />
                                 : <span aria-hidden className="flex h-8 w-14 flex-shrink-0 items-center justify-center rounded bg-gray-100 text-gray-300"><ImageIcon size={14} /></span>}
-                              {j.is_featured && <Star size={12} className="text-amber-500 flex-shrink-0" fill="currentColor" />}
                               <div>
                                 <p className="font-medium text-sm">{j.title}</p>
                                 <p className="text-xs text-gray-500">{j.company_or_org}</p>
@@ -586,7 +581,7 @@ export default function AdminJobsSchoolsPage() {
 
               <div className="table-wrap">
                 {scholarships.length === 0 ? (
-                  <EmptyState icon={Award} title="No scholarships" description="Add scholarship listings for youth." className="py-12" />
+                  <EmptyState icon={Award} title="No scholarships" description="Add scholarship listings for youth" className="py-12" />
                 ) : (
                   <table>
                     <thead>
@@ -596,7 +591,6 @@ export default function AdminJobsSchoolsPage() {
                         <th>Type</th>
                         <th>Amount</th>
                         <th>Deadline</th>
-                        <th>Featured</th>
                         <th>Link</th>
                         <th>Actions</th>
                       </tr>
@@ -616,11 +610,6 @@ export default function AdminJobsSchoolsPage() {
                           </td>
                           <td className="text-xs text-green-700 font-medium">{s.amount}</td>
                           <td className="text-xs text-gray-500">{s.deadline || 'Rolling'}</td>
-                          <td className="text-center">
-                            {s.is_featured
-                              ? <CheckCircle2 size={14} className="text-green-500 inline" />
-                              : <XCircle size={14} className="text-gray-300 inline" />}
-                          </td>
                           <td>
                             {s.application_url ? (
                               <a href={s.application_url} target="_blank" rel="noopener noreferrer" className="text-primary-600 hover:text-primary-800">
@@ -668,7 +657,7 @@ export default function AdminJobsSchoolsPage() {
 
               <div className="table-wrap">
                 {schools.length === 0 ? (
-                  <EmptyState icon={SchoolIcon} title="No schools" description="Add schools to the directory." className="py-12" />
+                  <EmptyState icon={SchoolIcon} title="No schools" description="Add schools to the directory" className="py-12" />
                 ) : (
                   <table>
                     <thead>
@@ -821,10 +810,6 @@ export default function AdminJobsSchoolsPage() {
                 </div>
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
                   <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700">
-                    <input type="checkbox" checked={jobForm.is_featured} onChange={e => setJobForm(f => ({ ...f, is_featured: e.target.checked }))} className="rounded" />
-                    Mark as Featured
-                  </label>
-                  <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700">
                     <input type="checkbox" checked={jobForm.is_active} onChange={e => setJobForm(f => ({ ...f, is_active: e.target.checked }))} className="rounded" />
                     Active (visible to youth)
                   </label>
@@ -957,49 +942,8 @@ export default function AdminJobsSchoolsPage() {
                   <textarea className="input min-h-[60px] text-sm" value={scholarshipForm.instructions}
                     onChange={e => setScholarshipForm(f => ({ ...f, instructions: e.target.value }))} />
                 </div>
-                <div>
-                  <label className="label">Documents the applicant must upload</label>
-                  <div className="space-y-1.5">
-                    {Object.entries(DOC_TYPES).map(([key, label]) => (
-                      <div key={key} className="flex items-center justify-between gap-3 text-sm">
-                        <span className="text-gray-700">{label}</span>
-                        <select className="input !w-auto py-1 text-xs" value={scholarshipForm.docs[key] ?? ''}
-                          onChange={e => setScholarshipForm(f => {
-                            const docs = { ...f.docs }
-                            if (e.target.value) docs[key] = e.target.value as 'required' | 'optional'
-                            else delete docs[key]
-                            return { ...f, docs }
-                          })}>
-                          <option value="">Not needed</option>
-                          <option value="required">Required</option>
-                          <option value="optional">Optional</option>
-                        </select>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-6">
-                  <label className="flex items-center gap-2 cursor-pointer text-sm text-gray-700">
-                    <input type="checkbox" checked={scholarshipForm.requires_gwa} onChange={e => setScholarshipForm(f => ({ ...f, requires_gwa: e.target.checked }))} className="rounded" />
-                    Ask for the applicant&apos;s GWA
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer text-sm text-gray-700">
-                    <input type="checkbox" checked={scholarshipForm.accepting_applications} onChange={e => setScholarshipForm(f => ({ ...f, accepting_applications: e.target.checked }))} className="rounded" />
-                    Accepting applications
-                  </label>
-                </div>
               </div>
 
-              <div className="flex items-center gap-6">
-                <label className="flex items-center gap-2 cursor-pointer text-sm text-gray-700">
-                  <input type="checkbox" checked={scholarshipForm.is_featured} onChange={e => setScholarshipForm(f => ({ ...f, is_featured: e.target.checked }))} className="rounded" />
-                  Mark as Featured
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer text-sm text-gray-700">
-                  <input type="checkbox" checked={scholarshipForm.is_published} onChange={e => setScholarshipForm(f => ({ ...f, is_published: e.target.checked }))} className="rounded" />
-                  Published (visible to youth)
-                </label>
-              </div>
             </div>
 
             <div className="flex justify-end gap-3 mt-6">

@@ -71,7 +71,6 @@ const EARN_PLACE: Record<string, { to: string; label: string }> = {
   'Governance Star': { to: '/calendar', label: 'Go to Events' },
   'SK Champion': { to: '/sk-compliance', label: 'Go to SK Compliance' },
   'Internship Ready': { to: '/profile', label: 'Go to My Space' },
-  'Career Starter': { to: '/opportunities', label: 'Go to Opportunities' },
   'Project Leader': { to: '/organizations', label: 'Go to Organizations' },
   'Team Player': { to: '/organizations', label: 'Go to Organizations' },
   'Event Goer': { to: '/calendar', label: 'Go to Events' },
@@ -184,11 +183,8 @@ export default function YouthBadgesPage() {
               <ArrowLeft size={12} /> Back to Learn
             </Link>
             <h1 className="font-display font-extrabold text-4xl sm:text-5xl tracking-tighter2 leading-[1.05] mb-3">
-              Your badge collection<span style={{ color: '#fbbf24' }}>.</span>
+              Your badge collection
             </h1>
-            <p className="text-blue-100 text-lg max-w-xl leading-relaxed">
-              Earn badges by completing courses, attending events, and contributing to youth programs across Lucena. Collect them all!
-            </p>
             <div className="mt-5 flex flex-wrap gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold backdrop-blur"><Sparkles size={13} className="text-amber-300" /> Level: {levelOf(completionPct)}</span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold backdrop-blur"><Medal size={13} className="text-sky-300" /> {earnedCount} of {totalCount} collected</span>

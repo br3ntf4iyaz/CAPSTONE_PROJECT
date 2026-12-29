@@ -105,10 +105,10 @@ export default function YouthHomePage() {
   return (
     <div className="bg-paper-50">
       <HeroSection isAuthenticated={isAuthenticated} stats={statsQ.data} />
+      <HowItWorksSection />
       {slides.length > 0 && <Reveal><ActivitiesSection slides={slides} /></Reveal>}
       <Reveal><EventsHighlightsSection events={homeEvents} isLoading={allEventsQ.isLoading} /></Reveal>
       <Reveal><FeaturedPostsSection posts={latest} isLoading={allEventsQ.isLoading || completedProgramsQ.isLoading} /></Reveal>
-      <Reveal><HowItWorksSection /></Reveal>
       <Reveal><OpportunitiesSection /></Reveal>
       <Reveal><ResourcesSection /></Reveal>
       <Reveal><SurveysSection surveys={publicSurveysQ.data} isLoading={publicSurveysQ.isLoading} gated={gated} /></Reveal>

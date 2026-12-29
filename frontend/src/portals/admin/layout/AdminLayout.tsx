@@ -165,7 +165,7 @@ function AdminNotificationBell() {
       {open && (
         <div className="fixed inset-x-3 top-20 lg:absolute lg:inset-x-auto lg:right-0 lg:top-full lg:mt-2 lg:w-[26rem] bg-white rounded-2xl shadow-2xl border border-gray-100 z-50 overflow-hidden">
           {/* Header */}
-          <div className="flex items-center justify-between px-4 py-3.5 border-b border-gray-100 bg-gradient-to-r from-primary-50/70 to-white">
+          <div className="flex items-center justify-between px-4 py-3.5 border-b border-gray-100 bg-white">
             <p className="font-display font-bold text-base text-gray-900 flex items-center gap-2">
               Reminders
               {unreadCount > 0 && <span className="rounded-full bg-primary-600 px-2 py-0.5 text-[11px] font-bold text-white">{unreadCount} new</span>}
@@ -198,7 +198,7 @@ function AdminNotificationBell() {
                 if (rows.length === 0) return null
                 return (
                   <div key={group}>
-                    <p className="sticky top-0 z-10 bg-gray-50/95 px-4 py-1.5 text-[10px] font-bold uppercase tracking-wider text-gray-500 backdrop-blur">{group}{group === 'New' ? ` · ${rows.length}` : ''}</p>
+                    <p className="sticky top-0 z-10 bg-gray-50/95 px-4 py-1.5 text-xs font-semibold text-gray-500 backdrop-blur">{group}{group === 'New' ? ` · ${rows.length}` : ''}</p>
                     <div className="divide-y divide-gray-50">
                       {rows.map(n => {
                         const look = notifLook(n)
@@ -292,7 +292,6 @@ const NAV_GROUPS = [
     { label: 'Dashboard', icon: LayoutDashboard, to: '/admin' },
   ] },
   { title: 'To review', items: [
-    { label: 'Applications', icon: ClipboardList, to: '/admin/applications' },
     { label: 'Account Verification', icon: Shield, to: '/admin/verification' },
     { label: 'Support Inbox', icon: LifeBuoy, to: '/admin/support' },
     { label: 'Youth Feedback', icon: MessageSquare, to: '/admin/feedback' },
@@ -360,7 +359,7 @@ function AdminAccountMenu({ onLogout }: { onLogout: () => void }) {
   if (!user) return null
   const avatar = (size: string, text: string) => user.avatar_url
     ? <img src={user.avatar_url} alt="" className={cn(size, 'shrink-0 rounded-full object-cover ring-2 ring-accent-300/70')} />
-    : <span aria-hidden className={cn(size, text, 'inline-flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary-600 to-primary-800 font-extrabold text-white ring-2 ring-accent-300/70')}>{initials(user.full_name)}</span>
+    : <span aria-hidden className={cn(size, text, 'inline-flex shrink-0 items-center justify-center rounded-full bg-primary-700 font-bold text-white ring-2 ring-accent-300/70')}>{initials(user.full_name)}</span>
   const roleName = ROLE_NAMES[user.role] ?? 'LYDO Admin'
   const items = [
     { to: '/admin/my-space', label: 'My Space', icon: UserRound },
@@ -381,12 +380,12 @@ function AdminAccountMenu({ onLogout }: { onLogout: () => void }) {
       </button>
       {open && (
         <div role="menu" className="absolute right-0 top-full z-50 mt-2 w-72 overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-2xl">
-          <div className="flex items-center gap-3 border-b border-ink-100 bg-gradient-to-br from-primary-50 to-white p-4">
+          <div className="flex items-center gap-3 border-b border-ink-100 bg-white p-4">
             {avatar('h-12 w-12', 'text-base')}
             <div className="min-w-0">
               <p className="truncate font-display text-sm font-extrabold text-ink-900">{user.full_name}</p>
               <p className="truncate text-xs text-ink-500">{user.email}</p>
-              <span className="mt-1 inline-block rounded-full bg-primary-700 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent-300">{roleName}</span>
+              <span className="mt-1 inline-block rounded-full bg-primary-700 px-2 py-0.5 text-xs font-semibold text-accent-300">{roleName}</span>
             </div>
           </div>
           <div className="p-1.5">
@@ -424,9 +423,7 @@ export default function AdminLayout() {
     queryFn: async () => {
       const list = (url: string, params?: Record<string, string>) =>
         apiClient.get(url, { params }).then(r => (Array.isArray(r.data) ? r.data : r.data.results ?? []) as { status: string }[]).catch(() => [])
-      const [apps, ver, openTickets] = await Promise.all([
-        // counted by the server: a list only gives its first page
-        apiClient.get('/auth/admin/overview/').then(r => r.data.applications as { jobs_waiting: number; scholarships_waiting: number }).catch(() => ({ jobs_waiting: 0, scholarships_waiting: 0 })),
+      const [ver, openTickets] = await Promise.all([
         list('/verification/admin/'),
         // the server's total, not the length of the first page
         apiClient.get('/support/tickets/', { params: { status: 'open' } }).then(r => Number(r.data?.count ?? 0)).catch(() => 0),
@@ -434,13 +431,10 @@ export default function AdminLayout() {
       // organization applications that really wait for LYDO (a draft that was not sent yet does not count)
       const orgWaiting = await apiClient.get('/youth-orgs/registry/stats/').then(r => Number(r.data?.todo?.applications_waiting ?? 0) + Number(r.data?.todo?.under_review ?? 0)).catch(() => 0)
       const reports = await apiClient.get('/community/reports/counts/').then(r => Number(r.data?.open ?? 0)).catch(() => 0)
-      const skq = await apiClient.get('/compliance/sk/queue/').then(r => (r.data?.to_verify?.length ?? 0) + (r.data?.ready_to_publish?.length ?? 0)).catch(() => 0)
+      const skq = await apiClient.get('/compliance/sk/queue/', { params: { count: 1 } }).then(r => Number(r.data?.waiting ?? 0)).catch(() => 0)
       return {
         '/admin/sk-compliance': skq,
         // one menu entry for both lists: the badge adds them up, and the tabs inside show each one
-        '/admin/applications': apps.jobs_waiting + apps.scholarships_waiting,
-        '/admin/applications:jobs': apps.jobs_waiting,
-        '/admin/applications:scholarships': apps.scholarships_waiting,
         '/admin/verification': ver.filter(v => v.status === 'pending' || v.status === 'reviewing').length,
         // LYDO only verifies organizations; the members of an organization are decided by its own leader
         '/admin/yorp': orgWaiting,
@@ -530,7 +524,7 @@ export default function AdminLayout() {
       <aside
         aria-label="Admin navigation"
         className={cn(
-          'flex flex-col bg-gradient-to-b from-primary-900 via-primary-900 to-slate-950 text-white flex-shrink-0 transition-transform duration-300 print:hidden',
+          'flex flex-col bg-primary-900 text-white flex-shrink-0 transition-transform duration-300 print:hidden',
           'fixed inset-y-0 left-0 z-50 w-72 lg:static lg:z-auto lg:translate-x-0 lg:transition-all',
           mobileOpen ? 'translate-x-0' : '-translate-x-full',
           collapsed ? 'lg:w-[4.5rem]' : 'lg:w-72'
@@ -540,8 +534,8 @@ export default function AdminLayout() {
         <div className="flex items-center gap-3 px-4 py-5 border-b border-white/10 min-h-[76px]">
           <LydoLogo size={38} className="rounded-xl flex-shrink-0 shadow-lg ring-1 ring-white/20" />
           <div className={cn('min-w-0 flex-1 leading-tight', collapsed && 'lg:hidden')}>
-            <p className="font-display text-lg font-extrabold text-white tracking-tight truncate">LYDOP</p>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-accent-300 truncate">LGU Admin Portal</p>
+            <p className="font-display text-lg font-bold text-white truncate">LYDOP</p>
+            <p className="text-xs font-medium text-accent-300 truncate">LGU admin portal</p>
           </div>
           <button
             onClick={() => setMobileOpen(false)}
@@ -556,7 +550,7 @@ export default function AdminLayout() {
         <nav className="flex-1 overflow-y-auto py-3 px-3 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,.2)_transparent]">
           {NAV_GROUPS.map((group, gi) => (
             <div key={group.title} className={cn(gi > 0 && 'mt-4')}>
-              <p className={cn('mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-primary-200/60', collapsed && 'lg:hidden')}>{group.title}</p>
+              <p className={cn('mb-1.5 px-3 text-xs font-semibold text-primary-200/70', collapsed && 'lg:hidden')}>{group.title}</p>
               {collapsed && gi > 0 && <div className="mx-3 mb-2 hidden border-t border-white/10 lg:block" />}
               <div className="space-y-0.5">
                 {group.items.map(({ label, icon: Icon, to }) => (
@@ -585,7 +579,7 @@ export default function AdminLayout() {
                         <span className={cn('min-w-0 flex-1 leading-snug', collapsed && 'lg:hidden')}>{label}</span>
                         {to === '/admin/sk-compliance' && skUnread > 0 && (
                           <span
-                            className={cn('inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-extrabold text-white shadow-[0_0_0_2px_rgba(0,20,80,0.9)]', collapsed && 'lg:hidden')}
+                            className={cn('inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-extrabold text-white', collapsed && 'lg:hidden')}
                             title={`${skUnread} new SK submission${skUnread === 1 ? '' : 's'} not opened yet`}
                             aria-label={countOf(skUnread, 'new SK submission')}
                           >
@@ -594,10 +588,10 @@ export default function AdminLayout() {
                         )}
                         {(unreadByPage[to] ?? 0) > 0 && (
                           <span
-                            className={cn('inline-flex items-center gap-1 rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white', collapsed && 'lg:hidden')}
+                            className={cn('inline-flex items-center gap-1 rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-semibold text-white', collapsed && 'lg:hidden')}
                             title={`${unreadByPage[to]} new notification${unreadByPage[to] === 1 ? '' : 's'}`}
                           >
-                            <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+                            <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-white" />
                             {unreadByPage[to]} new
                           </span>
                         )}
@@ -643,8 +637,7 @@ export default function AdminLayout() {
               <Menu size={22} />
             </button>
             <div className="min-w-0 leading-tight">
-              <p className="truncate text-[11px] font-bold uppercase tracking-[0.16em] text-primary-600 max-[479px]:hidden">{page?.group ?? 'Admin Portal'}</p>
-              <p className="font-display text-lg font-extrabold tracking-tight text-ink-900 max-sm:line-clamp-2 max-sm:text-base sm:truncate">{page?.label ?? 'Admin Portal'}</p>
+              <p className="font-display text-lg font-bold text-ink-900 max-sm:line-clamp-2 max-sm:text-base sm:truncate">{page?.label ?? 'Admin Portal'}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 sm:gap-3">
@@ -657,7 +650,7 @@ export default function AdminLayout() {
         </header>
 
         {/* Page content */}
-        <main className="admin-main flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 print:overflow-visible print:p-0">
+        <main className="admin-main plain-ui flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 print:overflow-visible print:p-0">
           {/* on a very wide screen the page keeps a comfortable width instead of stretching across the whole monitor */}
           <div className="mx-auto w-full max-w-[110rem]">
             <Outlet />

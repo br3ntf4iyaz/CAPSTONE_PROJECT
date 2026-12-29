@@ -14,7 +14,7 @@ const PROFILE_STEP = {
   id: 'profile',
   icon: UserCircle,
   title: 'Complete your profile',
-  description: 'Add your barangay, birthday, and a short bio so LYDO can personalise your experience.',
+  description: 'Add your barangay, birthday, and a short bio so LYDO can personalise your experience',
   action: { label: 'Go to profile', to: '/profile' },
 }
 
@@ -22,7 +22,7 @@ const VERIFY_STEP = {
   id: 'verify',
   icon: ShieldCheck,
   title: 'Verify your identity',
-  description: 'Upload a government-issued ID to unlock programme applications and submissions.',
+  description: 'Upload a government-issued ID to unlock programme applications and submissions',
   action: { label: 'Verify identity', to: '/verify-identity' },
 }
 
@@ -38,7 +38,7 @@ const EXPLORE_STEP = {
   id: 'explore',
   icon: Compass,
   title: 'Explore the platform',
-  description: 'Browse programs, upcoming events, scholarships, and your barangay SK council.',
+  description: 'Browse programs, upcoming events, scholarships, and your barangay SK council',
   action: { label: 'Go to dashboard', to: '/dashboard' },
 }
 
@@ -122,13 +122,9 @@ export default function OnboardingPage() {
       <div className="flex-1 flex items-start justify-center px-4 py-12">
         <div className="w-full max-w-xl">
           <div className="mb-10 text-center">
-            <p className="eyebrow mb-3">Getting started</p>
             <h1 className="font-display font-extrabold text-4xl text-ink-900 tracking-tighter2 mb-3">
               Welcome, {user?.first_name ?? 'there'}!
             </h1>
-            <p className="text-ink-600 leading-relaxed">
-              Complete these steps to get the most out of the Local Youth Development Office Platform (LYDOP).
-            </p>
           </div>
 
           <div className="space-y-4 mb-8">
@@ -152,7 +148,6 @@ export default function OnboardingPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="text-xs font-semibold text-ink-400 uppercase tracking-wide">Step {idx + 1}</span>
                       {done
                         ? <CheckCircle2 size={14} className="text-emerald-500" />
                         : <Circle size={14} className="text-ink-300" />}

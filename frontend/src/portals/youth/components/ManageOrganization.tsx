@@ -77,7 +77,6 @@ export default function ManageOrganization({ orgId, onClose }: { orgId: number; 
       <div className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3 border-b border-ink-100 px-5 py-4">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-primary-700">Manage Organization</p>
             <h2 className="truncate font-display text-lg font-extrabold text-ink-900">{org?.name ?? 'Loading…'}</h2>
             {org?.my_position && <p className="text-xs text-ink-500">Your position: {org.my_position}</p>}
           </div>

@@ -59,7 +59,7 @@ export default function YouthIDCardPage() {
   }
 
   return (
-    <div className="mx-auto max-w-lg space-y-6 pb-12">
+    <div className="keep-caps mx-auto max-w-lg space-y-6 pb-12">
       <div className="flex items-center justify-between print:hidden">
         <div className="flex items-center gap-3">
           <Link to="/profile" className="btn-secondary btn-sm flex items-center gap-1"><ArrowLeft size={14} /> Back</Link>

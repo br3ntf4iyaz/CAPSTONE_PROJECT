@@ -10,13 +10,9 @@ export function ResourcesSection() {
       <div className="max-w-[76rem] mx-auto">
         <header className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-10">
           <div>
-            <p className="eyebrow mb-3">Resource Library</p>
             <h2 className="font-display font-extrabold text-3xl sm:text-4xl text-ink-900 tracking-tighter2">
-              Everything a young Lucenahin should have.
+              Everything a young Lucenahin should have
             </h2>
-            <p className="text-ink-600 mt-2 max-w-lg">
-              Laws, governance guides, templates, and health resources — free to browse.
-            </p>
           </div>
           <Link to="/resources" className="btn-secondary self-start sm:self-end whitespace-nowrap">
             Browse library <ArrowRight size={16} />

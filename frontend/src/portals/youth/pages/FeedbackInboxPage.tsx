@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useMyChecklist } from '../components/RequirementSubmit'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, ChevronDown, Flag, ImagePlus, Inbox, Lock, MessageSquare, Send, ShieldCheck, Trash2, X } from 'lucide-react'
@@ -273,10 +274,10 @@ function MyFeedback() {
     <div className="space-y-3">
       <StatusFilter value={status} onChange={v => { setStatus(v); setPage(1) }} />
       {list.isLoading ? <PageSpinner /> : list.isError ? <QueryError onRetry={() => list.refetch()} />
-        : !list.data?.results.length ? <EmptyState icon={MessageSquare} title="Nothing here yet" description="Feedback you send appears here with its status and LYDO’s response." className="py-12" />
+        : !list.data?.results.length ? <EmptyState icon={MessageSquare} title="Nothing here yet" description="Feedback you send appears here with its status and the response" className="py-12" />
         : list.data.results.map(fb => (
           <Row key={fb.id} fb={fb} open={open === fb.id} onToggle={() => setOpen(open === fb.id ? null : fb.id)} line={`About ${aboutText(fb)}`}
-            badges={fb.response ? <span className="rounded-full bg-primary-600 px-2 py-0.5 text-xs font-semibold text-white">LYDO responded</span> : null}>
+            badges={fb.response ? <span className="rounded-full bg-primary-600 px-2 py-0.5 text-xs font-semibold text-white">{fb.responder === 'SK' ? 'SK responded' : 'LYDO responded'}</span> : null}>
             <Body fb={fb} />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-ink-400">Feedback #{fb.id}{fb.is_anonymous ? ' · your name is hidden from the recipient' : ''}</p>
@@ -312,7 +313,7 @@ function Received() {
     <div className="space-y-3">
       <StatusFilter value={status} onChange={v => { setStatus(v); setPage(1) }} />
       {list.isLoading ? <PageSpinner /> : list.isError ? <QueryError onRetry={() => list.refetch()} />
-        : !list.data?.results.length ? <EmptyState icon={Inbox} title="No feedback received" description="Feedback addressed to your council or organization appears here." className="py-12" />
+        : !list.data?.results.length ? <EmptyState icon={Inbox} title="No feedback received" description="Feedback addressed to your council or organization appears here" className="py-12" />
         : list.data.results.map(fb => (
           <Row key={fb.id} fb={fb} open={open === fb.id} onToggle={() => setOpen(open === fb.id ? null : fb.id)} line={`From ${fb.submitter_name} · about ${aboutText(fb)}`}>
             <dl className="grid gap-x-4 gap-y-1 rounded-xl bg-paper-100 p-3 text-sm sm:grid-cols-2">
@@ -320,6 +321,7 @@ function Received() {
                 .filter(([, v]) => v).map(([k, v]) => <div key={k}><dt className="text-xs text-ink-500">{k}</dt><dd className="break-words font-semibold text-ink-900">{v}</dd></div>)}
             </dl>
             <Body fb={fb} />
+            {fb.recipient === 'sk' && auth.user?.youth_type === 'sk' && <SKReply fb={fb} />}
             <div className="flex flex-wrap items-center gap-2">
               {fb.recipient === 'sk' && auth.user?.youth_type === 'sk' && STATUSES.map(([key, label]) => (
                 <button key={key} type="button" disabled={fb.status === key || mark.isPending} onClick={() => mark.mutate({ id: fb.id, status: key })}
@@ -337,6 +339,27 @@ function Received() {
   )
 }
 
+/** The SK representative answers the feedback addressed to the barangay. The other SK officials only read it. */
+function SKReply({ fb }: { fb: ReceivedFeedback }) {
+  const qc = useQueryClient()
+  const mine = useMyChecklist()
+  const [text, setText] = useState('')
+  const send = useMutation({
+    mutationFn: () => feedbackApi.update(fb.id, { response: text.trim(), status: fb.status === 'received' ? 'acknowledged' : undefined }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['feedback'] }); setText(''); toast.success('Your answer was sent.') },
+    onError: e => toast.error(refusal(e, 'The answer could not be sent.')),
+  })
+  if (!mine.data?.representative?.representative?.is_me) {
+    return <p className="rounded-lg bg-ink-50 px-3 py-2 text-xs text-ink-600">Only the SK representative of your barangay answers this. You can read it.</p>
+  }
+  return (
+    <div className="space-y-2">
+      <textarea className="input min-h-[64px] w-full text-sm" maxLength={2000} value={text} onChange={e => setText(e.target.value)} placeholder={fb.response ? 'Write a new answer' : 'Write your answer. The sender will read it.'} aria-label="Your answer" />
+      <button type="button" className="btn-primary btn-sm" disabled={!text.trim() || send.isPending} onClick={() => send.mutate()}>{send.isPending ? 'Sending…' : 'Send answer'}</button>
+    </div>
+  )
+}
+
 // ── Page ────────────────────────────────────────────────────────────────────
 /** One place for everybody: send feedback, follow what you sent, and read what is addressed to you. */
 export default function FeedbackInboxPage() {
@@ -344,7 +367,7 @@ export default function FeedbackInboxPage() {
   const [params, setParams] = useSearchParams()
   const me = useQuery({ queryKey: ['feedback', 'me'], queryFn: feedbackApi.me, enabled: !!auth.user })
 
-  const hero = <PageHero compact eyebrow="Participate" title="Feedback Inbox" description="Send feedback about SK officials, youth organizations or the youth community, and follow what happens to it." icon={MessageSquare} />
+  const hero = <PageHero compact eyebrow="Participate" title="Feedback Inbox" description="Send feedback about SK officials, youth organizations or the youth community, and follow what happens to it" icon={MessageSquare} />
   if (!auth.user) {
     return (
       <div className="mx-auto max-w-3xl space-y-5">

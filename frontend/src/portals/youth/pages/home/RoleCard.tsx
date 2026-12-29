@@ -55,9 +55,7 @@ export function SKCouncilCard() {
         <div className="relative flex flex-wrap items-center gap-4">
           <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20"><Landmark size={22} className="text-accent-300" /></span>
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-accent-300">Your SK council</p>
             <h2 className="font-display text-xl font-extrabold">Connect your barangay</h2>
-            <p className="mt-1 text-sm text-primary-100">Add your barangay in My Space. Then you see here how your council is doing on its requirements.</p>
           </div>
           <Link to="/profile" className={actionCls}><MapPin size={15} /> Add my barangay <ArrowRight size={14} /></Link>
         </div>
@@ -75,7 +73,6 @@ export function SKCouncilCard() {
         <div className="flex items-center gap-4">
           <ComplianceDial percent={o.percent} size={112} />
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-accent-300">Your SK council · {o.year}</p>
             <h2 className="font-display text-2xl font-extrabold leading-tight">{o.me.barangay?.name}</h2>
             <p className="mt-1 text-sm text-primary-100">
               {needsAttention > 0
@@ -120,7 +117,6 @@ export function OrganizationCard({ org, waiting = 0 }: { org: { name: string; st
       <div className="relative flex flex-wrap items-center gap-4">
         <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20"><Building2 size={26} className="text-accent-300" /></span>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-accent-300">Your organization</p>
           <h2 className="font-display text-2xl font-extrabold leading-tight">{org?.name ?? 'Get your organization recognized'}</h2>
           <span className={cn('mt-1.5 inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ring-1 ring-white/20', copy.tone)}>{copy.label}</span>
           <p className="mt-2 max-w-2xl text-sm text-primary-100">{copy.text}</p>

@@ -149,7 +149,7 @@ export default function PollsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHero eyebrow="Participate" title="Polls" description="Make your stance heard on live LYDO decisions." icon={BarChart3}>
+      <PageHero eyebrow="Participate" title="Polls" description="Make your stance heard on live LYDO decisions" icon={BarChart3}>
         {polls.length > 0 && (
           <>
             <HeroPill><BarChart3 size={15} className="text-accent-300" /> {openPolls === 0 ? 'No Open Polls Right Now' : `${openPolls} Open Poll${openPolls === 1 ? '' : 's'}`}</HeroPill>
@@ -162,7 +162,7 @@ export default function PollsPage() {
         <EmptyState
           icon={BarChart3}
           title="No active polls"
-          description="Check back soon — new polls are posted regularly."
+          description="Check back soon — new polls are posted regularly"
           className="py-16"
         />
       ) : (

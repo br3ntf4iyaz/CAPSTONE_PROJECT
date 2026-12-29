@@ -59,9 +59,12 @@ class PPAWorkflowTests(APITestCase):
             self.assertEqual(r.status_code, expect, (method, url, getattr(r, 'data', None)))
         return r
 
-    def propose(self, user=None, **extra):
+    def propose(self, user=None, document=True, **extra):
         data = {**PROPOSAL, 'start_date': self.start.isoformat(), **extra}
-        return self.call(user or self.sk, 'post', '/api/programs/submissions/', data, expect=201).data['id']
+        pk = self.call(user or self.sk, 'post', '/api/programs/submissions/', data, expect=201).data['id']
+        if document:   # the description, objectives and expected outcomes are written in the attached proposal
+            self.upload(pk, user or self.sk, 'main_proposal', 'proposal.pdf', PDF, 'application/pdf')
+        return pk
 
     def url(self, pk, action=''):
         return f'/api/programs/submissions/{pk}/{action + "/" if action else ""}'
@@ -117,7 +120,11 @@ class PPAWorkflowTests(APITestCase):
         item = self.upload(pk, user, 'attendance', 'attendance.pdf', PDF, 'application/pdf').data
         self.assertTrue(item['is_private'])
         self.assertIn('/download/', item['file_url'])
-        sent = self.call(user, 'post', self.url(pk, 'submit-completion'), self.report_data(), expect=200).data
+        # an attendance sheet alone is not the report: the written parts are in the report document
+        self.call(user, 'post', self.url(pk, 'submit-completion'), self.report_data(), expect=400)
+        self.upload(pk, user, 'completion_document', 'report.pdf', PDF, 'application/pdf')
+        sent = self.call(user, 'post', self.url(pk, 'submit-completion'), self.report_data(report_note='Two sessions moved'), expect=200).data
+        self.assertEqual(sent['report_note'], 'Two sessions moved')
         self.assertEqual((sent['implementation_status'], sent['actual_participants']), ('completion_submitted', 38))
         program.refresh_from_db()
         self.assertEqual(program.status, 'ongoing')
@@ -150,16 +157,29 @@ class PPAWorkflowTests(APITestCase):
         self.assertEqual((record['submitter_type'], record['barangay']), ('sk', 'Cotta'))
         self.assertEqual(ProgramSubmission.objects.count(), 1)   # one record from proposal to completion
 
-    def test_scenario_2_youth_organization_leader(self):
-        pk = self.whole_workflow(self.leader, 'youth_org')
-        record = self.get(pk)
-        self.assertEqual((record['submitter_type'], record['organization_name']), ('youth_org', 'Youth Circle'))
-        for stranger in (self.leader_other, self.sk, self.youth):
-            self.call(stranger, 'get', self.url(pk), expect=404)
-            self.call(stranger, 'get', self.url(pk, 'attachments'), expect=404)
-        item = SubmissionAttachment.objects.filter(submission_id=pk).first()
-        self.call(self.leader_other, 'get', self.url(pk, f'attachments/{item.pk}/download'), expect=404)
-        self.call(self.leader, 'get', self.url(pk, f'attachments/{item.pk}/download'), expect=200)
+    def test_scenario_2_a_youth_organization_leader_does_not_propose(self):
+        data = {**PROPOSAL, 'start_date': self.start.isoformat()}
+        self.call(self.leader, 'post', '/api/programs/submissions/', data, expect=403)
+        from . import ppa
+        state = ppa.context_for(self.leader)
+        self.assertFalse(state['can_propose'])
+        self.assertIn('Only SK officials propose', state['reason'])
+
+    def test_approval_can_carry_conditions_the_sk_reads(self):
+        pk = self.propose(self.sk)
+        self.call(self.sk, 'post', self.url(pk, 'submit'), {}, expect=200)
+        done = self.call(self.admin, 'post', self.url(pk, 'approve'), {'conditions': 'Keep to the approved budget. <b>No</b> alcohol.'}, expect=200).data
+        self.assertEqual(done['approval_conditions'], 'Keep to the approved budget. No alcohol.')
+        self.assertEqual(self.get(pk, self.sk)['approval_conditions'], 'Keep to the approved budget. No alcohol.')
+        note = Notification.objects.get(user=self.sk, title='Proposal approved with conditions')
+        self.assertIn('Keep to the approved budget', note.message)
+        # the SK cannot write the conditions
+        self.call(self.sk, 'patch', self.url(pk), {'approval_conditions': 'None'}, expect=403)
+        plain = self.propose(self.sk)
+        self.call(self.sk, 'post', self.url(plain, 'submit'), {}, expect=200)
+        self.call(self.admin, 'post', self.url(plain, 'approve'), {}, expect=200)
+        self.assertEqual(self.get(plain)['approval_conditions'], '')
+        self.assertTrue(Notification.objects.filter(user=self.sk, title='Proposal approved').exists())
 
     def test_barangay_and_ownership_rules(self):
         pk = self.propose(self.sk)
@@ -211,7 +231,7 @@ class PPAWorkflowTests(APITestCase):
         pk = self.call(self.sk, 'post', '/api/programs/submissions/', base, expect=201).data['id']
         # an activity report says when, where, what was done, who benefited, what came of it, how many and how much, with a file
         missing = self.call(self.sk, 'post', self.url(pk, 'submit'), {}, expect=400).data['detail']
-        for label in ('Date conducted', 'Venue', 'Actual activities', 'Results', 'participants', 'At least one file'):
+        for label in ('Date conducted', 'Venue', 'Who benefited', 'participants', 'accomplishment report document'):
             self.assertIn(label, missing)
         tomorrow = (timezone.localdate() + dt.timedelta(days=1)).isoformat()
         done = {'objectives': 'Clean the creek', 'actual_start_date': tomorrow, 'location': 'Creek', 'actual_activities': 'Cleanup',
@@ -219,6 +239,7 @@ class PPAWorkflowTests(APITestCase):
         self.call(self.sk, 'patch', self.url(pk), done, expect=200)
         self.upload(pk, self.sk, 'completion_photo', 'p.pdf', PDF, 'application/pdf', expect=400)   # a photograph is a picture
         self.upload(pk, self.sk, 'attendance', 'a.pdf', PDF, 'application/pdf')
+        self.upload(pk, self.sk, 'completion_document', 'report.pdf', PDF, 'application/pdf')
         self.assertIn('future', self.call(self.sk, 'post', self.url(pk, 'submit'), {}, expect=400).data['detail'])
         today = timezone.localdate().isoformat()
         self.call(self.sk, 'patch', self.url(pk), {'actual_start_date': today}, expect=200)
@@ -249,13 +270,13 @@ class PPAWorkflowTests(APITestCase):
                                                                 'submitter_type': '', 'is_published': True}, expect=201).data
         self.assertEqual(YouthProgram.objects.get(pk=made['id']).source, 'lydo')
         pk = self.whole_workflow(self.sk, 'sk')
-        waiting = self.propose(self.leader)
-        self.call(self.leader, 'post', self.url(waiting, 'submit'), {}, expect=200)
+        waiting = self.propose(self.sk_other)
+        self.call(self.sk_other, 'post', self.url(waiting, 'submit'), {}, expect=200)
         data = self.call(self.admin, 'get', '/api/programs/submissions/monitoring/', expect=200).data
         cards = data['cards']
         self.assertEqual((cards['total_proposals'], cards['pending_reviews'], cards['approved'], cards['completed']), (2, 1, 1, 1))
-        self.assertEqual(data['by_barangay'], [{'name': 'Cotta', 'count': 1}])
-        self.assertEqual(data['by_organization'], [{'name': 'Youth Circle', 'count': 1}])
+        self.assertEqual(sorted((b['name'], b['count']) for b in data['by_barangay']), [('Cotta', 1), ('Isabang', 1)])
+        self.assertEqual(data['by_organization'], [])
         a = data['accomplishment']
         self.assertEqual((a['expected_participants'], a['actual_participants'], a['proposed_budget'], a['actual_spent']), (40, 38, 12000.0, 11500.0))
         listed = {p['id']: p for p in self.call(self.admin, 'get', '/api/programs/').data['results']}
@@ -296,6 +317,16 @@ class PPAWorkflowTests(APITestCase):
         with self.captureOnCommitCallbacks(execute=True):
             self.call(self.sk, 'delete', self.url(pk), expect=204)
         self.assertFalse(storage.exists(name))
+
+    def test_a_proposal_needs_its_document_but_no_typed_description(self):
+        pk = self.propose(self.sk, document=False, description='', objectives='', expected_result='')
+        missing = self.call(self.sk, 'post', self.url(pk, 'submit'), {}, expect=400).data['detail']
+        self.assertIn('proposal document', missing)
+        self.assertNotIn('Objectives', missing)
+        self.upload(pk, self.sk, 'main_proposal', 'proposal.pdf', PDF, 'application/pdf')
+        self.call(self.sk, 'patch', self.url(pk), {'submitter_note': 'Please check the date.'}, expect=200)
+        sent = self.call(self.sk, 'post', self.url(pk, 'submit'), {}, expect=200).data
+        self.assertEqual(sent['submitter_note'], 'Please check the date.')
 
     def test_a_reminder_goes_once(self):
         pk = self.propose(self.sk)

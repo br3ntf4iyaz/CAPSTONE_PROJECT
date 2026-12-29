@@ -49,7 +49,7 @@ export default function ReportDetails({ sub }: { sub: Submission }) {
           <h3 className="text-sm font-semibold text-ink-700">Report</h3>
           <Facts items={[
             ['Center of Participation', sub.category_display], ['Description', sub.description], ['Objectives', sub.objectives], ['Beneficiaries', sub.target_beneficiaries],
-            ['Expected result', sub.expected_result], ['Venue', sub.location], ['Actual participants', sub.actual_participants], ['Outcomes', sub.outcomes_narrative],
+            ['Expected result', sub.expected_result], ['Venue', sub.location], ['Actual participants', sub.actual_participants], ['Outcomes', sub.outcomes_narrative], ['Note to LYDO', sub.submitter_note],
           ]} />
         </div>
       )}

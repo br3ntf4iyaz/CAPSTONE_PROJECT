@@ -6,6 +6,7 @@ the review history. Who may do what is decided here, on the server.
 """
 import datetime as dt
 
+import bleach
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Q
@@ -60,7 +61,11 @@ def context_for(user):
     kind = submitter_type_of(user)
     out = {'submitter_type': kind, 'verified': is_id_verified(user), 'barangay': '', 'organizations': [], 'can_propose': False, 'reason': ''}
     if kind is None:
-        out['reason'] = 'Only SK officials and youth organization leaders propose PPAs.'
+        out['reason'] = 'Only SK officials propose PPAs.'
+        return out
+    if kind != 'sk':
+        out['organizations'] = [{'id': o.pk, 'name': o.name, 'barangay': o.barangay} for o in organizations_of(user)]
+        out['reason'] = 'Only SK officials propose PPAs. A youth organization sends its reports instead.'
         return out
     if kind == 'sk':
         out['barangay'] = sk_barangay_of(user)
@@ -151,9 +156,12 @@ def _text(data, key, label, limit=5000):
 
 # ── a report of an activity done without an approved proposal ─────────────────
 
-ACTIVITY_REQUIRED = (('title', 'Title'), ('category', 'Center of Participation'), ('objectives', 'Objectives'), ('actual_start_date', 'Date conducted'),
-                     ('location', 'Venue'), ('actual_activities', 'Actual activities conducted'), ('actual_beneficiaries', 'Who benefited'),
-                     ('outcomes_narrative', 'Results and accomplishments'), ('actual_disbursement', 'Actual disbursement'))
+ACTIVITY_REQUIRED = (('title', 'Title'), ('category', 'Center of Participation'), ('actual_start_date', 'Date conducted'),
+                     ('location', 'Venue'), ('actual_beneficiaries', 'Who benefited'), ('actual_disbursement', 'Actual disbursement'))
+
+# what is written about an activity is in the attached report, so these fields point there instead of being typed again
+IN_REPORT = 'See the attached accomplishment report.'
+REPORT_DOCUMENTS = ('completion_document', 'supporting')
 
 
 def ready_activity_report(sub):
@@ -162,13 +170,15 @@ def ready_activity_report(sub):
     total = sum(getattr(sub, k) or 0 for k in ('male_participants', 'female_participants', 'lgbtq_participants', 'prefer_not_say_participants'))
     if not total:
         missing.append('Number of participants')
-    if not (sub.file or sub.attachments.exists()):
-        missing.append('At least one file (monitoring report, photograph, attendance sheet or document)')
+    if not (sub.file or sub.attachments.filter(kind__in=REPORT_DOCUMENTS).exists()):
+        missing.append('The accomplishment report document')
     _need(not missing, 'Fill in before submitting: ' + ', '.join(missing) + '.')
     end = sub.actual_end_date or sub.actual_start_date
     _need(sub.actual_start_date <= timezone.localdate(), 'The date conducted cannot be in the future. For an activity still to be done, send a PPA proposal.')
     _need(end >= sub.actual_start_date, 'The end date is before the start date.')
     sub.start_date, sub.end_date, sub.actual_participants = sub.actual_start_date, end, total
+    sub.actual_activities = sub.actual_activities or IN_REPORT
+    sub.outcomes_narrative = sub.outcomes_narrative or IN_REPORT
 
 
 def ready_policy(sub):
@@ -186,10 +196,10 @@ def kind_words(sub):
 
 # ── the proposal ─────────────────────────────────────────────────────────────
 
-REQUIRED = (('title', 'PPA title'), ('category', 'Category'), ('description', 'Description'), ('objectives', 'Objectives'),
+REQUIRED = (('title', 'PPA title'), ('category', 'Category'),
             ('target_beneficiaries', 'Target beneficiaries'), ('expected_participants', 'Expected number of participants'),
             ('start_date', 'Proposed implementation date'), ('location', 'Location or venue'), ('estimated_budget', 'Proposed budget'),
-            ('expected_result', 'Expected outcomes'), ('responsible', 'Person or organization responsible'))
+            ('responsible', 'Person or organization responsible'))
 
 
 @transaction.atomic
@@ -200,6 +210,9 @@ def submit(sub, user):
     _need(sub.status in EDITABLE, 'Only a draft, or a proposal sent back for revision, can be submitted.')
     _need(context_for(user)['can_propose'], context_for(user)['reason'])
     missing = [label for name, label in REQUIRED if getattr(sub, name) in (None, '')]
+    # the description, objectives and expected outcomes are written in this document
+    if not (sub.file or sub.attachments.filter(kind__in=('main_proposal', 'supporting')).exists()):
+        missing.append('The proposal document')
     _need(not missing, 'Fill in before submitting: ' + ', '.join(missing) + '.')
     again = sub.status == 'revision_requested'
     sub.status = 'resubmitted' if again else 'pending'
@@ -226,7 +239,7 @@ def receive(sub, admin):
 
 
 @transaction.atomic
-def approve(sub, admin, notes=''):
+def approve(sub, admin, notes='', conditions=''):
     sub = _locked(sub)
     _need(sub.status in UNDER_REVIEW, 'This proposal is not waiting for review.')
     now = timezone.now()
@@ -241,9 +254,11 @@ def approve(sub, admin, notes=''):
     sub.registry_program = program
     sub.status, sub.implementation_status = 'approved', 'not_started'
     sub.admin_notes, sub.reviewed_by, sub.reviewed_at, sub.approved_at = notes, admin, now, now
+    sub.approval_conditions = conditions.strip()
     sub.save()
-    log(sub, 'approved', admin, notes)
-    tell_submitter(sub, 'approved', 'Proposal approved', f'Your PPA proposal {_name(sub)} was approved.' + (f' LYDO: {notes[:160]}' if notes else ''))
+    log(sub, 'approved', admin, (notes + (' Conditions: ' + sub.approval_conditions if sub.approval_conditions else '')).strip())
+    tell_submitter(sub, 'approved', 'Proposal approved' + (' with conditions' if sub.approval_conditions else ''),
+                   f'Your PPA proposal {_name(sub)} was approved.' + (f' Conditions: {sub.approval_conditions[:200]}' if sub.approval_conditions else '') + (f' LYDO: {notes[:160]}' if notes else ''))
     return sub
 
 
@@ -360,10 +375,11 @@ def submit_accomplishment(sub, user, data):
     except ValueError:
         raise ValidationError({'detail': 'The expenditure is a number.'})
     _need(0 <= spent < 10 ** 12, 'The expenditure cannot be negative.')
-    activities = _text(data, 'actual_activities', 'Actual activities conducted')
+    activities = str(data.get('actual_activities', '') or '').strip()[:5000] or IN_REPORT
     beneficiaries = _text(data, 'actual_beneficiaries', 'Actual beneficiaries')
-    outcomes = _text(data, 'outcomes_narrative', 'Actual outcomes and accomplishments')
-    _need(sub.attachments.filter(kind__in=EVIDENCE).exists(), 'Attach at least one photograph, attendance sheet or accomplishment document.')
+    outcomes = str(data.get('outcomes_narrative', '') or '').strip()[:5000] or IN_REPORT
+    _need(sub.attachments.filter(kind='completion_document').exists(), 'Attach your accomplishment report document.')
+    sub.report_note = bleach.clean(str(data.get('report_note', '') or ''), tags=[], strip=True).strip()[:500]
     for key, value in counts.items():
         setattr(sub, key, value)
     sub.actual_start_date, sub.actual_end_date, sub.actual_participants, sub.actual_disbursement = start, end, total, spent

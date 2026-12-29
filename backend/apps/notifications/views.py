@@ -229,6 +229,12 @@ class NotificationViewSet(viewsets.ModelViewSet):
             return [IsAuthenticated(), IsAdminRole()]
         return [IsAuthenticated()]
 
+    def list(self, request, *args, **kwargs):
+        # an SK official is told what still has to be submitted (checked at most every few minutes, each notice made once)
+        from apps.compliance.due_reminders import remind_on_visit
+        remind_on_visit(request.user)
+        return super().list(request, *args, **kwargs)
+
     def get_queryset(self):
         qs = (
             Notification.objects.filter(user=self.request.user)

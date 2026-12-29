@@ -1,3 +1,4 @@
+import SKRepresentatives from '../components/SKRepresentatives'
 import { countOf, plural } from '@/utils/plural'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -14,6 +15,8 @@ import { KpiCard, groupTone, type Tone } from '@/components/ComplianceKit'
 import ComplianceDial from '@/components/ComplianceDial'
 import { apiMessage, downloadWithLogin } from '@/portals/youth/lms'
 import AdminSKTrackerPage from './AdminSKTrackerPage'
+import { IntegrityBadge } from '@/components/ui/IntegrityBadge'
+import { useSKRequirementIntegrity } from '@/api/ledger'
 import AdminDisclosurePage from './AdminDisclosurePage'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
 
@@ -29,7 +32,7 @@ interface Overview {
 interface Rec {
   id: number; status: ComplianceStatus; title: string; description: string; year: number; period_end_year: number | null; submitted_at: string | null
   submitted_by: string; reviewed_at: string | null; reviewed_by: string; review_remarks: string; is_none_declaration: boolean; has_file: boolean
-  filename: string; via_existing_requirement: boolean; total_amount: string | null; published_at: string | null
+  filename: string; via_existing_requirement: boolean; requirement_id?: number | null; total_amount: string | null; published_at: string | null
 }
 interface Slot { label: string; quarter?: number | null; month?: number | null; deadline: string | null; status: ComplianceStatus; late: boolean; current: Rec | null; history: Rec[] }
 interface Detail { barangay: { id: number; name: string }; category: string; year: number; label: string; description: string; slots: Slot[] }
@@ -139,7 +142,6 @@ function Podium({ rows, ranks, onPick }: { rows: Row[]; ranks: Map<number, RankI
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 className="flex items-center gap-2 font-display text-lg font-extrabold text-ink-900"><Trophy size={18} className="text-amber-500" /> Barangay leaderboard</h2>
-          <p className="text-xs text-ink-500">Ranked by compliance percent: only verified or published documents count (submitted, draft, under review and returned ones do not). Equal percentages share the same rank.</p>
         </div>
       </div>
       {shown.length === 0 ? (
@@ -194,11 +196,11 @@ export function SKAnalytics() {
     return { key: c.key, label: c.short, done, total }
   }).filter(d => d.total > 0)
   const kpis: { label: string; value: number; icon: React.ReactNode; tone: Tone; hint?: string }[] = [
-    { label: 'Total required', value: s.total, icon: <FileText size={16} />, tone: 'ink' },
-    { label: 'Completed', value: s.completed, icon: <CheckCircle2 size={16} />, tone: 'green', hint: 'every period verified (verified + published)' },
-    { label: plural(s.pending, 'Draft in progress', 'Drafts in progress'), value: s.pending, icon: <Clock size={16} />, tone: 'yellow', hint: 'saved by the SK, not sent yet' },
-    { label: 'Overdue', value: s.overdue, icon: <AlertTriangle size={16} />, tone: 'red' },
-    { label: 'Submitted for verification', value: s.for_verification, icon: <FileCheck2 size={16} />, tone: 'sky' },
+    { label: 'Total SK requirements', value: s.total, icon: <FileText size={16} />, tone: 'ink' },
+    { label: 'Verified requirements', value: s.completed, icon: <CheckCircle2 size={16} />, tone: 'green', hint: 'every period verified (verified + published)' },
+    { label: plural(s.pending, 'SK draft not yet sent', 'SK drafts not yet sent'), value: s.pending, icon: <Clock size={16} />, tone: 'yellow', hint: 'saved by the SK, not sent yet' },
+    { label: 'Overdue requirements', value: s.overdue, icon: <AlertTriangle size={16} />, tone: 'red' },
+    { label: 'Waiting for LYDO review', value: s.for_verification, icon: <FileCheck2 size={16} />, tone: 'sky' },
     { label: 'Returned for correction', value: s.returned, icon: <RotateCcw size={16} />, tone: 'orange' },
     { label: 'Verified, not yet published', value: s.verified, icon: <ShieldCheck size={16} />, tone: 'teal', hint: 'approved by LYDO · ready to publish' },
     { label: 'Published', value: s.published, icon: <Globe2 size={16} />, tone: 'blue', hint: 'on the public FPDPB' },
@@ -274,8 +276,8 @@ function IncomingPanel({ rows, onOpen, onQueue }: { rows: QueueRow[]; onOpen: (r
 
 export default function AdminSKCompliancePage() {
   const [search, setSearch] = useSearchParams()
-  const tab = (['monitor', 'queue', 'other', 'office', 'setup'].includes(search.get('tab') ?? '') ? search.get('tab') : 'monitor') as 'monitor' | 'queue' | 'other' | 'office' | 'setup'
-  const setTab = (t: 'monitor' | 'queue' | 'other' | 'office' | 'setup') => setSearch(t === 'monitor' ? {} : { tab: t }, { replace: true })
+  const tab = (['monitor', 'queue', 'other', 'office', 'setup', 'representatives'].includes(search.get('tab') ?? '') ? search.get('tab') : 'monitor') as 'monitor' | 'queue' | 'other' | 'office' | 'setup' | 'representatives'
+  const setTab = (t: 'monitor' | 'queue' | 'other' | 'office' | 'setup' | 'representatives') => setSearch(t === 'monitor' ? {} : { tab: t }, { replace: true })
   const [f, setF] = useState({ year: '', barangay: '', category: '', quarter: '', month: '', status: '', publication: '' })
   const [open, setOpen] = useState<{ barangay_id: number; barangay: string; category: string; year: number; focusRecord?: number | null } | null>(null)
   const [highlightOther, setHighlightOther] = useState<number | null>(null)
@@ -355,7 +357,7 @@ export default function AdminSKCompliancePage() {
     else setOpen({ barangay_id: r.barangay_id, barangay: r.barangay, category: c.key, year: o.year })
   }
   const waiting = (queue.data?.to_verify.length ?? 0) + (queue.data?.ready_to_publish.length ?? 0)
-  const tabs = [['monitor', 'Monitoring (10 requirements)'], ['queue', `Verification queue${waiting ? ` (${waiting})` : ''}`], ['setup', 'Deadlines & guidance'], ['other', 'LYDO manual records'], ['office', 'LYDO office documents']] as const
+  const tabs = [['monitor', 'Monitoring (10 requirements)'], ['queue', `Verification queue${waiting ? ` (${waiting})` : ''}`], ['representatives', 'SK representatives'], ['setup', 'Deadlines & guidance'], ['other', 'ME Portal encoding'], ['office', 'LYDO office documents']] as const
 
   return (
     <div className="space-y-6">
@@ -366,12 +368,7 @@ export default function AdminSKCompliancePage() {
         <div aria-hidden className="pointer-events-none absolute -bottom-20 -right-16 h-64 w-64 rounded-full bg-accent-400/20 blur-2xl" />
         <div className="relative flex flex-wrap items-center justify-between gap-6 p-6 sm:p-8">
           <div className="min-w-0 max-w-3xl">
-            <p className="eyebrow-on-dark mb-2 flex items-center gap-1.5"><Landmark size={13} /> LYDO · City of Lucena</p>
             <h1 className="font-display text-2xl font-extrabold leading-tight tracking-tightish sm:text-3xl">SK Compliance Monitoring System</h1>
-            <p className="mt-2 text-sm leading-relaxed text-primary-100">
-              Monitor the CBYDP, ABYIP, SK Approved Annual Budget, quarterly RCB and monthly MIL of every barangay. Verified documents are published on the
-              FPDPB (Full Public Disclosure Policy Board).
-            </p>
             <Link to="/fpdpb" target="_blank" className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-primary-800 shadow-sm transition hover:bg-primary-50">
               <Globe2 size={15} /> Open FPDPB (public)
             </Link>
@@ -557,6 +554,8 @@ export default function AdminSKCompliancePage() {
             )}
           </section>
         </>
+      ) : tab === 'representatives' ? (
+        <SKRepresentatives />
       ) : tab === 'setup' ? (
         <SetupPanel barangays={o.barangays} />
       ) : tab === 'other' ? (
@@ -581,6 +580,12 @@ const SHORT_LABEL: Record<ComplianceStatus, string> = {
 }
 
 /** One cell of the matrix: a quiet dashed box when nothing was sent yet, a coloured chip for everything that needs attention or is done. */
+/** Whether the SK's file is still the one that was submitted (its fingerprint is in the ledger). */
+function FileCheck({ id }: { id: number }) {
+  const { data } = useSKRequirementIntegrity()
+  return <IntegrityBadge result={data?.results[String(id)]} />
+}
+
 function CellChip({ cell }: { cell: Cell }) {
   if (cell.kind === 'single') {
     const st = cell.periods[0].status
@@ -651,6 +656,7 @@ function OtherCellModal({ barangay, label, id, status, onClose }: { barangay: st
         <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-3 rounded-full p-1.5 text-gray-500 hover:bg-gray-100"><X size={16} /></button>
         <h3 className="pr-8 text-base font-bold text-gray-900">{barangay}: {label}</h3>
         <StatusChip status={status} />
+        {hasFile && id != null && <FileCheck id={id} />}
         {status === 'not_submitted' && <p className="text-sm text-gray-600">The SK has not submitted this document yet.</p>}
         {status === 'draft' && <p className="text-sm text-gray-600">The SK saved a draft. It has not been sent to LYDO.</p>}
         {status === 'overdue' && <p className="text-sm text-gray-600">An official deadline passed and nothing is waiting for review.</p>}
@@ -660,8 +666,8 @@ function OtherCellModal({ barangay, label, id, status, onClose }: { barangay: st
         {status === 'submitted' && id && (
           <div className="space-y-2">
             <div className="flex gap-2">
-              <button type="button" className="btn-primary btn-sm" disabled={decide.isPending} onClick={() => decide.mutate({ decision: 'approve' })}>Verify</button>
-              <button type="button" className="btn-secondary btn-sm text-amber-700" onClick={() => setReturning(r => !r)}>Return</button>
+              <button type="button" className="btn-primary btn-sm" disabled={decide.isPending} onClick={() => decide.mutate({ decision: 'approve' })}>Verify document</button>
+              <button type="button" className="btn-secondary btn-sm text-amber-700" onClick={() => setReturning(r => !r)}>Return for correction</button>
             </div>
             {returning && (
               <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
@@ -776,59 +782,6 @@ function SetupPanel({ barangays }: { barangays: { id: number; name: string }[] }
   )
 }
 
-interface AwaitingDoc { id: number; barangay: string; label: string; submitted_at: string | null; sk_remarks: string; filename: string }
-
-/** The documents SK councils submitted (Annex H, Policies, Minutes, KK Assembly, Linggo ng Kabataan): LYDO opens each one, then approves it or returns it with remarks. */
-function OtherDocsQueue({ unread, highlightId }: { unread: Set<string>; highlightId: number | null }) {
-  const qc = useQueryClient()
-  const [returning, setReturning] = useState<number | null>(null)
-  const [remarks, setRemarks] = useState('')
-  const q = useQuery({ queryKey: ['sk-other-awaiting'], queryFn: () => apiClient.get('/sk-requirements/requirements/awaiting/').then(r => r.data as AwaitingDoc[]) })
-  const decide = useMutation({
-    mutationFn: (v: { id: number; decision: 'approve' | 'return'; remarks?: string }) => apiClient.post(`/sk-requirements/requirements/${v.id}/review/`, { decision: v.decision, remarks: v.remarks ?? '' }),
-    onSuccess: (_r, v) => {
-      toast.success(v.decision === 'approve' ? 'Verified. The SK was notified.' : 'Returned. The SK was notified.')
-      setReturning(null); setRemarks('')
-      qc.invalidateQueries({ queryKey: ['sk-other-awaiting'] })
-      qc.invalidateQueries({ queryKey: ['sk-barangays-directory'] })
-    },
-    onError: (e: any) => toast.error(String(e?.response?.data?.detail ?? 'Could not save.')),
-  })
-  const rows = q.data ?? []
-  useEffect(() => { if (highlightId && rows.length) document.getElementById(`other-doc-${highlightId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }, [highlightId, rows.length])
-  return (
-    <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-      <h2 className="border-b border-gray-100 bg-gray-50 px-5 py-3 text-sm font-semibold text-gray-900">Other documents waiting for review ({rows.length})</h2>
-      {rows.length === 0 ? <p className="px-5 py-6 text-sm text-gray-500">No other SK document is waiting for review.</p> : (
-        <ul className="divide-y divide-gray-100">
-          {rows.map(r => (
-            <li key={r.id} id={`other-doc-${r.id}`} className={cn('space-y-2 px-5 py-3', [...unread].some(k => k.startsWith(`req:${r.id}:`)) && 'bg-red-50/50', highlightId === r.id && 'ring-2 ring-inset ring-primary-400')}>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="flex items-center gap-2 text-sm font-semibold text-gray-900">{[...unread].some(k => k.startsWith(`req:${r.id}:`)) && <span className="rounded-full bg-red-600 px-1.5 py-px text-[9px] font-extrabold uppercase tracking-wide text-white">New</span>}{r.barangay}: {r.label}</p>
-                  <p className="text-xs text-gray-500">Submitted {fmtDate(r.submitted_at)} · {r.filename}</p>
-                  {r.sk_remarks && <p className="mt-1 text-xs text-gray-600"><strong>SK remarks:</strong> {r.sk_remarks}</p>}
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button type="button" className="btn-secondary btn-sm" onClick={() => openPrivateFile(`/api/sk-requirements/requirements/${r.id}/file/`).catch(() => toast.error('Could not open the file'))}>Open file</button>
-                  <button type="button" className="btn-primary btn-sm" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, decision: 'approve' })}>Verify</button>
-                  <button type="button" className="btn-secondary btn-sm text-amber-700" onClick={() => { setReturning(returning === r.id ? null : r.id); setRemarks('') }}>Return</button>
-                </div>
-              </div>
-              {returning === r.id && (
-                <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
-                  <textarea className="input resize-none text-sm" rows={2} maxLength={1000} placeholder="What must the SK correct? They will read this." value={remarks} onChange={e => setRemarks(e.target.value)} />
-                  <button type="button" disabled={remarks.trim().length < 5 || decide.isPending} onClick={() => decide.mutate({ id: r.id, decision: 'return', remarks })} className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40">Return to the SK</button>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  )
-}
-
 function Queue({ data, loading, onOpen, unread, highlightOther }: { data?: { to_verify: QueueRow[]; ready_to_publish: QueueRow[] }; loading: boolean; onOpen: (r: QueueRow) => void; unread: Set<string>; highlightOther: number | null }) {
   if (loading || !data) return <PageSpinner />
   const Block = ({ title, rows, empty }: { title: string; rows: QueueRow[]; empty: string }) => (
@@ -847,7 +800,7 @@ function Queue({ data, loading, onOpen, unread, highlightOther }: { data?: { to_
       )}
     </section>
   )
-  return <div className="space-y-5"><OtherDocsQueue unread={unread} highlightId={highlightOther} /><Block title="Waiting for verification" rows={data.to_verify} empty="Nothing is waiting for verification." />
+  return <div className="space-y-5"><Block title="Waiting for verification" rows={data.to_verify} empty="Nothing is waiting for verification." />
     <Block title="Verified and ready to publish" rows={data.ready_to_publish} empty="No verified documents are waiting for publication." /></div>
 }
 
@@ -933,7 +886,7 @@ function DetailModal({ barangay_id, barangay, category, year, focusRecord, onClo
           </ul>
         )}
         {(category === 'cbydp' || category === 'abyip' || category === 'annual_budget') && (
-          <p className="mt-4 text-xs text-gray-500">The SK uploads this document in the SK Requirements page of their account. You can also record it for them under <Link to="/admin/sk-compliance?tab=other" onClick={onClose} className="font-semibold text-primary-700 hover:underline">Other requirements</Link>.</p>
+          <p className="mt-4 text-xs text-gray-500">The SK uploads this document in SK Compliance in their account. You can also record it for them under <Link to="/admin/sk-compliance?tab=other" onClick={onClose} className="font-semibold text-primary-700 hover:underline">Other requirements</Link>.</p>
         )}
       </div>
     </div>
@@ -967,7 +920,8 @@ function Review({ rec, category, onDone }: { rec: Rec; category: string; onDone:
         <span>Submitted {fmtDate(rec.submitted_at)}{rec.submitted_by ? ` by ${rec.submitted_by}` : ''}</span>
         {rec.reviewed_by && <span>· reviewed by {rec.reviewed_by} on {fmtDate(rec.reviewed_at)}</span>}
         {rec.is_none_declaration && <span className="font-bold tracking-wide text-gray-800">NONE FOR THE PERIOD</span>}
-        {rec.via_existing_requirement && <span className="rounded bg-primary-50 px-1.5 py-0.5 text-primary-800">from SK Requirements</span>}
+        {rec.via_existing_requirement && <span className="rounded bg-primary-50 px-1.5 py-0.5 text-primary-800">uploaded by the SK</span>}
+        {rec.requirement_id != null && <FileCheck id={rec.requirement_id} />}
       </div>
       {rec.review_remarks && <p className="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-700"><strong>Remarks:</strong> {rec.review_remarks}</p>}
       <div className="flex flex-wrap gap-2">
@@ -992,16 +946,16 @@ function Review({ rec, category, onDone }: { rec: Rec; category: string; onDone:
       )}
       <div className="flex flex-wrap gap-2">
         {st === 'submitted' && <button type="button" className="btn-secondary btn-sm" disabled={act.isPending} onClick={() => go('start')}><Search size={13} /> Start review</button>}
-        {(st === 'submitted' || st === 'under_verification') && <button type="button" className="btn-primary btn-sm" disabled={act.isPending} onClick={() => go('verify', 'Verify this document? You have checked it.')}><ShieldCheck size={13} /> Verify</button>}
+        {(st === 'submitted' || st === 'under_verification') && <button type="button" className="btn-primary btn-sm" disabled={act.isPending} onClick={() => go('verify', 'Verify this document? You have checked it.')}><ShieldCheck size={13} /> Verify document</button>}
         {(st === 'submitted' || st === 'under_verification' || st === 'verified') && <button type="button" className="btn-secondary btn-sm text-orange-700" disabled={act.isPending || !remarks.trim()} title={remarks.trim() ? undefined : 'Write the remarks first'} onClick={() => go('return', 'Return this document to the SK for correction?')}><RotateCcw size={13} /> Return for correction</button>}
-        {st === 'verified' && <button type="button" className="btn-primary btn-sm" disabled={act.isPending} onClick={() => go('publish', 'Publish this document on the public FPDPB? Anyone will be able to see it.')}><Globe2 size={13} /> Approve and publish</button>}
-        {st === 'published' && <button type="button" className="btn-secondary btn-sm" disabled={act.isPending} onClick={() => go('unpublish', 'Remove this document from the public FPDPB?')}>Unpublish</button>}
+        {st === 'verified' && <button type="button" className="btn-primary btn-sm" disabled={act.isPending} onClick={() => go('publish', 'Publish this document on the public FPDPB? Anyone will be able to see it.')}><Globe2 size={13} /> Publish to the public</button>}
+        {st === 'published' && <button type="button" className="btn-secondary btn-sm" disabled={act.isPending} onClick={() => go('unpublish', 'Remove this document from the public FPDPB?')}>Remove from public page</button>}
       </div>
       <div className="flex flex-wrap gap-2 border-t border-dashed border-gray-200 pt-3">
         <button type="button" className="btn-secondary btn-sm" disabled={act.isPending || remarks.trim().length < 5} title={remarks.trim().length < 5 ? 'Write the message first' : 'Tell the SK what is wrong or missing. The status does not change.'}
           onClick={() => go('remind')}><BellRing size={13} /> Send message to the SK</button>
-        <button type="button" className="btn-secondary btn-sm text-red-700" disabled={act.isPending || remarks.trim().length < 3} title={remarks.trim().length < 3 ? 'Write why it is removed first' : 'Delete this submission and its file'}
-          onClick={() => go('remove', st === 'published' ? 'Delete this document for good? It is public now: it also leaves the FPDPB.' : 'Delete this submission for good?')}><Trash2 size={13} /> Remove document</button>
+        <button type="button" className="btn-secondary btn-sm text-red-700" disabled={act.isPending || remarks.trim().length < 3} title={remarks.trim().length < 3 ? 'Write why it is removed first' : 'Delete this submission. The SK is told why and can send it again.'}
+          onClick={() => go('remove', st === 'published' ? 'Delete this document for good? It is public now: it also leaves the FPDPB.' : 'Delete this submission for good?')}><Trash2 size={13} /> Delete submission</button>
       </div>
     </div>
   )

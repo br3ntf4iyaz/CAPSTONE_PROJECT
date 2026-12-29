@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, CalendarDays, CheckCircle2, Circle, Clock, Eye, FileUp, Info, Pencil, RotateCcw, ShieldCheck, Trash2, Undo2, Upload, X } from 'lucide-react'
+import { AlertTriangle, CalendarDays, CheckCircle2, Circle, Clock, Eye, Info, Pencil, RotateCcw, ShieldCheck, Trash2, Undo2, Upload, X, FileUp } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { openPrivateFile } from '@/components/ui/SecureImage'
@@ -43,8 +42,16 @@ export interface MyRequirement {
   has_file: boolean
   can_submit: boolean
 }
+export interface RepresentativeCard {
+  barangay: string
+  representative: { name: string; is_me: boolean } | null
+  my_request: { status: string; status_display: string; note: string; position: string } | null
+  can_request: boolean
+  verified: boolean
+}
 export interface MyChecklist {
   barangay: { id: number; name: string }
+  representative?: RepresentativeCard
   summary: { completed: number; awaiting: number; returned: number; overdue: number; total: number; drafts: number; not_submitted: number }
   requirements: MyRequirement[]
 }
@@ -85,10 +92,11 @@ export function SubmitDocumentModal({ item, onClose }: { item: MyRequirement; on
       return apiClient.post(`/sk-requirements/requirements/${item.id}/upload/`, fd, { headers: { 'Content-Type': 'multipart/form-data' } })
     },
     onSuccess: (_r, action) => {
-      toast.success(action === 'draft' ? 'Draft saved. It is not sent to LYDO yet.' : 'Submitted. LYDO will review it.')
+      toast.success(action === 'draft' ? 'Draft saved. It is not sent to LYDO yet.' : ['cbydp', 'abyip', 'annual_budget'].includes(item.type) ? 'Submitted. LYDO will check it.' : 'Submitted.')
       qc.invalidateQueries({ queryKey: ['sk-requirements-mine'] })
       qc.invalidateQueries({ queryKey: ['sk-barangays-directory'] })
       qc.invalidateQueries({ queryKey: ['sk-compliance-overview'] })
+      qc.invalidateQueries({ queryKey: ['sk-compliance-slots'] })
       onClose()
     },
     onError: (err: any) => {
@@ -98,7 +106,7 @@ export function SubmitDocumentModal({ item, onClose }: { item: MyRequirement; on
   })
   const discard = useMutation({
     mutationFn: () => apiClient.post(`/sk-requirements/requirements/${item.id}/discard-draft/`),
-    onSuccess: () => { toast.success('Draft deleted.'); qc.invalidateQueries({ queryKey: ['sk-requirements-mine'] }); onClose() },
+    onSuccess: () => { toast.success('Draft deleted.'); qc.invalidateQueries({ queryKey: ['sk-requirements-mine'] }); qc.invalidateQueries({ queryKey: ['sk-compliance-overview'] }); onClose() },
     onError: () => toast.error('Could not delete the draft.'),
   })
 
@@ -118,10 +126,7 @@ export function SubmitDocumentModal({ item, onClose }: { item: MyRequirement; on
           <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
           <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-accent-400/25 blur-2xl" />
           <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/15 hover:bg-white/25"><X size={16} /></button>
-          <p className="relative inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-primary-50">
-            <FileUp size={12} /> {resubmit ? 'Resubmit' : item.status === 'draft' ? 'Edit draft' : 'Submit document'}
-          </p>
-          <h3 className="relative mt-2 pr-8 font-display text-xl font-extrabold leading-tight">{item.label}</h3>
+          <h3 className="relative pr-8 font-display text-xl font-extrabold leading-tight">{item.label}</h3>
           {item.description && <p className="relative mt-1 text-sm text-primary-100">{item.description}</p>}
         </div>
         <div className="ph-stripe h-1 w-full" />
@@ -189,9 +194,9 @@ export function SubmitDocumentModal({ item, onClose }: { item: MyRequirement; on
                   <div key={k} className="flex justify-between gap-4 px-3.5 py-2.5"><dt className="text-ink-500">{k}</dt><dd className="min-w-0 break-words text-right font-semibold text-ink-900">{v}</dd></div>
                 ))}
               </dl>
-              <p className="text-xs text-ink-500">After you submit, it waits for LYDO. It counts as completed only after LYDO verifies it.</p>
+              <p className="text-xs text-ink-500">{pdfOnly ? 'After you submit, LYDO checks it. It counts as completed once LYDO verifies it.' : 'It counts as completed as soon as you submit it.'}</p>
               <div className="flex gap-2">
-                <button type="button" disabled={send.isPending} onClick={() => send.mutate('submit')} className="btn-primary flex-1 shadow-md shadow-primary-600/20 disabled:opacity-50">{send.isPending ? 'Submitting...' : 'Submit for verification'}</button>
+                <button type="button" disabled={send.isPending} onClick={() => send.mutate('submit')} className="btn-primary flex-1 shadow-md shadow-primary-600/20 disabled:opacity-50">{send.isPending ? 'Submitting...' : pdfOnly ? 'Submit for verification' : 'Submit'}</button>
                 <button type="button" onClick={() => setReview(false)} className="inline-flex items-center rounded-xl border-2 border-primary-200 bg-white px-4 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-50">Back</button>
               </div>
             </>
@@ -203,8 +208,7 @@ export function SubmitDocumentModal({ item, onClose }: { item: MyRequirement; on
 }
 
 /** The action buttons of one requirement, for the SK of that barangay. */
-export function RequirementActions({ item, onSubmit }: { item: MyRequirement; onSubmit: (i: MyRequirement) => void }) {
-  const periodic = item.type === 'quarterly_cash' || item.type === 'monthly_pr'
+export function RequirementActions({ item, onSubmit, only }: { item: MyRequirement; onSubmit: (i: MyRequirement) => void; only?: 'upload' }) {
   const view = () => item.id && openPrivateFile(`/api/sk-requirements/requirements/${item.id}/file/`).catch(() => toast.error('Could not open the file'))
   const qc = useQueryClient()
   // Take back a document that LYDO has not verified yet: it goes back to a draft (the file is kept) that can be replaced or deleted
@@ -225,13 +229,10 @@ export function RequirementActions({ item, onSubmit }: { item: MyRequirement; on
           {item.status === 'draft' ? <Pencil size={12} /> : <Upload size={12} />} {item.status === 'returned' ? 'Resubmit' : item.status === 'draft' ? 'Edit draft' : 'Submit Document'}
         </button>
       )}
-      {periodic && (
-        <Link to="/sk-compliance" className="inline-flex items-center gap-1.5 rounded-lg border border-primary-200 px-3 py-1.5 text-xs font-semibold text-primary-700 hover:bg-primary-50">Open in SK Compliance</Link>
-      )}
-      {item.has_file && item.id && (
+      {item.has_file && item.id && (!only || item.status === 'draft') && (
         <button type="button" onClick={view} className="inline-flex items-center gap-1.5 rounded-lg border border-ink-200 px-3 py-1.5 text-xs font-semibold text-ink-700 hover:bg-ink-50"><Eye size={12} /> View file</button>
       )}
-      {item.status === 'submitted' && !periodic && item.id && (
+      {!only && item.status === 'submitted' && item.id && (
         <button type="button" disabled={withdraw.isPending}
           onClick={async () => { if (await confirmDialog({ title: 'Withdraw this document?', description: 'LYDO will no longer review it. It goes back to a draft: you can change it, send it again, or delete it.', confirmLabel: 'Withdraw', tone: 'danger' })) withdraw.mutate() }}
           className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-50">

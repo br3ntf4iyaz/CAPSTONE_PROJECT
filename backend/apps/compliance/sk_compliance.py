@@ -52,6 +52,10 @@ STATUS_LABELS = {
     'overdue': 'Overdue',
 }
 COMPLETED = ('verified', 'published')
+def needs_review(category):
+    """Only the key documents (CBYDP, ABYIP, Annual Budget) wait for LYDO; the others count as soon as they are uploaded."""
+    from apps.sk_requirements.states import needs_review as key_document
+    return key_document(category)
 
 
 # ── periods ───────────────────────────────────────────────────────────────────
@@ -110,9 +114,10 @@ def slot_status(record, deadline, today):
 # ── existing records: index them, never copy them ─────────────────────────────
 
 def ensure_indexed():
-    """Give every existing SKRequirement document (CBYDP, ABYIP, Annual Budget) that has a file a compliance record that REFERENCES it,
-    so it can be verified and published. Idempotent: a requirement that already has a record is left alone."""
-    todo = (SKRequirement.objects.filter(requirement_type__in=EXISTING_CATEGORIES, compliance_records__isnull=True)
+    """Give every SUBMITTED SKRequirement document (CBYDP, ABYIP, Annual Budget) that has a file a compliance record that REFERENCES it,
+    so it can be verified and published. Idempotent: a requirement that already has a record is left alone.
+    A draft (also a withdrawn or removed document, which goes back to draft) is never indexed: the SK has not sent it."""
+    todo = (SKRequirement.objects.filter(requirement_type__in=EXISTING_CATEGORIES, status='submitted', compliance_records__isnull=True)
             .exclude(file='').exclude(file__isnull=True).select_related('barangay'))
     made = 0
     for req in todo:
@@ -318,7 +323,7 @@ def notify_submission(rec, submitter=None):
     label = CATEGORY_BY_KEY[rec.category]['label']
     none = ' (NONE FOR THE PERIOD)' if rec.is_none_declaration else ''
     message = (f'{rec.barangay.barangay_name} has submitted its {label}{period_phrase(rec)}{none}. '
-               f'Submitted by: {who or "an SK official"}. Date: {_stamp(rec.submitted_at)}. Status: Submitted.')
+               f'Submitted by: {who or "an SK official"}. Date: {_stamp(rec.submitted_at)}. Status: {"Submitted" if needs_review(rec.category) else "Accepted"}.')
     link = f'/admin/sk-compliance?tab=queue&record={rec.id}&barangay={rec.barangay_id}&category={rec.category}&year={rec.year}'
     return _send_submission_notice(f'rec:{rec.id}', 'New SK compliance submission', message, link)
 
@@ -329,7 +334,7 @@ def notify_requirement_submission(req, submitter=None):
     when = req.submitted_at or timezone.now()
     year = getattr(req, 'period_year', None)
     message = (f'{req.barangay.barangay_name} has submitted its {req.get_requirement_type_display()}{f" for {year}" if year else ""}. '
-               f'Submitted by: {who or "an SK official"}. Date: {_stamp(when)}. Status: Submitted.')
+               f'Submitted by: {who or "an SK official"}. Date: {_stamp(when)}. Status: Accepted.')
     link = f'/admin/sk-compliance?tab=queue&other={req.id}'
     return _send_submission_notice(f'req:{req.id}:{int(when.timestamp())}', 'New SK document submitted', message, link)
 

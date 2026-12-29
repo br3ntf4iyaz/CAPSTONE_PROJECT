@@ -110,7 +110,7 @@ export default function AdminFeedbackPage() {
 
   return (
     <div className="space-y-5" ref={top}>
-      <AdminHero eyebrow="To review" title="Youth Feedback" description="Ratings and messages that youth sent to the LYDO from Participate > Feedback." icon={MessageSquare} />
+      <AdminHero eyebrow="To review" title="Youth Feedback" description="Ratings and messages that youth sent to the LYDO from Participate > Feedback" icon={MessageSquare} />
 
       {s && (
         <div className="grid grid-cols-2 gap-3 sm:max-w-md">

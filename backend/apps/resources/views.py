@@ -1,3 +1,4 @@
+from django.utils import timezone
 from django.db.models import F
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
@@ -24,7 +25,11 @@ class ScholarshipViewSet(viewsets.ModelViewSet):
         if user.is_authenticated and hasattr(user, 'role') and user.role in ('lgu_admin', 'super_admin'):
             qs = Scholarship.objects.all()
         else:
-            qs = Scholarship.objects.filter(is_published=True)
+            # a scholarship is open until its deadline: after that only LYDO sees it ("Rolling" and the like never end)
+            today = timezone.localdate()
+            qs = (Scholarship.objects.filter(is_published=True)
+                  .exclude(deadline__regex=r'^\d{4}-\d{2}-\d{2}$', deadline__lt=today.isoformat())
+                  .exclude(closes_on__lt=today))
 
         category = self.request.query_params.get('category')
         if category:

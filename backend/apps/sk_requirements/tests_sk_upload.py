@@ -8,6 +8,7 @@ from rest_framework.test import APIClient
 from apps.ledger.models import Anchor
 
 from .models import REQUIREMENT_CHOICES, SKBarangay, SKRequirement
+from apps.sk_requirements.testing import every_sk_represents
 
 User = get_user_model()
 MEDIA = tempfile.mkdtemp()
@@ -28,6 +29,7 @@ def make_user(email, youth_type, barangay=''):
 @override_settings(MEDIA_ROOT=MEDIA)
 class SKRequirementUploadTests(TestCase):
     def setUp(self):
+        every_sk_represents(self)
         self.b1 = SKBarangay.objects.create(barangay_name='Barangay 1')
         self.b2 = SKBarangay.objects.create(barangay_name='Barangay 2')
         self.sk1 = make_user('sk1@x.com', 'sk', 'barangay 1')       # profile spelling differs in case

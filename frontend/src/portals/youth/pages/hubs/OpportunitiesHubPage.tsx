@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   Briefcase, Award, School, ArrowRight, MapPin,
-  Clock, Star, Building2, AlertCircle, TrendingUp,
+  Clock, Building2, AlertCircle, TrendingUp,
   BookOpen, GraduationCap, DollarSign, Calendar, ChevronRight,
 } from 'lucide-react'
 import MapLink from '@/components/ui/MapLink'
@@ -99,13 +99,11 @@ export default function OpportunitiesHubPage() {
 
   const openJobs      = jobs.filter(j => j.deadline_status !== 'closed')
   const closingSoonJobs = jobs.filter(j => j.deadline_status === 'soon')
-  const featured      = openJobs.filter(j => j.is_featured).slice(0, 3)
-  const recent        = openJobs.filter(j => !j.is_featured).slice(0, 3)
-  const previewJobs   = [...featured, ...recent].slice(0, 3)  // featured first, then the latest, so the row is not left with one lonely card
+  const previewJobs   = openJobs.slice(0, 3)
 
   const closingSoonScholarships = scholarships.filter(s => isDeadlineSoon(s.deadline) && !isDeadlinePassed(s.deadline))
   const openScholarships        = scholarships.filter(s => !isDeadlinePassed(s.deadline))
-  const previewScholarships     = scholarships.filter(s => s.is_featured && !isDeadlinePassed(s.deadline)).slice(0, 3)
+  const previewScholarships     = scholarships.filter(s => !isDeadlinePassed(s.deadline)).slice(0, 3)
 
   const hasJobAlert         = closingSoonJobs.length > 0
   const hasScholarshipAlert = closingSoonScholarships.length > 0
@@ -123,13 +121,9 @@ export default function OpportunitiesHubPage() {
         <div aria-hidden className="absolute -bottom-16 -right-16 w-64 h-64 rounded-full bg-accent-400/20 blur-2xl pointer-events-none" />
 
         <div className="relative max-w-2xl">
-          <p className="eyebrow-on-dark mb-3">Opportunities</p>
           <h1 className="font-display font-extrabold text-4xl sm:text-5xl tracking-tighter2 leading-[1.05] mb-4">
-            Doors that open here.
+            Doors that open here
           </h1>
-          <p className="text-primary-100 text-lg leading-relaxed mb-6">
-            From your first job to your next degree — a single place to find what is open to Lucena youth right now.
-          </p>
           {/* Live numbers: the same pills as the other page banners, and each one opens the list it counts */}
           <div className="flex flex-wrap gap-3">
             {[
@@ -190,9 +184,6 @@ export default function OpportunitiesHubPage() {
       <section>
         <div className="flex items-baseline justify-between mb-5">
           <h2 className="section-title !mb-0">Explore by category</h2>
-          <Link to="/my-applications" className="text-sm font-semibold text-primary-700 hover:text-primary-800 inline-flex items-center gap-1">
-            My applications <ArrowRight size={14} />
-          </Link>
         </div>
         <OpportunityCards jobs={openJobs.length} scholarships={openScholarships.length} schools={schools.length} />
       </section>
@@ -202,11 +193,8 @@ export default function OpportunitiesHubPage() {
         <div className="flex items-baseline justify-between mb-5">
           <div>
             <h2 className="section-title !mb-0 flex items-center gap-2">
-              {featured.length > 0
-                ? <><Star size={16} className="text-amber-500" fill="currentColor" /> Featured &amp; Latest Positions</>
-                : <><TrendingUp size={16} className="text-primary-700" /> Latest Openings</>}
+              <TrendingUp size={16} className="text-primary-700" /> Latest openings
             </h2>
-            <p className="text-xs text-ink-500 mt-1">Click any listing to see full details and apply</p>
           </div>
           <Link to="/jobs" className="text-xs font-semibold text-primary-700 hover:text-primary-800 flex items-center gap-1 flex-shrink-0">
             All jobs <ArrowRight size={12} />
@@ -235,9 +223,8 @@ export default function OpportunitiesHubPage() {
           <div className="flex items-baseline justify-between mb-5">
             <div>
               <h2 className="section-title !mb-0 flex items-center gap-2">
-                <Award size={16} className="text-primary-700" /> Featured Scholarships
+                <Award size={16} className="text-primary-700" /> Open scholarships
               </h2>
-              <p className="text-xs text-ink-500 mt-1">Tap to see requirements and apply</p>
             </div>
             <Link to="/scholarships" className="text-xs font-semibold text-primary-700 hover:text-primary-800 flex items-center gap-1 flex-shrink-0">
               All scholarships <ArrowRight size={12} />
@@ -262,7 +249,7 @@ export default function OpportunitiesHubPage() {
         <TipCard
           icon={GraduationCap}
           title="Need a scholarship?"
-          body="Financial aid deadlines move fast. Bookmark the scholarships you're interested in so you don't miss them."
+          body="Financial aid deadlines move fast. Check the closing dates and apply on the provider's page in time."
           to="/scholarships"
           linkLabel="See scholarships"
           tone="amber"
@@ -289,9 +276,7 @@ function JobPreviewCard({ job }: { job: Job }) {
       to="/jobs"
       className={cn(
         'group bg-white rounded-2xl border p-4 flex flex-col gap-3 transition-all hover:-translate-y-0.5 hover:shadow-md',
-        job.is_featured
-          ? 'border-amber-200 bg-gradient-to-br from-amber-50/50 to-white hover:border-amber-300'
-          : 'border-ink-100 hover:border-primary-300',
+        'border-ink-100 hover:border-primary-300',
       )}
     >
       {/* Primary Cover Photo in 16:9, or a placeholder of the same size */}
@@ -305,11 +290,6 @@ function JobPreviewCard({ job }: { job: Job }) {
           {INDUSTRY_ICONS[job.industry] ?? '📋'}
         </div>
         <div className="flex-1 min-w-0">
-          {job.is_featured && (
-            <span className="text-[9px] font-bold uppercase tracking-wider text-amber-600 flex items-center gap-0.5 mb-0.5">
-              <Star size={8} fill="currentColor" /> Featured
-            </span>
-          )}
           <p className="font-semibold text-sm text-ink-900 leading-snug line-clamp-2 group-hover:text-primary-700 transition-colors">
             {job.title}
           </p>
@@ -355,11 +335,6 @@ function ScholarshipPreviewCard({ s }: { s: Scholarship }) {
           <Award size={16} className="text-primary-600" />
         </div>
         <div className="flex-1 min-w-0">
-          {s.is_featured && (
-            <span className="text-[9px] font-bold uppercase tracking-wider text-amber-600 flex items-center gap-0.5 mb-0.5">
-              <Star size={8} fill="currentColor" /> Featured
-            </span>
-          )}
           <p className="font-semibold text-sm text-ink-900 leading-snug line-clamp-2 group-hover:text-primary-700 transition-colors">
             {s.title}
           </p>

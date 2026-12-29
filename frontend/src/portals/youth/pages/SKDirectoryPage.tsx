@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { plural } from '@/utils/plural'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Users, Search, CheckCircle2, Circle, ChevronDown, ChevronUp, X, Mail, Phone, MapPin, Award, Camera, Star, MessageSquare, ImagePlus, User as UserIcon, ArrowLeft, ZoomIn, Trash2, Facebook, Crown, Pencil, ExternalLink, Trophy, Info } from 'lucide-react'
+import { Users, Search, CheckCircle2, Circle, ChevronDown, ChevronUp, X, Mail, Phone, MapPin, Award, Camera, Star, MessageSquare, ImagePlus, User as UserIcon, ArrowLeft, ZoomIn, Trash2, Facebook, Crown, Pencil, ExternalLink, Trophy, Info, Upload } from 'lucide-react'
 import MapLink from '@/components/ui/MapLink'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
@@ -11,7 +11,7 @@ import ImageLightbox from '@/components/ui/ImageLightbox'
 import { ComplianceBadge, ComplianceMeter, ExemplaryAward, compliancePercent, complianceTile } from '@/components/ui/ComplianceBadge'
 import SKSocialEditor, { type SKSocial } from '@/components/ui/SKSocialEditor'
 import SKOfficialProfile from '../components/SKOfficialProfile'
-import { RequirementActions, StateBadge, SubmitDocumentModal, useMyChecklist, type MyRequirement } from '../components/RequirementSubmit'
+import { StateBadge, useMyChecklist } from '../components/RequirementSubmit'
 import { shrinkImage } from '@/utils/shrinkImage'
 import ImageCropper from '@/components/ui/ImageCropper'
 import { useAuthStore } from '@/store/authStore'
@@ -63,6 +63,7 @@ interface SKBarangay {
   address?: string
   logo_url: string | null
   submitted_count: number
+  compliance_percent?: number
   pending_count: number
   overdue_count: number
   requirements?: Requirement[]
@@ -227,7 +228,7 @@ function mapUrl(b: { barangay_name: string; address?: string }) {
 function SKProfileModal({ barangay, onClose }: { barangay: SKBarangay; onClose: () => void }) {
   const total = barangay.submitted_count + barangay.pending_count + barangay.overdue_count
   // same calculation as before, but rounding can no longer show 100% (or 0%) unless it is exactly true
-  const pct = compliancePercent(barangay.submitted_count, total)
+  const pct = barangay.compliance_percent ?? compliancePercent(barangay.submitted_count, total)
   const tile = complianceTile(pct)
 
   // Always the 10 seats of THIS barangay, in order: Chairperson, 7 Kagawads, Secretary, Treasurer
@@ -415,7 +416,6 @@ function SKProfileModal({ barangay, onClose }: { barangay: SKBarangay; onClose: 
               )}
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wider text-primary-100">Sangguniang Kabataan</p>
               <h2 className="font-display font-extrabold text-2xl sm:text-3xl leading-tight break-words">{barangay.barangay_name}</h2>
               <p className="text-primary-100 text-sm sm:text-base font-medium break-words">SK Chairperson: {barangay.sk_chairperson || 'to be announced'}</p>
             </div>
@@ -528,7 +528,7 @@ function SKProfileModal({ barangay, onClose }: { barangay: SKBarangay; onClose: 
         <section className="mt-6 px-4 sm:px-8 py-6 space-y-7 bg-gradient-to-b from-primary-50/70 to-white border-t border-primary-100" aria-label="SK officials">
           <div>
             <h3 className="font-display font-extrabold text-xl text-primary-900">SK Officials of {barangay.barangay_name}</h3>
-            <p className="text-sm text-ink-500">The elected and appointed members of the Sangguniang Kabataan council.</p>
+            <p className="text-sm text-ink-500">The elected and appointed members of the Sangguniang Kabataan council</p>
             {canEdit && (
               <p className="mt-2 rounded-xl border border-primary-100 bg-primary-50 px-3 py-2 text-sm text-primary-800">
                 You can change the pictures of your council. Use <strong>Change picture</strong> under each official, anytime.
@@ -634,7 +634,6 @@ function BarangayCard({
   // in two columns a card is compact (the compliance under the name); YOUR card and an open card are wide
   const compact = !isOwn && !expanded
   const [groupZoom, setGroupZoom] = useState(false)
-  const [submitting, setSubmitting] = useState<MyRequirement | null>(null)
   const authUser = useAuthStore().user
   // the SK of this barangay manages its documents right here (their own checklist, with the buttons)
   const isMySK = isOwn && authUser?.youth_type === 'sk'
@@ -643,7 +642,7 @@ function BarangayCard({
   const queryClient = useQueryClient()
 
   const total = b.submitted_count + b.pending_count + b.overdue_count
-  const pct = compliancePercent(b.submitted_count, total)
+  const pct = b.compliance_percent ?? compliancePercent(b.submitted_count, total)
   const tile = complianceTile(pct)
   const status = statusOf(b)
   const notYet = b.pending_count + b.overdue_count
@@ -794,16 +793,17 @@ function BarangayCard({
                   </div>
                 </div>
                 {remarks && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"><strong>LYDO remarks:</strong> {remarks}</p>}
-                {isMySK && mineRow && <RequirementActions item={mineRow} onSubmit={setSubmitting} />}
               </div>
             )
           })}
           {isOwn && authUser?.youth_type === 'sk' && (
-            <p className="pt-1 text-xs text-ink-500">Only documents verified by LYDO count as done. A document you submit waits for LYDO to review it.</p>
+            <div className="space-y-2 pt-1">
+              <Link to="/sk-compliance" className="btn-primary btn-sm inline-flex"><Upload size={13} /> Upload in SK Compliance</Link>
+              <p className="text-xs text-ink-500">A document counts once it is uploaded. Only the CBYDP, ABYIP and Annual Budget wait for LYDO to check them.</p>
+            </div>
           )}
         </div>
       )}
-      {submitting && <SubmitDocumentModal item={submitting} onClose={() => setSubmitting(null)} />}
     </div>
   )
 }
@@ -840,7 +840,7 @@ export default function SKDirectoryPage() {
   // the number of a barangay in compliance (only the ones that already submitted something are ranked)
   const rankOf = new Map<number, number>()
   const rankedList = [...barangays]
-    .filter(x => x.submitted_count > 0)
+    .filter(x => pctOf(x) > 0)
     .sort((a, b) => pctOf(b) - pctOf(a) || a.barangay_name.localeCompare(b.barangay_name, undefined, { numeric: true }))
   rankedList.forEach((x, i) => rankOf.set(x.id, i + 1))
   const top3 = rankedList.slice(0, 3)

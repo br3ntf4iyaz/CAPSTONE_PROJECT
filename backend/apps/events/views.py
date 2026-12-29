@@ -1,6 +1,3 @@
-import hmac
-import secrets
-import string
 
 from django.db import transaction
 from django.db.models import Avg, Count, Prefetch, Q
@@ -17,7 +14,8 @@ from apps.accounts.permissions import IsAdminRole
 from apps.accounts.words import count_of
 from apps.notifications.views import create_notification
 
-from .throttles import CheckinThrottle
+from .audience import CanMakePollsAndSurveys, is_admin, visible_q
+from .throttles import ScanThrottle
 from .models import (
     Event,
     EventPhoto,
@@ -88,6 +86,12 @@ class EventViewSet(GalleryMixin, viewsets.ModelViewSet):
     gallery_owner_field = 'event'
     gallery_noun = 'event'
 
+    @action(detail=False, methods=['get'], url_path='registration-details', permission_classes=[IsAuthenticated])
+    def registration_details(self, request):
+        """The signed-in person's own details as their verified ID gives them, to fill the registration form."""
+        from apps.verification.id_details import registration_details
+        return Response(registration_details(request.user))
+
     pagination_class = EventPagination
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['title', 'description', 'location']
@@ -118,7 +122,7 @@ class EventViewSet(GalleryMixin, viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ('list', 'retrieve'):
             return [AllowAny()]
-        if self.action in ('register', 'unregister', 'checkin'):
+        if self.action in ('register', 'unregister', 'registration_details'):
             return [IsAuthenticated()]
         return [IsAuthenticated(), IsAdminRole()]
 
@@ -161,7 +165,7 @@ class EventViewSet(GalleryMixin, viewsets.ModelViewSet):
                 return Response({'detail': f'Sorry, this event is already full ({locked_event.capacity}/{count_of(locked_event.capacity, "slot")} taken). '
                                            'Please check other events, or try again later in case someone cancels.', 'code': 'event_full'},
                                 status=status.HTTP_400_BAD_REQUEST)
-            new_status = 'pending' if locked_event.requires_approval else 'approved'
+            new_status = 'approved'   # a verified ID is the only check: LYDO does not approve registrations one by one
             if existing:      # LYDO did not approve the first try: the person may try again while there are slots, with updated details
                 for k, v in details.items():
                     setattr(existing, k, v)
@@ -260,96 +264,43 @@ class EventViewSet(GalleryMixin, viewsets.ModelViewSet):
     @action(
         detail=True,
         methods=['post'],
-        url_path=r'registrations/(?P<reg_pk>\d+)/review',
+        url_path='scan',
         permission_classes=[IsAuthenticated, IsAdminRole],
+        throttle_classes=[ScanThrottle],
     )
-    def review_registration(self, request, pk=None, reg_pk=None):
-        # LYDO approves or declines a registration that was waiting for approval
+    def scan(self, request, pk=None):
+        """LYDO staff scan a person's digital ID (its QR code) at the door: a registered person is marked as attended."""
+        from apps.compliance.auto import record_participation
+        from apps.verification.models import IDVerification
         event = self.get_object()
-        registration = get_object_or_404(EventRegistration.objects.select_related('user'), pk=reg_pk, event=event)
-        decision = str(request.data.get('decision', '')).lower()
-        if decision not in ('approve', 'decline'):
-            return Response({'detail': "decision must be 'approve' or 'decline'."}, status=status.HTTP_400_BAD_REQUEST)
-        if registration.status != 'pending':
-            return Response({'detail': 'This registration was already reviewed.'}, status=status.HTTP_400_BAD_REQUEST)
-        registration.status = 'approved' if decision == 'approve' else 'declined'
-        registration.reviewed_at = timezone.now()
-        registration.save(update_fields=['status', 'reviewed_at'])
-        try:
-            if decision == 'approve':
-                when = timezone.localtime(event.start_datetime).strftime('%b %d, %Y %I:%M %p') if event.start_datetime else ''
-                create_notification(registration.user, 'Event registration approved', f'LYDO approved your registration for "{event.title}"' + (f' on {when}.' if when else '.'), 'system', link='/events')
-            else:
-                create_notification(registration.user, 'Event registration declined', f'LYDO could not approve your registration for "{event.title}".', 'system', link='/events')
-        except Exception:
-            pass
-        return Response(AttendanceSerializer(registration).data)
-
-    @action(
-        detail=True,
-        methods=['post'],
-        url_path='start-checkin',
-        permission_classes=[IsAuthenticated, IsAdminRole],
-    )
-    def start_checkin(self, request, pk=None):
-        event = self.get_object()
-        code = ''.join(secrets.choice(string.digits) for _ in range(6))
-        event.check_in_code = code
-        event.check_in_active = True
-        event.save(update_fields=['check_in_code', 'check_in_active'])
-        return Response({'check_in_code': code, 'check_in_active': True})
-
-    @action(
-        detail=True,
-        methods=['post'],
-        url_path='end-checkin',
-        permission_classes=[IsAuthenticated, IsAdminRole],
-    )
-    def end_checkin(self, request, pk=None):
-        event = self.get_object()
-        event.check_in_active = False
-        event.check_in_code = ''
-        event.save(update_fields=['check_in_active', 'check_in_code'])
-        return Response({'check_in_active': False})
-
-    @action(
-        detail=True,
-        methods=['post'],
-        url_path='checkin',
-        permission_classes=[IsAuthenticated],
-        throttle_classes=[CheckinThrottle],
-    )
-    def checkin(self, request, pk=None):
-        event = self.get_object()
-        if not event.check_in_active:
-            return Response(
-                {'detail': 'Check-in is not currently open for this event.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        code = str(request.data.get('code', '')).strip()
-        if not code or not hmac.compare_digest(code.encode(), (event.check_in_code or '').encode()):
-            return Response(
-                {'detail': 'Incorrect check-in code. Please try again.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        registration = EventRegistration.objects.filter(event=event, user=request.user).first()
-        if not registration:
-            return Response(
-                {'detail': 'You are not registered for this event.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        if registration.status != 'approved':
-            return Response(
-                {'detail': 'Your registration is not approved yet, so you cannot check in.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        token = str(request.data.get('token', '')).strip().rstrip('/').rsplit('/', 1)[-1]   # the QR holds a link; the code is its last part
+        verification = None
+        if 20 <= len(token) <= 64:
+            verification = IDVerification.objects.select_related('user').filter(check_token=token).first()
+        if verification is None or verification.status != IDVerification.Status.APPROVED or not verification.user.is_active:
+            return Response({'result': 'invalid', 'detail': 'This ID is not valid. It may be an old code, or the account is no longer verified.'})
+        person = verification.user
+        registration = EventRegistration.objects.filter(event=event, user=person).exclude(status='declined').first()
+        if registration is None:
+            return Response({'result': 'not_registered', 'name': person.full_name, 'detail': f'{person.full_name} is not registered for this event.'})
         if registration.attended:
-            return Response({'detail': 'You have already checked in.', 'attended': True})
+            return Response({'result': 'already', 'name': person.full_name, 'detail': f'{person.full_name} was already checked in.'})
         registration.attended = True
         registration.save(update_fields=['attended'])
-        from apps.compliance.auto import record_participation
-        record_participation(request.user, 'event_attendance', event.pk, f'Attended "{event.title}"')
-        return Response({'detail': 'Checked in successfully!', 'attended': True})
+        record_participation(person, 'event_attendance', event.pk, f'Attended "{event.title}"')
+        return Response({'result': 'checked_in', 'name': person.full_name, 'detail': f'{person.full_name} is checked in.'})
+
+
+def visible_to(qs, user, action):
+    """LYDO sees everything. Everyone else sees what is for them (and what they made); the ones who write only touch their own."""
+    if is_admin(user):
+        return qs
+    if not (user and user.is_authenticated):
+        return qs.filter(is_active=True, audience='all')
+    if action in ('update', 'partial_update', 'destroy', 'add_question', 'analytics', 'results'):
+        return qs.filter(created_by=user)
+    mine = qs.filter(created_by=user)
+    return (qs.filter(is_active=True).filter(visible_q(user)) | mine).distinct()
 
 
 def delete_and_record(request, thing, action, link, details):
@@ -392,14 +343,15 @@ class PollViewSet(viewsets.ModelViewSet):
         event_pk = self.kwargs.get('event_pk')
         if event_pk:
             qs = qs.filter(event_id=event_pk)
-        if not (self.request.user.is_authenticated and IsAdminRole().has_permission(self.request, self)):
-            qs = qs.filter(is_active=True)
+        qs = visible_to(qs, self.request.user, self.action)
+        if self.request.query_params.get('mine') and self.request.user.is_authenticated:
+            qs = qs.filter(created_by=self.request.user)   # a screen of only what this person made
         return qs
 
     def get_permissions(self):
         if self.action in ('list', 'retrieve', 'vote'):
             return [IsAuthenticated()]
-        return [IsAuthenticated(), IsAdminRole()]
+        return [IsAuthenticated(), CanMakePollsAndSurveys()]   # LYDO, or the SK representative for their own barangay
 
     def perform_create(self, serializer):
         poll = serializer.save(created_by=self.request.user)
@@ -420,6 +372,8 @@ class PollViewSet(viewsets.ModelViewSet):
         serializer = PollResponseSerializer(data=data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         serializer.save()
+        from apps.compliance.auto import record_participation
+        record_participation(request.user, 'poll_vote', poll.pk, f'Voted in the poll "{poll.question[:80]}"')
         notify_admins_of_poll_vote(poll)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
@@ -476,8 +430,9 @@ class SurveyViewSet(viewsets.ModelViewSet):
         event_pk = self.kwargs.get('event_pk')
         if event_pk:
             qs = qs.filter(event_id=event_pk)
-        if not (self.request.user.is_authenticated and IsAdminRole().has_permission(self.request, self)):
-            qs = qs.filter(is_active=True)
+        qs = visible_to(qs, self.request.user, self.action)
+        if self.request.query_params.get('mine') and self.request.user.is_authenticated:
+            qs = qs.filter(created_by=self.request.user)   # a screen of only what this person made
         return qs
 
     def get_permissions(self):
@@ -485,7 +440,7 @@ class SurveyViewSet(viewsets.ModelViewSet):
             return [AllowAny()]
         if self.action == 'submit_response':
             return [IsAuthenticated()]
-        return [IsAuthenticated(), IsAdminRole()]  # results (analytics) are for staff only
+        return [IsAuthenticated(), CanMakePollsAndSurveys()]  # results are for LYDO and for whoever made it
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
@@ -502,6 +457,8 @@ class SurveyViewSet(viewsets.ModelViewSet):
         serializer = SurveyResponseSerializer(data=data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         serializer.save()
+        from apps.compliance.auto import record_participation
+        record_participation(request.user, 'survey_response', survey.pk, f'Answered the survey "{survey.title[:80]}"')
         notify_admins_of_survey_response(survey)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 

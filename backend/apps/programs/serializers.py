@@ -459,6 +459,7 @@ class SubmissionDetailSerializer(_Statuses, serializers.ModelSerializer):
             'status',
             'status_display',
             'admin_notes',
+            'approval_conditions',
             'revision_notes',
             'actual_participants',
             'outcomes_narrative',
@@ -485,12 +486,14 @@ class SubmissionDetailSerializer(_Statuses, serializers.ModelSerializer):
             'actual_end_date',
             'actual_activities',
             'actual_beneficiaries',
+            'submitter_note',
+            'report_note',
             'completion_submitted_at',
             'completion_notes',
             'can_work_on',
             'can_delete',
         ]
-        read_only_fields = ['submitted_at', 'updated_at', 'status', 'reviewed_by', 'reviewed_at', 'approved_at', 'completed_at']
+        read_only_fields = ['submitted_at', 'updated_at', 'status', 'reviewed_by', 'reviewed_at', 'approved_at', 'completed_at', 'approval_conditions']
 
     def get_thumbnail_url(self, obj):
         request = self.context.get('request')
@@ -560,6 +563,8 @@ class SubmissionCreateSerializer(serializers.ModelSerializer):
             'actual_end_date',
             'actual_activities',
             'actual_beneficiaries',
+            'submitter_note',
+            'report_note',
             'outcomes_narrative',
         ]
         read_only_fields = ['status']
@@ -597,6 +602,12 @@ class SubmissionCreateSerializer(serializers.ModelSerializer):
 
     def validate_actual_beneficiaries(self, value):
         return sanitize(value)
+
+    def validate_submitter_note(self, value):
+        return sanitize(value)[:500]
+
+    def validate_report_note(self, value):
+        return sanitize(value)[:500]
 
     def validate_outcomes_narrative(self, value):
         return sanitize(value)
@@ -659,9 +670,7 @@ class CompletionReportSerializer(serializers.ModelSerializer):
         return value
 
     def validate_outcomes_narrative(self, value):
-        if not value or not value.strip():
-            raise serializers.ValidationError('Outcomes narrative is required.')
-        return value
+        return sanitize(value or '')
 
     def validate_actual_participants(self, value):
         if value is None:

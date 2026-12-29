@@ -301,7 +301,7 @@ export default function VerifyIdentityPage() {
           <ShieldX size={40} className="text-alert-600" />
         </div>
         <h1 className="font-display font-extrabold text-3xl text-ink-900">Account suspended</h1>
-        <p className="text-ink-600 leading-relaxed">Your verified status is suspended, so you cannot apply for programs, jobs, scholarships or youth organizations for now.</p>
+        <p className="text-ink-600 leading-relaxed">Your verified status is suspended, so you cannot apply for programs, jobs, scholarships or youth organizations for now</p>
         {verification.admin_notes && <p className="mx-auto max-w-sm rounded-xl border border-alert-200 bg-alert-50 p-3 text-sm text-alert-800">{verification.admin_notes}</p>}
         <p className="text-sm text-ink-500">Please contact the LYDO office to ask about restoring it.</p>
         <VerificationHistory v={verification} />
@@ -397,7 +397,6 @@ export default function VerifyIdentityPage() {
             <ShieldCheck size={24} />
           </span>
           <div>
-            <p className="eyebrow">Identity Verification</p>
             <h1 className="font-display font-extrabold text-2xl text-ink-900">Verify your identity</h1>
           </div>
         </div>

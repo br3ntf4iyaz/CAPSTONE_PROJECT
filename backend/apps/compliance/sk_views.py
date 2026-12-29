@@ -64,8 +64,13 @@ def record_data(r, internal=True):
         'via_existing_requirement': r.requirement_id is not None, 'published_at': r.published_at,
     }
     if internal:
-        d.update({'reviewed_at': r.reviewed_at, 'reviewed_by': r.reviewed_by.full_name if r.reviewed_by else '', 'review_remarks': r.review_remarks})
+        d.update({'requirement_id': r.requirement_id, 'reviewed_at': r.reviewed_at, 'reviewed_by': r.reviewed_by.full_name if r.reviewed_by else '', 'review_remarks': r.review_remarks})
     return d
+
+
+def _is_representative(user, barangay):
+    from apps.sk_requirements import representative
+    return representative.is_representative(user, barangay)
 
 
 def _scope(request, barangay_param=None):
@@ -83,7 +88,7 @@ def _scope(request, barangay_param=None):
         return None, _forbidden('You can only see the compliance records of your own barangay.')
     verified = sk.is_verified(user)
     return SKBarangay.objects.filter(pk=own.pk), {'role': 'sk', 'barangay': {'id': own.id, 'name': own.barangay_name},
-                                                   'can_submit': verified, 'needs_verification': not verified}
+                                                   'can_submit': verified and _is_representative(user, own), 'needs_verification': not verified}
 
 
 class OverviewView(APIView):
@@ -97,7 +102,7 @@ class OverviewView(APIView):
             return me
         sk.ensure_indexed()
         q = request.query_params
-        from apps.sk_requirements.states import MONITORED, directory_states, unit_summary
+        from apps.sk_requirements.states import MONITORED, directory_states, unit_summary, percent_of
         from apps.sk_requirements.defaults import DEFAULT_CONFIGS
         from apps.sk_requirements.models import REQUIREMENT_CHOICES
         all_codes = [c for c, _ in REQUIREMENT_CHOICES]
@@ -147,8 +152,7 @@ class OverviewView(APIView):
             prog = sum(r.get('progress', 0.0) for r in units)
             row['totals'] = {'total': len(units), 'completed': sum(1 for r in units if r['status'] == 'verified'),
                              'overdue': sum(1 for r in units if r['status'] == 'overdue'), 'progress': round(prog, 4)}
-            share = (100 * prog / len(units)) if units else 0
-            row['percent'] = max(1, int(share + 0.5)) if share > 0 else 0
+            row['percent'] = percent_of(units)
         data['me'] = me
         data['barangays'] = [{'id': b.id, 'name': b.barangay_name} for b in qs.order_by('barangay_name')] if me['role'] == 'admin' \
             else [me['barangay']]
@@ -183,7 +187,6 @@ class SlotsView(APIView):
             req = barangay.requirements.filter(requirement_type=category).first()
             extra['requirement'] = {'id': req.id, 'status': req.status, 'due_date': req.due_date, 'has_file': bool(req.file),
                                     'submitted_at': req.submitted_at} if req else None
-            extra['manage_url'] = '/sk-requirements'  # the existing module where the document is uploaded
         if category in ('abyip', 'annual_budget'):
             from apps.programs.models import ProgramSubmission
             ppas = ProgramSubmission.objects.filter(barangay__iexact=barangay.barangay_name, submission_type__in=('ppa', 'proposal')) \
@@ -209,7 +212,7 @@ class RecordCreateView(APIView):
         d = request.data
         category = d.get('category')
         if category not in ('quarterly_cash', 'monthly_pr'):
-            return Response({'detail': 'CBYDP, ABYIP and the Annual Budget are submitted through the existing SK Requirements page.',
+            return Response({'detail': 'CBYDP, ABYIP and the Annual Budget have their own upload button in SK Compliance.',
                              'code': 'use_existing'}, status=http.HTTP_400_BAD_REQUEST)
         user = request.user
         if sk.is_admin(user):
@@ -223,6 +226,10 @@ class RecordCreateView(APIView):
             if not sk.is_verified(user):
                 return Response({'detail': 'Please verify your identity first (Verify ID) before submitting compliance documents.',
                                  'code': 'verify_first'}, status=http.HTTP_403_FORBIDDEN)
+            from apps.sk_requirements.representative import refuse_unless_representative
+            denied = refuse_unless_representative(user, barangay)
+            if denied:
+                return denied
         try:
             year = int(d.get('year'))
             quarter = int(d.get('quarter')) if category == 'quarterly_cash' else None
@@ -262,6 +269,9 @@ class RecordCreateView(APIView):
             barangay=barangay, category=category, year=year, quarter=quarter, month=month, file=file, original_name=getattr(file, 'name', '')[:255],
             is_none_declaration=none, title=title or sk.CATEGORY_BY_KEY[category]['short'], description=str(d.get('description', ''))[:3000],
             status='submitted', submitted_by=user, submitted_at=timezone.now())
+        if not sk.needs_review(category):   # the RCB and the MIL count at once: LYDO checks only the key documents
+            rec.status, rec.reviewed_at = 'verified', timezone.now()
+            rec.save(update_fields=['status', 'reviewed_at'])
         _audit(request, 'sk_compliance_submitted', rec, none_declaration=none, resubmission=existing is not None)
         sk.notify_submission(rec, user)
         return Response(record_data(rec), status=http.HTTP_201_CREATED)
@@ -307,6 +317,12 @@ class RecordReviewView(APIView):
             _audit(request, 'sk_compliance_removed', rec, remarks=remarks, status_was=rec.status, filename=rec.original_name)
             label = sk.describe(rec)
             barangay = rec.barangay
+            # CBYDP, ABYIP and the Annual Budget: the file stays in SK Requirements. If it is the one being removed, it goes back to a
+            # draft there, or it would be indexed again as a new submission.
+            req = rec.requirement
+            if req is not None and req.status == 'submitted' and req.file and req.file.name == rec.source_file_name:
+                req.status = 'draft'
+                req.save(update_fields=['status'])
             _delete_record(rec)
             sk.notify(sk.sk_users_of(barangay), 'LYDO removed a document from SK compliance',
                       f'{label} was removed by LYDO. {remarks} You can submit it again.', '/sk-compliance')
@@ -391,8 +407,13 @@ class RecordWithdrawView(APIView):
         own = sk.own_barangay(request.user)
         if rec is None or own is None or own.pk != rec.barangay_id:
             raise Http404
-        if rec.status not in ('submitted', 'under_verification'):
-            msg = ('LYDO already verified this document. Ask LYDO to remove it.' if rec.status in ('verified', 'published')
+        from apps.sk_requirements.representative import refuse_unless_representative
+        denied = refuse_unless_representative(request.user, own)
+        if denied:
+            return denied
+        accepted_on_upload = rec.status == 'verified' and rec.reviewed_by_id is None and not sk.needs_review(rec.category)
+        if rec.status not in ('submitted', 'under_verification') and not accepted_on_upload:
+            msg = ('LYDO already verified this document, so it cannot be withdrawn.' if rec.status in ('verified', 'published')
                    else 'Only a submission that is waiting for LYDO can be withdrawn.')
             return Response({'detail': msg, 'code': 'cannot_withdraw'}, status=http.HTTP_409_CONFLICT)
         label = sk.describe(rec)
@@ -405,32 +426,8 @@ class RecordWithdrawView(APIView):
             back_to_draft = True
         _delete_record(rec)
         sk.notify(sk.admin_users(), 'An SK withdrew a submission',
-                  f'{own.barangay_name} withdrew {label}. It is no longer waiting for verification.', '/admin/sk-compliance')
+                  f'{own.barangay_name} withdrew {label}.', '/admin/sk-compliance')
         return Response({'withdrawn': True, 'back_to_draft': back_to_draft})
-
-
-class RecordRequestRemovalView(APIView):
-    """POST /compliance/sk/records/<id>/request-removal/ {reason} : the SK asks LYDO to take down a document LYDO already verified or published.
-    Only LYDO can remove those (they may be public), so this sends LYDO a message."""
-    permission_classes = [IsAuthenticated]
-
-    def post(self, request, pk):
-        rec = SKComplianceRecord.objects.select_related('barangay').filter(pk=pk).first()
-        own = sk.own_barangay(request.user)
-        if rec is None or own is None or own.pk != rec.barangay_id:
-            raise Http404
-        if rec.status not in ('verified', 'published'):
-            return Response({'detail': 'You can withdraw this one yourself.', 'code': 'withdraw_instead'}, status=http.HTTP_409_CONFLICT)
-        reason = str(request.data.get('reason', '')).strip()[:500]
-        if len(reason) < 5:
-            return Response({'reason': ['Tell LYDO why it should be removed.']}, status=http.HTTP_400_BAD_REQUEST)
-        since = timezone.now() - dt.timedelta(hours=24)
-        if AuditLog.objects.filter(action='sk_compliance_removal_requested', object_id=rec.pk, created_at__gte=since).exists():
-            return Response({'detail': 'You already asked LYDO today. They will look at it.', 'code': 'already_requested'}, status=http.HTTP_409_CONFLICT)
-        _audit(request, 'sk_compliance_removal_requested', rec, reason=reason)
-        sk.notify(sk.admin_users(), 'An SK asks to remove a document',
-                  f'{own.barangay_name} asks to remove {sk.describe(rec)} ({sk.STATUS_LABELS[rec.status]}). Reason: {reason}', '/admin/sk-compliance')
-        return Response({'requested': True})
 
 
 class RemindView(APIView):
@@ -473,10 +470,14 @@ class QueueView(APIView):
             return _forbidden('Only LYDO administrators can see the verification queue.')
         sk.ensure_indexed()
         now = timezone.now()
-        rows = SKComplianceRecord.objects.filter(status__in=('submitted', 'under_verification', 'verified')).select_related('barangay', 'submitted_by').order_by('submitted_at')
+        rows = SKComplianceRecord.objects.filter(status__in=('submitted', 'under_verification', 'verified')) \
+            .select_related('barangay', 'submitted_by', 'reviewed_by').order_by('submitted_at')
         newest = {}
-        for r in SKComplianceRecord.objects.order_by('id'):
-            newest[(r.barangay_id, r.category, r.year, r.quarter, r.month)] = r.id
+        for pk, *period in SKComplianceRecord.objects.order_by('id').values_list('id', 'barangay_id', 'category', 'year', 'quarter', 'month'):
+            newest[tuple(period)] = pk
+        if request.query_params.get('count') == '1':   # the menu badge only needs the number, not every record
+            waiting = sum(1 for pk, *period in rows.values_list('id', 'barangay_id', 'category', 'year', 'quarter', 'month') if newest.get(tuple(period)) == pk)
+            return Response({'waiting': waiting})
         out = []
         for r in rows:
             if newest.get((r.barangay_id, r.category, r.year, r.quarter, r.month)) != r.id:

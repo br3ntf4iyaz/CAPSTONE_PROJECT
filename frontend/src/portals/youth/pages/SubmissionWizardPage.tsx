@@ -1,7 +1,7 @@
 import { countOf } from '@/utils/plural'
 import { useState, useRef, useEffect } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { useForm } from 'react-hook-form'
+import { useForm, Controller } from 'react-hook-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ChevronLeft, ChevronRight, Check, Save, Send,
@@ -12,7 +12,7 @@ import { submissionsApi, type Submission } from '@/api/submissions'
 import { cn } from '@/utils'
 import { useAuthStore } from '@/store/authStore'
 import { PageSpinner } from '@/components/ui/Spinner'
-import { Facts, peso, problem, schedule, submitterName } from '../../ppa/shared'
+import { Facts, peso, problem, schedule, submitterName, BENEFICIARIES, ChoiceOrOther, VENUES } from '../../ppa/shared'
 
 const CATEGORY_CHOICES = [
   { value: 'social_inclusion', label: 'Social Inclusion and Equity' },
@@ -52,6 +52,7 @@ interface WizardData {
   actual_end_date: string
   actual_activities: string
   actual_beneficiaries: string
+  submitter_note: string
   outcomes_narrative: string
   male_participants: number
   female_participants: number
@@ -81,6 +82,7 @@ type DetailsFormValues = {
   actual_end_date: string
   actual_activities: string
   actual_beneficiaries: string
+  submitter_note: string
   outcomes_narrative: string
 }
 
@@ -168,8 +170,7 @@ function SubmitSummary({ data, existingAttachments }: {
         ['Date conducted', schedule({ start_date: data.actual_start_date, end_date: data.actual_end_date })], ['Venue', data.location],
         ['Participants', `${total} (male ${data.male_participants}, female ${data.female_participants}, LGBT+ ${data.lgbtq_participants}, prefer not to say ${data.prefer_not_say_participants})`],
         ['Budget Allotted', data.estimated_budget ? peso(data.estimated_budget) : ''], ['Actual Disbursement', peso(data.actual_disbursement)],
-        ['Objectives', data.objectives], ['Actual activities conducted', data.actual_activities], ['Who benefited', data.actual_beneficiaries],
-        ['Results and accomplishments', data.outcomes_narrative], ['Performance indicator', data.performance_indicator],
+        ['Who benefited', data.actual_beneficiaries], ['Note to LYDO', data.submitter_note],
         ['Submitted by', data.submitter_type === 'sk' ? 'SK (Sangguniang Kabataan)' : 'Youth Organization'],
       ]} />
       {existingAttachments && existingAttachments.length > 0 && (
@@ -229,7 +230,7 @@ function PpaSourcePicker({ source, onSource }: { source: PpaSource; onSource: (s
               <button type="button" className="btn-primary btn-sm mt-3" onClick={() => navigate(`/submissions/${pick.id}`)}>Continue to its accomplishment report</button>
             </div>
           )}
-          {ready.length > 0 && <p className="text-xs text-ink-600">LYDO receives this under <strong>Accomplishment Review (Approved PPAs)</strong>, together with the approved proposal.</p>}
+          {ready.length > 0 && <p className="text-xs text-ink-600">LYDO checks this report together with the approved proposal.</p>}
         </div>
       )}
       {source === 'none' && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Press <strong>Next</strong> to fill in the report. LYDO receives it under <strong>Activities Without Proposal</strong>, and it is not counted as an approved PPA.</p>}
@@ -273,6 +274,7 @@ export default function SubmissionWizardPage() {
     actual_end_date: '',
     actual_activities: '',
     actual_beneficiaries: '',
+    submitter_note: '',
     outcomes_narrative: '',
     male_participants: 0,
     female_participants: 0,
@@ -313,6 +315,7 @@ export default function SubmissionWizardPage() {
       actual_end_date: wizardData.current.actual_end_date,
       actual_activities: wizardData.current.actual_activities,
       actual_beneficiaries: wizardData.current.actual_beneficiaries,
+      submitter_note: wizardData.current.submitter_note,
       outcomes_narrative: wizardData.current.outcomes_narrative,
     },
   })
@@ -341,6 +344,7 @@ export default function SubmissionWizardPage() {
     wizardData.current.actual_end_date = s.actual_end_date ?? ''
     wizardData.current.actual_activities = s.actual_activities ?? ''
     wizardData.current.actual_beneficiaries = s.actual_beneficiaries ?? ''
+    wizardData.current.submitter_note = s.submitter_note ?? ''
     wizardData.current.outcomes_narrative = s.outcomes_narrative ?? ''
     wizardData.current.male_participants        = s.male_participants ?? 0
     wizardData.current.female_participants      = s.female_participants ?? 0
@@ -373,6 +377,7 @@ export default function SubmissionWizardPage() {
       actual_end_date: wizardData.current.actual_end_date,
       actual_activities: wizardData.current.actual_activities,
       actual_beneficiaries: wizardData.current.actual_beneficiaries,
+      submitter_note: wizardData.current.submitter_note,
       outcomes_narrative: wizardData.current.outcomes_narrative,
     })
   }, [existingSubmission])
@@ -415,8 +420,6 @@ export default function SubmissionWizardPage() {
     if (d.policy_date_passed) fd.append('policy_date_passed', d.policy_date_passed)
     fd.append('abyip_reference_code', d.abyip_reference_code)
     fd.append('expected_result', d.expected_result)
-    fd.append('performance_indicator', d.performance_indicator)
-    fd.append('objectives', d.objectives)
     fd.append('period_of_implementation', d.period_of_implementation)
     if (d.estimated_budget) fd.append('estimated_budget', d.estimated_budget)
     if (d.actual_disbursement) fd.append('actual_disbursement', d.actual_disbursement)
@@ -425,7 +428,7 @@ export default function SubmissionWizardPage() {
     fd.append('lgbtq_participants', String(d.lgbtq_participants))
     fd.append('prefer_not_say_participants', String(d.prefer_not_say_participants))
     if (d.submission_type === 'ppa') {
-      for (const k of ['location', 'actual_activities', 'actual_beneficiaries', 'outcomes_narrative'] as const) fd.append(k, d[k])
+      for (const k of ['location', 'actual_beneficiaries', 'submitter_note'] as const) fd.append(k, d[k])
       for (const k of ['actual_start_date', 'actual_end_date'] as const) if (d[k]) fd.append(k, d[k])
     }
     if (mainFile) fd.append('file', mainFile)
@@ -521,7 +524,7 @@ export default function SubmissionWizardPage() {
       const valid = await detailsForm.trigger(
         subType === 'policy'
           ? ['title', 'policy_type', 'policy_date_passed', 'description']
-          : ['title', 'category', 'objectives', 'actual_start_date', 'location', 'actual_activities', 'actual_beneficiaries', 'outcomes_narrative', 'actual_disbursement']
+          : ['title', 'category', 'actual_start_date', 'location', 'actual_beneficiaries', 'actual_disbursement']
       )
       if (!valid) return
       if (subType === 'ppa' && participantTotal === 0) { toast.error('Enter the number of participants.', { position: 'top-center' }); return }
@@ -649,7 +652,7 @@ export default function SubmissionWizardPage() {
             {/* STEP 0 — Type Selection */}
             {step === 0 && (
               <div className="space-y-4">
-                <h2 className="text-base font-semibold text-ink-800">Step 1: Submission Type</h2>
+                <h2 className="text-base font-semibold text-ink-800">Submission Type</h2>
                 <p className="text-sm text-ink-500">What are you submitting a report for?</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Policy card */}
@@ -703,7 +706,7 @@ export default function SubmissionWizardPage() {
             {/* STEP 1 — Policy Details */}
             {step === 1 && subType === 'policy' && (
               <div className="space-y-4">
-                <h2 className="text-base font-semibold text-ink-800">Step 2: Policy Details</h2>
+                <h2 className="text-base font-semibold text-ink-800">Policy Details</h2>
 
                 <div>
                   <label className="label">Title *</label>
@@ -744,7 +747,7 @@ export default function SubmissionWizardPage() {
             {/* STEP 1 — an activity that was done without an approved proposal */}
             {step === 1 && subType === 'ppa' && (
               <div className="space-y-4">
-                <h2 className="text-base font-semibold text-ink-800">Step 2: Activity Details (without approved proposal)</h2>
+                <h2 className="text-base font-semibold text-ink-800">Activity Details (without approved proposal)</h2>
                 <p className="text-sm text-ink-500">Tell LYDO what was actually done. For an activity you have not done yet, send a PPA proposal instead.</p>
 
                 <Group title="The activity" />
@@ -762,10 +765,6 @@ export default function SubmissionWizardPage() {
                     <input {...detailsForm.register('abyip_reference_code')} className="input" placeholder="e.g. ABYIP-2026-001" />
                   </Field>
                 </div>
-                <Field label="Objectives" required error={detailsForm.formState.errors.objectives?.message}>
-                  <textarea {...detailsForm.register('objectives', { required: 'Objectives are required' })} className="input min-h-[80px]" placeholder="What was the activity meant to achieve?" />
-                </Field>
-
                 <Group title="When and where" />
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Date conducted" required error={detailsForm.formState.errors.actual_start_date?.message}>
@@ -776,21 +775,15 @@ export default function SubmissionWizardPage() {
                   </Field>
                 </div>
                 <Field label="Venue" required error={detailsForm.formState.errors.location?.message}>
-                  <input {...detailsForm.register('location', { required: 'Venue is required' })} className="input" maxLength={200} placeholder="Where was it held?" />
-                </Field>
-
-                <Group title="What was accomplished" />
-                <Field label="Actual activities conducted" required error={detailsForm.formState.errors.actual_activities?.message}>
-                  <textarea {...detailsForm.register('actual_activities', { required: 'This is required' })} className="input min-h-[90px]" placeholder="What took place?" />
+                  <Controller name="location" control={detailsForm.control} rules={{ required: 'Venue is required' }}
+                    render={({ field }) => <ChoiceOrOther id="w-venue" value={field.value} onChange={field.onChange} options={VENUES} placeholder="Where was it held?" />} />
                 </Field>
                 <Field label="Who benefited" required error={detailsForm.formState.errors.actual_beneficiaries?.message}>
-                  <textarea {...detailsForm.register('actual_beneficiaries', { required: 'This is required' })} className="input min-h-[70px]" placeholder="e.g. 50 families of Purok 3" />
+                  <Controller name="actual_beneficiaries" control={detailsForm.control} rules={{ required: 'This is required' }}
+                    render={({ field }) => <ChoiceOrOther id="w-benefited" value={field.value} onChange={field.onChange} options={BENEFICIARIES} placeholder="Who benefited?" />} />
                 </Field>
-                <Field label="Results and accomplishments" required error={detailsForm.formState.errors.outcomes_narrative?.message}>
-                  <textarea {...detailsForm.register('outcomes_narrative', { required: 'This is required' })} className="input min-h-[90px]" placeholder="What came out of it?" />
-                </Field>
-                <Field label="Performance indicator" hint="Optional: how success was measured">
-                  <textarea {...detailsForm.register('performance_indicator')} className="input min-h-[60px]" />
+                <Field label="Note to LYDO" hint="Optional. The objectives, activities and results belong in the report you attach in the next step.">
+                  <textarea {...detailsForm.register('submitter_note')} className="input min-h-[60px]" maxLength={500} />
                 </Field>
 
                 <Group title="Budget and participants" />
@@ -863,9 +856,9 @@ export default function SubmissionWizardPage() {
             {/* STEP 2 — Review & Submit */}
             {step === 2 && (
               <>
-                <h2 className="text-base font-semibold text-ink-800">Step 3: Review &amp; Submit</h2>
+                <h2 className="text-base font-semibold text-ink-800">Review &amp; Submit</h2>
                 <p className="text-sm text-ink-500">
-                  Confirm your details below, then attach your accomplishment report and any supporting files.
+                  Confirm your details below, then attach your accomplishment report (with the objectives, activities and results) and any supporting files.
                 </p>
 
                 <SubmitSummary
@@ -876,9 +869,9 @@ export default function SubmissionWizardPage() {
                 {/* Main report document */}
                 <div>
                   <label className="label">
-                    {subType === 'policy' ? 'Policy Document' : 'Monitoring Report'}
+                    {subType === 'policy' ? 'Policy Document' : 'Accomplishment Report'}
                     {!existingSubmission?.file && subType === 'policy' && <span className="text-red-500 ml-0.5">*</span>}
-                    {subType === 'ppa' && <span className="ml-2 text-xs font-normal text-ink-400">attach this or at least one file below</span>}
+                    {subType === 'ppa' && <span className="text-red-500 ml-0.5">*</span>}
                     {existingSubmission?.file && (
                       <span className="ml-2 text-xs text-ink-400 font-normal">
                         already uploaded — upload a new one to replace it
@@ -1035,8 +1028,9 @@ export default function SubmissionWizardPage() {
                       toast.error('Please attach the policy document before submitting')
                       return
                     }
-                    if (!attached && !evidence.length && !supportingFiles.length && !existingSubmission?.attachments?.length) {
-                      toast.error('Attach at least one file: monitoring report, photograph, attendance sheet or document')
+                    const hasReport = attached || evidence.some(e => e.kind === 'completion_document') || !!existingSubmission?.attachments?.some(a => a.kind === 'completion_document' || a.kind === 'supporting')
+                    if (wizardData.current.submission_type === 'ppa' && !hasReport) {
+                      toast.error('Attach your accomplishment report document')
                       return
                     }
                     submitForReviewMutation.mutate()

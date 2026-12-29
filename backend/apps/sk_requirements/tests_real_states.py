@@ -14,6 +14,7 @@ from apps.compliance.models import SKComplianceRecord
 from apps.notifications.models import Notification
 
 from .models import REQUIREMENT_CHOICES, SKBarangay, SKRequirement
+from apps.sk_requirements.testing import review_every_document
 
 User = get_user_model()
 TMP = tempfile.mkdtemp()
@@ -24,6 +25,7 @@ def pdf(name='doc.pdf'):
 
 
 @override_settings(MEDIA_ROOT=TMP, PRIVATE_MEDIA_ROOT=TMP)
+
 class RealComplianceStateTests(TestCase):
     @classmethod
     def tearDownClass(cls):
@@ -31,6 +33,7 @@ class RealComplianceStateTests(TestCase):
         shutil.rmtree(TMP, ignore_errors=True)
 
     def setUp(self):
+        review_every_document(self)
         self.a = SKBarangay.objects.create(barangay_name='Barangay A', sk_chairperson='Chair A')
         self.b = SKBarangay.objects.create(barangay_name='Barangay B', sk_chairperson='Chair B')
         for brgy in (self.a, self.b):
@@ -88,13 +91,14 @@ class RealComplianceStateTests(TestCase):
         self.assertEqual(self.directory(self.b)['submitted_count'], 0)  # the other barangay is untouched
         self.assertTrue(Notification.objects.filter(user=self.sk_a, title='Document verified').exists())
 
-    def test_a_document_under_review_or_verified_is_not_silently_replaced(self):
+    def test_a_document_under_review_is_not_silently_replaced(self):
         r = self.req(self.a, 'policies')
         url = f'/api/sk-requirements/requirements/{r.pk}/upload/'
         self.assertEqual(self.ska.post(url, {'file': pdf()}, format='multipart').status_code, 200)
         self.assertEqual(self.ska.post(url, {'file': pdf('again.pdf')}, format='multipart').status_code, 409)  # under review
         self.ac.post(f'/api/sk-requirements/requirements/{r.pk}/review/', {'decision': 'approve'}, format='json')
-        self.assertEqual(self.ska.post(url, {'file': pdf('again.pdf')}, format='multipart').status_code, 409)  # verified
+        # a document that was accepted can be replaced by the SK: a new upload is accepted (or reviewed, for a key document) again
+        self.assertEqual(self.ska.post(url, {'file': pdf('again.pdf')}, format='multipart').status_code, 200)
 
     # TEST 5, 6
     def test_a_returned_document_can_be_corrected_and_the_history_is_kept(self):

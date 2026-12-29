@@ -47,6 +47,7 @@ interface SKBarangay {
   id: number
   barangay_name: string
   submitted_count: number
+  compliance_percent?: number
   pending_count: number
   overdue_count: number
 }
@@ -846,9 +847,9 @@ export default function CommunityHubPage() {
   const featuredOrgs = visibleOrgs.filter(o => o.is_compliant).slice(0, 3)
   const previewOrgs = featuredOrgs.length > 0 ? featuredOrgs : visibleOrgs.slice(0, 3)
 
-  const totalSubmitted = barangays.reduce((s, b) => s + b.submitted_count, 0)
   const totalReqs = barangays.reduce((s, b) => s + b.submitted_count + b.pending_count + b.overdue_count, 0)
-  const avgCompliance = totalReqs > 0 ? Math.round((totalSubmitted / totalReqs) * 100) : null
+  // the average of the councils' own percentages, so it agrees with what each card shows
+  const avgCompliance = totalReqs > 0 ? Math.round(barangays.reduce((s, b) => s + (b.compliance_percent ?? 0), 0) / barangays.length) : null
 
   return (
     <div className="space-y-10 pb-12">
@@ -861,13 +862,9 @@ export default function CommunityHubPage() {
         />
         <div aria-hidden className="absolute -bottom-16 -right-16 w-64 h-64 rounded-full bg-accent-400/20 blur-2xl pointer-events-none" />
         <div className="relative max-w-2xl">
-          <p className="eyebrow-on-dark mb-3">Community</p>
           <h1 className="font-display font-extrabold text-4xl sm:text-5xl tracking-tighter2 leading-[1.05] mb-4">
-            Find your people in Lucena.
+            Find your people in Lucena
           </h1>
-          <p className="text-primary-100 text-lg leading-relaxed mb-6">
-            The Sangguniang Kabataan is your barangay's youth voice. Recognized youth organizations run programs across the city. Discover both, join in, and reach out.
-          </p>
           {/* Live numbers: the same pills as the other page banners, and each one opens the list it counts */}
           <div className="flex flex-wrap gap-3">
             {visibleOrgs.length > 0 && (
@@ -901,7 +898,7 @@ export default function CommunityHubPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           <HubCard
             title="SK Directory"
-            description="Find your barangay's Sangguniang Kabataan officials and view their programs, projects, and activities."
+            description="Find your barangay's Sangguniang Kabataan officials and view their programs, projects, and activities"
             icon={Users}
             image="/images/icons/sk-logo.png"
             to="/sk-directory"
@@ -922,7 +919,7 @@ export default function CommunityHubPage() {
           />
           <HubCard
             title="Feedback Inbox"
-            description="Send feedback about SK officials, youth organizations or the youth community, and follow its status."
+            description="Send feedback about SK officials, youth organizations or the youth community, and follow its status"
             icon={MessageSquare}
             image="/images/icons/sk-feedback.png"
             to="/sk-feedback"
@@ -940,7 +937,6 @@ export default function CommunityHubPage() {
               <h2 className="section-title !mb-0 flex items-center gap-2">
                 <TrendingUp size={16} className="text-primary-700" /> Active Organizations
               </h2>
-              <p className="text-xs text-ink-500 mt-1">Tap any card to see details and contact info</p>
             </div>
             <Link to="/organizations" className="text-xs font-semibold text-primary-700 hover:text-primary-800 flex items-center gap-1 flex-shrink-0">
               All Organizations <ArrowRight size={12} />
@@ -964,7 +960,7 @@ export default function CommunityHubPage() {
               {[...barangays]
                 .map(b => {
                   const total = b.submitted_count + b.pending_count + b.overdue_count
-                  return { ...b, pct: compliancePercent(b.submitted_count, total) }
+                  return { ...b, pct: b.compliance_percent ?? compliancePercent(b.submitted_count, total) }
                 })
                 .sort((a, b) => b.pct - a.pct)
                 .slice(0, 5)
@@ -1133,7 +1129,7 @@ function PrivacyDialog({ current, pending, onClose, onSave }: {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4" onClick={() => { if (!pending) onClose() }}>
       <div role="dialog" aria-modal="true" aria-label="Who can see this post" className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
         <h2 className="font-display text-lg font-bold text-ink-900">Who can see this post?</h2>
-        <p className="mt-0.5 text-xs text-ink-500">You and LYDO can always see it.</p>
+        <p className="mt-0.5 text-xs text-ink-500">You and LYDO can always see it</p>
         <div role="radiogroup" className="mt-3 space-y-2">
           {VISIBILITY_OPTIONS.map(o => {
             const Icon = o.icon

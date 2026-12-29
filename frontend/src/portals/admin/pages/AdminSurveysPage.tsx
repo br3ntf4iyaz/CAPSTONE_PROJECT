@@ -1,3 +1,4 @@
+import AudiencePicker, { EVERYONE, type AudienceValue } from '../components/AudiencePicker'
 import { countOf, plural } from '@/utils/plural'
 import AdminHero from '@/components/ui/AdminHero'
 import { ClipboardList as HeroIcon } from 'lucide-react'
@@ -17,11 +18,14 @@ import { formatDate, toArray } from '@/utils'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-interface Survey {
+export interface Survey {
   id: number
   title: string
   description: string
   is_active: boolean
+  ends_at?: string | null
+  audience?: 'all' | 'barangay' | 'sk'
+  audience_barangay?: string
   created_at: string
   response_count: number
   has_responded: boolean
@@ -150,7 +154,7 @@ function QuestionChart({ q }: { q: AnalyticsQuestion }) {
 
 // ─── Analytics panel ──────────────────────────────────────────────────────────
 
-function AnalyticsPanel({ surveyId, onClose }: { surveyId: number; onClose: () => void }) {
+export function AnalyticsPanel({ surveyId, onClose }: { surveyId: number; onClose: () => void }) {
   const { data, isLoading } = useQuery<Analytics>({
     queryKey: ['survey-analytics', surveyId],
     queryFn: () => apiClient.get(`/events/surveys/${surveyId}/analytics/`).then(r => r.data),
@@ -205,8 +209,10 @@ function AnalyticsPanel({ surveyId, onClose }: { surveyId: number; onClose: () =
 
 // ─── Create Survey Modal ───────────────────────────────────────────────────────
 
-function CreateSurveyModal({ onClose }: { onClose: () => void }) {
+export function CreateSurveyModal({ onClose, lockedBarangay }: { onClose: () => void; lockedBarangay?: string }) {
   const qc = useQueryClient()
+  const [who, setWho] = useState<AudienceValue>(EVERYONE)
+  const [lastDay, setLastDay] = useState('')
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [questions, setQuestions] = useState<QForm[]>([{ ...INITIAL_Q, choices: ['', ''] }])
@@ -236,7 +242,7 @@ function CreateSurveyModal({ onClose }: { onClose: () => void }) {
     setSaving(true)
     try {
       // 1. Create survey
-      const res = await apiClient.post('/events/surveys/', { title, description, is_active: true })
+      const res = await apiClient.post('/events/surveys/', { title, description, is_active: true, ...who, ...(lastDay && { ends_at: new Date(`${lastDay}T23:59:59`).toISOString() }) })
       const surveyId = res.data.id
       // 2. Add questions one by one
       for (const q of questions) {
@@ -248,6 +254,7 @@ function CreateSurveyModal({ onClose }: { onClose: () => void }) {
         })
       }
       qc.invalidateQueries({ queryKey: ['admin-surveys'] })
+      qc.invalidateQueries({ queryKey: ['sk-own-surveys'] })
       toast.success('Survey created!')
       onClose()
     } catch {
@@ -275,6 +282,12 @@ function CreateSurveyModal({ onClose }: { onClose: () => void }) {
           <div>
             <label className="label">Survey Title *</label>
             <input className="input" value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g., Youth Satisfaction Survey 2025" />
+          </div>
+          <AudiencePicker value={who} onChange={setWho} locked={lockedBarangay} />
+          <div>
+            <label className="label" htmlFor="survey-ends">Last day to answer (optional)</label>
+            <input id="survey-ends" type="date" className="input" min={new Date().toISOString().slice(0, 10)} value={lastDay} onChange={e => setLastDay(e.target.value)} />
+            <p className="mt-1 text-xs text-gray-500">Leave it empty to keep the survey open until you close it.</p>
           </div>
           <div>
             <label className="label">Description</label>
@@ -440,7 +453,7 @@ export default function AdminSurveysPage() {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <AdminHero eyebrow="Programs and content" title="Surveys" description="Create quantitative surveys and view response analytics." icon={HeroIcon}
+      <AdminHero eyebrow="Programs and content" title="Surveys" description="Create quantitative surveys and view response analytics" icon={HeroIcon}
         actions={<button onClick={() => setShowCreate(true)} className="btn-accent btn-sm"><Plus size={15} /> Create Survey</button>} />
 
       {/* Summary stats */}
@@ -466,7 +479,7 @@ export default function AdminSurveysPage() {
         <EmptyState
           icon={ClipboardList}
           title="No surveys yet"
-          description="Create your first survey to start collecting quantitative data from youth."
+          description="Create your first survey to start collecting quantitative data from youth"
           className="py-16"
         />
       ) : (

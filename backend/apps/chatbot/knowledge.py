@@ -29,13 +29,13 @@ def _org_registration():
         'Registering (creating) an organization with LYDO: sign in with a verified account, open "Organization Registration".\n'
         '1. Classification: Youth Organization (members and officers aged 15-30) or Youth-Serving Organization; affiliation community-based, school-based or faith-based.\n'
         '2. Organization profile.\n'
-        f'3. Qualifications and members: at least {members} active members living or studying in Lucena City; members aged 15-17 need parent or guardian consent; a members masterlist.\n'
+        f'3. Prepare documents: you need at least {members} active members living or studying in Lucena City; give their number. Members and officers are NOT typed one by one: download the templates, list them there (with a parent or guardian signature for ages 15-17), and save as PDF.\n'
         '4. Advocacy and Centers of Participation (health, education, economic empowerment, social inclusion and equity, peace-building and security, governance, active citizenship, environment, global mobility, agriculture).\n'
         f'5. Documents (PDF, JPG or PNG, up to 10 MB each). Required: {required}. Optional: {optional}. '
         f'The endorsement comes from: community-based, {ENDORSERS["community_based"]}; school-based, {ENDORSERS["school_based"]}; faith-based, {ENDORSERS["faith_based"]}.\n'
         '6. Review and submit. You can save a draft any time. (To join an organization that already exists, use "Youth Organizations" instead.)\n'
         'After submitting, LYDO checks it by hand. If it is returned, replace the flagged documents in step 5 and resubmit in step 6. '
-        'Approval is LYDO local registration; NYC / YORP registration is separate and not automatic. Renew near the end of its validity, and send the annual accomplishment and activity reports.'
+        'Approval is LYDO local registration; NYC / YORP registration is separate and not automatic. A local registration has no expiry and no renewal: it lasts until LYDO revokes it.'
     )
 
 
@@ -50,12 +50,12 @@ def _sk_compliance():
         'SK compliance (SK officials only; your profile needs your barangay, and it must have an SK council in the system). '
         'Open "SK Compliance". The monitored documents are:\n'
         f'{five}\n'
-        'CBYDP, ABYIP and the Annual Budget are uploaded in "SK Requirements". The RCB is submitted each quarter and the MIL each month inside SK Compliance '
+        'Everything is uploaded on the SK Compliance page. CBYDP, ABYIP and the Annual Budget have their own upload button there. The RCB is submitted each quarter and the MIL each month '
         '(PDF, Word or Excel, up to 15 MB). The MIL is due on the 7th of the following month (December: January 7); if there were no purchase requests, declare "NONE FOR THE PERIOD". '
         'RCB deadlines are the ones LYDO sets; check SK Compliance for them.\n'
-        f'Other documents in "SK Requirements" (up to 10 MB): {others}.\n'
+        f'Other documents, uploaded on the same page (up to 10 MB): {others}.\n'
         'Statuses: Not Yet Submitted, Draft, Submitted, Under Verification, Returned for Correction (read the remarks, fix, send again), Verified, Published, Overdue. '
-        'Only Verified or Published counts as completed. A verified document is locked; ask LYDO to reopen it. You can ask LYDO to remove a submitted document. '
+        'Only the CBYDP, ABYIP and Annual Budget are checked by LYDO; every other document counts as soon as you upload it, and you can replace it with a new file. A returned document needs a new upload. You can withdraw one that is still waiting for LYDO. '
         'Published documents appear on the public Full Disclosure Policy Board.'
     )
 
@@ -74,14 +74,13 @@ TOPICS = [
      _static('Identity verification: open "Verify ID" (signed in). Choose an ID type (for example PhilSys National ID, Driver\'s License, Passport, UMID, PhilHealth, Postal, PRC, Voter\'s, SSS, School or Barangay ID), '
              'upload its front and back, do the live selfie check (blink or turn your head), give your home address (proof of residency is optional; PDF, JPG or PNG up to 10 MB), give consent and submit. '
              'LYDO reviews it: Pending, Reviewing, Approved, Needs revision or Rejected. If it needs a correction or is rejected, open "Verify ID" to see what to fix. '
-             'A verified account is needed to register for events, apply for jobs and scholarships, join or register an organization, and post, react, comment or share in the Community. "My Digital ID" then appears in My Space.')),
+             'A verified account is needed to register for events, join or register an organization, and post, react, comment or share in the Community. "My Digital ID" then appears in My Space.')),
     ('events', r'event|activit|aktibidad|seminar|kalendaryo|calendar|check\s*-?in|attendance|dadalo|sumali sa',
-     _static('Events: open "Events", choose one and press "Register" (needs a verified account). Some events need LYDO approval, so your registration waits as pending until approved or declined. '
-             'You can cancel your request or unregister, and save the event to your calendar app. On the day, when check-in is open, enter the check-in code given at the event to record your attendance.')),
+     _static('Events: open "Events", choose one and press "Register" (needs a verified account). Your details are filled in from your ID, and you check them before you register. There is no approval: you are registered at once. '
+             'You can unregister, and save the event to your calendar app. On the day, show your digital ID (your QR code) at the event, and LYDO staff scan it to record your attendance.')),
     ('apply', r'apply|application|applic|mag-?a+pply|pag-?a+pply|job|trabaho|intern|scholarship|iskolar',
-     _static('Applying for jobs or scholarships: open "Opportunities", then "Jobs" or "Scholarships". Read the requirements and "How to apply", prepare the required documents, and press "Apply" (needs a verified account). '
-             'Some are applied for outside the portal through their own link. Follow the status in "My Applications": Submitted, Under review, Approved, Not accepted, Withdrawn or Approval revoked. '
-             'If asked to correct something, use "Fix and send again". You can also withdraw an application there.')),
+     _static('Jobs and scholarships: LYDO only posts the openings and does not receive applications. Open "Opportunities", then "Jobs" or "Scholarships", read the requirements and "How to apply", '
+             'then apply directly with the employer or scholarship provider through their link or contact details.')),
     ('join_org', r'join|sumali|sasali|magpa-?member|member|miyembro|organi[sz]ation|organisasyon|samahan',
      _static('Joining a youth organization: open "Youth Organizations", choose one and ask to join (needs a verified account and a correct birthdate in your profile), agree to the privacy notice and send. '
              'Some organizations take applications through their own link instead. The organization itself decides on membership (LYDO does not approve members); if it has no officer account yet, LYDO passes your request on. '
@@ -92,14 +91,14 @@ TOPICS = [
     ('sk_compliance', r'compl(?:y|ie|ian)\w*|cbydp|abyip|\brcb\b|\bmil\b|purchase\s+request|annual\s+budget|sk\s+(requirement|document|report)\w*|disclosure|fpdpb|transparency|katitikan|kk\s+assembly|linggo\s+ng\s+kabataan',
      _sk_compliance),
     ('submissions', r'submi\w*|magpasa|ipasa|pagpasa|accomplishment|(activity|project|completion)\s+report|mag-?report\s+ng\s+(project|activity|program|policy|proyekto)|\bppa\b|proyekto|project',
-     _static('PPAs & Reports (SK officials and youth organization leaders): open "PPAs & Reports" and pick one of three. "New PPA Proposal" is for an activity not yet done; after LYDO approves it, update its progress and send its accomplishment report. '
+     _static('PPAs & Reports (SK officials and youth organization leaders): open "PPAs & Reports" and pick one of three. "New PPA Proposal" is for an activity not yet done (SK officials only); LYDO approves it, sometimes with conditions you must follow, then you update its progress and send its accomplishment report. '
              '"New Accomplishment Report" is for an activity already done: choose PPA, then say whether it has an approved proposal. With one, pick it and write the report on it. Without one, fill in the details and attach at least one file; it is not counted as an approved PPA. '
              '"New Policy Report" sends a policy your SK or organization passed, with the policy document as PDF up to 10 MB. '
              'LYDO reviews each one; follow its status and remarks on the "PPAs & Reports" page. SK compliance documents are separate and go through "SK Compliance".')),
     ('credits', r'\bcredits?\b|\bkredito\b|activity\s+credit\w*',
-     _static('Activity Credits: they are earned in three ways. (1) Attending an event: register for it, and on the day enter the check-in code given at the event, or LYDO marks you present: 5 credits. '
-             '(2) Completing a course in "Learn" (all its lessons): 10 credits. (3) LYDO adds credits for other activities, such as barangay council meetings, volunteer work, projects and internships. '
-             'The same event or course is counted only once. See them in "Activity Credits" in the menu under your photo; you are notified when credits are added. Answering surveys and polls does not give credits.')),
+     _static('Activity Credits: they are earned in four ways. (1) Attending an event: register for it, and on the day LYDO staff scan your digital ID, or mark you present: 5 credits. '
+             '(2) Completing a course in "Learn" (all its lessons): 10 credits. (3) Voting in a poll (2 credits) or answering a survey (3 credits) in "Participate". (4) LYDO adds credits for other activities, such as barangay council meetings, volunteer work, projects and internships. '
+             'The same event or course is counted only once. See them in "Activity Credits" in the menu under your photo; you are notified when credits are added. Your total counts one calendar year and starts again every January; your history stays. With 30 credits in a year you can download a Certificate of Participation for that year.')),
     ('learn', r'learn|course|kurso|lesson|aralin|quiz|assessment|exam|certificate|sertipiko|badge|\blms\b|training|enrol',
      _static('Learn: sign in, open "Learn", choose a course and enrol. Lessons unlock in order. Video progress counts only while the video plays; skipping ahead does not count. '
              'Pass a lesson\'s assessment to unlock the next one; questions are shuffled, you can retake it, and correct answers show once you pass. '
@@ -111,7 +110,7 @@ TOPICS = [
      _static('SK pages: "SK Directory" shows the SK officials and contacts of each barangay (no sign-in needed to view). "SK Feedback" sends a message to the SK of your barangay (sign in, and set your barangay in your profile); your name is not shown to SK officers. '
              'SK officials read it in "Feedback Inbox". General feedback about the portal or LYDO is in "Participate".')),
     ('participate', r'survey|poll|boto|vote|particip\w*|opinion|feedback|programa|program|news|balita|announcement',
-     _static('"Participate" holds surveys and forms, polls (one vote each) and feedback to LYDO; answering needs sign-in. "News" has announcements and "Programs" lists SK and youth organization programs.')),
+     _static('"Participate" holds surveys and forms, polls (one vote each) and feedback to LYDO; answering needs sign-in. Some polls and surveys are only for the youth of one barangay or for SK officials, and you only see the ones meant for you. LYDO and the SK representative of a barangay make them. "News" has announcements and "Programs" lists SK and youth organization programs.')),
     ('help', r'help|tulong|ticket|support|problem|problema|error|bug|ayaw|hindi\s+(gumagana|makapag)|contact|kontak',
      _static('Help: open "Need Help?" to read the frequently asked questions or "Report a problem or ask for help" (a support ticket); a LYDO staff member looks into it and you can follow your concerns there. Never include passwords or codes.')),
 ]

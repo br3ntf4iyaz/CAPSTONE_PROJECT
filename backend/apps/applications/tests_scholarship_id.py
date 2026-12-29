@@ -20,6 +20,7 @@ def pdf(name='id.pdf'):
 
 
 @override_settings(PRIVATE_MEDIA_ROOT=TMP, MEDIA_ROOT=TMP)
+@override_settings(ACCEPT_APPLICATIONS=True)   # the older application flow, off on the site
 class ScholarshipIdDocumentTests(APITestCase):
     URL = '/api/applications/scholarship/'
 

@@ -87,7 +87,7 @@ export default function MyOrganizationsPage() {
                   <h2 className="break-words font-display text-lg font-bold leading-snug text-ink-900">{o.name}</h2>
                   <p className="text-xs text-ink-600">{[o.barangay, CLASSIFICATION[o.classification]].filter(Boolean).join(' · ')}</p>
                   <p className="mt-1 text-xs text-ink-500">
-                    {o.local_reg_number ? `Registration no. ${o.local_reg_number}` : 'Verified by LYDO'}{o.registration_valid_until ? ` · valid until ${formatDate(o.registration_valid_until)}` : ''} · {countOf(o.members, 'member')}
+                    {o.local_reg_number ? `Registration no. ${o.local_reg_number}` : 'Verified by LYDO'} · {countOf(o.members, 'member')}
                   </p>
                 </div>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800"><BadgeCheck size={13} /> Approved by LYDO</span>

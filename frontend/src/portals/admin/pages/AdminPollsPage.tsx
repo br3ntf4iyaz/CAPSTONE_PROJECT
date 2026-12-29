@@ -1,3 +1,4 @@
+import AudiencePicker, { EVERYONE, type AudienceValue } from '../components/AudiencePicker'
 import { useEffect, useRef, useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
@@ -12,13 +13,15 @@ import { QueryError } from '@/components/ui/QueryError'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { cn, formatDate } from '@/utils'
 
-interface Poll {
+export interface Poll {
   id: number
   question: string
   is_active: boolean
   created_at: string
   ends_at: string | null
   total_votes: number
+  audience?: 'all' | 'barangay' | 'sk'
+  audience_barangay?: string
   options: { id: number; text: string; vote_count: number }[]
 }
 
@@ -44,7 +47,8 @@ interface Choice { id?: number; text: string; votes: number }
 const blank = (): Choice => ({ text: '', votes: 0 })
 
 /** The form for a new poll, or for changing a closed one when `poll` is given. */
-function PollDialog({ poll, onClose, onSaved }: { poll?: Poll; onClose: () => void; onSaved: () => void }) {
+export function PollDialog({ poll, onClose, onSaved, lockedBarangay }: { poll?: Poll; onClose: () => void; onSaved: () => void; lockedBarangay?: string }) {
+  const [who, setWho] = useState<AudienceValue>(EVERYONE)
   const firstDay = poll?.ends_at ? dayOf(new Date(poll.ends_at)) : ''
   const [question, setQuestion] = useState(poll?.question ?? '')
   const [choices, setChoices] = useState<Choice[]>(() => poll ? poll.options.map(o => ({ id: o.id, text: o.text, votes: o.vote_count })) : [blank(), blank()])
@@ -63,7 +67,7 @@ function PollDialog({ poll, onClose, onSaved }: { poll?: Poll; onClose: () => vo
         edited_options: filled.map(c => ({ ...(c.id && { id: c.id }), text: c.text.trim() })),
         ...(lastDay !== firstDay && { ends_at: ends }),   // an unchanged date is left alone, even a past one
       })
-      : apiClient.post('/events/polls/', { question: question.trim(), choices: filled.map(c => c.text.trim()), ...(ends && { ends_at: ends }) }),
+      : apiClient.post('/events/polls/', { question: question.trim(), choices: filled.map(c => c.text.trim()), ...(ends && { ends_at: ends }), ...who }),
     onSuccess: () => { refresh(); toast.success(poll ? 'Changes saved. The poll is still closed.' : 'Poll posted. Youth can vote on it now.'); onSaved() },
     onError: e => toast.error(reason(e, poll ? 'Could not save the changes.' : 'Could not post the poll.')),
   })
@@ -108,6 +112,7 @@ function PollDialog({ poll, onClose, onSaved }: { poll?: Poll; onClose: () => vo
           <input id="poll-ends" type="date" min={poll && lastDay === firstDay ? undefined : today} className="input" value={lastDay} onChange={e => setLastDay(e.target.value)} />
           <p className="mt-1 text-xs text-ink-500">Leave it empty to keep the poll open until you close it.</p>
         </div>
+        {!poll && <AudiencePicker value={who} onChange={setWho} locked={lockedBarangay} />}
         {!poll ? null : poll.total_votes > 0 ? (
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">People already voted. Fix wording or add choices, but do not change what a choice means. A choice with votes cannot be removed, and those who voted cannot vote again.</p>
         ) : (
@@ -124,7 +129,7 @@ function PollDialog({ poll, onClose, onSaved }: { poll?: Poll; onClose: () => vo
   )
 }
 
-function PollCard({ poll, highlighted }: { poll: Poll; highlighted?: boolean }) {
+export function PollCard({ poll, highlighted }: { poll: Poll; highlighted?: boolean }) {
   const refresh = useRefreshPolls()
   const [editing, setEditing] = useState(false)
   const setActive = useMutation({
@@ -158,6 +163,7 @@ function PollCard({ poll, highlighted }: { poll: Poll; highlighted?: boolean }) 
         <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-bold', open ? 'bg-emerald-100 text-emerald-700' : 'bg-ink-100 text-ink-600')}>
           {open ? 'Open' : ended ? 'Ended' : 'Closed'}
         </span>
+        {poll.audience && poll.audience !== 'all' && <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-semibold text-primary-700">{poll.audience === 'sk' ? 'SK officials only' : `Youth of ${poll.audience_barangay}`}</span>}
         <span className="text-xs text-ink-500">{poll.total_votes.toLocaleString()} vote{poll.total_votes === 1 ? '' : 's'}</span>
         <span className="ml-auto text-xs text-ink-400">
           Posted {formatDate(poll.created_at)}{poll.ends_at && ` · ${ended ? 'ended' : 'ends'} ${formatDate(poll.ends_at)}`}
@@ -246,7 +252,7 @@ export default function AdminPollsPage() {
 
       {list.isLoading ? <PageSpinner />
         : list.isError ? <QueryError onRetry={() => list.refetch()} />
-        : (list.data?.count ?? 0) === 0 ? <EmptyState icon={Vote} title="No polls yet" description="Use Create Poll to ask youth a question." className="py-12" />
+        : (list.data?.count ?? 0) === 0 ? <EmptyState icon={Vote} title="No polls yet" description="Use Create Poll to ask youth a question" className="py-12" />
         : (
           <div className="grid gap-3 lg:grid-cols-2">
             {rows.map(p => <PollCard key={p.id} poll={p} />)}

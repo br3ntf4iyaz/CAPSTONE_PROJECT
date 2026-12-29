@@ -20,7 +20,7 @@ interface Guide { title: string; icon: React.ElementType; tone: string; steps: s
 const GUIDES: Guide[] = [
   {
     title: 'Register for an event', icon: CalendarCheck, tone: 'bg-sky-100 text-sky-700', to: '/calendar', cta: 'Open Events',
-    steps: ['Open an event and press Register (your ID must be verified).', 'Some events need LYDO to approve you first. You are told when it is approved.', 'On the day, enter the check-in code to earn your credits. See them in Activity Credits, in your account menu.'],
+    steps: ['Open an event and press Register (your ID must be verified).', 'Your details are filled in from your ID. Check them and confirm.', 'On the day, show your digital ID (your QR code) at the door. LYDO scans it, and you earn your credits. See them in Activity Credits, in your account menu.'],
   },
   {
     title: 'Apply for a scholarship or job', icon: Briefcase, tone: 'bg-amber-100 text-amber-700', to: '/opportunities', cta: 'Open Opportunities',
@@ -78,7 +78,6 @@ function QuestionSearch() {
   return (
     <section>
       <h2 className="font-display text-2xl font-extrabold tracking-tighter2 text-ink-900">Looking for an answer?</h2>
-      <p className="mt-1 text-sm text-ink-600">Search the questions young people ask the most. The answers open in the Help Center.</p>
       <form onSubmit={go} className="mt-4 flex gap-2" role="search">
         <div className="relative flex-1">
           <Search size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-400" />
@@ -142,7 +141,6 @@ function Contact() {
         <div className="relative overflow-hidden bg-gradient-to-br from-primary-700 to-primary-900 p-7 text-white">
           <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
           <div aria-hidden className="pointer-events-none absolute -bottom-16 -right-12 h-48 w-48 rounded-full bg-accent-400/25 blur-2xl" />
-          <p className="eyebrow-on-dark relative mb-3">Contact LYDO</p>
           <h2 className="relative font-display text-2xl font-extrabold leading-tight tracking-tighter2">Prefer to talk to a person?</h2>
           <p className="relative mt-2 text-sm leading-relaxed text-primary-100">{OFFICE.name}, {OFFICE.organization}. For sensitive concerns, partnerships and anything the Help Center cannot answer.</p>
         </div>

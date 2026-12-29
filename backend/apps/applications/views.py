@@ -19,6 +19,14 @@ from .review_rules import CHECKS, CHECK_NEEDS, REJECT_KEYS, ai_in_progress, appr
 from .serializers import ApplicationReviewSerializer, ApplicationSerializer
 
 
+def refuse_if_posting_only():
+    """LYDO posts openings and takes no applications (see ACCEPT_APPLICATIONS)."""
+    from django.conf import settings
+    from rest_framework.exceptions import PermissionDenied
+    if not settings.ACCEPT_APPLICATIONS:
+        raise PermissionDenied('LYDO only posts openings. Apply directly with the employer or scholarship provider.')
+
+
 class ApplicationViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.UpdateModelMixin, viewsets.GenericViewSet):
     """Youth: create and list their own applications. Admins: list all and review (PATCH status/note)."""
     serializer_class = ApplicationSerializer
@@ -140,6 +148,7 @@ class ApplicationViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.
     @action(detail=True, methods=['post'], url_path='resubmit')
     def resubmit(self, request, pk=None):
         """The applicant sends the application again after it was not accepted (for example a wrong or unclear ID)."""
+        refuse_if_posting_only()
         app = self.get_object()
         if app.applicant_id != request.user.id:
             return Response({'detail': 'You can only resubmit your own application.'}, status=http.HTTP_403_FORBIDDEN)
@@ -239,6 +248,10 @@ class ApplicationViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.
         else:
             self._log(request, app, 'application_note_edited', note=app.admin_note)
         return Response(self.get_serializer(app).data, status=http.HTTP_200_OK)
+
+    def create(self, request, *args, **kwargs):
+        refuse_if_posting_only()
+        return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         with transaction.atomic():

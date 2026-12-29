@@ -191,10 +191,6 @@ export default function ChatbotPage() {
           </div>
           <div>
             <h1 className="page-title leading-none mb-0.5">Youth Assistant</h1>
-            <p className="text-xs text-gray-500 flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-green-500 inline-block" />
-              Powered by AI · LYDOP
-            </p>
           </div>
         </div>
         <button onClick={handleReset} className="btn-secondary btn-sm" title="New conversation">

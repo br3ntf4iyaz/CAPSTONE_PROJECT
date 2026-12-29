@@ -59,6 +59,18 @@ class RegistryWorkflowTests(TestCase):
     def submit(self, oid):
         return self.c(self.leader).post(f'{R}/{oid}/submit/', {'privacy_consent': True, 'accuracy_confirmed': True}, format='json')
 
+    def test_nobody_has_to_type_members_or_officers_one_by_one(self):
+        # the number of members and the documents are enough; purpose and activities are written in the registration form
+        r = self.c(self.leader).post(f'{R}/save/', {**self.profile, 'purpose': '', 'activities': '', 'member_count': 9}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        oid = r.data['id']
+        self.upload_all(oid)
+        self.assertTrue(any('10 active members' in b for b in self.submit(oid).data['blockers']))
+        self.c(self.leader).post(f'{R}/save/', {**self.profile, 'purpose': '', 'activities': '', 'id': oid, 'member_count': 12}, format='json')
+        sent = self.submit(oid)
+        self.assertEqual(sent.status_code, 200, sent.content)
+        self.assertEqual((sent.data['member_count'], sent.data['members']), (12, 12))
+
     def test_the_whole_workflow(self):
         oid = self.draft()
         # not complete yet: the submit says what is missing, on the server
@@ -110,7 +122,7 @@ class RegistryWorkflowTests(TestCase):
         org = YouthOrganization.objects.get(pk=oid)
         self.assertEqual((org.app_status, org.status, org.is_active, org.registration_category), ('approved', 'approved', True, 'lydo'))
         self.assertTrue(org.local_reg_number.startswith('LYDO-LR-'))
-        self.assertEqual(org.registration_valid_until.year, timezone.localdate().year + 3)   # three-year policy
+        self.assertIsNone(org.registration_valid_until)               # no expiry: it lasts until LYDO revokes it
         self.assertEqual(org.nyc_status, 'not_endorsed')              # local approval is NOT NYC accreditation
         self.assertEqual(org.registration_number, '')
         # certificate: a real PDF for an approved record
@@ -126,6 +138,12 @@ class RegistryWorkflowTests(TestCase):
         org.refresh_from_db()
         self.assertEqual(org.nyc_status, 'endorsed')
         self.assertNotEqual(org.registration_category, 'nyc')
+        # the endorsement number is given by the system (what was typed is ignored) and does not change afterwards
+        number = org.nyc_endorsement_ref
+        self.assertRegex(number, r'^LYDO-END-\d{4}-\d{4}$')
+        self.assertEqual(a.post(f'{R}/{oid}/nyc/', {'status': 'submitted'}, format='json').status_code, 200)
+        org.refresh_from_db()
+        self.assertEqual(org.nyc_endorsement_ref, number)
         # suspension needs a reason, keeps a history and hides the organization
         self.assertEqual(a.post(f'{R}/{oid}/lifecycle/', {'action': 'suspend'}, format='json').status_code, 400)
         self.assertEqual(a.post(f'{R}/{oid}/lifecycle/', {'action': 'suspend', 'justification': 'Missing reports'}, format='json').status_code, 200)
@@ -219,26 +237,12 @@ class RegistryWorkflowTests(TestCase):
         self.assertEqual(a.get(f'{R}/stats/?scope=actual').json()['cards']['total'], 1)
         self.assertEqual(a.get(f'{R}/stats/').json()['cards']['total'], 4)
 
-    def test_reports_renewal_lydc_and_opportunities(self):
+    def test_lydc_and_opportunities(self):
         call_command('seed_demo_orgs', '--yes', stdout=__import__('io').StringIO())
         org = YouthOrganization.objects.get(is_demo=True, app_status='approved')
         org.submitted_by = self.leader
         org.save()
         c, a = self.c(self.leader), self.c(self.admin)
-        # annual report (the demo already has last year's); a financial update keeps to a summary
-        r = c.post(f'{R}/{org.pk}/reports/', {'kind': 'financial', 'year': 2026, 'title': 'Q1 update', 'amount_note': 'Spent 5,000 on supplies'}, format='json')
-        self.assertEqual(r.status_code, 201, r.content)
-        rid = r.data['id']
-        self.assertEqual(a.post(f'{R}/reports/{rid}/review/', {'status': 'revision'}, format='json').status_code, 400)
-        self.assertEqual(a.post(f'{R}/reports/{rid}/review/', {'status': 'accepted'}, format='json').status_code, 200)
-        # renewal: the demo is due in 45 days; the leader submits, LYDO renews for the configured period
-        self.assertEqual(a.patch(f'{R}/settings/', {'validity_years': 2}, format='json').json()['validity_years'], 2)
-        self.assertEqual(c.post(f'{R}/{org.pk}/renew/', {'note': 'Same officers'}, format='json').status_code, 200)
-        rn = a.get(f'{R}/renewals/').json()[0]['renewal']
-        before = org.registration_valid_until
-        self.assertEqual(a.post(f'{R}/renewals/{rn["id"]}/decide/', {'status': 'approved'}, format='json').status_code, 200)
-        org.refresh_from_db()
-        self.assertEqual(org.registration_valid_until.year, before.year + 2)
         # LYDC: a nomination gives no seat or vote by itself
         n = a.post(f'{R}/lydc/', {'organization': org.pk, 'representative': 'Rep One'}, format='json').json()
         self.assertFalse(n['eligible'])
@@ -249,28 +253,6 @@ class RegistryWorkflowTests(TestCase):
         titles = [o['title'] for o in c.get(f'{R}/opportunities/').json()]
         self.assertIn('Grant info', titles)
         self.assertEqual(self.c(self.other).get(f'{R}/opportunities/').json(), [])
-        # the three-year reminder command tells the leader once
-        org.registration_valid_until = timezone.localdate() + timedelta(days=10)
-        org.save()
-        call_command('send_renewal_reminders', stdout=__import__('io').StringIO())
-        call_command('send_renewal_reminders', stdout=__import__('io').StringIO())
-        self.assertEqual(Notification.objects.filter(user=self.leader, title='Registration renewal reminder').count(), 1)
-
-    def test_report_reminder_only_for_the_owed_year_and_tells_the_leader(self):
-        call_command('seed_demo_orgs', '--yes', stdout=__import__('io').StringIO())
-        org = YouthOrganization.objects.get(is_demo=True, app_status='approved')
-        org.submitted_by = self.leader
-        org.save()
-        a = self.c(self.admin)
-        row = [r for r in a.get(f'{R}/registered/').json() if r['id'] == org.pk][0]
-        self.assertTrue(row['report_owed'])          # registered in an earlier year
-        self.assertEqual(self.c(self.leader).post(f'{R}/{org.pk}/remind-report/').status_code, 400)   # only LYDO
-        self.assertEqual(a.post(f'{R}/{org.pk}/remind-report/').status_code, 200)
-        self.assertTrue(Notification.objects.filter(user=self.leader, title='Annual accomplishment report reminder').exists())
-        org.local_reg_date = timezone.localdate()     # registered this year: nothing is owed yet
-        org.save()
-        row = [r for r in a.get(f'{R}/registered/').json() if r['id'] == org.pk][0]
-        self.assertFalse(row['report_owed'])
 
     def test_document_reviews_notify_whoever_registered_the_organization(self):
         # a youth organization leader, an SK official and a general youth can all register an organization, and all are told what LYDO decided
@@ -374,3 +356,16 @@ class DetailsAndLengthTests(TestCase):
         oid = self.approved()
         row = [x for x in self.c(self.leader).get('/api/youth-orgs/my-submissions/').data if x['id'] == oid][0]
         self.assertEqual((row['status'], row['local_reg_number'], row['pending_applications'], row['members'], row['logo_url']), ('approved', 'LYDO-LR-1', 0, 0, None))
+
+    def test_a_registration_has_no_expiry_renewal_or_report_to_send(self):
+        call_command('seed_demo_orgs', '--yes', stdout=__import__('io').StringIO())
+        org = YouthOrganization.objects.get(is_demo=True, app_status='approved')
+        org.submitted_by = self.leader
+        org.save()
+        self.assertIsNone(org.registration_valid_until)
+        c, a = self.c(self.leader), self.c(self.admin)
+        self.assertEqual(c.post(f'{R}/{org.pk}/renew/', {}, format='json').status_code, 404)
+        self.assertEqual(c.post(f'{R}/{org.pk}/reports/', {}, format='json').status_code, 404)
+        row = [r for r in a.get(f'{R}/registered/').json() if r['id'] == org.pk][0]
+        self.assertNotIn('renewal_state', row)
+        self.assertTrue(a.get(f'{R}/verify/{org.certificate_number}/').json()['valid'])

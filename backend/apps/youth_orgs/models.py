@@ -76,6 +76,7 @@ class YouthOrganization(models.Model):
     date_established = models.DateField(null=True, blank=True)
     address = models.TextField(blank=True)                      # private: never shown in the public directory
     advocacy = models.TextField(blank=True)                     # no length limit: the applicant writes it in full
+    member_count = models.PositiveIntegerField(null=True, blank=True)  # as declared; the names are in the uploaded masterlist
     purpose = models.TextField(blank=True)
     activities = models.TextField(blank=True)
     primary_center = models.CharField(max_length=30, blank=True)  # one of the 10 Centers of Participation (PYDP)

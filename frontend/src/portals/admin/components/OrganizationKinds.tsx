@@ -28,7 +28,6 @@ export default function OrganizationKinds() {
     <section aria-label="Youth and youth-serving organizations" className="space-y-4">
       <div>
         <h2 className="section-title !mb-1">Youth Organizations and Youth-Serving Organizations</h2>
-        <p className="text-sm text-ink-500">A <strong>Youth Organization</strong> is made up of young people. A <strong>Youth-Serving Organization</strong> serves the youth, and its members may be of any age. Each is registered as one or the other, so none is counted twice.</p>
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <KpiCard label={plural(k.yo.registered, 'Registered Youth Organization')} value={k.yo.registered} icon={Building2} tone="blue" hint={`${k.yo.active} active · ${k.yo.waiting} waiting for LYDO`} />
@@ -37,7 +36,7 @@ export default function OrganizationKinds() {
       {k.unclassified > 0 && (
         <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">{countOf(k.unclassified, 'older entry', 'older entries')} {plural(k.unclassified, 'has', 'have')} no kind yet, because {plural(k.unclassified, 'it was', 'they were')} made before registration asked for it, and {plural(k.unclassified, 'is', 'are')} not counted above. <Link to="/admin/yorp" className="font-semibold underline">Youth Organization Directory & Registration</Link></p>
       )}
-      <ChartCard title="Comparison" note="Registration and verification, Youth Organizations beside Youth-Serving Organizations">
+      <ChartCard title="Youth vs. Youth-Serving Organizations" note="Registration and verification, Youth Organizations beside Youth-Serving Organizations">
         <GroupedBars data={compare} series={[{ key: 'Youth Organizations', color: '#0038a8' }, { key: 'Youth-Serving', color: '#fcd116' }]} />
       </ChartCard>
       <div className="card overflow-hidden">

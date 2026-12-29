@@ -1,35 +1,27 @@
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { ClipboardCheck as HeroIcon, ClipboardList, FileText } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { submissionsApi, type Submission } from '@/api/submissions'
-import AdminHero from '@/components/ui/AdminHero'
 import { cn } from '@/utils'
 import PpaReviewDialog from '../components/PpaReviewDialog'
-import PpaStage, { SummaryCards, inStage, useProposals } from '../components/PpaMonitoring'
+import PpaStage, { inStage, stageOf, useProposals } from '../components/PpaMonitoring'
 import ReportReviewDialog from '../components/ReportReviewDialog'
 import ReportsList, { useReports } from '../components/ReportsList'
 
-type Section = 'review' | 'implementation' | 'accomplishment' | 'other' | 'policy'
-type Area = 'ppa' | 'policy'
+type Section = 'review' | 'accomplishment' | 'other' | 'policy'
 
-const PPA_SECTIONS: { key: Section; label: string }[] = [
-  { key: 'review', label: '1. Proposal Review' },
-  { key: 'implementation', label: '2. Implementation' },
-  { key: 'accomplishment', label: '3. Accomplishment Review (Approved PPAs)' },
-  { key: 'other', label: 'Activities Without Proposal' },
-]
-const ALL: Section[] = [...PPA_SECTIONS.map(s => s.key), 'policy']
+// review = proposals; accomplishment and other = reports (with and without a proposal). The names are used in links.
+const ALL: Section[] = ['review', 'accomplishment', 'other', 'policy']
+const OLD_NAMES: Record<string, Section> = { implementation: 'review', completed: 'accomplishment' }
 
-// the list a record is waiting in; a proposal moves along the three PPA stages
 function sectionOf(s: Submission): Section {
   if (s.submission_type === 'policy') return 'policy'
   if (s.submission_type === 'ppa') return 'other'
-  if (!inStage(s, 'implementation')) return 'review'
-  return inStage(s, 'accomplishment') ? 'accomplishment' : 'implementation'
+  return stageOf(s) === 'report' ? 'accomplishment' : 'review'
 }
 
-const count = (n?: number) => !!n && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">{n}</span>
+// how many wait for LYDO: a plain number, red only because it waits
+const count = (n?: number) => !!n && <span className="text-sm font-semibold tabular-nums text-red-600">{n}</span>
 
 export default function AdminProjectsPage() {
   const [query, setQuery] = useSearchParams()
@@ -41,8 +33,7 @@ export default function AdminProjectsPage() {
   // a notification links here with ?review=<id>: the record says which window and which list it belongs to
   const { data: linked, isError: linkedGone } = useQuery<Submission>({ queryKey: ['admin-linked', reviewId], queryFn: () => submissionsApi.get(reviewId!), enabled: !!reviewId, retry: false })
   const fromLink: Section | null = !asked && linked ? sectionOf(linked) : null
-  const section: Section = ALL.find(s => s === asked) ?? fromLink ?? 'review'
-  const area: Area = section === 'policy' ? 'policy' : 'ppa'
+  const section: Section = ALL.find(s => s === asked) ?? OLD_NAMES[asked ?? ''] ?? fromLink ?? 'review'
 
   const change = (patch: Record<string, string | null>) => setQuery(prev => {
     const next = new URLSearchParams(prev)
@@ -55,53 +46,39 @@ export default function AdminProjectsPage() {
   const pending = (list: Submission[]) => list.filter(s => ['pending', 'resubmitted', 'completion_submitted'].includes(s.status)).length
   const waiting: Partial<Record<Section, number>> = {
     review: pending(proposals),
-    accomplishment: proposals.filter(s => s.implementation_status === 'completion_submitted' || s.implementation_status === 'awaiting_verification').length,
+    accomplishment: proposals.filter(s => inStage(s, 'report') && ['completion_submitted', 'awaiting_verification'].includes(s.implementation_status ?? '')).length,
     other: pending(activities),
     policy: pending(policies),
   }
-  const ppaWaiting = (waiting.review ?? 0) + (waiting.accomplishment ?? 0) + (waiting.other ?? 0)
-
-  const AREAS: { key: Area; label: string; hint: string; icon: React.ElementType; go: Section; n?: number }[] = [
-    { key: 'ppa', label: 'PPA', hint: 'Programs, projects and activities', icon: ClipboardList, go: 'review', n: ppaWaiting },
-    { key: 'policy', label: 'Policy', hint: 'Policies sent by SK and organizations, for review', icon: FileText, go: 'policy', n: waiting.policy },
-  ]
+  const reportsWaiting = (waiting.accomplishment ?? 0) + (waiting.other ?? 0)
+  const tab = section === 'review' ? 'review' : section === 'policy' ? 'policy' : 'accomplishment'
+  const TABS: [Section, string, number | undefined][] = [['review', 'Proposals', waiting.review], ['accomplishment', 'Reports', reportsWaiting], ['policy', 'Policies', waiting.policy]]
+  // under Reports: which of the two kinds of report. It sits with the other filters.
+  const which = tab === 'accomplishment' ? (
+    <select aria-label="Kind of report" className="input w-auto py-2 text-sm" value={section} onChange={e => change({ section: e.target.value, review: null })}>
+      <option value="accomplishment">With a proposal{waiting.accomplishment ? ` (${waiting.accomplishment} waiting)` : ''}</option>
+      <option value="other">Accomplishment reports, no proposal{waiting.other ? ` (${waiting.other} waiting)` : ''}</option>
+    </select>
+  ) : null
 
   return (
-    <div className="space-y-5">
-      <AdminHero eyebrow="Programs and content" title="Project Monitoring" description="Review and follow PPAs and policies from SK officials and youth organizations, each in its own place." icon={HeroIcon} />
-      <p className="-mt-2 text-xs text-ink-500">Figures, charts and exports of what was reported are in <Link to="/admin/reports" className="font-semibold text-primary-700 underline">Reports</Link> and <Link to="/admin/analytics" className="font-semibold text-primary-700 underline">Analytics</Link>.</p>
+    <div className="space-y-4">
+      <header>
+        <h1 className="sr-only">Project Monitoring</h1>
+      </header>
 
-      <div role="tablist" aria-label="What to monitor" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {AREAS.map(a => (
-          <button key={a.key} role="tab" aria-selected={area === a.key} onClick={() => change({ section: a.go, review: null })}
-            className={cn('flex items-center gap-3 rounded-2xl border-2 bg-white p-4 text-left transition-colors', area === a.key ? 'border-primary-600 shadow-sm' : 'border-transparent hover:border-primary-200')}>
-            <span className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', area === a.key ? 'bg-primary-600 text-white' : 'bg-primary-50 text-primary-700')}><a.icon size={20} /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-base font-extrabold text-ink-900">{a.label}</span>
-              <span className="block text-xs text-ink-500">{a.hint}</span>
-            </span>
-            {count(a.n)}
+      <div role="tablist" aria-label="What to check" className="flex gap-1 overflow-x-auto border-b border-ink-200">
+        {TABS.map(([key, label, n]) => (
+          <button key={key} role="tab" aria-selected={tab === key} onClick={() => change({ section: key, review: null })}
+            className={cn('flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold', tab === key ? 'border-primary-600 text-primary-700' : 'border-transparent text-ink-500 hover:text-ink-800')}>
+            {label} {count(n)}
           </button>
         ))}
       </div>
 
-      {area === 'ppa' && (
-        <>
-          <SummaryCards />
-          <div role="tablist" aria-label="PPA stage" className="flex gap-1 overflow-x-auto border-b border-ink-200">
-            {PPA_SECTIONS.map(x => (
-              <button key={x.key} role="tab" aria-selected={section === x.key} onClick={() => change({ section: x.key, review: null })}
-                className={cn('flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-semibold', section === x.key ? 'border-primary-600 text-primary-700' : 'border-transparent text-ink-500 hover:text-ink-800')}>
-                {x.label} {count(waiting[x.key])}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-
       {section === 'policy' ? <ReportsList key="policy" kind="policy" onOpen={open} />
-        : section === 'other' ? <ReportsList key="ppa" kind="ppa" onOpen={open} />
-        : <PpaStage key={section} stage={section} onOpen={open} />}
+        : section === 'other' ? <ReportsList key="ppa" kind="ppa" onOpen={open} extra={which} />
+        : <PpaStage key={section} stage={section === 'review' ? 'proposal' : 'report'} onOpen={open} extra={which} />}
 
       {reviewId && linked?.submission_type === 'proposal' && <PpaReviewDialog id={reviewId} onClose={close} />}
       {reviewId && linked && linked.submission_type !== 'proposal' && <ReportReviewDialog id={reviewId} onClose={close} />}

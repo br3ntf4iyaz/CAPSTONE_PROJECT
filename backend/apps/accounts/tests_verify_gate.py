@@ -1,3 +1,4 @@
+from django.test import override_settings
 from rest_framework.test import APITestCase
 
 from apps.accounts.models import User
@@ -6,6 +7,7 @@ from apps.schools.models import Program, School, SchoolProgram
 from apps.verification.models import IDVerification
 
 
+@override_settings(ACCEPT_APPLICATIONS=True)   # the older application flow, off on the site
 class VerifyGateTests(APITestCase):
     """Applying needs an approved identity. Browsing, and the courses of the schools for anyone signed in, do not."""
 
@@ -74,6 +76,7 @@ class VerifyGateTests(APITestCase):
         self.assertEqual(self.client.get('/api/applications/scholarship/').status_code, 200)
 
 
+@override_settings(ACCEPT_APPLICATIONS=True)   # the older application flow, off on the site
 class AdminTodoAndNoticeTests(APITestCase):
     def setUp(self):
         self.youth = User.objects.create_user(email='t@x.com', password='p', role='youth', is_active=True)
@@ -97,6 +100,7 @@ class AdminTodoAndNoticeTests(APITestCase):
         self.assertTrue(Notification.objects.filter(user=self.youth, title='Identity verified').exists())
 
 
+@override_settings(ACCEPT_APPLICATIONS=True)   # the older application flow, off on the site
 class EveryYouthTypeTests(APITestCase):
     """General youth, SK officials and youth organization leaders are treated the same way."""
     TYPES = ('general_youth', 'sk', 'youth_org_leader')

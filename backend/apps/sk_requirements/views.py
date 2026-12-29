@@ -13,6 +13,7 @@ from apps.accounts.uploads import IMAGE_EXTS, check_upload
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
 from .models import REQUIREMENT_CHOICES, SKBarangay, SKMember, SKOfficialSocial, SKPublicActivity, SKRequirement
+from . import representative as rep
 from .throttles import SKPhotoThrottle
 from .serializers import (
     SKBarangayDetailSerializer,
@@ -523,7 +524,7 @@ class SKRequirementViewSet(viewsets.ModelViewSet):
     """
     All actions: admin only.
     Supports filter by barangay, status, requirement_type.
-    mark_submitted: sets status=submitted and records submitted_at.
+    A document counts as submitted only when the SK uploads it: LYDO cannot mark it submitted by hand.
     """
 
     serializer_class = SKRequirementSerializer
@@ -568,6 +569,7 @@ class SKRequirementViewSet(viewsets.ModelViewSet):
             )
         _ensure_requirements(barangay)
         from .states import counts_of, directory_states
+        is_rep = rep.is_representative(request.user, barangay)
         rows = directory_states([barangay])[barangay.id]
         reqs = {r.id: r for r in barangay.requirements.all()}
         items = []
@@ -581,11 +583,12 @@ class SKRequirementViewSet(viewsets.ModelViewSet):
                 'period_year': r['period_year'], 'period_label': r['period_label'],
                 'has_file': bool(req and req.file),
                 # RCB and MIL are submitted per quarter or month in SK Compliance; the other documents can be submitted here
-                'can_submit': r['key'] not in ('quarterly_cash', 'monthly_pr') and r['status'] in ('not_submitted', 'overdue', 'returned', 'draft'),
+                'can_submit': is_rep and r['key'] not in ('quarterly_cash', 'monthly_pr') and r['status'] in ('not_submitted', 'overdue', 'returned', 'draft'),
             })
         c = counts_of(rows)
         return Response({
             'barangay': {'id': barangay.id, 'name': barangay.barangay_name},
+            'representative': rep.card(barangay, request.user),
             'summary': {'completed': c['submitted'], 'awaiting': sum(1 for i in items if i['status'] == 'submitted'),
                         'returned': sum(1 for i in items if i['status'] == 'returned'), 'overdue': c['overdue'], 'total': c['total'],
                         'drafts': sum(1 for i in items if i['status'] == 'draft'),
@@ -605,21 +608,22 @@ class SKRequirementViewSet(viewsets.ModelViewSet):
         from apps.accounts.models import AuditLog
         from apps.accounts.uploads import DOC_EXTS
         from apps.accounts.views import get_client_ip
-        from .states import MONITORED, directory_states
+        from .states import MONITORED, directory_states, needs_review
         import bleach
         barangay = _own_barangay(request.user)
         req = get_object_or_404(SKRequirement, pk=pk)
         if barangay is None or req.barangay_id != barangay.id:
             return Response({'detail': 'Not found.'}, status=status.HTTP_404_NOT_FOUND)
+        denied = rep.refuse_unless_representative(request.user, barangay)
+        if denied:
+            return denied
         if req.requirement_type in ('quarterly_cash', 'monthly_pr'):
             return Response({'detail': 'The RCB and the MIL are submitted for each quarter or month in SK Compliance.'}, status=status.HTTP_400_BAD_REQUEST)
         state = next(r['status'] for r in directory_states([barangay])[barangay.id] if r['key'] == req.requirement_type)
         if state == 'submitted':
             return Response({'detail': 'This document is already waiting for LYDO. Wait for the review, or ask LYDO to return it.'}, status=status.HTTP_409_CONFLICT)
-        if state == 'verified' and req.requirement_type not in MONITORED:
-            # the plain documents are locked once verified. CBYDP, ABYIP and the Annual Budget may be replaced by a NEW version, which
-            # goes through verification again while the verified and published one stays untouched (see SK Compliance Monitoring).
-            return Response({'detail': 'LYDO already verified this document. To change it, ask LYDO to reopen it.'}, status=status.HTTP_409_CONFLICT)
+        # the plain documents count as soon as they are uploaded, so the SK may replace one. CBYDP, ABYIP and the Annual Budget are replaced by a
+        # NEW version, which goes through verification again while the verified and published one stays untouched (see SK Compliance Monitoring).
         file = request.FILES.get('file')
         draft = str(request.data.get('action', 'submit')).lower() == 'draft'
         try:
@@ -661,7 +665,8 @@ class SKRequirementViewSet(viewsets.ModelViewSet):
             req.file = file
         req.status = 'submitted'
         req.submitted_at = timezone.now()
-        req.reviewed_by, req.reviewed_at, req.review_remarks = None, None, ''
+        # only the key documents (MONITORED here) wait for LYDO; the others count at once
+        req.reviewed_by, req.reviewed_at, req.review_remarks = None, (None if needs_review(req.requirement_type) else timezone.now()), ''
         req.sk_remarks = remarks
         req.period_year, req.period_label = period_year, period_label
         req.save()  # the ledger signal fingerprints the submitted file
@@ -686,6 +691,9 @@ class SKRequirementViewSet(viewsets.ModelViewSet):
         req = get_object_or_404(SKRequirement, pk=pk)
         if barangay is None or req.barangay_id != barangay.id:
             return Response({'detail': 'Not found.'}, status=status.HTTP_404_NOT_FOUND)
+        denied = rep.refuse_unless_representative(request.user, barangay)
+        if denied:
+            return denied
         if req.status != 'draft':
             return Response({'detail': 'Only a draft can be deleted.'}, status=status.HTTP_400_BAD_REQUEST)
         if req.file:
@@ -705,20 +713,23 @@ class SKRequirementViewSet(viewsets.ModelViewSet):
         from apps.accounts.views import get_client_ip
         from apps.compliance.models import SKComplianceRecord
         from apps.compliance.sk_compliance import admin_users, notify
-        from .states import MONITORED, directory_states
+        from .states import MONITORED, directory_states, needs_review
         barangay = _own_barangay(request.user)
         req = get_object_or_404(SKRequirement, pk=pk)
         if barangay is None or req.barangay_id != barangay.id:
             return Response({'detail': 'Not found.'}, status=status.HTTP_404_NOT_FOUND)
+        denied = rep.refuse_unless_representative(request.user, barangay)
+        if denied:
+            return denied
         state = next(r['status'] for r in directory_states([barangay])[barangay.id] if r['key'] == req.requirement_type)
-        if state != 'submitted':
+        if state != 'submitted' and not (not needs_review(req.requirement_type) and state == 'verified' and req.reviewed_by_id is None):
             return Response({'detail': 'Only a document that is waiting for LYDO can be withdrawn.'}, status=status.HTTP_409_CONFLICT)
         if req.requirement_type in MONITORED:
             # the copy that was sent to SK Compliance Monitoring goes too (only what was not yet verified)
             for rec in SKComplianceRecord.objects.filter(requirement=req, status__in=('submitted', 'under_verification')):
                 rec.delete()
-        req.status = 'draft'
-        req.save(update_fields=['status'])
+        req.status, req.reviewed_at = 'draft', None
+        req.save(update_fields=['status', 'reviewed_at'])
         AuditLog.objects.create(user=request.user, action='sk_requirement_withdrawn', model_name='SKRequirement', object_id=req.pk,
                                 ip_address=get_client_ip(request), details={'barangay': barangay.barangay_name, 'requirement': req.requirement_type})
         notify(admin_users(), 'An SK withdrew a document',
@@ -780,9 +791,9 @@ class SKRequirementViewSet(viewsets.ModelViewSet):
         )
         label = req.get_requirement_type_display()
         if decision == 'approve':
-            notify(sk_users_of(req.barangay), 'Document verified', f'LYDO verified your {label}.' + (f' {remarks}' if remarks else ''), '/sk-requirements')
+            notify(sk_users_of(req.barangay), 'Document verified', f'LYDO verified your {label}.' + (f' {remarks}' if remarks else ''), '/sk-compliance')
         else:
-            notify(sk_users_of(req.barangay), 'Document returned for correction', f'LYDO returned your {label}. {remarks}', '/sk-requirements')
+            notify(sk_users_of(req.barangay), 'Document returned for correction', f'LYDO returned your {label}. {remarks}', '/sk-compliance')
         return Response({'id': req.id, 'decision': decision})
 
     def perform_update(self, serializer):
@@ -796,57 +807,6 @@ class SKRequirementViewSet(viewsets.ModelViewSet):
     # ------------------------------------------------------------------
     # Custom actions
     # ------------------------------------------------------------------
-
-    @action(
-        detail=True,
-        methods=['post'],
-        url_path='mark_submitted',
-        permission_classes=[IsAuthenticated, IsAdminRole],
-        parser_classes=[MultiPartParser, FormParser, JSONParser],
-    )
-    def mark_submitted(self, request, pk=None):
-        """Mark a requirement as submitted; optionally attach a PDF file."""
-        requirement = self.get_object()
-        if requirement.status == 'submitted':
-            return Response(
-                {'detail': 'Requirement is already marked as submitted.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        requirement.status = 'submitted'
-        requirement.submitted_at = timezone.now()
-        requirement.reviewed_by = request.user
-        requirement.reviewed_at = timezone.now()
-        update_fields = ['status', 'submitted_at', 'reviewed_by', 'reviewed_at', 'updated_at']
-        if 'file' in request.FILES:
-            requirement.file = request.FILES['file']
-            update_fields.append('file')
-        notes = request.data.get('notes', '').strip()
-        if notes:
-            requirement.notes = notes
-            update_fields.append('notes')
-        requirement.save(update_fields=update_fields)
-        if 'file' in update_fields:
-            from apps.compliance.sk_compliance import record_requirement_submission
-            record_requirement_submission(requirement, request.user)  # index the stored file for verification
-        # Send notification to SK officers/admins for this barangay
-        from apps.accounts.models import User
-        from apps.notifications.models import Notification
-        try:
-            sk_user = User.objects.filter(
-                barangay__iexact=requirement.barangay.barangay_name,
-                role__in=['lgu_admin', 'super_admin'],
-            ).first()
-            if sk_user:
-                Notification.objects.create(
-                    user=sk_user,
-                    title=f'Requirement Recorded: {requirement.get_requirement_type_display()}',
-                    message=f'Your barangay\'s {requirement.get_requirement_type_display()} has been marked as submitted by LYDO admin.',
-                    notification_type='system',
-                )
-        except Exception:
-            pass
-        serializer = SKRequirementSerializer(requirement, context={'request': request})
-        return Response(serializer.data, status=status.HTTP_200_OK)
 
     @action(
         detail=True,

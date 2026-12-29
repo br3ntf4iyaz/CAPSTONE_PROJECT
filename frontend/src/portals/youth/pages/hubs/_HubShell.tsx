@@ -51,11 +51,9 @@ export default function HubShell({ eyebrow, title, description, items, banner, f
           className="absolute -bottom-16 -right-16 w-64 h-64 rounded-full bg-accent-400/20 blur-2xl pointer-events-none"
         />
         <div className="relative max-w-3xl">
-          <p className="eyebrow-on-dark mb-3">{eyebrow}</p>
           <h1 className="font-display font-extrabold text-4xl sm:text-5xl tracking-tighter2 leading-[1.05] mb-4">
             {title}
           </h1>
-          <p className="text-primary-100 text-lg leading-relaxed">{description}</p>
         </div>
       </header>
 

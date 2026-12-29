@@ -68,7 +68,7 @@ export class RouteErrorBoundary extends Component<Props, State> {
             <span className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary-50 text-primary-700 mb-5">
               <RefreshCw size={26} />
             </span>
-            <h1 className="font-display font-extrabold text-2xl text-ink-900 mb-3">The site was just updated.</h1>
+            <h1 className="font-display font-extrabold text-2xl text-ink-900 mb-3">The site was just updated</h1>
             <p className="text-ink-600 leading-relaxed max-w-lg mx-auto mb-6">
               A newer version is available. Reload the page to continue. Your account and progress are safe.
             </p>
@@ -87,7 +87,7 @@ export class RouteErrorBoundary extends Component<Props, State> {
             <AlertCircle size={26} />
           </span>
           <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-ink-900 tracking-tighter2 mb-3">
-            Something broke on this page.
+            Something broke on this page
           </h1>
           <p className="text-ink-600 leading-relaxed max-w-lg mx-auto mb-2">
             We hit an unexpected error rendering this section. The rest of the

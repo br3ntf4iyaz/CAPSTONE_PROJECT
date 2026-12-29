@@ -16,7 +16,7 @@ def _tally(queryset, field):
     return {row[field]: row['n'] for row in queryset.values(field).annotate(n=Count('pk')).order_by(field)}
 
 
-KIND_LABEL = {'proposal': 'PPA proposal', 'accomplishment': 'Accomplishment report', 'activity': 'Activity without proposal', 'policy': 'Policy'}
+KIND_LABEL = {'proposal': 'PPA proposal', 'accomplishment': 'Accomplishment report', 'activity': 'Accomplishment report (no proposal)', 'policy': 'Policy'}
 # the tab of Project Monitoring each kind is reviewed in
 SECTION = {'proposal': 'review', 'accomplishment': 'accomplishment', 'activity': 'other', 'policy': 'policy'}
 

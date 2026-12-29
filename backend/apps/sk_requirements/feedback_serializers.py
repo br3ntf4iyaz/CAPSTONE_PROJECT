@@ -24,10 +24,16 @@ class _Base(serializers.ModelSerializer):
     barangay_name = serializers.SerializerMethodField()
     organization_name = serializers.CharField(source='organization.name', read_only=True, default='')
     image_url = serializers.SerializerMethodField()
+    responder = serializers.SerializerMethodField()   # who wrote the response: LYDO or the SK
 
     BASE = ['id', 'recipient', 'recipient_display', 'category', 'category_display', 'subject', 'message', 'rating', 'image_url',
             'status', 'status_display', 'barangay', 'barangay_name', 'target_official', 'target_official_position',
-            'organization', 'organization_name', 'is_anonymous', 'response', 'responded_at', 'created_at']
+            'organization', 'organization_name', 'is_anonymous', 'response', 'responder', 'responded_at', 'created_at']
+
+    def get_responder(self, obj):
+        if not obj.response or not obj.responded_by_id:
+            return ''
+        return 'LYDO' if obj.responded_by.role in ('lgu_admin', 'super_admin') else 'SK'
 
     def get_barangay_name(self, obj):
         # the barangay it is about; for the other recipients it is only the sender's, which is shown with the sender

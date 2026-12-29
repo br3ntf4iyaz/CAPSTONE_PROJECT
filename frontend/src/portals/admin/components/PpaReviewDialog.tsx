@@ -11,7 +11,7 @@ type Action = 'approve' | 'revise' | 'reject' | 'acknowledge' | 'reviseReport' |
 
 const NEEDS_REASON: Action[] = ['revise', 'reject', 'reviseReport', 'cancel']
 const ASK: Record<Action, string> = {
-  approve: 'Approve this proposal? It will be recorded in the Programs registry, not yet public.',
+  approve: 'Approve this proposal? You can add conditions the SK must follow. It will be recorded in the Programs registry, not yet public.',
   revise: 'What has to be revised?', reject: 'Why is it rejected?', acknowledge: 'Acknowledge that the report was received?',
   reviseReport: 'What has to be corrected or added to the report?', verify: 'Verify the report and mark the PPA Completed? This cannot be undone.', cancel: 'Why is this PPA cancelled?',
 }
@@ -104,7 +104,7 @@ export default function PpaReviewDialog({ id, onClose }: { id: number; onClose: 
                     ['Expected participants', s.expected_participants], ['Actual participants', `${s.actual_participants ?? 0} (M ${s.male_participants ?? 0}, F ${s.female_participants ?? 0}, LGBT+ ${s.lgbtq_participants ?? 0}, other ${s.prefer_not_say_participants ?? 0})`],
                     ['Proposed budget', peso(s.estimated_budget)], ['Actual expenditure', peso(s.actual_disbursement)],
                     ['Approved objectives', s.objectives], ['Actual activities conducted', s.actual_activities],
-                    ['Actual beneficiaries', s.actual_beneficiaries], ['Actual outcomes and accomplishments', s.outcomes_narrative],
+                    ['Actual beneficiaries', s.actual_beneficiaries], ['Actual outcomes and accomplishments', s.outcomes_narrative], ['Note with the report', s.report_note],
                   ]} />
                   <p className="label mt-3">Photographs, attendance sheets and documents</p>
                   <Files sub={s} kinds={['completion_photo', 'attendance', 'completion_document', 'progress_photo']} onChange={refresh} />
@@ -114,14 +114,14 @@ export default function PpaReviewDialog({ id, onClose }: { id: number; onClose: 
                 <Facts items={[
                   ['Proposed schedule', schedule(s)], ['Location or venue', s.location], ['Proposed budget', peso(s.estimated_budget)], ['Expected participants', s.expected_participants],
                   ['Target beneficiaries', s.target_beneficiaries], ['Responsible', s.responsible], ['ABYIP reference', s.abyip_reference_code],
-                  ['Description', s.description], ['Objectives', s.objectives], ['Expected outcomes', s.expected_result],
+                  ['Description', s.description], ['Objectives', s.objectives], ['Expected outcomes', s.expected_result], ['Note to LYDO', s.submitter_note],
                 ]} />
                 <p className="label mt-3">Supporting documents</p>
                 <Files sub={s} kinds={['main_proposal', 'supporting']} onChange={refresh} />
               </Block>
-              {(s.revision_notes || s.admin_notes || s.completion_notes) && (
+              {(s.revision_notes || s.admin_notes || s.approval_conditions || s.completion_notes) && (
                 <Block title="Previous review comments">
-                  <Facts items={[['Revision asked', s.revision_notes], ['On the proposal decision', s.admin_notes], ['On the accomplishment report', s.completion_notes]]} />
+                  <Facts items={[['Revision asked', s.revision_notes], ['Approved on these conditions', s.approval_conditions], ['On the proposal decision', s.admin_notes], ['On the accomplishment report', s.completion_notes]]} />
                 </Block>
               )}
               <Block title="Revision and approval history"><History sub={s} /></Block>
@@ -134,7 +134,7 @@ export default function PpaReviewDialog({ id, onClose }: { id: number; onClose: 
             {action ? (
               <div className="space-y-2">
                 <label htmlFor="ppa-notes" className="block text-sm font-semibold text-ink-800">{ASK[action]}</label>
-                <textarea id="ppa-notes" autoFocus className="input min-h-[64px]" maxLength={2000} value={notes} onChange={e => setNotes(e.target.value)} placeholder={NEEDS_REASON.includes(action) ? 'Required' : 'Remarks (optional)'} />
+                <textarea id="ppa-notes" autoFocus className="input min-h-[64px]" maxLength={2000} value={notes} onChange={e => setNotes(e.target.value)} placeholder={NEEDS_REASON.includes(action) ? 'Required' : action === 'approve' ? 'Conditions (optional), for example: keep to the approved budget' : 'Remarks (optional)'} />
                 <div className="flex justify-end gap-2">
                   <button type="button" className="btn-secondary btn-sm" onClick={() => setAction(null)}>Back</button>
                   <button type="button" className="btn-primary btn-sm" disabled={run.isPending || (NEEDS_REASON.includes(action) && !notes.trim())} onClick={() => run.mutate(action)}>{run.isPending ? 'Saving…' : 'Confirm'}</button>

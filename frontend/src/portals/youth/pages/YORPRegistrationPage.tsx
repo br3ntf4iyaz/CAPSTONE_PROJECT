@@ -2,28 +2,27 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { AlertTriangle, ArrowLeft, ArrowRight, Building2, CheckCircle2, Clock, Eye, FileText, Loader2, Plus, Save, ShieldCheck, Trash2, Upload, X } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ArrowRight, Building2, CheckCircle2, Clock, Download, Eye, FileText, Loader2, Plus, Save, ShieldCheck, Upload, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { cn } from '@/utils'
 import { PageSpinner } from '@/components/ui/Spinner'
-import { LUCENA_BARANGAYS } from './YouthRegisterPage'
+import { DOC_TEMPLATES, downloadTemplate } from '@/portals/orgregistry/templates'
 import {
   DOC_STATUS, DemoBadge, DocPreview, NYC_STATUS, REGISTRY, StatusBadge, errorText, fmtDate, openCertificate, useRegistryConfig,
   type RegDetail, type RegDoc, type RegRow,
 } from '@/portals/orgregistry/shared'
 
-/** The leader's registration page: a guided 7-step application, the status tracker, and (once registered) reports, renewal and opportunities. */
+/** The leader's registration page: a guided 7-step application, the status tracker, and (once registered) opportunities. */
 
-const STEPS = ['Classification', 'Organization Profile', 'Membership', 'Advocacy & Centers', 'Documents', 'Review', 'Submitted']
+const STEPS = ['Classification', 'Organization Profile', 'Prepare Documents', 'Advocacy & Centers', 'Documents', 'Review', 'Submitted']
 
 const EMPTY = {
+  member_count: '',
   id: 0, name: '', org_kind: '', classification: '', date_established: '', address: '', barangay: '', contact_phone: '', contact_email: '',
   contact_person: '', advocacy: '', purpose: '', activities: '', primary_center: '', centers: [] as string[],
 }
 type Form = typeof EMPTY
-interface MemberRow { name: string; age: string; gender: string; barangay: string; residency: 'resident' | 'student'; school: string; guardian_consent: boolean }
-interface OfficerRow { name: string; position: string; is_adviser: boolean; age: string; barangay: string; contact: string; guardian_consent: boolean }
 
 const Req = () => <span className="text-red-500"> *</span>
 const field = 'input w-full'
@@ -117,37 +116,19 @@ function OrgCard({ row, onOpen }: { row: RegRow; onOpen: () => void }) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// Registered: status, certificate, reports, renewal, opportunities. Local registration and NYC are shown apart on purpose.
+// Registered: status, certificate, opportunities. Local registration and NYC are shown apart on purpose.
 // ---------------------------------------------------------------------------------------------------------------------------------
 
 function RegisteredPanel({ row, detail }: { row: RegRow; detail?: RegDetail }) {
-  const [tab, setTab] = useState<'status' | 'reports' | 'renewal' | 'opportunities'>('status')
+  const [tab, setTab] = useState<'status' | 'opportunities'>('status')
   const qc = useQueryClient()
-  const reports = useQuery({ queryKey: ['registry-reports', row.id], enabled: tab === 'reports', queryFn: async () => (await apiClient.get(`${REGISTRY}/${row.id}/reports/`)).data as any[] })
   const opps = useQuery({ queryKey: ['registry-opps'], enabled: tab === 'opportunities', queryFn: async () => (await apiClient.get(`${REGISTRY}/opportunities/`)).data as any[] })
-  const [form, setForm] = useState({ kind: 'annual', year: String(new Date().getFullYear() - 1), title: '', activities: '', description: '', beneficiaries: '', accomplishments: '', challenges: '', amount_note: '' })
-  const [file, setFile] = useState<File | null>(null)
-  const send = useMutation({
-    mutationFn: async () => {
-      const fd = new FormData()
-      Object.entries(form).forEach(([k, v]) => fd.append(k, v))
-      if (file) fd.append('file', file)
-      return apiClient.post(`${REGISTRY}/${row.id}/reports/`, fd, { headers: { 'Content-Type': 'multipart/form-data' } })
-    },
-    onSuccess: () => { toast.success('Report sent to LYDO'); setFile(null); setForm(f => ({ ...f, title: '', activities: '', description: '', accomplishments: '', challenges: '', amount_note: '', beneficiaries: '' })); qc.invalidateQueries({ queryKey: ['registry-reports', row.id] }) },
-    onError: e => toast.error(errorText(e)),
-  })
-  const renew = useMutation({
-    mutationFn: () => apiClient.post(`${REGISTRY}/${row.id}/renew/`, { note: (document.getElementById('renew-note') as HTMLTextAreaElement)?.value ?? '' }),
-    onSuccess: () => { toast.success('Renewal sent to LYDO'); qc.invalidateQueries({ queryKey: ['registry-mine'] }) },
-    onError: e => toast.error(errorText(e)),
-  })
   const interest = useMutation({
     mutationFn: (id: number) => apiClient.post(`${REGISTRY}/opportunities/${id}/interest/`, { organization: row.id }),
     onSuccess: () => toast.success('LYDO was told you are interested. This is not an approval or a funding promise.'),
     onError: e => toast.error(errorText(e)),
   })
-  const tabs = [['status', 'Registration'], ['reports', 'Reports'], ['renewal', 'Renewal'], ['opportunities', 'Opportunities']] as const
+  const tabs = [['status', 'Registration'], ['opportunities', 'Opportunities']] as const
   return (
     <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
       <div className="mb-3 flex flex-wrap gap-1">
@@ -158,7 +139,7 @@ function RegisteredPanel({ row, detail }: { row: RegRow; detail?: RegDetail }) {
           <div className="rounded-lg bg-white p-3">
             <p className="text-[11px] font-bold uppercase text-ink-500">LYDO local registration</p>
             <p className="font-bold text-emerald-800">{row.lifecycle_display}: No. {row.local_reg_number}</p>
-            <p className="text-xs text-ink-600">Registered {fmtDate(row.local_reg_date)} · valid until {fmtDate(row.valid_until)}{row.days_left != null ? ` (${row.days_left >= 0 ? `${countOf(row.days_left, 'day')} left` : 'expired'})` : ''}</p>
+            <p className="text-xs text-ink-600">Registered {fmtDate(row.local_reg_date)}. It stays valid until LYDO revokes it.</p>
             <div className="mt-2 flex gap-2">
               <button onClick={() => openCertificate(row.id).catch(e => toast.error(errorText(e)))} className="btn-secondary btn-sm">View certificate</button>
               <button onClick={() => openCertificate(row.id, true).catch(e => toast.error(errorText(e)))} className="btn-ghost btn-sm">Print</button>
@@ -169,42 +150,6 @@ function RegisteredPanel({ row, detail }: { row: RegRow; detail?: RegDetail }) {
             <p><span className={NYC_STATUS[row.nyc_status] ?? 'badge-gray'}>{row.nyc_status_display}</span></p>
             <p className="mt-1 text-xs text-ink-600">LYDO updates this only from the actual endorsement and NYC's own confirmation. {detail?.nyc.reference ? `NYC reference: ${detail.nyc.reference}` : ''}</p>
           </div>
-        </div>
-      )}
-      {tab === 'reports' && (
-        <div className="space-y-3 text-sm">
-          <div className="grid gap-2 rounded-lg bg-white p-3 sm:grid-cols-2">
-            <select className={field} value={form.kind} onChange={e => setForm({ ...form, kind: e.target.value })}>
-              <option value="annual">Annual accomplishment report</option><option value="activity">Activity report / project update</option><option value="financial">Financial report</option>
-            </select>
-            <input className={field} placeholder="Reporting year" value={form.year} onChange={e => setForm({ ...form, year: e.target.value })} />
-            <input className={cn(field, 'sm:col-span-2')} placeholder="Title *" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
-            <textarea className={cn(field, 'sm:col-span-2')} rows={2} placeholder="Activities conducted" value={form.activities} onChange={e => setForm({ ...form, activities: e.target.value })} />
-            <textarea className={cn(field, 'sm:col-span-2')} rows={2} placeholder="Project descriptions" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
-            <input className={field} placeholder="Number of youth beneficiaries" inputMode="numeric" value={form.beneficiaries} onChange={e => setForm({ ...form, beneficiaries: e.target.value })} />
-            {form.kind === 'financial' && <input className={field} placeholder="Short summary only (no bank or account numbers)" value={form.amount_note} onChange={e => setForm({ ...form, amount_note: e.target.value })} />}
-            <textarea className={cn(field, 'sm:col-span-2')} rows={2} placeholder="Accomplishments" value={form.accomplishments} onChange={e => setForm({ ...form, accomplishments: e.target.value })} />
-            <textarea className={cn(field, 'sm:col-span-2')} rows={2} placeholder="Challenges encountered" value={form.challenges} onChange={e => setForm({ ...form, challenges: e.target.value })} />
-            <input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e => setFile(e.target.files?.[0] ?? null)} className="text-xs sm:col-span-2" />
-            <button onClick={() => send.mutate()} disabled={send.isPending || !form.title.trim()} className="btn-primary btn-sm sm:col-span-2">Send report to LYDO</button>
-          </div>
-          {(reports.data ?? []).map(r => (
-            <div key={r.id} className="rounded-lg bg-white p-3">
-              <p className="font-bold">{r.title} <span className="text-xs font-normal text-ink-500">({r.kind_display}, {r.year})</span></p>
-              <p className="text-xs"><span className={r.status === 'accepted' ? 'badge-green' : r.status === 'revision' ? 'badge-yellow' : 'badge-gray'}>{r.status_display}</span> {r.review_note}</p>
-            </div>
-          ))}
-        </div>
-      )}
-      {tab === 'renewal' && (
-        <div className="space-y-2 rounded-lg bg-white p-3 text-sm">
-          <p>Registration valid until <strong>{fmtDate(row.valid_until)}</strong>{row.days_left != null && ` (${row.days_left >= 0 ? `${countOf(row.days_left, 'day')} remaining` : 'expired'})`}.</p>
-          {row.renewal_state === 'due' || row.renewal_state === 'expired' ? (
-            <>
-              <textarea id="renew-note" className={field} rows={3} placeholder="What changed since your registration (new officers, address, activities)?" />
-              <button onClick={() => renew.mutate()} disabled={renew.isPending} className="btn-primary btn-sm">Submit renewal</button>
-            </>
-          ) : <p className="text-ink-600">Renewal opens when the registration is close to its end. You will be notified.</p>}
         </div>
       )}
       {tab === 'opportunities' && (
@@ -234,8 +179,6 @@ function Wizard({ orgId, onClose }: { orgId: number | null; onClose: () => void 
   const cfg = useRegistryConfig()
   const [step, setStep] = useState(1)
   const [form, setForm] = useState<Form>(EMPTY)
-  const [members, setMembers] = useState<MemberRow[]>([])
-  const [officers, setOfficers] = useState<OfficerRow[]>([])
   const [id, setId] = useState<number | null>(orgId)
   const [consent, setConsent] = useState(false)
   const [accurate, setAccurate] = useState(false)
@@ -256,9 +199,8 @@ function Wizard({ orgId, onClose }: { orgId: number | null; onClose: () => void 
       id: d.id, name: d.name, org_kind: d.org_kind, classification: d.classification, date_established: d.date_established ?? '', address: d.address,
       barangay: d.barangay, contact_phone: d.contact_phone, contact_email: d.contact_email, contact_person: d.contact_person, advocacy: d.advocacy,
       purpose: d.purpose, activities: d.activities, primary_center: d.primary_center, centers: d.centers,
+      member_count: String(d.member_count ?? (d.members_list.length || '')),
     })
-    setMembers(d.members_list.map(m => ({ name: m.name, age: String(m.age), gender: m.gender, barangay: m.barangay, residency: m.residency as any, school: m.school, guardian_consent: m.guardian_consent })))
-    setOfficers(d.officers_list.map(o => ({ name: o.name, position: o.position, is_adviser: o.is_adviser, age: o.age == null ? '' : String(o.age), barangay: o.barangay, contact: o.contact, guardian_consent: o.guardian_consent })))
     if (d.app_status === 'approved' && d.can_edit_details) setStep(2)
     else if (!['draft', 'returned'].includes(d.app_status)) setStep(6)
     else if (d.app_status === 'returned') setStep(5)
@@ -271,14 +213,6 @@ function Wizard({ orgId, onClose }: { orgId: number | null; onClose: () => void 
   const saveProfile = useMutation({
     mutationFn: async () => (await apiClient.post(`${REGISTRY}/save/`, { ...form, id: id ?? undefined })).data as RegDetail,
     onSuccess: r => { loaded.current = true; setId(r.id); qc.setQueryData(['registry-detail', r.id], r); refresh() },   // the form on screen is the newest copy
-  })
-  const saveLists = useMutation({
-    mutationFn: async () => {
-      if (!id) return
-      await apiClient.put(`${REGISTRY}/${id}/members/`, { members: members.filter(m => m.name.trim()).map(m => ({ ...m, age: Number(m.age) })) })
-      await apiClient.put(`${REGISTRY}/${id}/officers/`, { officers: officers.filter(o => o.name.trim()).map(o => ({ ...o, age: o.age === '' ? null : Number(o.age) })) })
-    },
-    onSuccess: refresh,
   })
   const submit = useMutation({
     mutationFn: async () => (await apiClient.post(`${REGISTRY}/${id}/submit/`, { privacy_consent: consent, accuracy_confirmed: accurate })).data as RegDetail,
@@ -300,7 +234,11 @@ function Wizard({ orgId, onClose }: { orgId: number | null; onClose: () => void 
       if (!form.name.trim()) return toast.error('Write the official name of the organization.')
       return editable ? guard(() => saveProfile.mutateAsync(), 3, 'Saved as a draft') : setStep(3)
     }
-    if (step === 3) return editable ? guard(() => saveLists.mutateAsync(), 4, 'Saved') : setStep(4)
+    if (step === 3) {
+      if (!editable) return setStep(4)
+      if (!Number(form.member_count)) return toast.error('Write how many members your organization has.')
+      return guard(() => saveProfile.mutateAsync(), 4, 'Saved')
+    }
     if (step === 4) {
       if (!form.centers.length || !form.primary_center) return toast.error('Select at least one Center of Participation and mark your primary one.')
       return editable ? guard(() => saveProfile.mutateAsync(), 5, 'Saved') : setStep(5)
@@ -309,7 +247,7 @@ function Wizard({ orgId, onClose }: { orgId: number | null; onClose: () => void 
   }
   const saveDraft = () => guard(async () => {
     if (step <= 2 || !id) await saveProfile.mutateAsync()
-    else { if (step === 3) await saveLists.mutateAsync(); if (step === 4) await saveProfile.mutateAsync() }
+    else if (step === 3 || step === 4) await saveProfile.mutateAsync()
   }, undefined, 'Draft saved')
 
   if (detail.isLoading && id) return <PageSpinner />
@@ -355,7 +293,7 @@ function Wizard({ orgId, onClose }: { orgId: number | null; onClose: () => void 
       <section className="card space-y-5 p-5">
         {step === 1 && (
           <>
-            <h2 className="font-display text-lg font-bold">Step 1: Organization classification</h2>
+            <h2 className="font-display text-lg font-bold">Organization classification</h2>
             <p className="text-sm text-ink-600">Which one describes your organization?</p>
             <div className="grid gap-3 sm:grid-cols-2">
               {cfg.data?.kinds.map(k => (
@@ -379,7 +317,7 @@ function Wizard({ orgId, onClose }: { orgId: number | null; onClose: () => void 
 
         {step === 2 && (
           <>
-            <h2 className="font-display text-lg font-bold">Step 2: Organization profile</h2>
+            <h2 className="font-display text-lg font-bold">Organization profile</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2"><label className="mb-1 block text-sm font-semibold">Official organization name <Req /></label><input disabled={!detailsEditable} className={field} maxLength={200} value={form.name} onChange={e => set('name', e.target.value)} /></div>
               <div><label className="mb-1 block text-sm font-semibold">Date established <Req /></label><input disabled={!detailsEditable} type="date" className={field} value={form.date_established} onChange={e => set('date_established', e.target.value)} /></div>
@@ -388,18 +326,16 @@ function Wizard({ orgId, onClose }: { orgId: number | null; onClose: () => void 
               <div><label className="mb-1 block text-sm font-semibold">Contact number <Req /></label><input disabled={!detailsEditable} className={field} inputMode="tel" value={form.contact_phone} onChange={e => set('contact_phone', e.target.value)} /></div>
               <div><label className="mb-1 block text-sm font-semibold">Official email address <Req /></label><input disabled={!detailsEditable} type="email" className={field} value={form.contact_email} onChange={e => set('contact_email', e.target.value)} /></div>
               <div className="sm:col-span-2"><label className="mb-1 block text-sm font-semibold">Organization president or head <Req /></label><input disabled={!detailsEditable} className={field} value={form.contact_person} onChange={e => set('contact_person', e.target.value)} /></div>
-              <div className="sm:col-span-2"><label className="mb-1 block text-sm font-semibold">Primary advocacy <Req /></label><textarea disabled={!detailsEditable} rows={3} className={field} placeholder="e.g. Environmental protection" value={form.advocacy} onChange={e => set('advocacy', e.target.value)} /></div>
-              <div className="sm:col-span-2"><label className="mb-1 block text-sm font-semibold">Organization purpose <Req /></label><textarea disabled={!detailsEditable} rows={5} className={field} value={form.purpose} onChange={e => set('purpose', e.target.value)} /></div>
-              <div className="sm:col-span-2"><label className="mb-1 block text-sm font-semibold">Description of activities <Req /></label><textarea disabled={!detailsEditable} rows={3} className={field} value={form.activities} onChange={e => set('activities', e.target.value)} /></div>
+              <div className="sm:col-span-2"><label className="mb-1 block text-sm font-semibold">Primary advocacy <Req /></label><input disabled={!detailsEditable} className={field} placeholder="e.g. Environmental protection" value={form.advocacy} onChange={e => set('advocacy', e.target.value)} /><p className="mt-1 text-xs text-ink-500">The purpose and activities go in the registration form you upload.</p></div>
             </div>
           </>
         )}
 
-        {step === 3 && <MembershipStep editable={editable} members={members} setMembers={setMembers} officers={officers} setOfficers={setOfficers} min={cfg.data?.min_members ?? 10} kind={form.org_kind} kindInfo={kindInfo?.label} />}
+        {step === 3 && <PrepareStep editable={detailsEditable} count={form.member_count} setCount={v => set('member_count', v)} min={cfg.data?.min_members ?? 10} name={form.name} docs={cfg.data?.documents ?? []} />}
 
         {step === 4 && (
           <>
-            <h2 className="font-display text-lg font-bold">Step 4: Advocacy and Centers of Participation</h2>
+            <h2 className="font-display text-lg font-bold">Advocacy and Centers of Participation</h2>
             <p className="text-sm text-ink-600">Your organization must work in at least one of the 10 Centers of Participation of the Philippine Youth Development Plan. Tick all that apply, then mark the primary one.</p>
             <div className="grid gap-2 sm:grid-cols-2">
               {cfg.data?.centers.map(c => {
@@ -421,12 +357,12 @@ function Wizard({ orgId, onClose }: { orgId: number | null; onClose: () => void 
           </>
         )}
 
-        {step === 5 && id && cfg.data && <DocumentsStep showMissing={docsChecked} orgId={id} docs={d?.documents ?? []} editable={editable} endorser={endorser ?? d?.endorser} maxMb={cfg.data.max_upload_mb} onChange={refresh} />}
+        {step === 5 && id && cfg.data && <DocumentsStep orgName={form.name} showMissing={docsChecked} orgId={id} docs={d?.documents ?? []} editable={editable} endorser={endorser ?? d?.endorser} maxMb={cfg.data.max_upload_mb} onChange={refresh} />}
 
         {step === 6 && (
           <>
-            <h2 className="font-display text-lg font-bold">Step 6: Review your application</h2>
-            <Summary form={form} d={d} members={members} officers={officers} cfgMin={cfg.data?.min_members ?? 10} centers={cfg.data?.centers ?? []} />
+            <h2 className="font-display text-lg font-bold">Review your application</h2>
+            <Summary form={form} d={d} cfgMin={cfg.data?.min_members ?? 10} centers={cfg.data?.centers ?? []} />
             {editable && (
               <>
                 {d && d.blockers.length > 0 && (
@@ -437,9 +373,9 @@ function Wizard({ orgId, onClose }: { orgId: number | null; onClose: () => void 
                 )}
                 <div className="rounded-xl border border-primary-100 bg-primary-50/60 p-3 text-xs leading-5 text-primary-950">
                   <p className="flex items-center gap-1.5 text-sm font-bold"><ShieldCheck size={15} /> Data privacy notice</p>
-                  <p>LYDO collects the names, ages, barangays and contact details of your officers and members only to verify your organization, under the Data Privacy Act of 2012 (RA 10173). Only authorized LYDO personnel and you can see them; they are never shown in the public directory. Members aged 15 to 17 need the consent of a parent or guardian, which you confirmed in step 3.</p>
+                  <p>LYDO collects the names, ages, barangays and contact details of your officers and members only to verify your organization, under the Data Privacy Act of 2012 (RA 10173). Only authorized LYDO personnel and you can see them; they are never shown in the public directory. Members aged 15 to 17 need the signature of a parent or guardian on the lists you upload.</p>
                 </div>
-                <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={consent} onChange={e => setConsent(e.target.checked)} /> I have read the data privacy notice and the people listed agreed to share their information with LYDO.</label>
+                <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={consent} onChange={e => setConsent(e.target.checked)} /> I have read the data privacy notice and the people named in my documents agreed to share their information with LYDO.</label>
                 <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={accurate} onChange={e => setAccurate(e.target.checked)} /> I confirm that the information and documents I submitted are accurate.</label>
               </>
             )}
@@ -462,8 +398,8 @@ function Wizard({ orgId, onClose }: { orgId: number | null; onClose: () => void 
             <button onClick={() => setStep(s => Math.max(1, s - 1))} disabled={step === 1} className="btn-ghost btn-sm"><ArrowLeft size={14} /> Back</button>
             <div className="flex flex-wrap gap-2">
               {approved && (step === 2 || step === 4) && <button onClick={() => guard(() => saveProfile.mutateAsync(), undefined, 'Changes saved. LYDO was told.')} disabled={saveProfile.isPending} className="btn-primary btn-sm"><Save size={14} /> Save changes</button>}
-              {editable && step < 6 && <button onClick={saveDraft} disabled={saveProfile.isPending || saveLists.isPending} className="btn-secondary btn-sm"><Save size={14} /> Save as draft</button>}
-              {step < 6 && <button onClick={stepNext} disabled={saveProfile.isPending || saveLists.isPending} className="btn-primary btn-sm">{(saveProfile.isPending || saveLists.isPending) ? <Loader2 size={14} className="animate-spin" /> : null} Next <ArrowRight size={14} /></button>}
+              {editable && step < 6 && <button onClick={saveDraft} disabled={saveProfile.isPending} className="btn-secondary btn-sm"><Save size={14} /> Save as draft</button>}
+              {step < 6 && <button onClick={stepNext} disabled={saveProfile.isPending} className="btn-primary btn-sm">{saveProfile.isPending ? <Loader2 size={14} className="animate-spin" /> : null} Next <ArrowRight size={14} /></button>}
               {step === 6 && editable && <button onClick={() => submit.mutate()} disabled={submit.isPending || !consent || !accurate || (d?.blockers.length ?? 1) > 0} className="btn-primary btn-sm">{submit.isPending ? <Loader2 size={14} className="animate-spin" /> : null} {d?.app_status === 'returned' ? 'Resubmit to LYDO' : 'Submit to LYDO'}</button>}
             </div>
           </div>
@@ -475,135 +411,41 @@ function Wizard({ orgId, onClose }: { orgId: number | null; onClose: () => void 
 
 // ---- step 3 ---------------------------------------------------------------------------------------------------------------------
 
-const GENDERS = ['Female', 'Male', 'Prefer not to say']
-
-/** Ages to choose from: 15 to 30 for a Youth Organization, wider for a Youth-Serving one (and for advisers). The saved value is always kept in the list. */
-function ageOptions(max: number, min: number, current: string) {
-  const list = Array.from({ length: max - min + 1 }, (_, i) => String(min + i))
-  return current && !list.includes(current) ? [current, ...list] : list
-}
-
-function Pick({ value, onChange, options, placeholder, disabled, label }: { value: string; onChange: (v: string) => void; options: string[]; placeholder: string; disabled?: boolean; label: string }) {
-  const list = value && !options.includes(value) ? [value, ...options] : options
-  return (
-    <label className="block min-w-0">
-      <span className="mb-1 block text-xs font-semibold text-ink-600">{label}</span>
-      <select disabled={disabled} className="input w-full" value={value} onChange={e => onChange(e.target.value)}>
-        <option value="">{placeholder}</option>
-        {list.map(o => <option key={o} value={o}>{o}</option>)}
-      </select>
-    </label>
-  )
-}
-
-function MembershipStep(p: {
-  editable: boolean; members: MemberRow[]; setMembers: (m: MemberRow[]) => void; officers: OfficerRow[]; setOfficers: (o: OfficerRow[]) => void; min: number; kind: string; kindInfo?: string
-}) {
-  const [paste, setPaste] = useState('')
-  const schools = useQuery({
-    queryKey: ['lucena-school-names'], staleTime: 3_600_000,
-    queryFn: async () => {
-      const r = await apiClient.get('/schools/', { params: { page_size: 200 } })
-      const rows: { name: string }[] = Array.isArray(r.data) ? r.data : (r.data.results ?? [])
-      return [...new Set(rows.map(s => s.name))].sort((a, b) => a.localeCompare(b))
-    },
-  })
-  const count = p.members.filter(m => m.name.trim()).length
-  const ok = count >= p.min
-  const maxMember = p.kind === 'yo' ? 30 : 70
-  const patchM = (i: number, v: Partial<MemberRow>) => p.setMembers(p.members.map((m, j) => j === i ? { ...m, ...v } : m))
-  const patchO = (i: number, v: Partial<OfficerRow>) => p.setOfficers(p.officers.map((m, j) => j === i ? { ...m, ...v } : m))
-  const importList = () => {
-    const rows: MemberRow[] = paste.split('\n').map(l => l.split(',').map(x => x.trim())).filter(c => c[0]).map(c => ({
-      name: c[0], age: c[1] ?? '', gender: c[2] ?? '', barangay: c[3] ?? '', residency: /stud/i.test(c[4] ?? '') ? 'student' : 'resident', school: c[5] ?? '', guardian_consent: false,
-    }))
-    p.setMembers([...p.members.filter(m => m.name.trim()), ...rows])
-    setPaste('')
-    toast.success(`${countOf(rows.length, 'member')} added`)
-  }
-  const barangays = LUCENA_BARANGAYS
+/** Nothing is typed name by name: the applicant sees what each document must contain, downloads a template, and uploads it in step 5. */
+function PrepareStep(p: { editable: boolean; count: string; setCount: (v: string) => void; min: number; name: string; docs: { code: string; name: string; is_optional: boolean }[] }) {
+  const n = Number(p.count) || 0
   return (
     <>
-      <h2 className="font-display text-lg font-bold">Step 3: Qualifications and membership</h2>
-      <div className={cn('flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm', ok ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-amber-300 bg-amber-50 text-amber-900')}>
-        <p className="font-bold">{count} of at least {countOf(p.min, 'active member')}</p>
-        <p>{ok ? 'Minimum membership met' : `${p.min - count} more needed`}</p>
-      </div>
-      <p className="text-xs text-ink-600">Members must live in Lucena City or study in Lucena City. {p.kind === 'yo' ? 'A Youth Organization has members and officers aged 15 to 30 only.' : 'A Youth-Serving Organization may have older members, officers or advisers.'} Members aged 15 to 17 need the consent of a parent or guardian.</p>
-
-      <datalist id="lucena-schools">{(schools.data ?? []).map(s => <option key={s} value={s} />)}</datalist>
-
-      <h3 className="text-sm font-bold">Masterlist of members</h3>
+      <h2 className="font-display text-lg font-bold">Prepare your documents</h2>
+      <p className="text-sm text-ink-600">You do not need to type your members or officers here. Download each template, fill it in, save it as PDF, and upload it in step 5.</p>
+      <label className="block max-w-xs">
+        <span className="mb-1 block text-sm font-semibold">Number of active members <Req /></span>
+        <input disabled={!p.editable} type="number" min={1} inputMode="numeric" className={field} value={p.count} onChange={e => p.setCount(e.target.value)} />
+        <span className={cn('mt-1 block text-xs', n >= p.min ? 'text-emerald-700' : 'text-amber-700')}>{n >= p.min ? 'Minimum membership met.' : `At least ${p.min} are required.`} It must match your masterlist.</span>
+      </label>
       <ul className="space-y-3">
-        {p.members.map((m, i) => (
-          <li key={i} className="rounded-xl border border-ink-200 bg-white p-3">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-ink-500">Member {i + 1}</span>
-              {p.editable && <button onClick={() => p.setMembers(p.members.filter((_, j) => j !== i))} className="inline-flex items-center gap-1 rounded p-1 text-xs font-semibold text-red-600 hover:bg-red-50" aria-label={`Remove member ${i + 1}`}><Trash2 size={13} /> Remove</button>}
-            </div>
-            <div className="grid gap-3 sm:grid-cols-6">
-              <label className="block sm:col-span-6">
-                <span className="mb-1 block text-xs font-semibold text-ink-600">Full name</span>
-                <input disabled={!p.editable} className="input w-full" placeholder="First name, middle initial, last name" value={m.name} onChange={e => patchM(i, { name: e.target.value })} />
-              </label>
-              <div className="sm:col-span-2"><Pick label="Age" placeholder="Select age" disabled={!p.editable} value={m.age} onChange={v => patchM(i, { age: v })} options={ageOptions(maxMember, 15, m.age)} /></div>
-              <div className="sm:col-span-2"><Pick label="Gender" placeholder="Select gender" disabled={!p.editable} value={m.gender} onChange={v => patchM(i, { gender: v })} options={GENDERS} /></div>
-              <div className="sm:col-span-2"><Pick label="Barangay" placeholder="Select barangay" disabled={!p.editable} value={m.barangay} onChange={v => patchM(i, { barangay: v })} options={barangays} /></div>
-              <label className="block sm:col-span-2">
-                <span className="mb-1 block text-xs font-semibold text-ink-600">Lives or studies in Lucena</span>
-                <select disabled={!p.editable} className="input w-full" value={m.residency} onChange={e => patchM(i, { residency: e.target.value as any })}><option value="resident">Lives in Lucena City</option><option value="student">Studies in Lucena City</option></select>
-              </label>
-              <label className="block sm:col-span-4">
-                <span className="mb-1 block text-xs font-semibold text-ink-600">School {m.residency === 'student' ? '(required)' : '(only if studying)'}</span>
-                <input disabled={!p.editable || m.residency !== 'student'} list="lucena-schools" className="input w-full" placeholder="Choose from the list of Lucena schools" value={m.school} onChange={e => patchM(i, { school: e.target.value })} />
-              </label>
-              {Number(m.age) >= 15 && Number(m.age) < 18 && (
-                <label className="flex items-center gap-2 text-sm font-semibold text-amber-800 sm:col-span-6"><input disabled={!p.editable} type="checkbox" checked={m.guardian_consent} onChange={e => patchM(i, { guardian_consent: e.target.checked })} /> A parent or guardian agreed to this member's information being shared with LYDO</label>
-              )}
-            </div>
-          </li>
-        ))}
+        {p.docs.filter(d => DOC_TEMPLATES[d.code]).map(d => {
+          const t = DOC_TEMPLATES[d.code]
+          return (
+            <li key={d.code} className="rounded-xl border border-ink-200 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-bold text-ink-900">{d.name} {d.is_optional && <span className="badge-gray ml-1">Optional</span>}</p>
+                {!t.note && <button type="button" onClick={() => downloadTemplate(d.code, d.name, p.name)} className="btn-secondary btn-sm"><Download size={13} /> Download template</button>}
+              </div>
+              <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-xs text-ink-700">{t.include.map(x => <li key={x}>{x}</li>)}</ul>
+              {t.columns && <p className="mt-1.5 text-xs text-ink-500">Columns: {t.columns.join(' · ')}</p>}
+              {t.note && <p className="mt-1.5 text-xs text-ink-500">{t.note}</p>}
+            </li>
+          )
+        })}
       </ul>
-      {p.editable && (
-        <div className="space-y-2">
-          <button onClick={() => p.setMembers([...p.members, { name: '', age: '', gender: '', barangay: '', residency: 'resident', school: '', guardian_consent: false }])} className="btn-secondary btn-sm"><Plus size={14} /> Add a member</button>
-          <details className="rounded-xl border border-ink-200 p-3 text-xs">
-            <summary className="cursor-pointer font-semibold">Paste many members at once</summary>
-            <p className="mt-2 text-ink-600">One person per line: name, age, gender, barangay, resident or student, school</p>
-            <textarea rows={4} className="input mt-2 w-full" value={paste} onChange={e => setPaste(e.target.value)} placeholder="Juan Dela Cruz, 22, Male, Cotta, resident" />
-            <button onClick={importList} disabled={!paste.trim()} className="btn-secondary btn-sm mt-2">Add these members</button>
-          </details>
-        </div>
-      )}
-
-      <h3 className="pt-2 text-sm font-bold">Directory of officers and advisers</h3>
-      <ul className="space-y-3">
-        {p.officers.map((o, i) => (
-          <li key={i} className="rounded-xl border border-ink-200 bg-white p-3">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-ink-500">{o.is_adviser ? 'Adviser' : 'Officer'} {i + 1}</span>
-              {p.editable && <button onClick={() => p.setOfficers(p.officers.filter((_, j) => j !== i))} className="inline-flex items-center gap-1 rounded p-1 text-xs font-semibold text-red-600 hover:bg-red-50" aria-label={`Remove officer ${i + 1}`}><Trash2 size={13} /> Remove</button>}
-            </div>
-            <div className="grid gap-3 sm:grid-cols-6">
-              <label className="block sm:col-span-4"><span className="mb-1 block text-xs font-semibold text-ink-600">Full name</span><input disabled={!p.editable} className="input w-full" value={o.name} onChange={e => patchO(i, { name: e.target.value })} /></label>
-              <label className="block sm:col-span-2"><span className="mb-1 block text-xs font-semibold text-ink-600">Position</span><input disabled={!p.editable} className="input w-full" placeholder="e.g. President" value={o.position} onChange={e => patchO(i, { position: e.target.value })} /></label>
-              <div className="sm:col-span-2"><Pick label="Age" placeholder="Select age" disabled={!p.editable} value={o.age} onChange={v => patchO(i, { age: v })} options={ageOptions(o.is_adviser || p.kind !== 'yo' ? 80 : 30, o.is_adviser ? 18 : 15, o.age)} /></div>
-              <div className="sm:col-span-2"><Pick label="Barangay" placeholder="Select barangay" disabled={!p.editable} value={o.barangay} onChange={v => patchO(i, { barangay: v })} options={barangays} /></div>
-              <label className="block sm:col-span-2"><span className="mb-1 block text-xs font-semibold text-ink-600">Contact number</span><input disabled={!p.editable} inputMode="tel" className="input w-full" value={o.contact} onChange={e => patchO(i, { contact: e.target.value })} /></label>
-              <label className="flex items-center gap-2 text-sm sm:col-span-3"><input disabled={!p.editable} type="checkbox" checked={o.is_adviser} onChange={e => patchO(i, { is_adviser: e.target.checked })} /> This person is an adviser</label>
-              {o.age !== '' && Number(o.age) < 18 && !o.is_adviser && <label className="flex items-center gap-2 text-sm font-semibold text-amber-800 sm:col-span-3"><input disabled={!p.editable} type="checkbox" checked={o.guardian_consent} onChange={e => patchO(i, { guardian_consent: e.target.checked })} /> Parent or guardian agreed</label>}
-            </div>
-          </li>
-        ))}
-      </ul>
-      {p.editable && <button onClick={() => p.setOfficers([...p.officers, { name: '', position: '', is_adviser: false, age: '', barangay: '', contact: '', guardian_consent: false }])} className="btn-secondary btn-sm"><Plus size={14} /> Add an officer or adviser</button>}
     </>
   )
 }
 
 // ---- step 5 ---------------------------------------------------------------------------------------------------------------------
 
-function DocumentsStep({ showMissing, orgId, docs, editable, endorser, maxMb, onChange }: { showMissing: boolean; orgId: number; docs: RegDoc[]; editable: boolean; endorser?: string; maxMb: number; onChange: () => void }) {
+function DocumentsStep({ orgName, showMissing, orgId, docs, editable, endorser, maxMb, onChange }: { orgName: string; showMissing: boolean; orgId: number; docs: RegDoc[]; editable: boolean; endorser?: string; maxMb: number; onChange: () => void }) {
   const [preview, setPreview] = useState<RegDoc | null>(null)
   const [progress, setProgress] = useState<Record<string, number>>({})
   const required = docs.filter(x => !x.is_optional)
@@ -622,7 +464,7 @@ function DocumentsStep({ showMissing, orgId, docs, editable, endorser, maxMb, on
   const remove = async (doc: RegDoc) => { try { await apiClient.delete(`${REGISTRY}/${orgId}/document/${doc.code}/`); onChange() } catch (e) { toast.error(errorText(e)) } }
   return (
     <>
-      <h2 className="font-display text-lg font-bold">Step 5: Documentary requirements</h2>
+      <h2 className="font-display text-lg font-bold">Documentary requirements</h2>
       <p className="text-sm text-ink-600">PDF, JPG, JPEG or PNG, up to {maxMb} MB each. LYDO checks each document by hand.</p>
       <div className={cn('rounded-xl border p-3 text-sm font-bold', have === required.length ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : showMissing ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-ink-200 bg-ink-50 text-ink-800')}>
         {have} of {countOf(required.length, 'required document')} uploaded{have < required.length && showMissing ? ': the missing ones are marked below.' : '.'}
@@ -637,6 +479,7 @@ function DocumentsStep({ showMissing, orgId, docs, editable, endorser, maxMb, on
                 <div className="min-w-0">
                   <p className="text-sm font-bold text-ink-900">{doc.name} {doc.is_optional ? <span className="badge-gray ml-1">Optional</span> : <span className="badge-blue ml-1">Required</span>}</p>
                   <p className="text-xs text-ink-600">{doc.code === 'endorsement' && endorser ? `Issued by ${endorser}.` : doc.hint}</p>
+                  {DOC_TEMPLATES[doc.code] && !DOC_TEMPLATES[doc.code].note && <button type="button" onClick={() => downloadTemplate(doc.code, doc.name, orgName)} className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-primary-700 hover:underline"><Download size={12} /> Download template</button>}
                 </div>
                 {doc.has_file ? <span className={DOC_STATUS[doc.review_status]}>{doc.review_status_display}</span> : !doc.is_optional && (showMissing ? <span className="badge-red">Missing</span> : <span className="badge-gray">Not uploaded yet</span>)}
               </div>
@@ -663,18 +506,17 @@ function DocumentsStep({ showMissing, orgId, docs, editable, endorser, maxMb, on
 
 // ---- step 6 ---------------------------------------------------------------------------------------------------------------------
 
-function Summary({ form, d, members, officers, cfgMin, centers }: { form: Form; d?: RegDetail; members: MemberRow[]; officers: OfficerRow[]; cfgMin: number; centers: { key: string; label: string }[] }) {
-  const count = d?.members_list.length ?? members.filter(m => m.name.trim()).length
+function Summary({ form, d, cfgMin, centers }: { form: Form; d?: RegDetail; cfgMin: number; centers: { key: string; label: string }[] }) {
+  const count = Number(form.member_count) || 0
   const rows: [string, string][] = useMemo(() => [
     ['Classification', form.org_kind === 'yo' ? 'Youth Organization (YO)' : form.org_kind === 'yso' ? 'Youth-Serving Organization (YSO)' : '-'],
     ['Affiliation', d?.classification_display ?? form.classification],
     ['Date established', fmtDate(form.date_established)], ['Barangay', form.barangay || '-'], ['Address', form.address || '-'],
     ['Contact', `${form.contact_phone || '-'} · ${form.contact_email || '-'}`], ['President / head', form.contact_person || '-'],
-    ['Primary advocacy', form.advocacy || '-'], ['Purpose', form.purpose || '-'], ['Activities', form.activities || '-'],
+    ['Primary advocacy', form.advocacy || '-'], 
     ['Active members', `${count} (minimum ${cfgMin}) - ${count >= cfgMin ? 'qualified' : 'not yet qualified'}`],
-    ['Officers and advisers', String(d?.officers_list.length ?? officers.filter(o => o.name.trim()).length)],
     ['Centers of Participation', form.centers.map(c => centers.find(x => x.key === c)?.label + (c === form.primary_center ? ' (primary)' : '')).join(', ') || '-'],
-  ], [form, d, count, officers, cfgMin, centers])
+  ], [form, d, count, cfgMin, centers])
   return (
     <div className="space-y-3">
       <dl className="divide-y divide-ink-100 rounded-xl border border-ink-200 text-sm">

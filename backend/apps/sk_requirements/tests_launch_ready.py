@@ -14,6 +14,7 @@ from apps.compliance.models import SKComplianceRecord
 from apps.notifications.models import Notification
 
 from .models import SKBarangay, SKDeadline, SKRequirement, SKRequirementConfig
+from apps.sk_requirements.testing import review_every_document
 
 User = get_user_model()
 TMP = tempfile.mkdtemp()
@@ -25,6 +26,7 @@ def pdf(name='doc.pdf'):
 
 
 @override_settings(MEDIA_ROOT=TMP, PRIVATE_MEDIA_ROOT=TMP)
+
 class LaunchReadyTests(TestCase):
     @classmethod
     def tearDownClass(cls):
@@ -32,6 +34,7 @@ class LaunchReadyTests(TestCase):
         shutil.rmtree(TMP, ignore_errors=True)
 
     def setUp(self):
+        review_every_document(self)
         self.brgys = [SKBarangay.objects.create(barangay_name=f'Barangay {n}') for n in (1, 2, 3)]
         self.admin = User.objects.create_user(email='ad@t.local', password='x', role='lgu_admin', is_active=True)
         self.sk1 = self.make_sk('sk1@t.local', 'Barangay 1')

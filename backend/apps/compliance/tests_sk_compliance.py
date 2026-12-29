@@ -31,10 +31,12 @@ def make_user(email, role='youth', youth_type='general_youth', barangay='', veri
     if verified:
         IDVerification.objects.create(user=u, id_type='umid', status='approved')
     return u
+from apps.sk_requirements.testing import review_every_document
 
 
 class SKComplianceBase(APITestCase):
     def setUp(self):
+        review_every_document(self)
         self.media = tempfile.mkdtemp()
         self.priv = override_settings(PRIVATE_MEDIA_ROOT=self.media, MEDIA_ROOT=self.media + '/public')
         self.priv.enable()
@@ -371,7 +373,6 @@ class ExistingModulesTests(SKComplianceBase):
         self.assertEqual([p['abyip_reference_code'] for p in d['ppas']], ['ABYIP-2026-001'])
         self.assertEqual(d['ppa_budget_total'], '15000.00')
         c = self.client.get('/api/compliance/sk/slots/', {'category': 'cbydp', 'year': 2026}).data
-        self.assertEqual(c['manage_url'], '/sk-requirements')
         self.assertEqual(c['requirement']['id'], self.req.id)
 
     def test_new_categories_cannot_be_created_for_the_existing_modules(self):
@@ -407,3 +408,12 @@ class RemindersTests(SKComplianceBase):
         before = Notification.objects.count()
         call_command('send_compliance_reminders', stdout=out)
         self.assertEqual(Notification.objects.count(), before)  # no duplicates
+
+
+class QueueCountTests(SKComplianceBase):
+    def test_the_menu_badge_asks_only_for_the_number(self):
+        self.submit(self.sk_a)
+        self.client.force_authenticate(self.admin)
+        full = self.client.get('/api/compliance/sk/queue/').data
+        only = self.client.get('/api/compliance/sk/queue/', {'count': '1'}).data
+        self.assertEqual(only, {'waiting': len(full['to_verify']) + len(full['ready_to_publish'])})

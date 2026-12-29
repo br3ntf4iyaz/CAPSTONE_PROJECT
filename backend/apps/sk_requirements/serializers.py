@@ -3,7 +3,7 @@ from rest_framework import serializers
 from apps.accounts.uploads import IMAGE_EXTS, DOC_EXTS, check_upload
 
 from .models import SKBarangay, SKMember, SKRequirement, SKRequirementTemplate
-from .states import counts_of, directory_states
+from .states import counts_of, directory_states, percent_of
 
 BLEACH_ALLOWED_TAGS = ['b', 'i', 'u', 'em', 'strong', 'p', 'br', 'ul', 'ol', 'li', 'a']
 BLEACH_ALLOWED_ATTRS = {'a': ['href', 'title', 'rel']}
@@ -290,6 +290,9 @@ class SKStatesMixin:
     def get_overdue_count(self, obj):
         return counts_of(self._rows(obj))['overdue']
 
+    def get_compliance_percent(self, obj):
+        return percent_of(self._rows(obj))
+
 
 class SKBarangayListSerializer(SKStatesMixin, SKOfficialsMixin, serializers.ModelSerializer):
     # Aliases expected by the admin frontend
@@ -302,6 +305,7 @@ class SKBarangayListSerializer(SKStatesMixin, SKOfficialsMixin, serializers.Mode
     requirements_submitted = serializers.SerializerMethodField()
     pending_count = serializers.SerializerMethodField()
     overdue_count = serializers.SerializerMethodField()
+    compliance_percent = serializers.SerializerMethodField()
     logo_url = serializers.SerializerMethodField()
     members = SKMemberSerializer(many=True, read_only=True)
 
@@ -335,6 +339,7 @@ class SKBarangayListSerializer(SKStatesMixin, SKOfficialsMixin, serializers.Mode
             'submitted_count',
             'pending_count',
             'overdue_count',
+            'compliance_percent',
         ]
 
     def get_logo_url(self, obj):
@@ -354,6 +359,7 @@ class SKBarangayDetailSerializer(SKStatesMixin, SKOfficialsMixin, serializers.Mo
     submitted_count = serializers.SerializerMethodField()
     pending_count = serializers.SerializerMethodField()
     overdue_count = serializers.SerializerMethodField()
+    compliance_percent = serializers.SerializerMethodField()
     requirements = serializers.SerializerMethodField()
 
     def get_requirements(self, obj):
@@ -391,6 +397,7 @@ class SKBarangayDetailSerializer(SKStatesMixin, SKOfficialsMixin, serializers.Mo
             'submitted_count',
             'pending_count',
             'overdue_count',
+            'compliance_percent',
         ]
         read_only_fields = ['created_at']
 

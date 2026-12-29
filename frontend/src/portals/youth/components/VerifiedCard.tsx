@@ -23,7 +23,7 @@ export interface VerifiedCardData extends IdCardData {
 interface Unlocked { to: string; title: string; text: string; icon: React.ElementType; tone: string }
 const UNLOCKED: Unlocked[] = [
   { to: '/calendar', title: 'Join events', text: 'Register for events and check in to earn credits.', icon: CalendarDays, tone: 'bg-sky-100 text-sky-700' },
-  { to: '/opportunities', title: 'Apply for jobs and scholarships', text: 'Send your application straight from the platform.', icon: Briefcase, tone: 'bg-amber-100 text-amber-700' },
+  { to: '/opportunities', title: 'Jobs and scholarships', text: 'See the openings LYDO posts.', icon: Briefcase, tone: 'bg-amber-100 text-amber-700' },
   { to: '/organizations', title: 'Join a youth organization', text: 'Apply to a club, or register your own.', icon: Users, tone: 'bg-violet-100 text-violet-700' },
   { to: '/learn', title: 'Learn and earn badges', text: 'Finish courses and get your certificates.', icon: GraduationCap, tone: 'bg-teal-100 text-teal-700' },
 ]
@@ -238,7 +238,6 @@ export default function VerifiedCard({ data }: { data: VerifiedCardData }) {
         @media (prefers-reduced-motion: reduce) { .vc-drift, .vc-confetti { animation: none !important } }
       `}</style>
 
-      <p className="eyebrow-on-dark mb-2">Verify ID</p>
       <h1 className="font-display text-3xl font-extrabold tracking-tighter2 text-white sm:text-4xl">Identity Verified</h1>
       <p className="mx-auto mt-2 max-w-md text-primary-100">LYDO confirmed who you are.</p>
 
@@ -259,7 +258,7 @@ export default function VerifiedCard({ data }: { data: VerifiedCardData }) {
       {/* What a verified account can do: each tile goes straight there */}
       <section className="mt-10">
         <h2 className="font-display text-xl font-extrabold text-ink-900">What you can do now</h2>
-        <p className="mt-1 text-sm text-ink-600">These are open to you because your account is verified.</p>
+        <p className="mt-1 text-sm text-ink-600">These are open to you because your account is verified</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {[...UNLOCKED, ...(data.youthType === 'sk' ? [SK_TILE] : [])].map(t => (
             <Link key={t.to} to={t.to} className="group flex items-start gap-3 rounded-2xl border border-ink-100 bg-white p-4 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-lg">

@@ -441,7 +441,7 @@ export default function YouthSurveysPage() {
 
   return (
     <div className="space-y-6">
-      <PageHero eyebrow="Participate" title="Surveys & Feedback" description="Share your opinions to help improve youth programs in Lucena City." icon={ClipboardList}>
+      <PageHero eyebrow="Participate" title="Surveys & Feedback" description="Share your opinions to help improve youth programs in Lucena City" icon={ClipboardList}>
         {isAuthenticated && surveys.length > 0 && (
           <>
             <HeroPill><ClipboardList size={15} className="text-accent-300" /> {pending.length} Awaiting Your Response</HeroPill>
@@ -467,7 +467,7 @@ export default function YouthSurveysPage() {
         <EmptyState
           icon={ClipboardList}
           title="No surveys available"
-          description="Check back later for new surveys and feedback forms."
+          description="Check back later for new surveys and feedback forms"
         />
       ) : (
         <>

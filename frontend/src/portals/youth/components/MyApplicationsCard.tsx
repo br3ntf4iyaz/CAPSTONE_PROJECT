@@ -7,7 +7,7 @@ import { cn } from '@/utils'
 import { APP_STATUS, JoinFlow, type OrgApplicationRow } from './OrgJoin'
 
 const VERIFY: Record<string, { label: string; text: string; cls: string; Icon: typeof Clock }> = {
-  none: { label: 'Not verified', text: 'Verify once to apply for programs, jobs, scholarships and youth organizations.', cls: 'bg-amber-50 text-amber-800 border-amber-200', Icon: ShieldAlert },
+  none: { label: 'Not verified', text: 'Verify once to join events and youth organizations.', cls: 'bg-amber-50 text-amber-800 border-amber-200', Icon: ShieldAlert },
   pending: { label: 'Pending verification', text: 'Your documents are waiting for review.', cls: 'bg-amber-50 text-amber-800 border-amber-200', Icon: Clock },
   reviewing: { label: 'Under review', text: 'The LYDO team is checking your documents.', cls: 'bg-blue-50 text-blue-800 border-blue-200', Icon: Clock },
   revision: { label: 'Revision required', text: 'LYDO asked for a correction. Open it to see what to fix.', cls: 'bg-orange-50 text-orange-800 border-orange-200', Icon: ShieldAlert },

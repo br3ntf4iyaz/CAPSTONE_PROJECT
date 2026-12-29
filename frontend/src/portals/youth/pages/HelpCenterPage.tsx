@@ -131,7 +131,6 @@ export default function HelpCenterPage() {
         <div className="flex items-center gap-3">
           <span className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-primary-600 text-white"><LifeBuoy size={24} /></span>
           <div>
-            <p className="eyebrow">Help Center</p>
             <h1 className="font-display font-extrabold text-2xl text-ink-900">How can we help?</h1>
           </div>
         </div>

@@ -196,9 +196,8 @@ export default function AdminDashPage() {
         <div aria-hidden className="pointer-events-none absolute -bottom-20 -right-16 h-72 w-72 rounded-full bg-accent-400/25 blur-3xl" />
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
-            <p className="eyebrow-on-dark mb-3">{new Date().toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
             <h1 className="font-display text-3xl font-extrabold leading-[1.05] tracking-tighter2 sm:text-4xl lg:text-5xl">
-              {new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 18 ? 'Good afternoon' : 'Good evening'}{me?.first_name ? `, ${me.first_name}` : ''}.
+              {new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 18 ? 'Good afternoon' : 'Good evening'}{me?.first_name ? `, ${me.first_name}` : ''}
             </h1>
             <p className="mt-3 text-lg text-primary-100">
               {totalWorkItems > 0
@@ -297,16 +296,6 @@ export default function AdminDashPage() {
               onClick={() => navigate('/admin/yorp')}
             />
             <WorkItem
-              tag="review"
-              label={plural(pendingApps, 'Job or scholarship application', 'Job and scholarship applications')}
-              count={pendingApps}
-              description={plural(pendingApps, 'Application waiting for a decision', 'Applications waiting for a decision')}
-              to="/admin/applications"
-              urgency="high"
-              icon={FileCheck2}
-              onClick={() => navigate('/admin/applications')}
-            />
-            <WorkItem
               tag="alert"
               label={plural(openTickets, 'Open support request', 'Open support requests')}
               count={openTickets}
@@ -368,7 +357,7 @@ export default function AdminDashPage() {
             <EmptyState
               icon={ClipboardList}
               title="No submissions waiting"
-              description="PPA proposals, accomplishment reports and policies appear here when they wait for LYDO."
+              description="PPA proposals, accomplishment reports and policies appear here when they wait for LYDO"
               className="py-10"
             />
           ) : (

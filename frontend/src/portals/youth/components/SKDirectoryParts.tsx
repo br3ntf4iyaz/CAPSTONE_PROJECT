@@ -18,9 +18,11 @@ export interface DirBarangay {
   submitted_count: number
   pending_count: number
   overdue_count: number
+  compliance_percent?: number   // worked out by the server, the same number as on SK Compliance
 }
 
 export const pctOf = (b: DirBarangay) => {
+  if (b.compliance_percent != null) return b.compliance_percent
   const total = b.submitted_count + b.pending_count + b.overdue_count
   if (total <= 0 || b.submitted_count <= 0) return 0
   if (b.submitted_count === total) return 100
@@ -29,7 +31,7 @@ export const pctOf = (b: DirBarangay) => {
 
 export type CouncilStatus = 'full' | 'overdue' | 'progress' | 'notstarted'
 export const statusOf = (b: DirBarangay): CouncilStatus =>
-  pctOf(b) >= 100 ? 'full' : b.overdue_count > 0 ? 'overdue' : b.submitted_count > 0 ? 'progress' : 'notstarted'
+  pctOf(b) >= 100 ? 'full' : b.overdue_count > 0 ? 'overdue' : pctOf(b) > 0 ? 'progress' : 'notstarted'
 
 // Every council keeps the navy of the brand; the STATUS is told by the colour of its water, its chip and the edge of the card (never by greying a card out)
 export const STATUS_LOOK: Record<CouncilStatus, { label: string; chip: string; water: string; water2: string; card: string; edge: string; bar: string; glow: string }> = {
@@ -91,9 +93,7 @@ export function DirectoryHero({ barangays, loading }: { barangays: DirBarangay[]
       <div aria-hidden className="pointer-events-none absolute -bottom-20 -right-10 h-72 w-72 rounded-full bg-accent-400/20 blur-3xl" />
       <div className="relative flex flex-wrap items-center justify-between gap-6">
         <div className="max-w-xl">
-          <p className="eyebrow-on-dark mb-2 flex flex-wrap items-center gap-x-3 gap-y-1"><span className="inline-flex items-center gap-1.5"><Users size={13} /> Sangguniang Kabataan</span><span className="text-[11px] font-medium normal-case tracking-normal text-primary-100/80">Not listed? Coordinate with LYDO.</span></p>
           <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">SK Barangay Directory</h1>
-          <p className="mt-2 text-base text-primary-100">The SK council of every barangay of Lucena, and how complete their requirements are.</p>
           {!loading && barangays.length > 0 && (
             <div className="mt-5 flex flex-wrap gap-3">
               {([[barangays.length, plural(barangays.length, 'Barangay')], [full, 'Fully compliant'], [submitted, 'Already submitted']] as [number, string][]).map(([n, l]) => (
@@ -277,7 +277,7 @@ export function DeadlinesPanel({ enabled }: { enabled: boolean }) {
       {mine.isLoading ? (
         <p className="mt-3 text-xs text-ink-500">Loading…</p>
       ) : rows.length === 0 ? (
-        <p className="mt-3 flex items-center gap-2 text-sm text-emerald-800"><CheckCircle2 size={16} /> No deadline is waiting.</p>
+        <p className="mt-3 flex items-center gap-2 text-sm text-emerald-800"><CheckCircle2 size={16} /> No deadline is waiting</p>
       ) : (
         <ul className="mt-3 space-y-2">
           {rows.map(r => (

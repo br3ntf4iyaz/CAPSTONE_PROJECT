@@ -2,13 +2,11 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Briefcase, MapPin, Clock, DollarSign, Search,
-  Star, ExternalLink, X, Calendar, ChevronRight,
-  Building2, Filter, Bookmark, BookmarkCheck, ChevronLeft,
+  ExternalLink, X, Calendar, ChevronRight,
+  Building2, Filter, ChevronLeft,
 } from 'lucide-react'
 import MapLink from '@/components/ui/MapLink'
 import toast from 'react-hot-toast'
-import ApplyModal, { splitRequirements } from '../components/ApplyModal'
-import { AppliedBadge, AppliedNotice, useApplied } from '../components/AppliedStatus'
 import apiClient from '@/api/client'
 import { formatDate, cn, toArray } from '@/utils'
 import { INDUSTRY_LABELS } from '@/utils/formalLabels'
@@ -33,7 +31,6 @@ interface Job {
   application_link?: string
   contact_email?: string
   is_featured: boolean
-  is_saved: boolean
   deadline_status: 'open' | 'soon' | 'closed' | 'none'
   created_at: string
   cover_url?: string | null
@@ -48,7 +45,6 @@ const JOB_TYPE_CHIPS = [
   { value: 'contract', label: 'Contract' },
   { value: 'internship', label: 'Internship' },
   { value: 'volunteer', label: 'Volunteer' },
-  { value: '__saved__', label: '🔖 Saved' },
 ]
 
 const INDUSTRIES = [
@@ -107,43 +103,9 @@ function JobCover({ job, className, onOpen }: { job: Pick<Job, 'cover_url' | 'co
     : <div className={box}>{inner}</div>
 }
 
-// ─── Bookmark button ─────────────────────────────────────────────────────────
-
-function BookmarkButton({ job, size = 16 }: { job: Job; size?: number }) {
-  const qc = useQueryClient()
-  const toggle = useMutation({
-    mutationFn: () => apiClient.post(`/jobs/${job.id}/save-toggle/`),
-    onSuccess: (res) => {
-      const saved: boolean = res.data.saved
-      toast.success(saved ? 'Job saved!' : 'Removed from saved.')
-      qc.invalidateQueries({ queryKey: ['youth-jobs'] })
-      qc.invalidateQueries({ queryKey: ['youth-saved-jobs'] })
-    },
-    onError: () => toast.error('Could not save job. Please log in.'),
-  })
-  return (
-    <button
-      onClick={e => { e.stopPropagation(); toggle.mutate() }}
-      disabled={toggle.isPending}
-      title={job.is_saved ? 'Remove from saved' : 'Save for later'}
-      className={cn(
-        'p-1.5 rounded-lg transition-all duration-150',
-        job.is_saved
-          ? 'text-primary bg-primary/10 hover:bg-primary/20'
-          : 'text-ink-400 hover:text-primary hover:bg-ink-100',
-      )}
-    >
-      {job.is_saved
-        ? <BookmarkCheck size={size} />
-        : <Bookmark size={size} />}
-    </button>
-  )
-}
-
 // ─── Detail Drawer ──────────────────────────────────────────────────────────
 
 function JobDetailDrawer({ job, onClose }: { job: Job; onClose: () => void }) {
-  const [applying, setApplying] = useState(false)
   const [viewing, setViewing] = useState<number | null>(null)
   const { data: detail } = useQuery<Job>({
     queryKey: ['job-detail', job.id],
@@ -151,7 +113,6 @@ function JobDetailDrawer({ job, onClose }: { job: Job; onClose: () => void }) {
   })
 
   const j = detail ?? job
-  const applied = useApplied('job', job.id)
   const dl = getDeadlineStatus(j)
   const extraPhotos = j.photos ?? []
   const everyPhoto = [...(j.cover?.url ? [{ id: -1, url: j.cover.url }] : []), ...extraPhotos]
@@ -171,11 +132,6 @@ function JobDetailDrawer({ job, onClose }: { job: Job; onClose: () => void }) {
           <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '22px 22px' }} />
           <div className="relative flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-              {j.is_featured && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
-                  <Star size={9} fill="currentColor" /> Featured
-                </span>
-              )}
               <span className={cn('text-xs font-semibold px-2.5 py-0.5 rounded-full', JOB_TYPE_COLORS[j.job_type] ?? 'bg-ink-100 text-ink-700')}>
                 {j.job_type_display}
               </span>
@@ -187,7 +143,6 @@ function JobDetailDrawer({ job, onClose }: { job: Job; onClose: () => void }) {
             </p>
           </div>
           <div className="relative flex items-center gap-1.5 flex-shrink-0">
-            <span className="inline-flex rounded-lg bg-white/90"><BookmarkButton job={j} size={18} /></span>
             <button onClick={onClose} aria-label="Close" className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white transition-colors">
               <X size={18} />
             </button>
@@ -264,25 +219,19 @@ function JobDetailDrawer({ job, onClose }: { job: Job; onClose: () => void }) {
         {/* CTA */}
         <div className="sticky bottom-0 bg-white border-t border-primary-100 px-6 py-4 space-y-2 shadow-[0_-8px_16px_-12px_rgba(0,48,135,0.25)]">
           {dl === 'closed' ? (
-            <p className="text-sm text-center text-ink-400 py-1">This position is no longer accepting applications.</p>
-          ) : applied ? (
-            <AppliedNotice kind="job" objectId={j.id} onResubmit={() => setApplying(true)} />
+            <p className="py-1 text-center text-sm text-ink-400">This position is closed</p>
           ) : (
-            <button onClick={() => setApplying(true)} className="btn-primary w-full shadow-md shadow-primary-600/20">Apply</button>
-          )}
-          {dl !== 'closed' && j.application_link && (
-            <a href={j.application_link} target="_blank" rel="noopener noreferrer"
-              className="flex items-center justify-center gap-1.5 text-xs text-primary-600 hover:underline">
-              Employer's own application page <ExternalLink size={12} />
-            </a>
+            <>
+              <p className="text-center text-sm text-ink-700">LYDO only posts this opening. Apply directly with <strong>{j.company_or_org}</strong>.</p>
+              {j.application_link && (
+                <a href={j.application_link} target="_blank" rel="noopener noreferrer" className="btn-primary flex w-full items-center justify-center gap-1.5">
+                  Open the employer&apos;s application page <ExternalLink size={14} />
+                </a>
+              )}
+            </>
           )}
         </div>
         {viewing !== null && everyPhoto.length > 0 && <GalleryViewer photos={everyPhoto} start={Math.min(viewing, everyPhoto.length - 1)} onClose={() => setViewing(null)} />}
-        {applying && (
-          <ApplyModal kind="job" objectId={j.id} title={j.title} provider={j.company_or_org}
-            resubmit={applied?.status === 'rejected' || applied?.status === 'revoked'}
-            requirements={splitRequirements(j.requirements)} onClose={() => setApplying(false)} />
-        )}
       </div>
     </div>
   )
@@ -299,8 +248,6 @@ function JobCard({ job, onClick }: { job: Job; onClick: () => void }) {
         'bg-white rounded-xl border transition-all duration-200 p-4 group relative',
         dl === 'closed'
           ? 'border-ink-200 opacity-55'
-          : job.is_featured
-          ? 'border-amber-200 bg-gradient-to-r from-amber-50/60 to-white hover:border-amber-300 hover:shadow-md hover:shadow-amber-50'
           : 'border-ink-200 hover:border-primary/30 hover:shadow-md hover:shadow-primary/5'
       )}
     >
@@ -317,11 +264,6 @@ function JobCard({ job, onClick }: { job: Job; onClick: () => void }) {
           <div className="flex items-start justify-between gap-2 mb-1">
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
-                {job.is_featured && dl !== 'closed' && (
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-amber-600 flex items-center gap-0.5">
-                    <Star size={8} fill="currentColor" /> Featured
-                  </span>
-                )}
                 <span className={cn('text-[10px] font-semibold px-2 py-0.5 rounded-full', JOB_TYPE_COLORS[job.job_type] ?? 'bg-ink-100 text-ink-700')}>
                   {job.job_type_display}
                 </span>
@@ -369,11 +311,19 @@ function JobCard({ job, onClick }: { job: Job; onClick: () => void }) {
         </div>
       </div>
     </button>
-    <AppliedBadge kind="job" objectId={job.id} />
-    {/* Bookmark — outside the click-through button to avoid event bubbling issues */}
-    <div className="absolute top-3 right-3">
-      <BookmarkButton job={job} size={14} />
-    </div>
+    {/* where to apply: LYDO only posts the opening */}
+    {dl !== 'closed' && (job.application_link || job.contact_email) && (
+      <div className="mt-3 flex flex-wrap gap-2 sm:pl-[11.75rem]">
+        {job.application_link && (
+          <a href={job.application_link} target="_blank" rel="noopener noreferrer" className="btn-primary btn-sm inline-flex items-center gap-1.5">
+            Apply on the employer&apos;s page <ExternalLink size={12} />
+          </a>
+        )}
+        {job.contact_email && (
+          <a href={`mailto:${job.contact_email}`} className="btn-secondary btn-sm">Email {job.contact_email}</a>
+        )}
+      </div>
+    )}
     </div>
   )
 }
@@ -393,43 +343,23 @@ export default function JobsPage() {
     return () => clearTimeout(t)
   }, [search])
 
-  const showSaved = jobType === '__saved__'
-
   // All / filtered jobs — search sent to backend, other filters local
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['youth-jobs', jobType, industry, debouncedSearch],
     queryFn: () => {
       const params = new URLSearchParams()
-      if (jobType && !showSaved) params.set('job_type', jobType)
+      if (jobType) params.set('job_type', jobType)
       if (industry) params.set('industry', industry)
       if (debouncedSearch) params.set('search', debouncedSearch)
       return apiClient.get(`/jobs/?${params.toString()}`).then(r => toArray<Job>(r.data))
     },
-    enabled: !showSaved,
   })
 
-  // Saved jobs
-  const { data: savedData, isLoading: savedLoading } = useQuery({
-    queryKey: ['youth-saved-jobs'],
-    queryFn: () => apiClient.get('/jobs/saved/').then(r => toArray<Job>(r.data)),
-    enabled: showSaved,
-  })
+  const jobs = data ?? []
+  const isLoading_ = isLoading
+  const filtered = jobs
 
-  const jobs = showSaved ? (savedData ?? []) : (data ?? [])
-  const isLoading_ = showSaved ? savedLoading : isLoading
-
-  // Saved jobs are client-side filtered; all others are pre-filtered by backend
-  const filtered = showSaved && search
-    ? jobs.filter(j =>
-        j.title.toLowerCase().includes(search.toLowerCase()) ||
-        j.company_or_org.toLowerCase().includes(search.toLowerCase()) ||
-        j.location.toLowerCase().includes(search.toLowerCase())
-      )
-    : jobs
-
-  const featured   = filtered.filter(j => j.is_featured && getDeadlineStatus(j) !== 'closed')
-  const open       = filtered.filter(j => !j.is_featured && getDeadlineStatus(j) !== 'closed')
-  const closed     = filtered.filter(j => getDeadlineStatus(j) === 'closed')
+  const open       = filtered.filter(j => getDeadlineStatus(j) !== 'closed')
   const hasFilters = !!(jobType || industry)
 
   // Type counts for chips
@@ -533,7 +463,7 @@ export default function JobsPage() {
       {/* Results */}
       {isLoading_ ? (
         <ListSkeleton />
-      ) : isError && !showSaved ? (
+      ) : isError ? (
         <QueryError onRetry={() => refetch()} />
       ) : filtered.length === 0 ? (
         <EmptyState
@@ -544,41 +474,13 @@ export default function JobsPage() {
         />
       ) : (
         <div className="space-y-6">
-          {/* Featured */}
-          {featured.length > 0 && (
-            <section className="space-y-2">
-              <p className="text-xs font-bold uppercase tracking-widest text-amber-600 flex items-center gap-1.5">
-                <Star size={10} fill="currentColor" /> Featured
-              </p>
-              <div className="space-y-2">
-                {featured.map(j => <JobCard key={j.id} job={j} onClick={() => setSelected(j)} />)}
-              </div>
-            </section>
-          )}
-
           {/* Open */}
           {open.length > 0 && (
             <section className="space-y-2">
-              {featured.length > 0 && (
-                <p className="text-xs font-bold uppercase tracking-widest text-ink-400">All Open Positions</p>
-              )}
               <div className="space-y-2">
                 {open.map(j => <JobCard key={j.id} job={j} onClick={() => setSelected(j)} />)}
               </div>
             </section>
-          )}
-
-          {/* Closed */}
-          {closed.length > 0 && (
-            <details className="group">
-              <summary className="cursor-pointer text-xs font-semibold text-ink-400 hover:text-ink-600 select-none list-none flex items-center gap-1.5 py-1">
-                <span className="group-open:rotate-90 transition-transform inline-block">›</span>
-                {closed.length} closed position{closed.length !== 1 ? 's' : ''}
-              </summary>
-              <div className="mt-2 space-y-2">
-                {closed.map(j => <JobCard key={j.id} job={j} onClick={() => setSelected(j)} />)}
-              </div>
-            </details>
           )}
 
           <p className="text-xs text-center text-ink-400 pt-1">

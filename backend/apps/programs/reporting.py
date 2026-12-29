@@ -26,7 +26,7 @@ IS_REVISION = Q(submission_type__in=REPORTS, status__in=REVISION) | Q(submission
 
 STATE_LABEL = {'accepted': 'Accepted by LYDO', 'waiting': 'Waiting for LYDO', 'revision': 'Revision requested'}
 
-KINDS = {'proposal': 'PPA (approved proposal)', 'ppa': 'Activity without proposal', 'policy': 'Policy'}
+KINDS = {'proposal': 'PPA (approved proposal)', 'ppa': 'Accomplishment report (no proposal)', 'policy': 'Policy'}
 PARTICIPANTS = ('male_participants', 'female_participants', 'lgbtq_participants', 'prefer_not_say_participants')
 QUARTERS = {1: 'Q1 (Jan–Mar)', 2: 'Q2 (Apr–Jun)', 3: 'Q3 (Jul–Sep)', 4: 'Q4 (Oct–Dec)'}
 

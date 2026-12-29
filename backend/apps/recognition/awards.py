@@ -21,7 +21,6 @@ def _attended(user):
 
 def _checks():
     """badge name -> function(user) -> bool"""
-    from apps.applications.models import OpportunityApplication, ScholarshipApplication
     from apps.community.models import CommunityPost
     from apps.compliance.models import SKComplianceRecord
     from apps.events.models import PollResponse, SurveyResponse
@@ -37,7 +36,6 @@ def _checks():
         'Event Goer': lambda u: _attended(u).exists(),
         'Governance Star': lambda u: _attended(u).filter(event__event_type__in=['town_hall', 'consultation']).exists(),
         'SK Champion': lambda u: SKComplianceRecord.objects.filter(submitted_by=u, status__in=['verified', 'published']).exists(),
-        'Career Starter': lambda u: OpportunityApplication.objects.filter(applicant=u).exists() or ScholarshipApplication.objects.filter(applicant=u).exists(),
         'Project Leader': lambda u: YouthOrganization.objects.filter(submitted_by=u, status='approved').exists(),
         'Team Player': lambda u: OrgMembershipApplication.objects.filter(applicant=u, status='accepted').exists(),
         'Voice of the Youth': lambda u: SurveyResponse.objects.filter(user=u).exists(),

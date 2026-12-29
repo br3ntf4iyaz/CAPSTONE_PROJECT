@@ -1,16 +1,17 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, CheckCircle2, ChevronDown, Clock, ExternalLink, Eye, FileCheck2, FileText, Flag, Globe2, History, RotateCcw, ShieldAlert, ShieldCheck, Undo2, Upload, X } from 'lucide-react'
+import { AlertTriangle, CheckSquare, ChevronDown, Eye, History, RotateCcw, ShieldAlert, Square, Undo2, Upload, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { cn } from '@/utils'
 import { PageSpinner } from '@/components/ui/Spinner'
-import { StatusChip, StatusLegend, fmtDate, type ComplianceStatus } from '@/components/ComplianceStatus'
-import { KpiCard, type Tone } from '@/components/ComplianceKit'
+import { StatusChip, fmtDate, type ComplianceStatus } from '@/components/ComplianceStatus'
 import ComplianceDial from '@/components/ComplianceDial'
 import { apiMessage, downloadWithLogin } from '../lms'
-import { RequirementActions, StateBadge, SubmitDocumentModal, useMyChecklist, type MyRequirement } from '../components/RequirementSubmit'
+import { RequirementActions, SubmitDocumentModal, useMyChecklist, type MyRequirement } from '../components/RequirementSubmit'
+import RepresentativeBanner from '../components/RepresentativeBanner'
+import FrequencyGroups from '../components/FrequencyGroups'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
 
 interface Rec {
@@ -33,6 +34,71 @@ interface Overview {
   summary: { total: number; completed: number; pending: number; overdue: number; for_verification: number; returned: number; verified: number; published: number }
   me: { role: 'admin' | 'sk'; barangay: { id: number; name: string } | null; can_submit: boolean; needs_verification: boolean }
   categories: { key: string; short: string; label: string; kind: 'single' | 'quarterly' | 'monthly'; description: string; other?: boolean }[]
+  rows?: { cells: Record<string, { periods: Period[] }> }[]
+}
+
+interface Period { quarter: number | null; month: number | null; status: ComplianceStatus; workflow: string | null }
+
+type Mark = 'todo' | 'overdue' | 'draft' | 'returned' | 'sent' | 'verified'
+const MARK: Record<Mark, { Icon: React.ElementType; box: string; word: string }> = {
+  todo: { Icon: Square, box: 'text-gray-400', word: 'Not yet submitted' },
+  overdue: { Icon: AlertTriangle, box: 'text-red-600', word: 'Overdue' },
+  draft: { Icon: Square, box: 'text-yellow-600', word: 'Draft saved, not sent yet' },
+  returned: { Icon: RotateCcw, box: 'text-orange-600', word: 'Returned: correct it and send again' },
+  sent: { Icon: CheckSquare, box: 'text-sky-600', word: 'Submitted, waiting for LYDO' },
+  verified: { Icon: CheckSquare, box: 'text-emerald-600', word: 'Verified by LYDO' },
+}
+const SENT = ['submitted', 'under_verification', 'verified', 'published']
+const DONE = ['verified', 'published']
+
+/** Where one requirement stands, from the same records as the rest of the page. A monthly or quarterly one is ticked when every
+ *  month or quarter that has already ended was sent. */
+function markOf(periods: Period[], kind: 'single' | 'quarterly' | 'monthly', year: number, draft: boolean): { mark: Mark; text: string } {
+  const is = (p: Period, list: string[]) => list.includes(p.workflow ?? p.status)
+  if (kind === 'single') {
+    const p = periods[0]
+    const mark: Mark = !p ? 'todo' : is(p, DONE) ? 'verified' : is(p, SENT) ? 'sent' : is(p, ['returned']) ? 'returned'
+      : draft || p.status === 'draft' ? 'draft' : p.status === 'overdue' ? 'overdue' : 'todo'
+    return { mark, text: MARK[mark].word }
+  }
+  const unit = kind === 'monthly' ? 'month' : 'quarter'
+  const today = new Date()
+  const ended = periods.filter(p => new Date(year, p.month ?? (p.quarter ?? 0) * 3, 1) <= today)
+  const missing = ended.filter(p => !is(p, SENT)).length
+  const sent = periods.filter(p => is(p, SENT)).length
+  const count = `${sent} of ${periods.length} ${unit}s sent`
+  if (periods.some(p => is(p, ['returned']))) return { mark: 'returned', text: `${MARK.returned.word} · ${count}` }
+  if (missing) return { mark: ended.some(p => p.status === 'overdue') ? 'overdue' : 'todo', text: `${missing} ${unit}${missing === 1 ? '' : 's'} to send now · ${count}` }
+  if (!sent) return { mark: 'todo', text: `No ${unit} has ended yet · ${count}` }
+  const verified = periods.every(p => is(p, DONE))
+  return { mark: verified ? 'verified' : 'sent', text: `${verified ? 'All verified' : 'Up to date'} · ${count}` }
+}
+
+/** One line of the checklist. It opens to show what to submit and what was sent. */
+function ChecklistRow({ title, mark, text, open, onToggle, action, children }: {
+  title: string; mark: Mark; text: string; open: boolean; onToggle: () => void; action?: React.ReactNode; children: React.ReactNode
+}) {
+  const m = MARK[mark]
+  return (
+    <section className={cn('overflow-hidden rounded-2xl border bg-white', open ? 'border-primary-300' : 'border-gray-200')}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+        <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-w-0 flex-1 basis-60 items-center gap-3 text-left">
+          <m.Icon size={22} aria-hidden className={cn('shrink-0', m.box)} />
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold text-gray-900">{title}</span>
+            <span className={cn('block text-xs font-medium', mark === 'todo' ? 'text-gray-500' : m.box)}>{text}</span>
+          </span>
+        </button>
+        <div className="ml-auto flex items-center gap-2">
+          {action}
+          <button type="button" onClick={onToggle} aria-label={`${open ? 'Hide' : 'Show'} details of ${title}`} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100">
+            <ChevronDown size={18} className={cn('transition-transform', open && 'rotate-180')} />
+          </button>
+        </div>
+      </div>
+      {open && <div className="border-t border-gray-100">{children}</div>}
+    </section>
+  )
 }
 
 const peso = (v: string | null | undefined) => (v ? `₱${Number(v).toLocaleString('en-PH', { minimumFractionDigits: 2 })}` : null)
@@ -43,7 +109,9 @@ export default function SKCompliancePage() {
     queryKey: ['sk-compliance-overview', year],
     queryFn: () => apiClient.get('/compliance/sk/overview/', { params: year ? { year } : {} }).then(r => r.data as Overview),
     retry: false,
+    refetchInterval: 30_000,   // LYDO's review shows up without reloading
   })
+  const mine = useMyChecklist()
 
   if (q.isLoading) return <PageSpinner />
   if (q.isError || !q.data) {
@@ -56,17 +124,12 @@ export default function SKCompliancePage() {
     )
   }
   const o = q.data
-  const s = o.summary
-  const kpis: { label: string; value: number; icon: React.ReactNode; tone: Tone }[] = [
-    { label: 'Total required', value: s.total, icon: <FileText size={16} />, tone: 'ink' },
-    { label: 'Completed', value: s.completed, icon: <CheckCircle2 size={16} />, tone: 'green' },
-    { label: 'Pending', value: s.pending, icon: <Clock size={16} />, tone: 'yellow' },
-    { label: 'Overdue', value: s.overdue, icon: <AlertTriangle size={16} />, tone: 'red' },
-    { label: 'Submitted for verification', value: s.for_verification, icon: <FileCheck2 size={16} />, tone: 'sky' },
-    { label: 'Returned for correction', value: s.returned, icon: <RotateCcw size={16} />, tone: 'orange' },
-    { label: 'Verified', value: s.verified, icon: <ShieldCheck size={16} />, tone: 'green' },
-    { label: 'Published', value: s.published, icon: <Globe2 size={16} />, tone: 'blue' },
-  ]
+  const cells = o.rows?.[0]?.cells ?? {}
+  const list = o.categories.filter(c => cells[c.key]?.periods.length).map(c => ({
+    ...c, ...markOf(cells[c.key].periods, c.kind, o.year, mine.data?.requirements.find(r => r.type === c.key)?.status === 'draft'),
+  }))
+  const count = (...marks: Mark[]) => list.filter(c => marks.includes(c.mark)).length
+  const submitted = count('sent', 'verified')
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-10">
@@ -74,10 +137,9 @@ export default function SKCompliancePage() {
         <div className="ph-stripe absolute inset-x-0 top-0 h-1" aria-hidden />
         <div aria-hidden className="pointer-events-none absolute -bottom-20 -right-16 h-64 w-64 rounded-full bg-accent-400/20 blur-2xl" />
         <div className="absolute right-6 top-6 hidden sm:block"><ComplianceDial percent={o.percent} size={108} /></div>
-        <p className="eyebrow-on-dark mb-2 relative">SK Compliance Monitoring System</p>
         <h1 className="font-display text-3xl font-extrabold leading-tight">{o.me.barangay?.name ?? 'Your barangay'}</h1>
         <p className="mt-2 max-w-2xl text-sm text-primary-100">
-          Submit the five required documents, follow their deadlines and see when LYDO verifies and publishes them on the{' '}
+          Upload your SK documents and follow their deadlines. Only the CBYDP, ABYIP and Annual Budget are checked by LYDO. The others count as soon as you upload them. The CBYDP, ABYIP, Annual Budget, RCB and MIL can also be published on the{' '}
           <Link to="/fpdpb" className="font-semibold underline">FPDPB</Link>.
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -85,11 +147,11 @@ export default function SKCompliancePage() {
             {o.years.map(y => <option key={y} value={y}>{y}</option>)}
           </select>
           <span className="rounded-full bg-white/15 px-3 py-1 text-sm font-semibold">{o.percent}% complete</span>
-          <Link to="/sk-requirements" className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-sm font-semibold text-primary-800 hover:bg-primary-50">
-            <Upload size={14} /> Upload CBYDP, ABYIP or Annual Budget
-          </Link>
+
         </div>
       </header>
+
+      <RepresentativeBanner />
 
       {o.me.needs_verification && (
         <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
@@ -98,71 +160,100 @@ export default function SKCompliancePage() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {kpis.map(c => <KpiCard key={c.label} {...c} />)}
-      </div>
       <div className="rounded-2xl border border-ink-100 bg-white p-4 shadow-sm">
-        <div className="mb-2 flex items-center justify-between text-xs font-semibold text-ink-600"><span>{o.year} compliance</span><span className="text-primary-700">{o.percent}%</span></div>
-        <div className="h-2.5 overflow-hidden rounded-full bg-ink-100"><div className="h-full rounded-full bg-gradient-to-r from-primary-600 to-emerald-500 transition-all duration-700" style={{ width: `${o.percent}%` }} /></div>
-        <div className="mt-3"><StatusLegend /></div>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-display text-lg font-bold text-gray-900">Requirements checklist {o.year}</h2>
+          <p className="text-sm font-bold text-primary-700">{submitted} of {list.length} submitted</p>
+        </div>
+        <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-ink-100" role="progressbar" aria-label="Requirements submitted" aria-valuenow={submitted} aria-valuemin={0} aria-valuemax={list.length}>
+          <div className="h-full rounded-full bg-gradient-to-r from-primary-600 to-emerald-500 transition-all duration-700" style={{ width: `${list.length ? (submitted / list.length) * 100 : 0}%` }} />
+        </div>
+        <p className="mt-2 text-xs text-ink-600">
+          A box turns green when the document counts ({count('verified')} so far). The CBYDP, ABYIP and Annual Budget stay blue while LYDO checks them.
+          {count('returned') > 0 && <strong className="text-orange-700"> {count('returned')} returned.</strong>}
+          {count('overdue') > 0 && <strong className="text-red-700"> {count('overdue')} overdue.</strong>}
+        </p>
       </div>
 
-      {o.categories.map(c => c.other
-        ? <OtherCategory key={c.key} cat={c} />
-        : <Category key={c.key} cat={c} year={o.year} barangayId={o.me.barangay?.id ?? 0} canSubmit={o.me.can_submit} />)}
+      <FrequencyGroups items={list} keyOf={c => c.key} list="space-y-2">
+        {c => c.other
+          ? <OtherCategory cat={c} mark={c.mark} text={c.text} />
+          : <Category cat={c} mark={c.mark} text={c.text} year={o.year} barangayId={o.me.barangay?.id ?? 0} canSubmit={o.me.can_submit} />}
+      </FrequencyGroups>
     </div>
   )
 }
 
-/** Annex H, Policies, Minutes, KK Assembly, Linggo ng Kabataan: one document each, submitted with the form and verified by LYDO. */
-function OtherCategory({ cat }: { cat: Overview['categories'][number] }) {
-  const [open, setOpen] = useState(true)
+/** CBYDP, ABYIP and the Annual Budget: the upload button (and the draft, if one is saved). What was sent is listed below it, with its
+ *  own download and withdraw buttons. */
+function SingleUpload({ code, year }: { code: string; year: number }) {
+  const [submitting, setSubmitting] = useState<MyRequirement | null>(null)
+  const mine = useMyChecklist()
+  const item = mine.data?.requirements.find(r => r.type === code)
+  const thisYear = new Date().getFullYear()
+  if (!item) return null
+  return (
+    <div className="mb-4 space-y-2.5 rounded-xl border border-primary-100 bg-primary-50/50 p-3.5">
+      {year !== thisYear ? <p className="text-sm text-gray-600">You are looking at {year}. To upload, switch the year at the top to {thisYear}.</p> : (
+        <>
+          {item.instructions && item.status !== 'verified' && <p className="text-xs text-primary-900"><strong>What to submit:</strong> {item.instructions}</p>}
+          {item.status === 'draft' && <p className="text-xs font-semibold text-yellow-800">You saved a draft. It is not sent to LYDO yet.</p>}
+          {item.status === 'returned' && <p className="text-xs font-semibold text-amber-900">LYDO returned it. Read the remarks below, then send the corrected file.</p>}
+          {item.status === 'submitted' && <p className="text-xs text-gray-600">Sent. It is waiting for LYDO.</p>}
+          {item.status === 'verified' && <p className="text-xs text-gray-600">This requirement is complete.</p>}
+          <RequirementActions item={item} onSubmit={setSubmitting} only="upload" />
+        </>
+      )}
+      {submitting && <SubmitDocumentModal item={submitting} onClose={() => setSubmitting(null)} />}
+    </div>
+  )
+}
+
+/** Annex H, Policies, Minutes, KK Assembly, Linggo ng Kabataan: one document each, accepted as soon as it is uploaded. */
+function OtherCategory({ cat, mark, text }: { cat: Overview['categories'][number]; mark: Mark; text: string }) {
+  const [open, setOpen] = useState(false)
   const [submitting, setSubmitting] = useState<MyRequirement | null>(null)
   const mine = useMyChecklist()
   const item = mine.data?.requirements.find(r => r.type === cat.key)
   return (
-    <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} className="flex w-full items-center justify-between gap-3 bg-gray-50 px-5 py-4 text-left">
-        <div className="min-w-0">
-          <h2 className="font-semibold text-gray-900">{cat.label}</h2>
-          <p className="mt-0.5 text-xs leading-relaxed text-gray-500">{cat.description}</p>
-        </div>
-        <ChevronDown size={18} className={cn('shrink-0 text-gray-400 transition-transform', open && 'rotate-180')} />
-      </button>
-      {open && (
-        <div className="space-y-3 p-5">
+    <>
+      <ChecklistRow title={cat.label} mark={mark} text={text} open={open} onToggle={() => setOpen(o => !o)}
+        action={!open && item?.can_submit && <button type="button" className="btn-primary btn-sm" onClick={() => setSubmitting(item)}><Upload size={13} /> {item.status === 'returned' ? 'Submit again' : item.status === 'draft' ? 'Edit draft' : 'Submit'}</button>}>
+        <div className="space-y-3 p-4">
+          <p className="text-xs leading-relaxed text-gray-500">{cat.description}</p>
           {mine.isLoading ? <PageSpinner /> : !item ? <p className="text-sm text-gray-500">This requirement does not apply to your barangay.</p> : (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <StateBadge state={item.status} />
-                <span className="text-xs text-gray-500">{item.due_date ? `Deadline ${fmtDate(item.due_date)}` : 'No deadline has been set yet'}</span>
-              </div>
+              <p className="text-xs text-gray-500">{item.due_date ? `Deadline ${fmtDate(item.due_date)}` : 'No deadline has been set yet'}</p>
+              {(item.period_year || item.submitted_at) && <p className="text-xs text-gray-600">{[item.period_year ? `For ${item.period_year}${item.period_label ? `, ${item.period_label}` : ''}` : '', item.submitted_at ? `Submitted ${fmtDate(item.submitted_at)}` : ''].filter(Boolean).join(' · ')}</p>}
               {item.instructions && item.status !== 'verified' && <p className="rounded-lg bg-primary-50/70 px-3 py-2 text-xs text-primary-900"><strong>What to submit:</strong> {item.instructions}</p>}
+              {item.status === 'verified' && item.remarks && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-900"><strong>LYDO:</strong> {item.remarks}</p>}
+              {item.sk_remarks && item.status !== 'not_submitted' && <p className="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600"><strong>Your remarks:</strong> {item.sk_remarks}</p>}
               {item.status === 'returned' && item.remarks && <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"><strong>LYDO asked you to correct:</strong> {item.remarks}</p>}
-              {item.status === 'submitted' && <p className="text-xs text-gray-500">Waiting for LYDO to review it.</p>}
-              {item.status === 'verified' && <p className="text-xs text-gray-500">Verified by LYDO. To change it, ask LYDO to reopen it.</p>}
+              {item.status === 'verified' && <p className="text-xs text-gray-500">Accepted. This requirement is complete. You can upload a new file to replace it.</p>}
               <RequirementActions item={item} onSubmit={setSubmitting} />
             </>
           )}
         </div>
-      )}
+      </ChecklistRow>
       {submitting && <SubmitDocumentModal item={submitting} onClose={() => setSubmitting(null)} />}
-    </section>
+    </>
   )
 }
 
-function Category({ cat, year, barangayId, canSubmit }: { cat: Overview['categories'][number]; year: number; barangayId: number; canSubmit: boolean }) {
-  const [open, setOpen] = useState(cat.kind === 'single' || cat.kind === 'quarterly')
+function Category({ cat, mark, text, year, barangayId, canSubmit }: { cat: Overview['categories'][number]; mark: Mark; text: string; year: number; barangayId: number; canSubmit: boolean }) {
+  const [open, setOpen] = useState(false)
+  const [submitting, setSubmitting] = useState<MyRequirement | null>(null)
+  const mine = useMyChecklist()
+  const item = mine.data?.requirements.find(r => r.type === cat.key)
   const [modal, setModal] = useState<Slot | null>(null)
   const [history, setHistory] = useState<number | null>(null)
-  const [removal, setRemoval] = useState<Rec | null>(null)
   const qc = useQueryClient()
   const refresh = () => { qc.invalidateQueries({ queryKey: ['sk-compliance-slots'] }); qc.invalidateQueries({ queryKey: ['sk-compliance-overview'] }); qc.invalidateQueries({ queryKey: ['sk-requirements-mine'] }) }
   // take back a submission that LYDO has not verified yet
   const withdraw = useMutation({
     mutationFn: (id: number) => apiClient.post(`/compliance/sk/records/${id}/withdraw/`).then(r => r.data as { back_to_draft: boolean }),
     onSuccess: d => {
-      toast.success(d.back_to_draft ? 'Withdrawn. Your file is saved as a draft in SK Requirements: you can change it, send it again or delete it there.' : 'Withdrawn and deleted. You can submit it again.')
+      toast.success(d.back_to_draft ? 'Withdrawn. Your file is saved as a draft: you can change it, send it again or delete it.' : 'Withdrawn and deleted. You can submit it again.')
       refresh()
     },
     onError: e => toast.error(apiMessage(e)),
@@ -173,32 +264,18 @@ function Category({ cat, year, barangayId, canSubmit }: { cat: Overview['categor
     enabled: open,
   })
   const d = q.data
-  const done = d?.slots.filter(s => s.status === 'verified' || s.status === 'published').length ?? 0
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} className="flex w-full items-center justify-between gap-3 bg-gray-50 px-5 py-4 text-left">
-        <div className="min-w-0">
-          <h2 className="font-semibold text-gray-900">{cat.label}</h2>
-          <p className="mt-0.5 text-xs leading-relaxed text-gray-500">{cat.description}</p>
-          {d && <p className="mt-1 text-xs font-semibold text-gray-600">{done} of {d.slots.length} completed</p>}
-        </div>
-        <ChevronDown size={18} className={cn('shrink-0 text-gray-400 transition-transform', open && 'rotate-180')} />
-      </button>
-
-      {open && (
-        <div className="p-5">
+    <>
+      <ChecklistRow title={cat.label} mark={mark} text={text} open={open} onToggle={() => setOpen(o => !o)}
+        action={!open && (cat.kind === 'single'
+          ? item?.can_submit && year === new Date().getFullYear() && <button type="button" className="btn-primary btn-sm" onClick={() => setSubmitting(item)}><Upload size={13} /> {item.status === 'returned' ? 'Submit again' : item.status === 'draft' ? 'Edit draft' : 'Submit'}</button>
+          : canSubmit && (mark === 'todo' || mark === 'overdue' || mark === 'returned') && <button type="button" className="btn-primary btn-sm" onClick={() => setOpen(true)}><Upload size={13} /> Submit</button>)}>
+        <div className="p-4">
+          <p className="mb-3 text-xs leading-relaxed text-gray-500">{cat.description}</p>
           {q.isLoading ? <PageSpinner /> : q.isError || !d ? <p className="text-sm text-red-600">Could not load this section.</p> : (
             <>
-              {d.manage_url && (
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary-100 bg-primary-50/50 p-3.5 text-sm">
-                  <p className="text-gray-700">
-                    {cat.key === 'cbydp' ? 'The CBYDP is a three-year plan.' : ''} Upload and update this document in the existing <strong>SK Requirements</strong> page.
-                    LYDO then verifies it here.
-                  </p>
-                  <Link to={d.manage_url} className="btn-primary btn-sm shrink-0"><ExternalLink size={13} /> Open SK Requirements</Link>
-                </div>
-              )}
+              {cat.kind === 'single' && <SingleUpload code={cat.key} year={year} />}
 
               <ul className="divide-y divide-gray-100">
                 {d.slots.map((s, i) => {
@@ -239,15 +316,9 @@ function Category({ cat, year, barangayId, canSubmit }: { cat: Overview['categor
                           )}
                           {rec && (rec.status === 'submitted' || rec.status === 'under_verification') && (
                             <button type="button" disabled={withdraw.isPending}
-                              onClick={async () => { if (await confirmDialog({ title: `Withdraw ${s.label}?`, description: 'LYDO will no longer review it. ' + (cat.kind === 'single' ? 'Your file goes back to a draft in SK Requirements.' : 'The document you sent is deleted and you can submit it again.'), confirmLabel: 'Withdraw', tone: 'danger' })) withdraw.mutate(rec.id) }}
+                              onClick={async () => { if (await confirmDialog({ title: `Withdraw ${s.label}?`, description: 'LYDO will no longer review it. ' + (cat.kind === 'single' ? 'Your file goes back to a draft, which you can change, send again or delete.' : 'The document you sent is deleted and you can submit it again.'), confirmLabel: 'Withdraw', tone: 'danger' })) withdraw.mutate(rec.id) }}
                               className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-50 disabled:opacity-50">
                               <Undo2 size={13} /> Withdraw
-                            </button>
-                          )}
-                          {rec && (rec.status === 'verified' || rec.status === 'published') && (
-                            <button type="button" onClick={() => setRemoval(rec)}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-50">
-                              <Flag size={13} /> Ask LYDO to remove
                             </button>
                           )}
                           {s.history.length > 1 && (
@@ -291,38 +362,11 @@ function Category({ cat, year, barangayId, canSubmit }: { cat: Overview['categor
             </>
           )}
         </div>
-      )}
+      </ChecklistRow>
 
+      {submitting && <SubmitDocumentModal item={submitting} onClose={() => setSubmitting(null)} />}
       {modal && d && <SubmitModal cat={cat} slot={modal} year={year} onClose={() => setModal(null)} />}
-      {removal && <RemovalRequestModal rec={removal} label={cat.short} onClose={() => setRemoval(null)} />}
-    </section>
-  )
-}
-
-/** A document LYDO verified or published can only be taken down by LYDO: the SK tells LYDO why. */
-function RemovalRequestModal({ rec, label, onClose }: { rec: Rec; label: string; onClose: () => void }) {
-  const [reason, setReason] = useState('')
-  const send = useMutation({
-    mutationFn: () => apiClient.post(`/compliance/sk/records/${rec.id}/request-removal/`, { reason: reason.trim() }),
-    onSuccess: () => { toast.success('Sent. LYDO will look at your request.'); onClose() },
-    onError: e => toast.error(apiMessage(e)),
-  })
-  return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Ask LYDO to remove this document">
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-        <div className="mb-3 flex items-start justify-between gap-3">
-          <div><h2 className="text-lg font-bold text-gray-900">Ask LYDO to remove it</h2>
-            <p className="mt-1 text-sm text-gray-600">{label} was already {rec.status === 'published' ? 'published' : 'verified'} by LYDO{rec.status === 'published' ? ', so anyone can see it' : ''}. Only LYDO can take it down.</p></div>
-          <button type="button" aria-label="Close" className="rounded-lg p-1 text-gray-500 hover:bg-gray-100" onClick={onClose}><X size={18} /></button>
-        </div>
-        <label className="label">Why should it be removed?</label>
-        <textarea className="input" rows={3} maxLength={500} value={reason} onChange={e => setReason(e.target.value)} placeholder="For example: I sent the wrong file." />
-        <div className="mt-5 flex justify-end gap-2">
-          <button type="button" className="btn-secondary btn-sm" onClick={onClose}>Cancel</button>
-          <button type="button" className="btn-primary btn-sm" disabled={reason.trim().length < 5 || send.isPending} onClick={() => send.mutate()}>{send.isPending ? 'Sending…' : 'Send to LYDO'}</button>
-        </div>
-      </div>
-    </div>
+    </>
   )
 }
 
@@ -347,13 +391,22 @@ function SubmitModal({ cat, slot, year, onClose }: { cat: Overview['categories']
       return apiClient.post('/compliance/sk/records/', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
     },
     onSuccess: () => {
-      toast.success(none ? 'Declaration submitted. It waits for LYDO verification.' : 'Submitted. It waits for LYDO verification.')
+      toast.success(none ? 'Declaration submitted. It counts for this period.' : 'Uploaded. It counts for this period.')
       qc.invalidateQueries({ queryKey: ['sk-compliance-slots'] })
       qc.invalidateQueries({ queryKey: ['sk-compliance-overview'] })
       onClose()
     },
     onError: (e: any) => toast.error(e?.message && !e?.response ? e.message : apiMessage(e)),
   })
+  // the SK checks that this is the right file for the right period before LYDO gets it
+  const confirmAndSend = async () => {
+    const chosen = file.current?.files?.[0]
+    if (!none && !chosen) { toast.error('Choose the document to upload.'); return }
+    const ok = await confirmDialog(none
+      ? { title: 'Declare none for this period?', description: `You are declaring NONE FOR THE PERIOD for ${slot.label}. It counts as soon as you submit it.`, confirmLabel: 'Submit declaration', tone: 'primary' }
+      : { title: 'Is this the correct document?', description: `"${chosen!.name}" will be sent to LYDO as the ${cat.short} for ${slot.label}. Check that it is the right file and period.`, confirmLabel: 'Yes, submit it', tone: 'primary' })
+    if (ok) m.mutate()
+  }
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={`Submit ${slot.label}`}>
       <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
@@ -382,7 +435,7 @@ function SubmitModal({ cat, slot, year, onClose }: { cat: Overview['categories']
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" className="btn-secondary btn-sm" onClick={onClose}>Cancel</button>
           <button type="button" className="btn-primary btn-sm" disabled={m.isPending}
-            onClick={async () => { if (!none || await confirmDialog({ title: 'Declare none for this period?', description: 'You are declaring NONE FOR THE PERIOD for ' + slot.label + '. LYDO will verify this declaration.', confirmLabel: 'Submit declaration', tone: 'primary' })) m.mutate() }}>
+            onClick={confirmAndSend}>
             {m.isPending ? 'Submitting…' : none ? 'Submit declaration' : 'Submit document'}
           </button>
         </div>

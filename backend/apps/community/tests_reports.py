@@ -56,6 +56,17 @@ class ReportTests(APITestCase):
         r = ContentReport.objects.get()
         self.assertEqual((r.target_kind, r.status, r.reason), ('post', 'open', 'privacy_minor'))
 
+    def test_a_safety_report_alerts_lydo_at_once_and_a_spam_report_waits_in_the_inbox(self):
+        self.client.force_authenticate(self.reporter)
+        self.assertEqual(self.report_post('harassment').status_code, 201)
+        urgent = Notification.objects.get(user=self.admin, title='Urgent community report')
+        report = ContentReport.objects.get()
+        self.assertEqual(urgent.link, f'/admin/community-reports?report={report.pk}')
+        self.assertIn('Bullying or harassment', urgent.message)
+        other = CommunityPost.objects.create(author=self.author, content='Buy now')
+        self.client.post(f'/api/community/posts/{other.pk}/report/', {'reason': 'spam'}, format='json')
+        self.assertEqual(Notification.objects.filter(user=self.admin, title='Urgent community report').count(), 1)
+
     def test_bad_reason_and_own_content_are_refused(self):
         self.login(self.reporter)
         self.assertEqual(self.report_post('nonsense').status_code, 400)

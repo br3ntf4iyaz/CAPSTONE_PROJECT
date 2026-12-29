@@ -4,7 +4,7 @@ One workflow on top of the existing YouthOrganization record:
 
     leader: draft -> submitted/pending review -> (returned for compliance -> resubmitted) -> approved for LOCAL registration
     LYDO:   verifies each document by hand, approves / returns / rejects, issues the local certificate,
-            tracks the endorsement to NYC (a separate status), the LYDC nominations, annual reports, renewal and lifecycle.
+            tracks the endorsement to NYC (a separate status), the LYDC nominations, and lifecycle.
 
 Nothing here marks an organization as NYC / YORP registered unless an administrator records NYC's own confirmation.
 """
@@ -12,7 +12,7 @@ import csv
 import io
 import os
 import textwrap
-from datetime import date, timedelta
+from datetime import date
 
 from django.db import transaction
 from django.db.models import Q
@@ -33,7 +33,7 @@ from apps.notifications.views import create_notification
 
 from .models import (
     ENDORSERS, REGISTRY_DOCUMENTS, OrgDocument, OrgLydcNomination, OrgMemberRecord, OrgOfficerRecord, OrgOpportunity,
-    OrgOpportunityRecord, OrgRegistryEvent, OrgRenewal, OrgReport, RegistrySettings, YouthOrganization, ensure_registry_documents,
+    OrgOpportunityRecord, OrgRegistryEvent, RegistrySettings, YouthOrganization, ensure_registry_documents,
 )
 from .serializers import sanitize
 from rest_framework.exceptions import ValidationError as DRFValidationError
@@ -103,13 +103,6 @@ def _tell_admins(title, message, link='/admin/yorp'):
         pass
 
 
-def _add_years(d, years):
-    try:
-        return d.replace(year=d.year + years)
-    except ValueError:      # 29 February
-        return d.replace(year=d.year + years, day=28)
-
-
 def _text(data, key, limit=2000):
     return sanitize(str(data.get(key, '') or '').strip())[:limit]
 
@@ -137,7 +130,7 @@ def profile_blockers(org):
     need = [('org_kind', 'Choose whether the organization is a YO or a YSO'), ('name', 'Official organization name'),
             ('date_established', 'Date established'), ('address', 'Organization address'), ('barangay', 'Barangay'),
             ('contact_phone', 'Contact number'), ('contact_email', 'Official email address'), ('contact_person', 'Organization president or head'),
-            ('advocacy', 'Primary advocacy'), ('purpose', 'Organization purpose'), ('activities', 'Description of activities'),
+            ('advocacy', 'Primary advocacy'),
             ('classification', 'Organization affiliation (community, school or faith-based)')]
     for field, label in need:
         if not getattr(org, field):
@@ -147,12 +140,18 @@ def profile_blockers(org):
     return out
 
 
+def members_of(org):
+    """How many members the organization has: what it declared, or the names typed in the older form."""
+    return org.member_count or org.member_records.count()
+
+
 def member_blockers(org, minimum=None):
     minimum = minimum or RegistrySettings.get().min_members
     out = []
     people = list(org.member_records.all())
-    if len(people) < minimum:
-        out.append(f'At least {minimum} active members are required (you have {len(people)})')
+    count = members_of(org)
+    if count < minimum:
+        out.append(f'At least {minimum} active members are required (you have {count})')
     youth_only = org.org_kind == 'yo'
     for m in people:
         if m.age < 15:
@@ -169,8 +168,6 @@ def member_blockers(org, minimum=None):
                 out.append(f'Officer {o.name}: officers of a Youth Organization are aged 15 to 30 (advisers may be older)')
             elif o.age < 18 and not o.guardian_consent:
                 out.append(f'Officer {o.name} is a minor: parental or guardian consent is required')
-    if not org.officer_records.filter(is_adviser=False).exists():
-        out.append('Add the directory of officers (at least one officer)')
     return list(dict.fromkeys(out))
 
 
@@ -206,23 +203,6 @@ def doc_dict(d, org):
     }
 
 
-def days_left(org):
-    if not org.registration_valid_until:
-        return None
-    return (org.registration_valid_until - timezone.localdate()).days
-
-
-def renewal_state(org):
-    days = days_left(org)
-    if days is None or org.app_status != 'approved':
-        return 'none'
-    if days < 0:
-        return 'expired'
-    if days <= RegistrySettings.get().reminder_days:
-        return 'due'
-    return 'valid'
-
-
 APPLICANT_TYPES = {'general_youth': 'General Youth', 'sk': 'SK Official', 'youth_org_leader': 'Youth Organization Leader'}
 
 
@@ -234,11 +214,10 @@ def row(org):
         'id': org.pk, 'name': org.name, 'reference_number': org.reference_number, 'org_kind': org.org_kind, 'org_kind_display': org.get_org_kind_display(),
         'classification': org.classification, 'classification_display': org.get_classification_display(),
         'advocacy': org.advocacy, 'primary_center': org.primary_center, 'primary_center_label': CENTER_LABEL.get(org.primary_center, ''),
-        'members': org.member_records.count(), 'barangay': org.barangay, 'is_demo': org.is_demo,
+        'members': members_of(org), 'barangay': org.barangay, 'is_demo': org.is_demo,
         'app_status': org.app_status, 'app_status_display': org.get_app_status_display(), 'submitted_at': org.submitted_at, 'updated_at': org.updated_at,
         'lifecycle': org.lifecycle, 'lifecycle_display': org.get_lifecycle_display(),
-        'local_reg_number': org.local_reg_number, 'local_reg_date': org.local_reg_date, 'valid_until': org.registration_valid_until,
-        'days_left': days_left(org), 'renewal_state': renewal_state(org),
+        'local_reg_number': org.local_reg_number, 'local_reg_date': org.local_reg_date,
         'nyc_status': org.nyc_status, 'nyc_status_display': org.get_nyc_status_display(),
         'certificate_number': org.certificate_number, 'nyc_endorsement_ref': org.nyc_endorsement_ref,
     }
@@ -250,7 +229,7 @@ def detail(org, request):
     data = row(org)
     data.update({
         'date_established': org.date_established, 'address': org.address, 'contact_phone': org.contact_phone, 'contact_email': org.contact_email,
-        'contact_person': org.contact_person, 'purpose': org.purpose, 'activities': org.activities, 'centers': org.centers,
+        'contact_person': org.contact_person, 'member_count': org.member_count, 'purpose': org.purpose, 'activities': org.activities, 'centers': org.centers,
         'center_labels': [CENTER_LABEL.get(c, c) for c in org.centers], 'admin_notes': org.admin_notes,
         'privacy_consent_at': org.privacy_consent_at, 'accuracy_confirmed_at': org.accuracy_confirmed_at,
         'certificate_number': org.certificate_number, 'description': org.description,
@@ -288,14 +267,13 @@ def next_registry_number(prefix, field):
     return f'{prefix}-{year}-{n:04d}'
 
 
-def do_approve(org, actor, valid_until=None, note=''):
+def do_approve(org, actor, note=''):
     """Approve for LOCAL registration. Raises DRFValidationError when something is missing."""
     if org.org_kind:
         ensure_registry_documents(org)
         problems = profile_blockers(org) + member_blockers(org) + document_blockers(org, verified=True)
         if problems:
             raise DRFValidationError({'detail': 'This application is not ready to approve.', 'blockers': problems})
-    cfg = RegistrySettings.get()
     today = timezone.localdate()
     was = org.app_status
     with transaction.atomic():
@@ -311,7 +289,6 @@ def do_approve(org, actor, valid_until=None, note=''):
             if not org.certificate_number:
                 org.certificate_number = next_registry_number('DEMO-CERT' if org.is_demo else 'LYDO-CERT', 'certificate_number')
             org.local_reg_date = org.local_reg_date or today
-            org.registration_valid_until = valid_until or org.registration_valid_until or _add_years(today, cfg.validity_years)
             if not org.registration_number:
                 org.registration_number = ''      # the YORP number is NYC's; never filled from the local number
         org.save()
@@ -387,8 +364,7 @@ def certificate_pdf(org, verify_url):
     c.drawCentredString(w / 2, h - 276 - shift, 'has been duly evaluated and is registered with this Office as a LOCAL youth organization.')
     c.setFont('Helvetica', 11)
     reg_date = org.local_reg_date.strftime('%B %d, %Y') if org.local_reg_date else '-'
-    valid = org.registration_valid_until.strftime('%B %d, %Y') if org.registration_valid_until else '-'
-    lines_kv = [('Registration No.', org.local_reg_number), ('Certificate ID', org.certificate_number), ('Date of Registration', reg_date), ('Valid Until', valid),
+    lines_kv = [('Registration No.', org.local_reg_number), ('Certificate ID', org.certificate_number), ('Date of Registration', reg_date),
                 ('Primary Advocacy', textwrap.shorten(org.advocacy, 70, placeholder='…')), ('Center of Participation', CENTER_LABEL.get(org.primary_center, ''))]
     y = h - 318 - shift
     for k, v in lines_kv:
@@ -476,7 +452,6 @@ class RegistryViewSet(viewsets.ViewSet):
             'affiliations': [{'key': k, 'label': l, 'endorser': ENDORSERS[k]} for k, l in AFFILIATIONS],
             'documents': [{'code': c, 'name': n, 'hint': hnt, 'is_optional': o} for c, n, hnt, o in REGISTRY_DOCUMENTS],
             'min_members': cfg.min_members, 'max_upload_mb': MAX_DOC // (1024 * 1024), 'allowed_types': ['PDF', 'JPG', 'JPEG', 'PNG'],
-            'validity_years': cfg.validity_years,
         })
 
     @action(detail=False, methods=['get'], url_path='mine')
@@ -536,6 +511,14 @@ class RegistryViewSet(viewsets.ViewSet):
             contact_email=email, contact_person=_text(d, 'contact_person', 200), advocacy=_text(d, 'advocacy', None), purpose=_text(d, 'purpose', None),
             activities=_text(d, 'activities', 3000), primary_center=primary, centers=centers,
         )
+        if d.get('member_count') not in (None, ''):
+            try:
+                count = int(d.get('member_count'))
+            except (TypeError, ValueError):
+                return _fail('member_count', 'Write the number of members.')
+            if not 1 <= count <= 100000:
+                return _fail('member_count', 'Write the number of members.')
+            values['member_count'] = count
         if approved:
             return self._save_approved(request, org, values)
         with transaction.atomic():
@@ -562,8 +545,9 @@ class RegistryViewSet(viewsets.ViewSet):
         labels = {'name': 'Name', 'date_established': 'Date established', 'address': 'Address', 'barangay': 'Barangay',
                   'contact_phone': 'Contact number', 'contact_email': 'Email', 'contact_person': 'President or head',
                   'advocacy': 'Primary advocacy', 'purpose': 'Purpose', 'activities': 'Activities',
-                  'primary_center': 'Primary center', 'centers': 'Centers of participation'}
+                  'primary_center': 'Primary center', 'centers': 'Centers of participation', 'member_count': 'Number of members'}
         before = {k: getattr(org, k) for k in labels}
+        values = {'member_count': before['member_count'], **values}
         changed = [k for k in labels if before[k] != values[k] and (before[k] or values[k])]
         emptied = [labels[k] for k in changed if before[k] and not values[k]]
         if emptied:
@@ -718,11 +702,6 @@ class RegistryViewSet(viewsets.ViewSet):
         sub = base.exclude(app_status='draft')
         today = timezone.localdate()
         reg = base.filter(app_status='approved')
-        cfg = RegistrySettings.get()
-        window = today + timedelta(days=cfg.reminder_days)
-        year = today.year - 1
-        owed = reg.filter(lifecycle='active', local_reg_date__year__lte=year)
-        done = set(OrgReport.objects.filter(kind='annual', year=year).exclude(status='revision').values_list('organization_id', flat=True))
 
         def group(field):
             out = {}
@@ -738,11 +717,7 @@ class RegistryViewSet(viewsets.ViewSet):
         todo = {
             'applications_waiting': sub.filter(app_status__in=PENDING_STATES).count(),
             'under_review': sub.filter(app_status='under_evaluation').count(),
-            'renewals_to_decide': OrgRenewal.objects.filter(status='submitted', organization_id__in=reg_ids).count(),
-            'reports_to_review': OrgReport.objects.filter(status='submitted', organization_id__in=reg_ids).count(),
             'lydc_to_verify': OrgLydcNomination.objects.filter(verified=False, organization_id__in=reg_ids).count(),
-            'renewals_due': reg.filter(registration_valid_until__lte=window).count(),
-            'incomplete_reports': owed.exclude(pk__in=done).count(),
             'waiting_for_applicants': sub.filter(app_status='returned').count(),
         }
         def of_kind(kind):
@@ -752,12 +727,12 @@ class RegistryViewSet(viewsets.ViewSet):
                 'waiting': mine.filter(app_status__in=PENDING_STATES + ('under_evaluation',)).count(),
                 'returned': mine.filter(app_status='returned').count(),
                 'rejected': mine.filter(app_status='rejected').count(),
-                'active': registered.filter(lifecycle='active', registration_valid_until__gte=today).count(),
+                'active': registered.filter(lifecycle='active').count(),
                 'nyc_registered': registered.filter(nyc_status='registered').count(),
                 'organizations': [{
                     'id': o.pk, 'name': o.name, 'barangay': o.barangay, 'application': o.get_app_status_display(),
                     'approved': o.app_status == 'approved', 'standing': o.get_lifecycle_display() if o.app_status == 'approved' else '',
-                    'registration_number': o.local_reg_number or '', 'valid_until': o.registration_valid_until,
+                    'registration_number': o.local_reg_number or '',
                     'nyc': o.get_nyc_status_display() if o.app_status == 'approved' else '',
                 } for o in mine.order_by('name')],
             }
@@ -775,13 +750,12 @@ class RegistryViewSet(viewsets.ViewSet):
                 'returned': sub.filter(app_status='returned').count(), 'approved': sub.filter(app_status='approved').count(),
                 'rejected': sub.filter(app_status='rejected').count(), 'endorsed': reg.filter(nyc_status__in=['endorsed', 'submitted', 'evaluation', 'registered']).count(),
                 'nyc_registered': reg.filter(nyc_status='registered').count(),
-                'active': reg.filter(lifecycle='active', registration_valid_until__gte=today).count(), 'suspended': reg.filter(lifecycle='suspended').count(),
-                'expired': reg.filter(registration_valid_until__lt=today).count(), 'drafts': base.filter(app_status='draft').count(),
+                'active': reg.filter(lifecycle='active').count(), 'suspended': reg.filter(lifecycle='suspended').count(),
+                'drafts': base.filter(app_status='draft').count(),
             },
             'analytics': {
                 'registered': reg.count(), 'yo': reg.filter(org_kind='yo').count(), 'yso': reg.filter(org_kind='yso').count(),
-                'inactive': reg.exclude(lifecycle='active').count(), 'pending_renewal': reg.filter(registration_valid_until__lte=window).count(),
-                'incomplete_reports': owed.exclude(pk__in=done).count(), 'report_year': year,
+                'inactive': reg.exclude(lifecycle='active').count(),
                 'by_barangay': group('barangay'), 'by_advocacy': group('advocacy'),
                 'by_center': [{'label': k, 'count': v} for k, v in sorted(centers.items(), key=lambda x: -x[1])],
             },
@@ -834,23 +808,7 @@ class RegistryViewSet(viewsets.ViewSet):
             qs = qs.filter(lifecycle=q['lifecycle'])
         if q.get('nyc'):
             qs = qs.filter(nyc_status=q['nyc'])
-        year = timezone.localdate().year - 1
-        done = set(OrgReport.objects.filter(kind='annual', year=year).exclude(status='revision').values_list('organization_id', flat=True))
-        return Response([row(o) | {'annual_report_done': o.pk in done, 'report_year': year, 'barangay': o.barangay,
-                                   'report_owed': bool(o.local_reg_date and o.local_reg_date.year <= year)} for o in qs])
-
-    @action(detail=True, methods=['post'], url_path='remind-report')
-    def remind_report(self, request, pk=None):
-        """LYDO reminds the leader of a registered organization to send the annual accomplishment report."""
-        org = self._org(request, pk, admin_only=True)
-        if org.app_status != 'approved':
-            return _fail('detail', 'Only a registered organization sends reports.', 409)
-        year = timezone.localdate().year - 1
-        text = (f'LYDO reminds you to submit the annual accomplishment report of "{org.name}" for {year}. '
-                'Open Organization Registration, choose your organization, then Reports, and send it there.')
-        _tell(org.submitted_by, 'Annual accomplishment report reminder', text, '/yorp-registration')
-        _log(org, request.user, 'report', 'report reminder sent', '', year, text)
-        return Response({'detail': 'The reminder was sent.', 'has_leader': org.submitted_by_id is not None})
+        return Response([row(o) | {'barangay': o.barangay} for o in qs])
 
     @action(detail=False, methods=['get'], url_path='export')
     def export(self, request):
@@ -861,14 +819,14 @@ class RegistryViewSet(viewsets.ViewSet):
         buf = io.StringIO()
         w = csv.writer(buf)
         w.writerow(['Reference', 'Organization', 'Type', 'Affiliation', 'Advocacy', 'Center', 'Barangay', 'Members', 'Application status', 'Lifecycle',
-                    'Local registration no.', 'Valid until', 'NYC status', 'NYC / YORP reference', 'Demo record'])
+                    'Local registration no.', 'NYC status', 'NYC / YORP reference', 'Demo record'])
         def safe(v):    # a spreadsheet must not run a formula that was typed into a name
             v = '' if v is None else str(v)
             return "'" + v if v[:1] in ('=', '+', '-', '@') else v
         for o in qs:
             w.writerow([safe(x) for x in [o.reference_number, o.name, o.get_org_kind_display(), o.get_classification_display(), o.advocacy,
-                                           CENTER_LABEL.get(o.primary_center, ''), o.barangay, o.member_records.count(), o.get_app_status_display(),
-                                           o.get_lifecycle_display(), o.local_reg_number, o.registration_valid_until or '', o.get_nyc_status_display(),
+                                           CENTER_LABEL.get(o.primary_center, ''), o.barangay, members_of(o), o.get_app_status_display(),
+                                           o.get_lifecycle_display(), o.local_reg_number, o.get_nyc_status_display(),
                                            o.nyc_reference, 'DEMO' if o.is_demo else '']])
         resp = HttpResponse(buf.getvalue(), content_type='text/csv; charset=utf-8')
         resp['Content-Disposition'] = 'attachment; filename="lydo-organizations.csv"'
@@ -975,8 +933,7 @@ class RegistryViewSet(viewsets.ViewSet):
         org = self._org(request, pk, admin_only=True)
         if org.app_status in ('draft',):
             return _fail('detail', 'A draft has not been submitted.', 409)
-        valid = _date(request.data.get('valid_until'))
-        do_approve(org, request.user, valid, _text(request.data, 'note', 1000))
+        do_approve(org, request.user, _text(request.data, 'note', 1000))
         _audit(request, 'org_approved', org, note=_text(request.data, 'note', 500))
         return Response(detail(org, request))
 
@@ -988,20 +945,6 @@ class RegistryViewSet(viewsets.ViewSet):
             return _fail('note', 'A reason is required to reject an application.')
         do_reject(org, request.user, note)
         _audit(request, 'org_rejected', org, note=note)
-        return Response(detail(org, request))
-
-    @action(detail=True, methods=['post'], url_path='validity')
-    def validity(self, request, pk=None):
-        org = self._org(request, pk, admin_only=True)
-        if org.app_status != 'approved':
-            return _fail('detail', 'Only an approved organization has a registration period.', 409)
-        until = _date(request.data.get('valid_until'))
-        if not until:
-            return _fail('valid_until', 'Choose the date the registration is valid until.')
-        old = org.registration_valid_until
-        org.registration_valid_until = until
-        org.save(update_fields=['registration_valid_until', 'updated_at'])
-        _log(org, request.user, 'registration', 'validity set', old or '', until)
         return Response(detail(org, request))
 
     @action(detail=True, methods=['get'], url_path='certificate')
@@ -1023,8 +966,8 @@ class RegistryViewSet(viewsets.ViewSet):
         org = YouthOrganization.objects.filter(certificate_number=number, app_status='approved').first()
         if not org:
             return Response({'valid': False, 'detail': 'No certificate with this number.'}, status=404)
-        return Response({'valid': org.lifecycle == 'active' and (days_left(org) or 0) >= 0, 'organization': org.name, 'registration_number': org.local_reg_number,
-                         'valid_until': org.registration_valid_until, 'status': org.get_lifecycle_display(), 'demo': org.is_demo,
+        return Response({'valid': org.lifecycle == 'active', 'organization': org.name, 'registration_number': org.local_reg_number,
+                         'status': org.get_lifecycle_display(), 'demo': org.is_demo,
                          'note': 'Local registration with the Lucena City LYDO. This is not NYC / YORP accreditation.'})
 
     # ---- lifecycle ----
@@ -1064,15 +1007,17 @@ class RegistryViewSet(viewsets.ViewSet):
         if new not in dict(YouthOrganization.NYC_CHOICES):
             return _fail('status', 'Choose one of the NYC tracking statuses.')
         endorsed, registered = _date(d.get('endorsed_at')), _date(d.get('registered_at'))
-        ref, nyc_ref = _text(d, 'endorsement_ref', 60), _text(d, 'reference', 60)
+        nyc_ref = _text(d, 'reference', 60)
         if new in ('endorsed', 'submitted', 'evaluation', 'registered') and not (endorsed or org.nyc_endorsed_at):
             return _fail('endorsed_at', 'Write the date of the endorsement.')
         if new == 'registered' and not (nyc_ref and registered):
             return _fail('reference', 'NYC / YORP registered needs the NYC reference number and the date NYC confirmed it. Record this only from NYC\'s own confirmation.')
         old = org.nyc_status
         org.nyc_status = new
-        org.nyc_endorsement_ref = ref or org.nyc_endorsement_ref
         org.nyc_endorsed_at = endorsed or org.nyc_endorsed_at
+        # LYDO's own endorsement number: given by the system once the organization is endorsed, never typed, and then it stays
+        if new in ('endorsed', 'submitted', 'evaluation', 'registered') and not org.nyc_endorsement_ref:
+            org.nyc_endorsement_ref = next_registry_number('DEMO-END' if org.is_demo else 'LYDO-END', 'nyc_endorsement_ref')
         org.nyc_reference = nyc_ref if new == 'registered' else (nyc_ref or org.nyc_reference)
         org.nyc_registered_at = registered if new == 'registered' else org.nyc_registered_at
         org.nyc_remarks = _text(d, 'remarks', 1000)
@@ -1100,129 +1045,6 @@ class RegistryViewSet(viewsets.ViewSet):
         org.save(update_fields=['nyc_document', 'updated_at'])
         _log(org, request.user, 'nyc', 'endorsement document uploaded')
         return Response(detail(org, request))
-
-    # ---- annual reports and updates ----
-    @action(detail=True, methods=['get', 'post'], url_path='reports')
-    def reports(self, request, pk=None):
-        org = self._org(request, pk)
-        if request.method == 'GET':
-            return Response([report_dict(r, org) for r in org.reports.all()])
-        if org.app_status != 'approved' or org.lifecycle != 'active':
-            return _fail('detail', 'Only an active registered organization submits reports.', 409)
-        d = request.data
-        kind = d.get('kind')
-        if kind not in ('annual', 'activity', 'financial'):
-            return _fail('kind', 'Choose the kind of report.')
-        try:
-            year = int(d.get('year'))
-        except (TypeError, ValueError):
-            return _fail('year', 'Write the reporting year.')
-        title = _text(d, 'title', 200)
-        if not title:
-            return _fail('title', 'Write a title for the report.')
-        try:
-            ben = max(int(d.get('beneficiaries') or 0), 0)
-        except ValueError:
-            return _fail('beneficiaries', 'Write the number of youth beneficiaries as a number.')
-        rep = OrgReport(organization=org, kind=kind, year=year, title=title, activities=_text(d, 'activities', 3000), description=_text(d, 'description', 3000),
-                        beneficiaries=ben, accomplishments=_text(d, 'accomplishments', 3000), challenges=_text(d, 'challenges', 3000),
-                        amount_note=_text(d, 'amount_note', 200))
-        if request.FILES.get('file'):
-            f = _doc_file(request)
-            rep.file, rep.original_name = f, os.path.basename(f.name)[:200]
-        rep.save()
-        _log(org, request.user, 'report', f'{rep.get_kind_display()} submitted', '', rep.year, title)
-        _tell_admins('Organization report submitted', f'{org.name}: {rep.get_kind_display()} ({rep.year}).')
-        return Response(report_dict(rep, org), status=201)
-
-    @action(detail=False, methods=['get'], url_path='all-reports')
-    def all_reports(self, request):
-        denied = self._need_admin(request)
-        if denied:
-            return denied
-        qs = OrgReport.objects.select_related('organization')
-        sc = request.query_params.get('scope')
-        qs = qs.filter(organization__is_demo=sc == 'demo') if sc in ('demo', 'actual') else qs
-        return Response([report_dict(r, r.organization) | {'organization': r.organization.name, 'org_id': r.organization_id, 'is_demo': r.organization.is_demo} for r in qs[:300]])
-
-    @action(detail=False, methods=['post'], url_path=r'reports/(?P<rid>[0-9]+)/review')
-    def review_report(self, request, rid=None):
-        denied = self._need_admin(request)
-        if denied:
-            return denied
-        rep = get_object_or_404(OrgReport, pk=rid)
-        new = request.data.get('status')
-        if new not in ('accepted', 'revision', 'submitted'):
-            return _fail('status', 'Choose accepted or needs revision.')
-        note = _text(request.data, 'note', 1000)
-        if new == 'revision' and not note:
-            return _fail('note', 'Write what the organization must correct.')
-        rep.status, rep.review_note, rep.reviewed_by, rep.reviewed_at = new, note, request.user, timezone.now()
-        rep.save()
-        _log(rep.organization, request.user, 'report', f'report {new}', '', rep.year, note)
-        _tell(rep.organization.submitted_by, 'Report reviewed', f'Your {rep.get_kind_display().lower()} ({rep.year}) is {rep.get_status_display().lower()}.' + (f' {note}' if note else ''))
-        return Response(report_dict(rep, rep.organization))
-
-    @action(detail=True, methods=['get'], url_path=r'report-file/(?P<rid>[0-9]+)')
-    def report_file(self, request, pk=None, rid=None):
-        org = self._org(request, pk)
-        return private_file_response(get_object_or_404(OrgReport, pk=rid, organization=org).file)
-
-    # ---- renewal ----
-    @action(detail=True, methods=['post'], url_path='renew')
-    def renew(self, request, pk=None):
-        org = self._org(request, pk)
-        if org.app_status != 'approved':
-            return _fail('detail', 'Only a registered organization can renew.', 409)
-        if renewal_state(org) not in ('due', 'expired'):
-            return _fail('detail', 'Renewal opens when the registration is close to its end.', 409)
-        if org.renewals.filter(status='submitted').exists():
-            return _fail('detail', 'A renewal is already waiting for LYDO.', 409)
-        rn = OrgRenewal(organization=org, note=_text(request.data, 'note', 2000))
-        if request.FILES.get('file'):
-            f = _doc_file(request)
-            rn.file, rn.original_name = f, os.path.basename(f.name)[:200]
-        rn.save()
-        _log(org, request.user, 'renewal', 'renewal submitted', '', '', rn.note)
-        _tell_admins('Renewal to review', f'{org.name} sent its registration renewal.')
-        return Response({'id': rn.pk, 'status': rn.status})
-
-    @action(detail=False, methods=['get'], url_path='renewals')
-    def renewals(self, request):
-        denied = self._need_admin(request)
-        if denied:
-            return denied
-        qs = self._scope(request, YouthOrganization.objects.filter(REGISTRY, app_status='approved')).order_by('registration_valid_until')
-        out = []
-        for o in qs:
-            last = o.renewals.first()
-            out.append(row(o) | {'renewal': {'id': last.pk, 'status': last.status, 'status_display': last.get_status_display(), 'note': last.note,
-                                             'created_at': last.created_at, 'has_file': bool(last.file)} if last else None})
-        return Response(out)
-
-    @action(detail=False, methods=['post'], url_path=r'renewals/(?P<rid>[0-9]+)/decide')
-    def decide_renewal(self, request, rid=None):
-        denied = self._need_admin(request)
-        if denied:
-            return denied
-        rn = get_object_or_404(OrgRenewal, pk=rid)
-        org = rn.organization
-        new = request.data.get('status')
-        if new not in ('approved', 'returned', 'rejected'):
-            return _fail('status', 'Choose renewed, returned or not renewed.')
-        note = _text(request.data, 'note', 1000)
-        if new != 'approved' and not note:
-            return _fail('note', 'Write the reason.')
-        rn.status, rn.review_note, rn.decided_at = new, note, timezone.now()
-        if new == 'approved':
-            base = max(org.registration_valid_until or timezone.localdate(), timezone.localdate())
-            rn.new_valid_until = _date(request.data.get('valid_until')) or _add_years(base, RegistrySettings.get().validity_years)
-            org.registration_valid_until = rn.new_valid_until
-            org.save(update_fields=['registration_valid_until', 'updated_at'])
-        rn.save()
-        _log(org, request.user, 'renewal', f'renewal {new}', '', rn.new_valid_until or '', note)
-        _tell(org.submitted_by, 'Renewal decision', f'Renewal of "{org.name}": {rn.get_status_display()}.' + (f' {note}' if note else ''))
-        return Response({'id': rn.pk, 'status': rn.status, 'valid_until': rn.new_valid_until})
 
     # ---- LYDC ----
     @action(detail=False, methods=['get', 'post'], url_path='lydc')
@@ -1340,7 +1162,7 @@ class RegistryViewSet(viewsets.ViewSet):
         cfg = RegistrySettings.get()
         if request.method == 'PATCH':
             d = request.data
-            for f, lo, hi in (('validity_years', 1, 10), ('reminder_days', 1, 365), ('min_members', 1, 100)):
+            for f, lo, hi in (('min_members', 1, 100),):
                 if f in d:
                     try:
                         v = int(d[f])
@@ -1353,14 +1175,7 @@ class RegistryViewSet(viewsets.ViewSet):
                 if f in d:
                     setattr(cfg, f, _text(d, f, 200))
             cfg.save()
-        return Response({f: getattr(cfg, f) for f in ('validity_years', 'reminder_days', 'issuing_office', 'signatory_name', 'signatory_title', 'min_members')})
-
-
-def report_dict(r, org):
-    return {'id': r.id, 'kind': r.kind, 'kind_display': r.get_kind_display(), 'year': r.year, 'title': r.title, 'activities': r.activities,
-            'description': r.description, 'beneficiaries': r.beneficiaries, 'accomplishments': r.accomplishments, 'challenges': r.challenges,
-            'amount_note': r.amount_note, 'status': r.status, 'status_display': r.get_status_display(), 'review_note': r.review_note, 'created_at': r.created_at,
-            'file_url': f'/api/youth-orgs/registry/{org.pk}/report-file/{r.id}/' if r.file else None, 'original_name': r.original_name}
+        return Response({f: getattr(cfg, f) for f in ('issuing_office', 'signatory_name', 'signatory_title', 'min_members')})
 
 
 def lydc_dict(n):

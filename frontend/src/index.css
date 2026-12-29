@@ -833,3 +833,92 @@ html:not(.dark) .admin-main table tbody tr.bg-primary-50 > td:first-child { box-
 /* a tool tucked in a cell gets a calm blue outline and a soft blue hover, the same in every table */
 html:not(.dark) .admin-main table tbody td button:not([class*='btn']):not([class*='bg-']):hover { background-color: rgba(29, 78, 216, 0.08); }
 @media (prefers-reduced-motion: reduce) { .admin-main table tbody tr, .admin-main table tbody tr > td:first-child { transition: none; } }
+
+/* Printing / Save as PDF of the admin pages: a wide table has to fit the paper (on screen it scrolls sideways, and on paper that side was cut off). */
+@media print {
+  @page { size: A4; margin: 12mm; }
+  .admin-main { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .admin-main .table-wrap { overflow: visible !important; }
+  .admin-main table { width: 100% !important; min-width: 0 !important; font-size: 8.5pt !important; }
+  .admin-main thead { display: table-header-group; }
+  .admin-main thead th, .admin-main tbody td { padding: 3px 4px !important; max-width: none !important; white-space: normal !important; }
+  .admin-main tbody td span { white-space: normal !important; }
+}
+
+/* A list to work through (Project Monitoring): fits the page instead of scrolling sideways, with column names in normal case. */
+.admin-main .fit-table table thead th { text-transform: none !important; letter-spacing: 0 !important; font-size: 0.8rem !important; }
+@media (min-width: 768px) { .admin-main .table-wrap.fit-table > table:not(.no-stack) { min-width: 0; } }
+.admin-main .table-wrap.fit-table { background-image: none !important; }
+
+/* ══ plain interface, both portals (.plain-ui is on each main area): normal case, no decorative gradients, glows or dot patterns,
+   and a status in a table is a dot with its word. A printed card or certificate keeps its own design (.keep-caps). ══ */
+.plain-ui .uppercase:not(input):not(.rounded-full):not(.keep-caps *),
+.plain-ui th:not(.keep-caps *),
+.plain-ui .eyebrow, .plain-ui .eyebrow-on-dark { text-transform: none !important; letter-spacing: 0 !important; }
+.plain-ui [class*='tracking-']:not(.keep-caps):not(.keep-caps *) { letter-spacing: 0 !important; }
+.plain-ui [style*='radial-gradient(circle, white'],
+.plain-ui .pointer-events-none[class*='blur-'],
+.plain-ui .an-aurora, .plain-ui .an-grid, .plain-ui .an-shine, .plain-ui .an-spot,
+.plain-ui .animate-ping, .plain-ui .ph-stripe { display: none !important; }
+.lyd-header { background: #002477 !important; }
+
+.plain-ui tbody td span.rounded-full[class*='px-']:not([class*='text-white']),
+.plain-ui tbody td [class*='badge-'] { display: inline-flex; align-items: center; gap: 0.375rem; background: transparent !important; box-shadow: none !important; border: 0 !important; padding: 0 !important; font-weight: 600; font-size: 0.8rem; }
+.plain-ui tbody td span.rounded-full[class*='px-']:not([class*='text-white'])::before,
+.plain-ui tbody td [class*='badge-']::before { content: ''; flex: none; width: 0.45rem; height: 0.45rem; border-radius: 9999px; background: currentColor; }
+
+/* the numbers and buttons that used to sit on the navy banner */
+.plain-ui .plain-hero [class*='bg-white/'] { background: #fff !important; border: 1px solid #d6e2f5 !important; color: #1f2f4f !important; }
+.plain-ui .plain-hero .btn-on-dark { background: #fff !important; border: 1px solid #c4d3ee !important; color: #0a2a6e !important; box-shadow: none !important; }
+.plain-ui .plain-hero [class*='text-accent-'] { color: #0038a8 !important; }
+.plain-ui .plain-hero [class*='text-emerald-300'] { color: #047857 !important; }
+
+/* ══ the rest of the list: no pills or tags, no italics, no tight letter spacing, no mono type, gentler corners, no gradients ══ */
+.plain-ui, .plain-ui h1, .plain-ui h2, .plain-ui h3, .plain-ui h4, .lyd-header * { letter-spacing: 0 !important; }   /* kept short on purpose: a rule on every element slows the page */
+.plain-ui em:not(.keep-caps *), .plain-ui .italic { font-style: normal !important; }
+.plain-ui .font-mono:not(.keep-caps *) { font-family: inherit !important; font-variant-numeric: tabular-nums; }
+/* a tag or a count is words, not a filled capsule (a small round badge with a white number keeps its shape: it is a count on a button) */
+.plain-ui span.rounded-full[class*='px-']:not([class*='text-white']):not(.keep-caps *),
+.plain-ui p.rounded-full[class*='px-']:not([class*='text-white']),
+.plain-ui [class*='badge-']:not(.keep-caps *),
+.plain-ui .plain-hero span.rounded-full { background: transparent !important; border: 0 !important; box-shadow: none !important; padding-left: 0 !important; padding-right: 0 !important; }
+/* buttons and links that are chips: square corners with a small radius, like the other controls */
+.plain-ui :is(button, a).rounded-full[class*='px-'] { border-radius: 0.5rem !important; }
+.plain-ui .rounded-3xl:not(.keep-caps *) { border-radius: 0.875rem; }
+.plain-ui .rounded-2xl:not(.keep-caps *) { border-radius: 0.75rem; }
+/* gradients: one flat colour */
+.plain-ui [class*='bg-gradient-to'].from-primary-600:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-primary-700:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-primary-800:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-primary-900:not(.keep-caps *) { background-image: none !important; background-color: #0a2a6e; }
+.plain-ui [class*='bg-gradient-to'].from-primary-500:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-blue-500:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-blue-600:not(.keep-caps *) { background-image: none !important; background-color: #1d4ed8; }
+.plain-ui [class*='bg-gradient-to'].from-emerald-500:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-emerald-600:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-emerald-700:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-green-600:not(.keep-caps *) { background-image: none !important; background-color: #047857; }
+.plain-ui [class*='bg-gradient-to'].from-red-500:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-red-800:not(.keep-caps *) { background-image: none !important; background-color: #991b1b; }
+.plain-ui [class*='bg-gradient-to'].from-amber-400:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-amber-500:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-orange-400:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-orange-500:not(.keep-caps *) { background-image: none !important; background-color: #f59e0b; }
+.plain-ui [class*='bg-gradient-to'].from-accent-300:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-accent-400:not(.keep-caps *) { background-image: none !important; background-color: #fcd116; }
+.plain-ui [class*='bg-gradient-to'].from-amber-200:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-amber-300:not(.keep-caps *) { background-image: none !important; background-color: #fde68a; }
+.plain-ui [class*='bg-gradient-to'].from-orange-200:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-orange-300:not(.keep-caps *) { background-image: none !important; background-color: #fdba74; }
+.plain-ui [class*='bg-gradient-to'].from-slate-100:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-slate-200:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-slate-300:not(.keep-caps *) { background-image: none !important; background-color: #e2e8f0; }
+.plain-ui [class*='bg-gradient-to'].from-slate-500:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-slate-600:not(.keep-caps *) { background-image: none !important; background-color: #475569; }
+.plain-ui [class*='bg-gradient-to'].from-violet-400:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-violet-500:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-purple-600:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-indigo-500:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-indigo-600:not(.keep-caps *) { background-image: none !important; background-color: #6d28d9; }
+.plain-ui [class*='bg-gradient-to'].from-sky-400:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-sky-600:not(.keep-caps *) { background-image: none !important; background-color: #0369a1; }
+.plain-ui [class*='bg-gradient-to'].from-rose-400:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-rose-500:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-rose-600:not(.keep-caps *) { background-image: none !important; background-color: #be123c; }
+.plain-ui [class*='bg-gradient-to'].from-teal-300:not(.keep-caps *), .plain-ui [class*='bg-gradient-to'].from-teal-500:not(.keep-caps *) { background-image: none !important; background-color: #0f766e; }
+.plain-ui [class*='bg-gradient-to'][class~='from-primary-50'], .plain-ui [class*='bg-gradient-to'][class~='from-primary-100'], .plain-ui [class*='bg-gradient-to'][class~='from-amber-50'], .plain-ui [class*='bg-gradient-to'][class~='from-emerald-50'], .plain-ui [class*='bg-gradient-to'][class~='from-orange-50'], .plain-ui [class*='bg-gradient-to'][class~='from-slate-50'], .plain-ui [class*='bg-gradient-to'][class~='from-amber-50/50'], .plain-ui [class*='bg-gradient-to'][class~='from-amber-50/60'], .plain-ui [class*='bg-gradient-to'][class~='from-accent-50/60'], .plain-ui [class*='bg-gradient-to'][class~='from-primary-50/70'] { background-image: none !important; }
+
+/* no explaining line under a page or chart title (errors, warnings and instructions for a step are not subtitles and stay) */
+.plain-ui .page-subtitle { display: none; }
+
+.plain-ui .table-wrap { background-image: none !important; }
+.plain-ui .an-gold { background-image: none !important; color: #fcd116 !important; -webkit-text-fill-color: #fcd116 !important; }
+
+/* the header's chips, the call buttons and the assistant: one flat colour each */
+.plain-ui .lyd-pill-active, .plain-ui .lyd-cta { background-image: none !important; background-color: #fcd116; box-shadow: none; }
+.plain-ui .lyd-chat-head { background: #002477 !important; }
+.plain-ui .lyd-chat-head::after, .plain-ui .lyd-cta::after { display: none; }
+.plain-ui .lyd-chat-btn { background: #002477 !important; }
+
+.plain-ui .rounded-full[class*='blur-2xl'], .plain-ui .rounded-full[class*='blur-3xl'], .plain-ui .hero-glow { display: none !important; }
+
+.plain-ui .fs-banner { background: #001a5e !important; }
+.plain-ui .fs-title { background: none !important; color: #fff !important; -webkit-text-fill-color: #fff !important; animation: none !important; }
+.plain-ui .fs-ring { background: #0038a8 !important; }
+.plain-ui .fs-ring-gold { background: #fcd116 !important; }
+.plain-ui .fs-follow, .plain-ui .pointer-events-none[style*='gradient'], .plain-ui .absolute.inset-0[style*='radial-gradient'] { display: none !important; }

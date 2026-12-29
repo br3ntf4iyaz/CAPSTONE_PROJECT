@@ -81,9 +81,8 @@ export default function AdminLoginPage() {
         </div>
 
         <div className="relative max-w-lg">
-          <p className="eyebrow-on-dark mb-4">LGU Admin Portal</p>
           <h1 className="font-display text-5xl font-extrabold leading-[1.05] tracking-tighter2 xl:text-6xl">
-            Run youth services for <span className="text-accent-300">all of Lucena</span>, in one place.
+            Run youth services for <span className="text-accent-300">all of Lucena</span>, in one place
           </h1>
           <ul className="mt-10 space-y-4">
             {[
@@ -109,9 +108,7 @@ export default function AdminLoginPage() {
             <div className="mb-5 flex justify-center lg:hidden">
               <LydoLogo size={72} className="rounded-2xl shadow-lg ring-1 ring-ink-100" />
             </div>
-            <p className="eyebrow mb-2">Authorized personnel only</p>
             <h2 className="font-display text-3xl font-extrabold tracking-tighter2 text-ink-900 sm:text-4xl">LGU Admin Portal</h2>
-            <p className="mt-2 text-sm text-ink-600">Sign in with your LGU account to continue.</p>
           </div>
 
           <div className="overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-xl shadow-primary-900/10">

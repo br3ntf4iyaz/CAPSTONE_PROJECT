@@ -17,7 +17,6 @@ export interface RegistryConfig {
   min_members: number
   max_upload_mb: number
   allowed_types: string[]
-  validity_years: number
 }
 
 export interface RegDoc {
@@ -28,7 +27,7 @@ export interface RegRow {
   id: number; name: string; reference_number: string; org_kind: 'yo' | 'yso' | ''; org_kind_display: string; classification: string; classification_display: string
   advocacy: string; primary_center: string; primary_center_label: string; members: number; barangay: string; is_demo: boolean
   app_status: string; app_status_display: string; submitted_at: string | null; updated_at: string; lifecycle: string; lifecycle_display: string
-  local_reg_number: string; local_reg_date: string | null; valid_until: string | null; days_left: number | null; renewal_state: string
+  local_reg_number: string; local_reg_date: string | null
   nyc_status: string; nyc_status_display: string; blockers?: string[]
   applicant?: string; applicant_type?: string; applicant_type_display?: string
 }
@@ -36,6 +35,7 @@ export interface RegDetail extends RegRow {
   date_established: string | null; address: string; contact_phone: string; contact_email: string; contact_person: string; purpose: string; activities: string
   centers: string[]; center_labels: string[]; admin_notes?: string; certificate_number: string; privacy_consent_at: string | null
   documents: RegDoc[]
+  member_count?: number | null
   members_list: { id: number; name: string; age: number; gender: string; barangay: string; residency: string; school: string; guardian_consent: boolean }[]
   officers_list: { id: number; name: string; position: string; is_adviser: boolean; age: number | null; barangay: string; contact: string; guardian_consent: boolean }[]
   history: { id: number; kind: string; action: string; from_value: string; to_value: string; note: string; at: string; by: string }[]

@@ -115,9 +115,7 @@ export function AnalyticsHero({ year, total, months, live, children }: { year: n
       <span aria-hidden className="an-aurora an-aurora-1" /><span aria-hidden className="an-aurora an-aurora-2" /><span aria-hidden className="an-aurora an-aurora-3" />
       <div className="relative grid gap-6 p-6 sm:p-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-center">
         <div className="min-w-0">
-          <p className="eyebrow-on-dark mb-2 flex items-center gap-2"><BarChart3 size={14} /> Insights</p>
           <h1 className="font-display text-4xl font-extrabold leading-none tracking-tighter2 sm:text-5xl">Analytics</h1>
-          <p className="mt-2 text-sm leading-relaxed text-primary-100 sm:text-base">Data insights for Lucena City youth development.</p>
           <div className="mt-5 flex flex-wrap items-end gap-x-3 gap-y-1">
             <AnimatedNumber key={`${year}-${total}`} value={total} className="an-gold font-display text-6xl font-extrabold leading-none sm:text-7xl" />
             <span className="pb-1.5 text-sm font-semibold leading-snug text-primary-100">{plural(total, 'Participation')}<br />in {year}</span>
@@ -190,7 +188,7 @@ export function StatTile({ label, value, hint, icon: Icon, tone, percent, spark,
   return (
     <div className="an-pop min-w-0" style={{ animationDelay: `${delay}ms` }}>
       <div ref={ref} onPointerMove={move} onPointerLeave={leave} className="an-tile relative flex h-full flex-col justify-between gap-3 overflow-hidden rounded-3xl p-4 text-white shadow-lg sm:p-5"
-        style={{ background: `linear-gradient(135deg, ${t.from}, ${t.to})` }}>
+        style={{ background: t.to }}>
         <span aria-hidden className="an-spot" /><span aria-hidden className="an-shine" />
         <div className="relative flex items-start justify-between gap-3">
           <div className="min-w-0">

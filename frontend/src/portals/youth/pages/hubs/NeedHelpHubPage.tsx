@@ -44,8 +44,8 @@ export default function NeedHelpHubPage() {
   return (
     <HubShell
       eyebrow="Need help?"
-      title="We've got you covered."
-      description="Whatever the question — from how to register to what's a YORP — there's a way to get an answer here."
+      title="We've got you covered"
+      description="Whatever the question — from how to register to what's a YORP — there's a way to get an answer here"
       items={items}
       footer={<NeedHelpExtras />}
     />

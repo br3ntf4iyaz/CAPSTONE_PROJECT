@@ -254,10 +254,33 @@ class StatusTests(Base):
 
     def test_who_may_change_it(self):
         pk = self.send(self.youth)
+        self.here.representative = self.sk
+        self.here.save()
         self.assertEqual(self.as_(self.youth).patch(f'{URL}{pk}/', {'status': 'resolved'}, format='json').status_code, 404)
-        self.assertEqual(self.as_(self.sk).patch(f'{URL}{pk}/', {'response': 'hi'}, format='json').status_code, 403)
+        # only the representative of the barangay answers; the other SK officials read
+        self.assertEqual(self.as_(self.sk2).patch(f'{URL}{pk}/', {'response': 'hi'}, format='json').status_code, 403)
+        self.assertEqual(self.as_(self.sk2).patch(f'{URL}{pk}/', {'status': 'acknowledged'}, format='json').status_code, 403)
         self.assertEqual(self.as_(self.sk).patch(f'{URL}{pk}/', {'status': 'acknowledged'}, format='json').status_code, 200)
         self.assertEqual(self.as_(self.far_sk).patch(f'{URL}{pk}/', {'status': 'resolved'}, format='json').status_code, 404)
+
+    def test_the_sk_representative_answers_and_the_sender_is_told_who(self):
+        pk = self.send(self.youth)
+        self.here.representative = self.sk
+        self.here.save()
+        r = self.as_(self.sk).patch(f'{URL}{pk}/', {'response': 'We will fix the lights this week.', 'status': 'acknowledged'}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(Notification.objects.filter(user=self.youth, title='Your SK responded to your feedback').count(), 1)
+        mine = self.as_(self.youth).get(URL + 'mine/').data['results'][0]
+        self.assertEqual((mine['response'], mine['responder']), ('We will fix the lights this week.', 'SK'))
+        self.as_(self.admin).patch(f'{URL}{pk}/', {'response': 'LYDO follows up.'}, format='json')
+        self.assertEqual(self.as_(self.youth).get(URL + 'mine/').data['results'][0]['responder'], 'LYDO')
+
+    def test_an_anonymous_feedback_hides_the_sender_from_the_sk_but_not_from_lydo(self):
+        pk = self.send(self.youth, is_anonymous=True)
+        seen_by_sk = self.one(self.sk, pk)
+        self.assertEqual(seen_by_sk['submitter_name'], 'Name hidden')
+        self.assertNotIn('Maria', str(seen_by_sk))
+        self.assertIn('Maria', str(self.one(self.admin, pk)))
 
 
 class FilterTests(Base):

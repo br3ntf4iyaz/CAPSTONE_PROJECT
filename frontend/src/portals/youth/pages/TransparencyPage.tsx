@@ -44,12 +44,7 @@ export default function TransparencyPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
       <header className="mb-8">
-        <p className="eyebrow mb-3">FPDPB</p>
         <h1 className="font-display text-3xl font-extrabold tracking-tighter2 text-ink-900 sm:text-4xl">Full Public Disclosure Policy Board</h1>
-        <p className="mt-3 max-w-3xl text-ink-600">
-          The Sangguniang Kabataan of each barangay discloses its plans, budget and financial documents here. Only documents that the Lucena
-          City Youth Development Office has verified and approved for publication appear on this page.
-        </p>
       </header>
 
       <section aria-label="Filters" className="mb-8 grid grid-cols-2 gap-3 rounded-2xl border border-ink-100 bg-white p-4 md:grid-cols-5">

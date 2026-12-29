@@ -22,7 +22,7 @@ function stepsFor(i: GetStartedInput): Step[] {
   const steps: Step[] = [
     {
       key: 'verify', icon: ShieldCheck, title: 'Verify your ID', done: i.isVerified,
-      text: 'Needed to apply for jobs and scholarships and to register for events.', cta: 'Verify now', to: '/verify-identity',
+      text: 'Needed to register for events and join youth organizations.', cta: 'Verify now', to: '/verify-identity',
     },
     {
       key: 'profile', icon: UserRound, title: 'Complete your profile', done: profileDone,
@@ -73,7 +73,6 @@ export default function GetStarted(input: GetStartedInput) {
     <section aria-labelledby="get-started-title" className="rounded-3xl border border-primary-100 bg-white p-5 shadow-sm sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="eyebrow">Your first steps</p>
           <h2 id="get-started-title" className="font-display text-xl font-extrabold tracking-tight text-ink-900">Get started</h2>
         </div>
         <div className="flex items-center gap-3" aria-label={`${doneCount} of ${steps.length} steps done`}>
@@ -102,7 +101,6 @@ export default function GetStarted(input: GetStartedInput) {
                   {s.done ? <Check size={18} strokeWidth={3} /> : <s.icon size={18} />}
                 </span>
                 <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400">Step {idx + 1}{next ? ' · next' : ''}</p>
                   <h3 className={cn('font-display text-base font-bold leading-tight', s.done ? 'text-emerald-800' : 'text-ink-900')}>{s.title}</h3>
                 </div>
               </div>

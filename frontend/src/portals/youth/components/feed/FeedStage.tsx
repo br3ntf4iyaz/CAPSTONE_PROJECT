@@ -16,7 +16,7 @@ import BlockedAccounts from './BlockedAccounts'
  */
 
 export interface StageOrg { id: number; name: string; classification: string; barangay: string; logo_url: string | null; accent?: string }
-export interface StageBarangay { id: number; barangay_name: string; submitted_count: number; pending_count: number; overdue_count: number }
+export interface StageBarangay { id: number; barangay_name: string; submitted_count: number; pending_count: number; overdue_count: number; compliance_percent?: number }
 interface StageEvent { id: number; title: string; start_datetime: string; location?: string }
 
 const ACCOUNT_LABEL: Record<string, string> = { sk: 'SK Official', youth_org_leader: 'Youth Organization Leader', general_youth: 'General Youth' }
@@ -79,9 +79,7 @@ function Banner() {
       {Array.from({ length: 14 }, (_, i) => <span key={i} aria-hidden className="fs-spark" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.9}s`, animationDuration: `${6 + (i % 5)}s` }} />)}
       <div className="relative flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="mb-1 flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.18em] text-accent-300"><Sparkles size={13} /> Voices of Lucena youth</p>
           <h2 className="fs-title font-display text-3xl font-extrabold leading-none sm:text-4xl">Community Feed</h2>
-          <p className="mt-2 text-sm text-primary-100">Share what you did, cheer each other on, and see what is happening around the city.</p>
         </div>
         <p className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur-sm">
           <span className="relative flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70 motion-reduce:animate-none" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" /></span>
@@ -202,7 +200,7 @@ function Organizations({ orgs }: { orgs: StageOrg[] }) {
 }
 
 function Leaders({ barangays }: { barangays: StageBarangay[] }) {
-  const ranked = barangays.map(b => ({ ...b, pct: compliancePercent(b.submitted_count, b.submitted_count + b.pending_count + b.overdue_count) }))
+  const ranked = barangays.map(b => ({ ...b, pct: b.compliance_percent ?? compliancePercent(b.submitted_count, b.submitted_count + b.pending_count + b.overdue_count) }))
     .sort((a, b) => b.pct - a.pct).slice(0, 5)
   if (!ranked.length) return null
   return (

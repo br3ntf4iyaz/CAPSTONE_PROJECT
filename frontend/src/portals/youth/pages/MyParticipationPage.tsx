@@ -2,7 +2,8 @@ import { countOf } from '@/utils/plural'
 import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { BookOpen, CalendarDays, ListChecks, Star } from 'lucide-react'
+import { Award, BookOpen, CalendarDays, ListChecks, MessageSquare, Star } from 'lucide-react'
+import apiClient from '@/api/client'
 import { fetchMyParticipation } from '@/api/participation'
 import { EmptyState } from '@/components/ui/EmptyState'
 import PageHero, { HeroPill } from '@/components/ui/PageHero'
@@ -14,7 +15,12 @@ import { formatDate } from '@/utils'
 /** The signed-in person's own participation: every activity that gave them credits. */
 export default function MyParticipationPage() {
   const [page, setPage] = useState(1)
-  const mine = useQuery({ queryKey: ['my-participation', page], queryFn: () => fetchMyParticipation(page), placeholderData: keepPreviousData })
+  const [year, setYear] = useState<number | undefined>(undefined)
+  const mine = useQuery({ queryKey: ['my-participation', page, year], queryFn: () => fetchMyParticipation(page, year), placeholderData: keepPreviousData })
+  const openCertificate = async () => {
+    const r = await apiClient.get('/compliance/records/certificate/', { params: { year: mine.data?.year }, responseType: 'blob' })
+    window.open(URL.createObjectURL(r.data), '_blank')
+  }
 
   if (mine.isLoading) return <ListSkeleton />
   if (mine.isError || !mine.data) return <QueryError onRetry={() => mine.refetch()} />
@@ -23,15 +29,27 @@ export default function MyParticipationPage() {
 
   return (
     <div className="space-y-6">
-      <PageHero eyebrow="Participate" title="Activity Credits" description="The youth activities you took part in, and the credits you earned." icon={ListChecks}>
-        <HeroPill><Star size={15} className="text-accent-300" /> {countOf(d.total_credits, 'Credit')}</HeroPill>
+      <PageHero eyebrow="Participate" title="Activity Credits" description={`Your credits for ${d.year}. They start again every January, and your history stays.`} icon={ListChecks}>
+        <HeroPill><Star size={15} className="text-accent-300" /> {countOf(d.total_credits, 'Credit')} in {d.year}</HeroPill>
         <HeroPill><ListChecks size={15} className="text-accent-300" /> {d.count.toLocaleString()} Recorded</HeroPill>
       </PageHero>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <label className="text-sm font-semibold text-ink-700">Year{' '}
+          <select className="input ml-1 inline-block w-28" value={d.year} onChange={e => { setYear(Number(e.target.value)); setPage(1) }}>
+            {d.years.map(y => <option key={y} value={y}>{y}</option>)}
+          </select>
+        </label>
+        {d.certificate_ready
+          ? <button type="button" onClick={() => openCertificate().catch(() => undefined)} className="btn-primary btn-sm"><Award size={14} /> Certificate of Participation {d.year}</button>
+          : <p className="text-xs text-ink-500">Earn {d.certificate_at} credits in a year to get a Certificate of Participation. You have {d.total_credits} for {d.year}.</p>}
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-3">
         {[
-          { to: '/calendar', icon: CalendarDays, title: 'Join events', text: `Register, then check in on the day: +${rate.event_attendance} credits.` },
+          { to: '/calendar', icon: CalendarDays, title: 'Join events', text: `Register, then show your digital ID at the door: +${rate.event_attendance} credits.` },
           { to: '/learn', icon: BookOpen, title: 'Finish a course', text: `Complete every lesson in Learn: +${rate.course_completion} credits.` },
+          { to: '/participate', icon: MessageSquare, title: 'Vote and answer surveys', text: `Vote in a poll: +${rate.poll_vote}. Answer a survey: +${rate.survey_response}.` },
         ].map(({ to, icon: Icon, title, text }) => (
           <Link key={to} to={to} className="card flex items-center gap-3 p-4 transition-colors hover:border-primary-300 hover:bg-primary-50">
             <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-700"><Icon size={19} /></span>
@@ -55,7 +73,7 @@ export default function MyParticipationPage() {
       )}
 
       {d.count === 0 ? (
-        <EmptyState icon={ListChecks} title="No activities yet" description="Your first credits appear here after you check in to an event or finish a course." className="py-12" />
+        <EmptyState icon={ListChecks} title="No activities yet" description="Your credits for this year appear here after you are scanned in at an event, finish a course, vote in a poll or answer a survey" className="py-12" />
       ) : (
         <div className="card overflow-hidden">
           <ul className="zebra-list divide-y divide-ink-100">

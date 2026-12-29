@@ -285,7 +285,7 @@ export default function AdminLMSPage() {
 
               <div className="table-wrap">
                 {courses.length === 0 ? (
-                  <EmptyState icon={BookOpen} title="No courses yet" description="Add your first course to get started." className="py-12" />
+                  <EmptyState icon={BookOpen} title="No courses yet" description="Add your first course to get started" className="py-12" />
                 ) : (
                   <table>
                     <thead>
@@ -382,7 +382,7 @@ export default function AdminLMSPage() {
 
               <div className="table-wrap">
                 {badges.length === 0 ? (
-                  <EmptyState icon={BadgeIcon} title="No badges defined" description="Create badges to award to youth for their achievements." className="py-12" />
+                  <EmptyState icon={BadgeIcon} title="No badges defined" description="Create badges to award to youth for their achievements" className="py-12" />
                 ) : (
                   <table>
                     <thead>

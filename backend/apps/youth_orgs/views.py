@@ -515,7 +515,7 @@ class YouthOrgViewSet(viewsets.ModelViewSet):
             from . import registry
             was = org.status
             if approved:
-                registry.do_approve(org, request.user, None, notes)
+                registry.do_approve(org, request.user, notes)
             else:
                 registry.do_reject(org, request.user, notes)
             if (not approved and was != 'rejected') or (approved and was == 'rejected'):

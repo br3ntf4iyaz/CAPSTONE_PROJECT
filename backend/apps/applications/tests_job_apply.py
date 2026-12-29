@@ -27,6 +27,7 @@ FACE_OK = {'distance': 0.31, 'similarity': 0.69, 'matched': True, 'front': LIVE,
 
 
 @override_settings(PRIVATE_MEDIA_ROOT=TMP, MEDIA_ROOT=TMP)
+@override_settings(ACCEPT_APPLICATIONS=True)   # the older application flow, off on the site
 class JobApplicationTests(APITestCase):
     @classmethod
     def tearDownClass(cls):
@@ -155,3 +156,12 @@ class JobApplicationTests(APITestCase):
         self.client.force_authenticate(self.admin)
         url = f'/api/applications/{app_id}/'
         self.assertEqual(self.client.patch(url, {'status': 'approved'}, format='json').status_code, 400)
+
+
+class PostingOnlyTests(APITestCase):
+    def test_lydo_takes_no_applications(self):
+        user = User.objects.create_user(email='tmp.apply@example.com', password='Tmp-Audit-5521!', role='youth')
+        self.client.force_authenticate(user)
+        for url in ('/api/applications/', '/api/applications/scholarship/'):
+            r = self.client.post(url, {}, format='json')
+            self.assertEqual(r.status_code, 403, (url, r.content))

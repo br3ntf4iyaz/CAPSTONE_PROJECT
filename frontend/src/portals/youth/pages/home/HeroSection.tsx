@@ -1,7 +1,7 @@
 import { plural } from '@/utils/plural'
 import { useState, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, ChevronDown, Sparkles } from 'lucide-react'
+import { ArrowRight, ChevronDown } from 'lucide-react'
 import type { PublicStats } from './types'
 
 const HERO_IMAGES = [
@@ -110,16 +110,8 @@ export function HeroSection({ isAuthenticated, stats }: { isAuthenticated: boole
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-24 sm:pt-20 sm:pb-32">
         <div className="max-w-3xl mx-auto text-center">
           <div>
-            <div
-              className="reveal inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-white/20 backdrop-blur-sm text-[12px] font-semibold mb-6"
-              style={{ ['--delay' as any]: '0ms' }}
-            >
-              <Sparkles size={14} className="text-accent-300" />
-              <span>Local Youth Development Office</span>
-            </div>
-
             <h1
-              className="reveal font-display font-extrabold text-5xl sm:text-6xl lg:text-7xl leading-[1.02] tracking-tighter2 mb-6"
+              className="reveal font-display font-extrabold text-5xl sm:text-6xl lg:text-7xl leading-[1.02] tracking-tighter2 mb-10"
               style={{ ['--delay' as any]: '120ms' }}
             >
               Built for{' '}
@@ -128,16 +120,9 @@ export function HeroSection({ isAuthenticated, stats }: { isAuthenticated: boole
                 <span className="hl-draw absolute left-0 right-0 bottom-1 h-3 bg-accent-400/30 rounded-sm -z-0" />
               </span>
               <br />
-              ready to lead.
+              ready to lead
             </h1>
 
-            <p
-              className="reveal max-w-xl mx-auto text-primary-100 text-lg leading-relaxed mb-10"
-              style={{ ['--delay' as any]: '240ms' }}
-            >
-              Programs, events, scholarships, and opportunities &mdash; curated by the
-              LYDO for every barangay and every young person in the city.
-            </p>
 
             <div
               className="reveal flex flex-col sm:flex-row gap-3 justify-center"
@@ -153,7 +138,7 @@ export function HeroSection({ isAuthenticated, stats }: { isAuthenticated: boole
                 </Link>
               )}
               <a href="#how-it-works" className="btn-ghost-on-dark text-base">
-                Explore the platform
+                How to use it
               </a>
             </div>
 
@@ -181,7 +166,7 @@ export function HeroSection({ isAuthenticated, stats }: { isAuthenticated: boole
       </div>
 
       <a href="#how-it-works" aria-label="Scroll down" className="absolute bottom-8 left-1/2 z-10 hidden -translate-x-1/2 rounded-full p-2.5 text-white/70 transition-colors hover:bg-white/10 hover:text-accent-300 sm:block">
-        <ChevronDown size={26} className="animate-bounce" />
+        <ChevronDown size={26} />
       </a>
 
       {/* Bottom curve */}

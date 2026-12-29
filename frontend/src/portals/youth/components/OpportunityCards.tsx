@@ -16,7 +16,7 @@ export default function OpportunityCards({ jobs, scholarships, schools }: { jobs
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
       <HubCard
         title="Jobs"
-        description="Local listings from LYDO partners — government, private sector, and NGOs open to Lucena youth."
+        description="Local listings from LYDO partners — government, private sector, and NGOs open to Lucena youth"
         icon={Briefcase}
         image="/images/icons/jobs.png"
         to="/jobs"
@@ -26,7 +26,7 @@ export default function OpportunityCards({ jobs, scholarships, schools }: { jobs
       />
       <HubCard
         title="Scholarships"
-        description="City, provincial, and national grants — CHED, DOST, TESDA, Lucena City, and private providers."
+        description="City, provincial, and national grants — CHED, DOST, TESDA, Lucena City, and private providers"
         icon={Award}
         to="/scholarships"
         accent="accent"
@@ -35,7 +35,7 @@ export default function OpportunityCards({ jobs, scholarships, schools }: { jobs
       />
       <HubCard
         title="School Finder"
-        description="Compare schools, programs, and admission paths in Lucena City and nearby areas."
+        description="Compare schools, programs, and admission paths in Lucena City and nearby areas"
         icon={School}
         image="/images/icons/school-finder.png"
         to="/schools"

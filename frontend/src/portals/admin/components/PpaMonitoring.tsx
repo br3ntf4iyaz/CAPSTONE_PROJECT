@@ -1,4 +1,3 @@
-import { plural } from '@/utils/plural'
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowUpDown, ClipboardList, Download, Eye, Search } from 'lucide-react'
@@ -9,23 +8,24 @@ import { QueryError } from '@/components/ui/QueryError'
 import { cn, formatDate } from '@/utils'
 import { DeleteRecord, IMPLEMENTATION_STATUS, ImplementationBadge, PPA_CATEGORIES, PROPOSAL_STATUS, ProposalBadge, peso, schedule, submitterName } from '../../ppa/shared'
 
-export type Stage = 'review' | 'implementation' | 'accomplishment'
+export type Stage = 'proposal' | 'report'
 
 export const useProposals = () => useQuery<Submission[]>({ queryKey: ['admin-ppas'], queryFn: () => submissionsApi.list({ kind: 'proposal' }), refetchInterval: 60_000 })
 
 const AT_LYDO = ['completion_submitted', 'awaiting_verification']
 
-export function inStage(s: Submission, stage: Stage) {
-  if (stage === 'review') return true
-  if (s.status !== 'approved') return false
-  if (stage === 'implementation') return true
-  return AT_LYDO.includes(s.implementation_status ?? '') || ['revision_requested', 'completed'].includes(s.implementation_status ?? '')
+/** A PPA is in one list only: it is a proposal until its accomplishment report is sent, then it is a report. */
+export function stageOf(s: Submission): Stage {
+  const impl = s.implementation_status ?? ''
+  const reported = AT_LYDO.includes(impl) || impl === 'completed' || (impl === 'revision_requested' && !!s.completion_submitted_at)
+  return s.status === 'approved' && reported ? 'report' : 'proposal'
 }
 
+export const inStage = (s: Submission, stage: Stage) => stageOf(s) === stage
+
 const FILTERS: Record<Stage, [string, string][]> = {
-  review: ['pending', 'revision_requested', 'resubmitted', 'approved', 'rejected', 'cancelled'].map(k => [k, PROPOSAL_STATUS[k].label]),
-  implementation: Object.entries(IMPLEMENTATION_STATUS).map(([k, v]) => [k, v.label]),
-  accomplishment: ['completion_submitted', 'awaiting_verification', 'revision_requested', 'completed'].map(k => [k, IMPLEMENTATION_STATUS[k].label]),
+  proposal: ['pending', 'resubmitted', 'revision_requested', 'approved', 'rejected', 'cancelled'].map(k => [k, PROPOSAL_STATUS[k].label]),
+  report: [...AT_LYDO, 'revision_requested', 'completed'].map(k => [k, IMPLEMENTATION_STATUS[k].label]),
 }
 
 type Sort = 'newest' | 'oldest' | 'title' | 'schedule' | 'budget'
@@ -41,8 +41,8 @@ export function download(name: string, rows: (string | number)[][]) {
   URL.revokeObjectURL(url)
 }
 
-/** One stage of the PPA workflow: search, filter, sort, export, and open any PPA. */
-export default function PpaStage({ stage, onOpen }: { stage: Stage; onOpen: (id: number) => void }) {
+/** The proposals, or the reports: search, filter, sort, export, and open any PPA. */
+export default function PpaStage({ stage, onOpen, extra }: { stage: Stage; onOpen: (id: number) => void; extra?: React.ReactNode }) {
   const { data = [], isLoading, isError, refetch } = useProposals()
   const qc = useQueryClient()
   const [status, setStatus] = useState('all')
@@ -50,7 +50,7 @@ export default function PpaStage({ stage, onOpen }: { stage: Stage; onOpen: (id:
   const [category, setCategory] = useState('')
   const [kind, setKind] = useState('')
   const [sort, setSort] = useState<Sort>('newest')
-  const stateOf = (s: Submission) => stage === 'review' ? s.status : s.implementation_status ?? ''
+  const stateOf = (s: Submission) => stage === 'proposal' ? s.status : s.implementation_status ?? ''
   const base = useMemo(() => data.filter(s => inStage(s, stage)), [data, stage])
   const rows = useMemo(() => {
     const q = text.trim().toLowerCase()
@@ -79,18 +79,12 @@ export default function PpaStage({ stage, onOpen }: { stage: Stage; onOpen: (id:
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-1.5">
-        {[['all', 'All'] as [string, string], ...FILTERS[stage]].map(([key, label]) => {
-          const n = key === 'all' ? base.length : base.filter(s => stateOf(s) === key).length
-          return (
-            <button key={key} type="button" onClick={() => setStatus(key)} aria-pressed={status === key}
-              className={cn('rounded-lg px-3 py-1.5 text-xs font-medium', status === key ? 'bg-primary-600 text-white' : 'bg-paper-100 text-ink-600 hover:bg-paper-200')}>
-              {label} <span className="opacity-70">({n})</span>
-            </button>
-          )
-        })}
-      </div>
       <div className="flex flex-wrap gap-2">
+        {extra}
+        <select aria-label="Status" className="input w-auto py-2 text-sm" value={status} onChange={e => setStatus(e.target.value)}>
+          <option value="all">All statuses ({base.length})</option>
+          {FILTERS[stage].map(([key, label]) => <option key={key} value={key}>{label} ({base.filter(x => stateOf(x) === key).length})</option>)}
+        </select>
         <div className="relative min-w-0 flex-1 basis-56">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" />
           <input aria-label="Search PPAs" className="input py-2 pl-8 text-sm" placeholder="Search title, barangay, organization…" value={text} onChange={e => setText(e.target.value)} />
@@ -110,27 +104,27 @@ export default function PpaStage({ stage, onOpen }: { stage: Stage; onOpen: (id:
         <button type="button" className="btn-secondary btn-sm" onClick={exportRows} disabled={!rows.length}><Download size={14} /> Export CSV</button>
       </div>
 
-      <div className="table-wrap">
+      <div className="table-wrap fit-table">
         {rows.length === 0 ? (
           <EmptyState icon={ClipboardList} className="py-12" title={base.length ? 'Nothing matches these filters' : 'Nothing here yet'}
-            description={base.length ? 'Change the filters or the search.' : stage === 'review' ? 'Proposals from SK officials and youth organizations appear here.' : stage === 'implementation' ? 'Approved PPAs appear here.' : 'Accomplishment reports of approved PPAs appear here.'} />
+            description={base.length ? 'Change the filters or the search.' : stage === 'proposal' ? 'Proposals from SK officials and youth organizations appear here.' : 'Accomplishment reports of approved proposals appear here.'} />
         ) : (
           <table>
-            <thead><tr><th>PPA Title</th><th>SK / Organization</th><th>Category</th><th>Schedule</th><th>Budget</th>{stage !== 'review' && <th>Responsible</th>}<th>Status</th><th>{stage === 'review' ? 'Submitted' : 'Approved'}</th><th>Actions</th></tr></thead>
+            <thead><tr><th>PPA</th><th>Schedule</th><th>Budget</th><th>Status</th><th>Submitted</th><th>Actions</th></tr></thead>
             <tbody>
               {rows.map(s => (
                 <tr key={s.id}>
-                  <td className="max-w-[220px] font-medium [overflow-wrap:anywhere]">{s.title}</td>
-                  <td className="text-sm text-ink-600">{submitterName(s)}{s.organization_name && s.barangay ? <span className="block text-xs text-ink-400">{s.barangay}</span> : null}</td>
-                  <td className="text-sm">{s.category_display || '—'}</td>
-                  <td className="whitespace-nowrap text-sm text-ink-600">{schedule(s)}</td>
-                  <td className="whitespace-nowrap text-sm">{peso(s.estimated_budget)}{stage === 'accomplishment' && <span className="block text-xs text-ink-500">spent {peso(s.actual_disbursement)}</span>}</td>
-                  {stage !== 'review' && <td className="text-sm text-ink-600">{s.responsible || '—'}</td>}
-                  <td>
-                    {stage === 'review' ? <ProposalBadge status={s.status} /> : <ImplementationBadge status={s.implementation_status} />}
-                    {stage === 'implementation' && <span className="mt-1 block text-xs text-ink-500">{s.progress_percent ?? 0}%</span>}
+                  <td className="[overflow-wrap:anywhere]">
+                    <span className="font-medium">{s.title}</span>
+                    <span className="block text-xs text-ink-500">{submitterName(s)}{s.organization_name && s.barangay ? ` · ${s.barangay}` : ''} · {s.category_display || 'No category'}</span>
                   </td>
-                  <td className="whitespace-nowrap text-sm text-ink-500">{formatDate(stage === 'review' ? s.submitted_at : s.approved_at ?? s.submitted_at)}</td>
+                  <td className="text-sm text-ink-600">{schedule(s)}</td>
+                  <td className="whitespace-nowrap text-sm">{peso(s.estimated_budget)}{stage === 'report' && <span className="block text-xs text-ink-500">spent {peso(s.actual_disbursement)}</span>}</td>
+                  <td>
+                    {stage === 'proposal' ? <ProposalBadge status={s.status} /> : <ImplementationBadge status={s.implementation_status} />}
+                    {stage === 'proposal' && s.status === 'approved' && <span className="mt-1 block text-xs text-ink-500">{IMPLEMENTATION_STATUS[s.implementation_status ?? '']?.label}{s.progress_percent ? ` · ${s.progress_percent}%` : ''}</span>}
+                  </td>
+                  <td className="whitespace-nowrap text-sm text-ink-500">{formatDate(stage === 'proposal' ? s.submitted_at : s.completion_submitted_at ?? s.submitted_at)}</td>
                   <td>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <button type="button" onClick={() => onOpen(s.id)} className="btn-secondary btn-sm text-xs"><Eye size={12} /> Review</button>
@@ -155,25 +149,4 @@ interface Summary {
 }
 interface Row { name: string; count: number }
 
-const CARDS: [key: string, many: string, one?: string][] = [
-  ['total_proposals', 'Total PPA proposals', 'Total PPA proposal'], ['pending_reviews', 'Pending proposal reviews', 'Pending proposal review'],
-  ['approved', 'Approved PPAs', 'Approved PPA'], ['ongoing', 'Ongoing PPAs', 'Ongoing PPA'],
-  ['pending_accomplishments', 'Pending accomplishment reviews', 'Pending accomplishment review'], ['completed', 'Completed and verified'],
-  ['revision_requests', 'Revision requests', 'Revision request'], ['rejected', 'Rejected proposals', 'Rejected proposal'],
-]
-
 export const useMonitoring = (year = '') => useQuery<Summary>({ queryKey: ['ppa-monitoring', year], queryFn: () => submissionsApi.monitoring(year ? { year } : undefined) })
-
-export function SummaryCards() {
-  const { data, isLoading } = useMonitoring()
-  return (
-    <section aria-label="PPA summary" className="grid grid-cols-2 gap-3 md:grid-cols-4">
-      {CARDS.map(([key, many, one]) => (
-        <div key={key} className="card p-3.5">
-          <p className="text-2xl font-extrabold text-ink-900">{isLoading ? '…' : data?.cards[key] ?? 0}</p>
-          <p className="text-xs leading-snug text-ink-500">{plural(data?.cards[key], one ?? many, many)}</p>
-        </div>
-      ))}
-    </section>
-  )
-}

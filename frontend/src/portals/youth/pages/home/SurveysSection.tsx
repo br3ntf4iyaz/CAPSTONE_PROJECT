@@ -10,13 +10,9 @@ export function SurveysSection({ surveys, isLoading, gated }: { surveys?: Public
       <div className="max-w-[76rem] mx-auto">
         <header className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-10">
           <div>
-            <p className="eyebrow mb-3">Participate</p>
             <h2 className="font-display font-extrabold text-3xl sm:text-4xl text-ink-900 tracking-tighter2">
-              Active surveys from LYDO.
+              Active surveys from LYDO
             </h2>
-            <p className="text-ink-600 mt-2 max-w-lg">
-              Read what's being asked — sign in to submit your response.
-            </p>
           </div>
           <button
             onClick={gated('/surveys')}

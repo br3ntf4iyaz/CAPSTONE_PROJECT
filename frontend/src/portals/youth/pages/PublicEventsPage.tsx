@@ -105,9 +105,8 @@ export default function PublicEventsPage() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       {/* Header */}
       <header className="mb-10">
-        <p className="eyebrow mb-3">Events Calendar</p>
         <h1 className="font-display font-extrabold text-4xl sm:text-5xl text-ink-900 tracking-tighter2 mb-3">
-          Upcoming events in Lucena City.
+          Upcoming events in Lucena City
         </h1>
         <p className="text-ink-600 text-lg max-w-xl">
           Browse what's coming up — <button onClick={gated('/calendar')} className="text-primary-600 font-semibold hover:underline">sign in</button> to register your spot.
@@ -135,7 +134,6 @@ export default function PublicEventsPage() {
           {past.length > 0 && (
             <section className="mt-14" aria-labelledby="past-events">
               <h2 id="past-events" className="font-display font-bold text-2xl text-ink-900 tracking-tight mb-1">Past events</h2>
-              <p className="text-ink-500 text-sm mb-5">A look back at what LYDO and the youth of Lucena have already done.</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 {shownPast.map(evt => <EventCard key={evt.id} evt={evt} past />)}
               </div>

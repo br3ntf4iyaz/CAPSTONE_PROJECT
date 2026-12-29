@@ -89,7 +89,6 @@ export default function PublicProfilePage() {
             )}
             {viewing && p.avatar_url && <PhotoViewer src={p.avatar_url} alt={p.name} onClose={() => setViewing(false)} />}
             <div className="min-w-0">
-              <p className="eyebrow-on-dark mb-2">My Space</p>
               <div className="flex flex-wrap items-center gap-3">
                 <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tighter2 break-words sm:text-5xl">{p.name}</h1>
                 {p.is_verified && !p.is_staff_account && (

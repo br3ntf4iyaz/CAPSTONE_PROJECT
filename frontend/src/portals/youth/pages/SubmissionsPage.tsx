@@ -150,7 +150,7 @@ type View = 'proposals' | 'other' | 'policy'
 
 const VIEWS: Record<View, { label: string; one: string; hint: string; none: string; empty: string }> = {
   proposals: { label: 'My PPAs', one: 'My PPA', hint: 'Proposed activities, from review to accomplishment report.', none: 'No PPAs yet', empty: 'Press "New PPA Proposal" to plan your first activity.' },
-  other: { label: 'Activities Without Proposal', one: 'Activity Without Proposal', hint: 'Activities done without an approved proposal.', none: 'No activity reports yet', empty: 'Press "New Accomplishment Report" for an activity you did without a proposal.' },
+  other: { label: 'Accomplishment Reports (No Proposal)', one: 'Accomplishment Report (No Proposal)', hint: 'Accomplishment reports of activities done without an approved proposal.', none: 'No activity reports yet', empty: 'Press "New Accomplishment Report" for an activity you did without a proposal.' },
   policy: { label: 'Policy Reports', one: 'Policy Report', hint: 'Policies passed by your SK or organization.', none: 'No policy reports yet', empty: 'Press "New Policy Report" to send a policy.' },
 }
 

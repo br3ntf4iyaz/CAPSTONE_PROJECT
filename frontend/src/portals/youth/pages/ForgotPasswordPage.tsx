@@ -74,7 +74,6 @@ export default function ForgotPasswordPage() {
           ) : (
             <>
               <div className="mb-10">
-                <p className="eyebrow mb-3">Password reset</p>
                 <h1 className="font-display font-extrabold text-4xl text-ink-900 tracking-tighter2 mb-3">
                   Forgot your password?
                 </h1>

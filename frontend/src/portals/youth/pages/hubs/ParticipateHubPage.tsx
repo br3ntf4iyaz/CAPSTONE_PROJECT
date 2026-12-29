@@ -19,7 +19,7 @@ const ITEMS: HubItem[] = [
   },
   {
     title: 'Polls',
-    description: 'Quick yes/no questions about live LYDO decisions — make your stance heard in seconds.',
+    description: 'Quick yes/no questions about live LYDO decisions — make your stance heard in seconds',
     icon: BarChart3,
     image: '/images/icons/polls.png',
     to: '/polls',
@@ -31,7 +31,7 @@ export default function ParticipateHubPage() {
   return (
     <HubShell
       eyebrow="Share Your Insights"
-      title="Your seat at the table."
+      title="Your seat at the table"
       description="LYDO programs are built with youth input. Surveys, feedback, and polls are how we listen — and how you push for what matters."
       items={ITEMS}
     />

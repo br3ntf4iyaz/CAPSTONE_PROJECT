@@ -149,8 +149,8 @@ export default function AdminAnalyticsPage() {
       {/* Summary numbers */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatTile label={plural(totalParticipants, 'Total Participation')} value={totalParticipants} icon={Users} tone="blue" hint={inYear} spark={months.map(m => m.total)} />
-        <StatTile label="Male Participants" value={share(figures?.male ?? 0)} percent={percent(figures?.male ?? 0)} icon={User} tone="sky" hint={inYear} spark={months.map(m => m.male)} delay={90} />
-        <StatTile label="Female Participants" value={share(figures?.female ?? 0)} percent={percent(figures?.female ?? 0)} icon={UserRound} tone="rose" hint={inYear} spark={months.map(m => m.female)} delay={180} />
+        <StatTile label="Male Share of Participation" value={share(figures?.male ?? 0)} percent={percent(figures?.male ?? 0)} icon={User} tone="sky" hint={inYear} spark={months.map(m => m.male)} delay={90} />
+        <StatTile label="Female Share of Participation" value={share(figures?.female ?? 0)} percent={percent(figures?.female ?? 0)} icon={UserRound} tone="rose" hint={inYear} spark={months.map(m => m.female)} delay={180} />
         <StatTile label="Most Active Category" value={monthly.data?.top_category || '—'} icon={Activity} tone="gold" hint={inYear} delay={270} />
       </div>
 
@@ -162,7 +162,7 @@ export default function AdminAnalyticsPage() {
           <ChartCard title="Organizations by Classification" note="School-based, community-based and faith-based. Every record, including applications still waiting for LYDO" total={countOf(orgs.length, 'organization')}>
             <GradientBars data={orgClassData} />
           </ChartCard>
-          <ChartCard title="Organizations by Registration Category" note="Registered locally with LYDO, with NYC, or not yet registered" total={countOf(orgs.length, 'organization')}>
+          <ChartCard title="Organizations by Registration Status" note="Registered locally with LYDO, with NYC, or not yet registered" total={countOf(orgs.length, 'organization')}>
             <Donut data={orgRegData} centerLabel={plural(orgRegData.reduce((n, d) => n + d.value, 0), 'Organization')} />
           </ChartCard>
         </div>
@@ -178,7 +178,7 @@ export default function AdminAnalyticsPage() {
           <ChartCard title="Programs by Category" note="The ten centers of participation. A program with two categories is counted in both." total={countOf(programs.length, 'program')}>
             <RankedBars data={programsByCat.map(c => ({ name: c.name, value: c.count }))} />
           </ChartCard>
-          <ChartCard title="Gender Breakdown of Recent Accomplishment Reports" note={`Male and female participants per report. Only reports accepted by LYDO are used: the latest ${genderData.length}${genderQ.data && genderQ.data.available > genderData.length ? ` of ${genderQ.data.available}` : ''}.`}>
+          <ChartCard title="Male and Female Participants per Accomplishment Report" note={`Male and female participants per report. Only reports accepted by LYDO are used: the latest ${genderData.length}${genderQ.data && genderQ.data.available > genderData.length ? ` of ${genderQ.data.available}` : ''}.`}>
             {genderData.length === 0
               ? <ChartEmpty note="Numbers appear here once LYDO accepts an accomplishment report that gives its male and female participants." />
               : <GroupedBars data={genderData} series={[{ key: 'Male', color: '#0038a8' }, { key: 'Female', color: '#f472b6' }]} />}
@@ -188,7 +188,7 @@ export default function AdminAnalyticsPage() {
 
       {/* Users */}
       <Reveal className="max-w-2xl">
-        <ChartCard title="Users by Role" note="Members of the youth portal" total={countOf(userRoleData.reduce((n, d) => n + d.value, 0), 'user')}>
+        <ChartCard title="Youth Accounts by Type" note="Members of the youth portal" total={countOf(userRoleData.reduce((n, d) => n + d.value, 0), 'user')}>
           <Donut data={userRoleData} centerLabel={plural(userRoleData.reduce((n, d) => n + d.value, 0), 'User')} />
         </ChartCard>
       </Reveal>

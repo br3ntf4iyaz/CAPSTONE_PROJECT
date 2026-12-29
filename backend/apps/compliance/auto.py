@@ -1,6 +1,6 @@
 """Participation that is recorded by the system itself (no one types it in).
 
-A youth who checks in to an event or finishes a course earns credits in Activity Credits.
+A youth who is scanned in at an event, finishes a course, votes in a poll or answers a survey earns credits in Activity Credits.
 Every automatic record has no "recorded_by" and points to what it came from (reference_id),
 so the same event or course can never be counted twice for the same person.
 """
@@ -11,7 +11,12 @@ from .models import ComplianceRecord
 CREDITS = {
     'event_attendance': 5,
     'course_completion': 10,
+    'poll_vote': 2,
+    'survey_response': 3,
 }
+
+# A youth who earns this many credits in one year can download a Certificate of Participation for that year.
+CERTIFICATE_AT = 30
 
 
 def record_participation(user, record_type, reference_id, description):

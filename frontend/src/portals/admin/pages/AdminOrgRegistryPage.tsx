@@ -15,7 +15,7 @@ import {
   type RegDetail, type RegDoc, type RegRow,
 } from '@/portals/orgregistry/shared'
 import {
-  ActivityPanel, Analytics, CapacitySection, CertPanel, LifecycleRecords, LydcSection, MonitoringSection, NycPanel, RenewalsSection, SettingsPanel, StatusPanel,
+  Analytics, CapacitySection, CertPanel, LifecycleRecords, LydcSection, NycPanel, SettingsPanel, StatusPanel,
 } from './orgregistry/AdminRegistrySections'
 
 /** LYDO's central place for youth organizations. Five places, by the work LYDO does:
@@ -27,7 +27,7 @@ const MAIN = [
   { key: 'applications', label: 'Organization Applications', one: 'Organization Application' },
   { key: 'registered', label: 'Registered Organizations', one: 'Registered Organization' },
   { key: 'rejected', label: 'Rejected Organizations', one: 'Rejected Organization' },
-  { key: 'monitoring', label: 'Monitoring', one: 'Monitoring' },
+  { key: 'monitoring', label: 'LYDC Representatives', one: 'LYDC Representatives' },
   { key: 'settings', label: 'Settings & Reports', one: 'Settings & Reports' },
 ] as const
 type MainKey = typeof MAIN[number]['key']
@@ -59,7 +59,7 @@ export default function AdminOrgRegistryPage() {
   const todo = stats.data?.todo ?? {}
   const cards = stats.data?.cards ?? {}
   const badges: Record<string, number> = {
-    monitoring: (todo.renewals_to_decide ?? 0) + (todo.reports_to_review ?? 0) + (todo.lydc_to_verify ?? 0),
+    monitoring: todo.lydc_to_verify ?? 0,
   }
   // the number of organizations in each list, shown in brackets: applications still to be decided, and organizations registered with LYDO
   const counts: Record<string, number> = { applications: Math.max(0, (cards.total ?? 0) - (cards.approved ?? 0) - (cards.rejected ?? 0)), registered: cards.approved ?? 0, rejected: cards.rejected ?? 0 }
@@ -69,7 +69,7 @@ export default function AdminOrgRegistryPage() {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="page-title">Youth Organization Directory & Registration</h1>
-          <p className="page-subtitle">Check the applications of youth organizations, register them with LYDO, and keep track of them afterwards.</p>
+          <p className="page-subtitle">Check the applications of youth organizations, register them with LYDO, and keep track of them afterwards</p>
         </div>
         {(
           <label className="flex items-center gap-2 whitespace-nowrap text-sm font-semibold text-ink-600">Show
@@ -88,7 +88,7 @@ export default function AdminOrgRegistryPage() {
         : section === 'applications' ? <Applications scope={scope} onOpen={setOpenId} />
         : section === 'registered' ? <Registered scope={scope} onOpen={setOpenId} />
         : section === 'rejected' ? <Applications scope={scope} onOpen={setOpenId} rejectedOnly />
-        : section === 'monitoring' ? <Monitoring scope={scope} />
+        : section === 'monitoring' ? <LydcSection scope={scope} />
         : <SettingsArea scope={scope} />}
     </div>
   )
@@ -112,7 +112,7 @@ function Registered({ scope, onOpen }: { scope: Scope; onOpen: (id: number) => v
       {q.isLoading ? <PageSpinner /> : (
         <div className="overflow-x-auto rounded-2xl border border-ink-100 bg-white">
           <table className="w-full min-w-[940px] text-sm">
-            <thead className="border-b border-ink-100 bg-ink-50"><tr>{['Organization', 'Applicant', 'Type', 'Registration no.', 'Valid until', 'Status', 'NYC / YORP', ''].map(h => <th key={h} className={`whitespace-nowrap p-2.5 text-[11px] font-bold uppercase text-ink-500 ${h === 'Applicant' ? 'text-center' : 'text-left'}`}>{h}</th>)}</tr></thead>
+            <thead className="border-b border-ink-100 bg-ink-50"><tr>{['Organization', 'Applicant', 'Type', 'Registration no.', 'Status', 'NYC / YORP', ''].map(h => <th key={h} className={`whitespace-nowrap p-2.5 text-[11px] font-bold uppercase text-ink-500 ${h === 'Applicant' ? 'text-center' : 'text-left'}`}>{h}</th>)}</tr></thead>
             <tbody>
               {(q.data ?? []).map(r => (
                 <tr key={r.id} onClick={() => onOpen(r.id)} className="cursor-pointer border-b border-ink-50 hover:bg-primary-50/40">
@@ -120,7 +120,6 @@ function Registered({ scope, onOpen }: { scope: Scope; onOpen: (id: number) => v
                   <td className="p-2.5"><Applicant r={r} /></td>
                   <td className="p-2.5"><span className={r.org_kind === 'yo' ? 'badge-blue' : 'badge-purple'}>{r.org_kind.toUpperCase()}</span></td>
                   <td className="p-2.5 font-mono text-xs">{r.local_reg_number}</td>
-                  <td className="p-2.5 text-xs">{fmtDate(r.valid_until)}{r.days_left != null && <span className={cn('block', r.days_left < 0 ? 'font-bold text-red-700' : r.days_left <= 60 ? 'font-bold text-amber-700' : 'text-ink-500')}>{r.days_left >= 0 ? `${countOf(r.days_left, 'day')} left` : 'expired'}</span>}</td>
                   <td className="p-2.5"><span className={LIFE[r.lifecycle]}>{r.lifecycle_display}</span></td>
                   <td className="p-2.5"><span className={NYC_STATUS[r.nyc_status]}>{r.nyc_status_display}</span></td>
                   <td className="p-2.5"><span className="inline-flex items-center gap-1 text-xs font-bold text-primary-700">Open <Go size={13} /></span></td>
@@ -137,7 +136,7 @@ function Registered({ scope, onOpen }: { scope: Scope; onOpen: (id: number) => v
 
 const ORG_TABS = [
   { key: 'application', label: 'Application' }, { key: 'certificate', label: 'Certificate' }, { key: 'nyc', label: 'NYC Endorsement' },
-  { key: 'status', label: 'Status & History' }, { key: 'activity', label: 'Reports & Renewal' },
+  { key: 'status', label: 'Status & History' },
 ] as const
 
 function OrgPage({ id, onBack }: { id: number; onBack: () => void }) {
@@ -161,21 +160,6 @@ function OrgPage({ id, onBack }: { id: number; onBack: () => void }) {
       {registered && tab === 'certificate' && <CertPanel id={id} />}
       {registered && tab === 'nyc' && <NycPanel id={id} />}
       {registered && tab === 'status' && <StatusPanel id={id} />}
-      {registered && tab === 'activity' && <ActivityPanel id={id} />}
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------------------------------------------------------------------------
-// Monitoring and Settings: a few related lists under one heading each
-// ---------------------------------------------------------------------------------------------------------------------------------
-
-function Monitoring({ scope }: { scope: Scope }) {
-  const [tab, setTab] = useState<'reports' | 'renewals' | 'lydc'>('reports')
-  return (
-    <div className="space-y-4">
-      <Pills small value={tab} onChange={setTab} items={[{ key: 'reports', label: 'Annual Reports & Updates' }, { key: 'renewals', label: 'Renewals (Every 3 Years)' }, { key: 'lydc', label: 'LYDC Representatives' }]} />
-      {tab === 'reports' ? <MonitoringSection scope={scope} /> : tab === 'renewals' ? <RenewalsSection scope={scope} /> : <LydcSection scope={scope} />}
     </div>
   )
 }
@@ -292,7 +276,6 @@ function ApplicationReview({ id, onBack, embedded }: { id: number; onBack: () =>
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [returning, setReturning] = useState(false)
   const [returnNote, setReturnNote] = useState('')
-  const [validUntil, setValidUntil] = useState('')
   const d = q.data
   const refresh = () => { qc.invalidateQueries({ queryKey: ['registry-detail', id] }); qc.invalidateQueries({ queryKey: ['registry-apps'] }); qc.invalidateQueries({ queryKey: ['registry-stats'] }); qc.invalidateQueries({ queryKey: ['registry-registered'] }); qc.invalidateQueries({ queryKey: ['registry-mine'] }) }
   const act = useMutation({
@@ -301,10 +284,11 @@ function ApplicationReview({ id, onBack, embedded }: { id: number; onBack: () =>
   })
   if (q.isLoading || !d) return <PageSpinner />
   const withLydo = ['submitted', 'pending_review', 'resubmitted', 'under_evaluation'].includes(d.app_status)
+  const memberCount = d.member_count || d.members_list.length
   const review = (code: string, status: string, fallbackNote = '') => act.mutate({ path: 'review-doc', body: { code, status, note: notes[code] || fallbackNote } })
   const approve = async () => {
     const ok = await confirmDialog({ title: `Approve ${d.name} for local registration?`, description: `This registers the organization LOCALLY with LYDO and issues a registration number. It does not make the organization NYC / YORP accredited. The registration is valid for the period in your settings unless you pick a date.`, confirmLabel: 'Yes, approve', tone: 'primary' })
-    if (ok) act.mutate({ path: 'approve', body: { valid_until: validUntil || undefined } })
+    if (ok) act.mutate({ path: 'approve' })
   }
   const reject = async () => {
     const reason = window.prompt('Reason for rejecting this application (required). The applicant will read it:')
@@ -323,7 +307,7 @@ function ApplicationReview({ id, onBack, embedded }: { id: number; onBack: () =>
         <div className="flex flex-wrap gap-2">
           {['submitted', 'pending_review', 'resubmitted'].includes(d.app_status) && <button onClick={() => act.mutate({ path: 'start-review' })} className="btn-secondary btn-sm">Start evaluation</button>}
           {withLydo && <button onClick={() => setReturning(true)} className="btn-secondary btn-sm">Return for compliance</button>}
-          {withLydo && <button onClick={reject} className="btn-danger btn-sm">Reject</button>}
+          {withLydo && <button onClick={reject} className="btn-danger btn-sm">Reject application</button>}
           {withLydo && <button onClick={approve} className="btn-primary btn-sm">Approve for local registration</button>}
           {d.app_status === 'rejected' && <button onClick={async () => { if (await confirmDialog({ title: `Review ${d.name} again?`, description: 'The application goes back to Under Evaluation, so you can verify the documents and approve, return or reject it again. The applicant is told.', confirmLabel: 'Yes, reopen it', tone: 'primary' })) act.mutate({ path: 'reopen' }) }} className="btn-primary btn-sm">Reopen for Review</button>}
           {d.app_status === 'approved' && <button onClick={() => openCertificate(d.id).catch(e => toast.error(errorText(e)))} className="btn-primary btn-sm"><Award size={14} /> Certificate (PDF)</button>}
@@ -335,7 +319,6 @@ function ApplicationReview({ id, onBack, embedded }: { id: number; onBack: () =>
           {d.approve_blockers && d.approve_blockers.length > 0
             ? <><p className="flex items-center gap-1.5 font-bold text-amber-800"><ShieldAlert size={15} /> Not ready to approve yet</p><ul className="mt-1 list-disc pl-5 text-xs text-ink-700">{d.approve_blockers.map(b => <li key={b}>{b}</li>)}</ul></>
             : <p className="font-bold text-emerald-800">All qualifications are met and every document is verified: it can be approved.</p>}
-          <label className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-600">Registration valid until (optional, otherwise the default period):<input type="date" className="input" value={validUntil} onChange={e => setValidUntil(e.target.value)} /></label>
         </div>
       )}
 
@@ -359,29 +342,33 @@ function ApplicationReview({ id, onBack, embedded }: { id: number; onBack: () =>
       <Block title="A. Organization profile">
         <dl className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
           {([['Classification', `${d.org_kind_display} · ${d.classification_display}`], ['Date established', fmtDate(d.date_established)], ['Address', `${d.address}, ${d.barangay}`], ['Contact', `${d.contact_phone} · ${d.contact_email}`],
-            ['President / head', d.contact_person], ['Advocacy', d.advocacy], ['Purpose', d.purpose], ['Activities', d.activities]] as [string, string][]).map(([k, v]) => <div key={k}><dt className="text-[11px] font-bold uppercase text-ink-500">{k}</dt><dd className="break-words text-ink-900">{v || '-'}</dd></div>)}
+            ['President / head', d.contact_person], ['Advocacy', d.advocacy], ['Purpose', d.purpose], ['Activities', d.activities]] as [string, string][]).filter(([, v]) => v).map(([k, v]) => <div key={k}><dt className="text-[11px] font-bold uppercase text-ink-500">{k}</dt><dd className="break-words text-ink-900">{v || '-'}</dd></div>)}
         </dl>
       </Block>
 
       <Block title="B. Qualifications">
         <ul className="grid gap-2 text-sm sm:grid-cols-2">
           <li className="rounded-lg bg-ink-50 p-2.5"><strong>Classification:</strong> {d.org_kind_display}</li>
-          <li className={cn('rounded-lg p-2.5', d.members_list.length >= d.min_members ? 'bg-emerald-50 text-emerald-900' : 'bg-red-50 text-red-900')}><strong>Members:</strong> {d.members_list.length} (minimum {d.min_members}) {d.members_list.length >= d.min_members ? 'qualified' : 'not enough'}</li>
-          <li className="rounded-lg bg-ink-50 p-2.5"><strong>Residency / school:</strong> {countOf(d.members_list.filter(m => m.residency === 'resident').length, 'resident')}, {countOf(d.members_list.filter(m => m.residency === 'student').length, 'student')} in Lucena City</li>
+          <li className={cn('rounded-lg p-2.5', memberCount >= d.min_members ? 'bg-emerald-50 text-emerald-900' : 'bg-red-50 text-red-900')}><strong>Members declared:</strong> {memberCount} (minimum {d.min_members}). Check it against the masterlist in E.</li>
           <li className="rounded-lg bg-ink-50 p-2.5"><strong>Centers of Participation:</strong> {d.center_labels.join(', ') || '-'}</li>
         </ul>
         {d.blockers.length > 0 && <ul className="list-disc pl-5 text-xs text-red-800">{d.blockers.map(b => <li key={b}>{b}</li>)}</ul>}
       </Block>
 
-      <Block title={`C. ${plural(d.officers_list.length, 'Officer or adviser', 'Officers and advisers')} (${d.officers_list.length})`}>
-        <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-xs"><thead className="text-left text-ink-500"><tr><th className="p-1.5">Name</th><th>Position</th><th>Age</th><th>Barangay</th><th>Contact</th></tr></thead>
-          <tbody>{d.officers_list.map(o => <tr key={o.id} className="border-t border-ink-100"><td className="p-1.5 font-semibold">{o.name}</td><td>{o.position}{o.is_adviser ? ' (adviser)' : ''}</td><td>{o.age ?? '-'}</td><td>{o.barangay}</td><td>{o.contact}</td></tr>)}</tbody></table></div>
-      </Block>
+      {/* names typed in the older form; newer applications list them in the uploaded documents */}
+      {d.officers_list.length > 0 && (
+        <Block title={`C. ${plural(d.officers_list.length, 'Officer or adviser', 'Officers and advisers')} (${d.officers_list.length})`}>
+          <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-xs"><thead className="text-left text-ink-500"><tr><th className="p-1.5">Name</th><th>Position</th><th>Age</th><th>Barangay</th><th>Contact</th></tr></thead>
+            <tbody>{d.officers_list.map(o => <tr key={o.id} className="border-t border-ink-100"><td className="p-1.5 font-semibold">{o.name}</td><td>{o.position}{o.is_adviser ? ' (adviser)' : ''}</td><td>{o.age ?? '-'}</td><td>{o.barangay}</td><td>{o.contact}</td></tr>)}</tbody></table></div>
+        </Block>
+      )}
 
-      <Block title={`D. Masterlist of ${plural(d.members_list.length, 'member')} (${d.members_list.length})`}>
-        <div className="max-h-72 overflow-auto"><table className="w-full min-w-[600px] text-xs"><thead className="sticky top-0 bg-white text-left text-ink-500"><tr><th className="p-1.5">Name</th><th>Age</th><th>Gender</th><th>Barangay</th><th>Lives / studies</th><th>Guardian consent</th></tr></thead>
-          <tbody>{d.members_list.map(m => <tr key={m.id} className="border-t border-ink-100"><td className="p-1.5 font-semibold">{m.name}</td><td>{m.age}</td><td>{m.gender}</td><td>{m.barangay}</td><td>{m.residency === 'student' ? `Student, ${m.school}` : 'Resident'}</td><td>{m.age < 18 ? (m.guardian_consent ? 'Yes' : 'No') : '-'}</td></tr>)}</tbody></table></div>
-      </Block>
+      {d.members_list.length > 0 && (
+        <Block title={`D. Masterlist of ${plural(d.members_list.length, 'member')} (${d.members_list.length})`}>
+          <div className="max-h-72 overflow-auto"><table className="w-full min-w-[600px] text-xs"><thead className="sticky top-0 bg-white text-left text-ink-500"><tr><th className="p-1.5">Name</th><th>Age</th><th>Gender</th><th>Barangay</th><th>Lives / studies</th><th>Guardian consent</th></tr></thead>
+            <tbody>{d.members_list.map(m => <tr key={m.id} className="border-t border-ink-100"><td className="p-1.5 font-semibold">{m.name}</td><td>{m.age}</td><td>{m.gender}</td><td>{m.barangay}</td><td>{m.residency === 'student' ? `Student, ${m.school}` : 'Resident'}</td><td>{m.age < 18 ? (m.guardian_consent ? 'Yes' : 'No') : '-'}</td></tr>)}</tbody></table></div>
+        </Block>
+      )}
 
       <Block title="E. Documentary requirements">
         <ul className="space-y-2">

@@ -182,6 +182,8 @@ class ProgramSubmission(models.Model):
         default='draft',
     )
     admin_notes = models.TextField(blank=True)
+    # LYDO approved the proposal on these conditions; the SK reads them and follows them
+    approval_conditions = models.TextField(blank=True)
 
     # Extended fields
     category = models.CharField(max_length=30, choices=CATEGORY_CHOICES, blank=True)
@@ -218,6 +220,9 @@ class ProgramSubmission(models.Model):
     actual_end_date = models.DateField(null=True, blank=True)
     actual_activities = models.TextField(blank=True)
     actual_beneficiaries = models.TextField(blank=True)
+    # short optional messages to LYDO. The written parts of a proposal or report are in the attached document, not typed here.
+    submitter_note = models.TextField(blank=True, default='')
+    report_note = models.TextField(blank=True, default='')
     completion_submitted_at = models.DateTimeField(null=True, blank=True)
     completion_notes = models.TextField(blank=True)  # LYDO's remarks on the accomplishment report
 

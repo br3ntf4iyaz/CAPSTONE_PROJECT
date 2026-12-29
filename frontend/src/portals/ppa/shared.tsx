@@ -72,6 +72,33 @@ export function problem(err: any, fallback = 'Something went wrong. Please try a
   return fallback
 }
 
+export const BENEFICIARIES = ['All youth (15 to 30)', 'In-school youth', 'Out-of-school youth', 'Working youth', 'Youth with disabilities',
+  'Indigenous youth', 'Young women', 'LGBT+ youth', 'Families and the community']
+export const VENUES = ['Barangay Hall', 'Covered court or gymnasium', 'School', 'Multi-purpose hall', 'Plaza or park', 'Online']
+export const RESPONSIBLE = {
+  sk: ['SK Chairperson', 'SK Council', 'SK Secretary', 'SK Treasurer', 'SK committee'],
+  youth_org: ['Organization President', 'Organization officers', 'Organization committee', 'The whole organization'],
+}
+
+/** A list to pick from, with "Other" for what is not on it. The saved value is always the words themselves. */
+export function ChoiceOrOther({ id, value, onChange, options, placeholder }: {
+  id: string; value: string; onChange: (v: string) => void; options: string[]; placeholder?: string
+}) {
+  const [other, setOther] = useState(false)
+  const typed = other || (value !== '' && !options.includes(value))
+  return (
+    <div className="space-y-2">
+      <select id={id} className="input" value={typed ? '__other' : value}
+        onChange={e => { const v = e.target.value; setOther(v === '__other'); onChange(v === '__other' ? '' : v) }}>
+        <option value="">Select…</option>
+        {options.map(o => <option key={o} value={o}>{o}</option>)}
+        <option value="__other">Other (type it)</option>
+      </select>
+      {typed && <input aria-label="Other, type it" className="input" maxLength={200} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} />}
+    </div>
+  )
+}
+
 export function Facts({ items }: { items: [string, React.ReactNode][] }) {
   return (
     <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
@@ -196,7 +223,7 @@ export function ActivityDone({ sub, withFiles = true }: { sub: Submission; withF
         ['Participants', `${sub.actual_participants ?? 0} (male ${sub.male_participants ?? 0}, female ${sub.female_participants ?? 0}, LGBT+ ${sub.lgbtq_participants ?? 0}, prefer not to say ${sub.prefer_not_say_participants ?? 0})`],
         ['Budget allotted', peso(sub.estimated_budget)], ['Actual disbursement', peso(sub.actual_disbursement)],
         ['Actual activities conducted', sub.actual_activities], ['Who benefited', sub.actual_beneficiaries], ['Results and accomplishments', sub.outcomes_narrative],
-        ['Performance indicator', sub.performance_indicator],
+        ['Performance indicator', sub.performance_indicator], ['Note to LYDO', sub.submitter_note],
       ]} />
       {withFiles && files.length > 0 && <Files sub={sub} kinds={['completion_photo', 'attendance', 'completion_document']} onChange={() => {}} />}
     </div>

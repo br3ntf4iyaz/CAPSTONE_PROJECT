@@ -26,7 +26,7 @@ class AutomaticParticipationTests(TestCase):
         IDVerification.objects.create(user=self.person, id_type='umid', status='approved')
         start = timezone.now() + timedelta(days=1)
         self.event = Event.objects.create(title='Clean-up Day', description='d', start_datetime=start, end_datetime=start + timedelta(hours=2),
-                                          is_published=True, check_in_active=True, check_in_code='123456')
+                                          is_published=True)
         EventRegistration.objects.create(event=self.event, user=self.person, status='approved')
         self.c = APIClient()
         self.c.force_authenticate(self.person)
@@ -34,7 +34,11 @@ class AutomaticParticipationTests(TestCase):
         self.a.force_authenticate(self.admin)
 
     def _checkin(self):
-        return self.c.post(f'/api/events/{self.event.pk}/checkin/', {'code': '123456'}, format='json')
+        # LYDO staff scan the person's digital ID at the door
+        v = IDVerification.objects.get(user=self.person)
+        v.check_token = 'tokentokentokentokentoken1'
+        v.save(update_fields=['check_token'])
+        return self.a.post(f'/api/events/{self.event.pk}/scan/', {'token': f'https://lydop.test/verified/{v.check_token}'}, format='json')
 
     def test_checking_in_adds_credits_once_and_tells_lydo(self):
         self.assertEqual(self._checkin().status_code, 200)

@@ -110,7 +110,7 @@ export default function AdminParticipationPage() {
 
   return (
     <div className="space-y-5">
-      <AdminHero eyebrow="Youth and community" title="Activity Credits" description="Record the activities a youth took part in, and the credits they earn: barangay council meetings, events, and other youth activities." icon={UserCheck} />
+      <AdminHero eyebrow="Youth and community" title="Activity Credits" description="Record the activities a youth took part in, and the credits they earn: barangay council meetings, events, and other youth activities" icon={UserCheck} />
 
       {/* New record */}
       <form
@@ -216,7 +216,7 @@ export default function AdminParticipationPage() {
       ) : records.isError ? (
         <QueryError onRetry={() => records.refetch()} />
       ) : (records.data?.results.length ?? 0) === 0 ? (
-        <EmptyState icon={UserCheck} title="No records yet" description="Records you add above will appear here." />
+        <EmptyState icon={UserCheck} title="No records yet" description="Records you add above will appear here" />
       ) : (
         <div className="card overflow-hidden">
           <ul className="divide-y divide-gray-100">

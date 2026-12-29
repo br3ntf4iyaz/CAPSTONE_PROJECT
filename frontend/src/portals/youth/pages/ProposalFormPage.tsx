@@ -6,18 +6,18 @@ import toast from 'react-hot-toast'
 import { submissionsApi, type Submission } from '@/api/submissions'
 import { PageSpinner } from '@/components/ui/Spinner'
 import { QueryError } from '@/components/ui/QueryError'
-import { Files, PPA_CATEGORIES, problem } from '../../ppa/shared'
+import { BENEFICIARIES, ChoiceOrOther, Files, PPA_CATEGORIES, RESPONSIBLE, VENUES, problem } from '../../ppa/shared'
 
 const EMPTY = {
-  title: '', category: '', description: '', objectives: '', target_beneficiaries: '', expected_participants: '', start_date: '', end_date: '',
-  location: '', estimated_budget: '', expected_result: '', responsible: '', abyip_reference_code: '', organization: '',
+  title: '', category: '', target_beneficiaries: '', expected_participants: '', start_date: '', end_date: '',
+  location: '', estimated_budget: '', responsible: '', abyip_reference_code: '', organization: '', submitter_note: '',
 }
 type Form = typeof EMPTY
 
 const REQUIRED: [keyof Form, string][] = [
-  ['title', 'PPA title'], ['category', 'Category'], ['description', 'Description'], ['objectives', 'Objectives'], ['target_beneficiaries', 'Target beneficiaries'],
+  ['title', 'PPA title'], ['category', 'Category'], ['target_beneficiaries', 'Target beneficiaries'],
   ['expected_participants', 'Expected number of participants'], ['start_date', 'Proposed implementation date'], ['location', 'Location or venue'],
-  ['estimated_budget', 'Proposed budget'], ['expected_result', 'Expected outcomes'], ['responsible', 'Person or organization responsible'],
+  ['estimated_budget', 'Proposed budget'], ['responsible', 'Person or organization responsible'],
 ]
 
 const Section = ({ n, title, children }: { n: number; title: string; children: React.ReactNode }) => (
@@ -38,6 +38,7 @@ export default function ProposalFormPage() {
   const [form, setForm] = useState<Form>(EMPTY)
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({})
   const [busy, setBusy] = useState<'' | 'draft' | 'send'>('')
+  const [doc, setDoc] = useState<File | null>(null)   // the proposal document: description, objectives and expected outcomes are written in it
 
   const context = useQuery({ queryKey: ['ppa-context'], queryFn: submissionsApi.context })
   const existing = useQuery<Submission>({ queryKey: ['submission', editId], queryFn: () => submissionsApi.get(editId!), enabled: !!editId })
@@ -67,7 +68,8 @@ export default function ProposalFormPage() {
     if (form.estimated_budget && Number(form.estimated_budget) < 0) next.estimated_budget = 'The budget cannot be negative.'
     if (form.expected_participants && !/^\d+$/.test(form.expected_participants)) next.expected_participants = 'Enter a whole number.'
     setErrors(next)
-    const first = Object.values(next)[0]
+    const hasDoc = !!doc || !!sub?.attachments?.some(a => a.kind === 'main_proposal' || a.kind === 'supporting')
+    const first = Object.values(next)[0] ?? (forSending && !hasDoc ? 'Attach your proposal document.' : undefined)
     if (first) toast.error(first)
     return !first
   }
@@ -86,6 +88,14 @@ export default function ProposalFormPage() {
       }
       const saved = id ? await submissionsApi.update(id, fd) : await submissionsApi.create(fd)
       id = saved.id
+      if (doc) {
+        const file = new FormData()
+        file.append('kind', 'main_proposal')
+        file.append('file', doc)
+        file.append('label', doc.name.slice(0, 200))
+        await submissionsApi.addAttachment(id, file)
+        setDoc(null)
+      }
       if (send) await submissionsApi.submitForReview(id)
       toast.success(send ? 'Proposal sent to LYDO for review.' : 'Draft saved.')
       qc.invalidateQueries({ queryKey: ['my-submissions'] })
@@ -108,7 +118,8 @@ export default function ProposalFormPage() {
     </div>
   )
   const input = (k: keyof Form, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => <input id={`f-${k}`} className="input" value={form[k]} onChange={set(k)} {...extra} />
-  const area = (k: keyof Form, placeholder: string) => <textarea id={`f-${k}`} className="input min-h-[96px]" value={form[k]} onChange={set(k)} placeholder={placeholder} maxLength={5000} />
+  const choice = (k: keyof Form, options: string[], placeholder: string) => <ChoiceOrOther id={`f-${k}`} value={form[k]} options={options} placeholder={placeholder}
+    onChange={v => { setForm(f => ({ ...f, [k]: v })); setErrors(x => ({ ...x, [k]: undefined })) }} />
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -156,9 +167,7 @@ export default function ProposalFormPage() {
                 </select>
               ))}
               {field('abyip_reference_code', 'ABYIP reference code', input('abyip_reference_code', { maxLength: 100 }), 'Optional')}
-              {field('description', 'Description', area('description', 'What will be done?'), undefined, true)}
-              {field('objectives', 'Objectives', area('objectives', 'What should it achieve?'), undefined, true)}
-              {field('target_beneficiaries', 'Target beneficiaries', input('target_beneficiaries', { placeholder: 'e.g. Out-of-school youth, 15–24' }))}
+              {field('target_beneficiaries', 'Target beneficiaries', choice('target_beneficiaries', BENEFICIARIES, 'Who is it for?'))}
               {field('expected_participants', 'Expected number of participants', input('expected_participants', { type: 'number', min: 0, inputMode: 'numeric' }))}
             </div>
           </Section>
@@ -167,20 +176,23 @@ export default function ProposalFormPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               {field('start_date', 'Proposed implementation date', input('start_date', { type: 'date' }))}
               {field('end_date', 'Proposed end date', input('end_date', { type: 'date', min: form.start_date || undefined }), 'Optional, for activities of more than one day')}
-              {field('location', 'Proposed location or venue', input('location', { maxLength: 200 }))}
+              {field('location', 'Proposed location or venue', choice('location', VENUES, 'Where will it be held?'))}
               {field('estimated_budget', 'Proposed budget (₱)', input('estimated_budget', { type: 'number', min: 0, step: '0.01', inputMode: 'decimal' }), 'Enter 0 if no budget is needed')}
-              {field('responsible', 'Person or organization responsible', input('responsible', { maxLength: 200 }))}
-              {field('expected_result', 'Expected outcomes', area('expected_result', 'What will be different afterwards?'), undefined, true)}
+              {field('responsible', 'Person or organization responsible', choice('responsible', RESPONSIBLE[me.submitter_type === 'sk' ? 'sk' : 'youth_org'], 'Who is in charge?'))}
             </div>
           </Section>
 
-          <Section n={3} title="Supporting documents">
-            {sub ? (
-              <Files sub={sub} kinds={['main_proposal', 'supporting']} onChange={() => existing.refetch()} empty="No documents yet (optional)."
-                upload={[{ kind: 'supporting', label: 'Add document', accept: '.pdf,.doc,.docx,.jpg,.jpeg,.png' }]} />
-            ) : (
-              <p className="text-sm text-ink-600">Press <strong>Save as Draft</strong> first, then add documents here (PDF, Word or a picture, up to 10 MB each).</p>
+          <Section n={3} title="Documents and note">
+            <div>
+              <label className="label" htmlFor="f-doc">Proposal document <span className="text-red-600">*</span></label>
+              <input id="f-doc" type="file" accept=".pdf,.doc,.docx" className="input" onChange={e => setDoc(e.target.files?.[0] ?? null)} />
+              <p className="mt-1 text-xs text-ink-500">Write the description, objectives and expected outcomes in this document (PDF or Word, up to 10 MB). It is added when you save or submit.</p>
+            </div>
+            {sub && (
+              <Files sub={sub} kinds={['main_proposal', 'supporting']} onChange={() => existing.refetch()} empty="No documents attached yet."
+                upload={[{ kind: 'supporting', label: 'Add another document', accept: '.pdf,.doc,.docx,.jpg,.jpeg,.png' }]} />
             )}
+            {field('submitter_note', 'Note to LYDO (optional)', <textarea id="f-submitter_note" className="input min-h-[70px]" maxLength={500} value={form.submitter_note} onChange={set('submitter_note')} />)}
           </Section>
 
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

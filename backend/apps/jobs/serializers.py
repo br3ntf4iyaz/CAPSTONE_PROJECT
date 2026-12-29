@@ -73,6 +73,8 @@ class JobListSerializer(serializers.ModelSerializer):
             'is_saved',
             'deadline_status',
             'cover_url',
+            'application_link',   # the card links straight to where one applies
+            'contact_email',
             'created_at',
         ]
 

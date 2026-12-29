@@ -22,8 +22,8 @@ export default function VerifyBanner() {
       <span className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${waiting ? 'bg-amber-100 text-amber-700' : 'bg-primary-100 text-primary-700'}`}><Icon size={20} /></span>
       <p className="flex-1 text-sm leading-relaxed text-ink-700">
         {waiting
-          ? <><strong>Your ID is being reviewed.</strong> You can apply for jobs and scholarships as soon as it is approved. You can already browse everything, including the courses of the schools.</>
-          : <><strong>Verify your identity to apply.</strong> You can browse everything and see the courses of the schools now, but jobs and scholarships need a verified identity before you can apply.</>}
+          ? <><strong>Your ID is being reviewed.</strong> You can register for events as soon as it is approved.</>
+          : <><strong>Verify your identity.</strong> You can browse everything now. Events and youth organizations need a verified account.</>}
       </p>
       <Link to="/verify-identity" className="btn-primary whitespace-nowrap">{waiting ? 'See my verification' : 'Verify my identity'}</Link>
     </div>

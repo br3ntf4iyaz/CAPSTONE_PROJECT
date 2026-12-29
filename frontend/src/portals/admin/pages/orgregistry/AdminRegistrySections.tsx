@@ -103,90 +103,6 @@ export function LydcSection({ scope }: { scope: Scope }) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// 7. Monitoring and compliance
-// ---------------------------------------------------------------------------------------------------------------------------------
-
-export function MonitoringSection({ scope }: { scope: Scope }) {
-  const qc = useQueryClient()
-  const reports = useQuery({ queryKey: ['registry-all-reports', scope], queryFn: async () => (await apiClient.get(`${REGISTRY}/all-reports/`, { params: { scope } })).data as any[] })
-  const orgs = useRegistered(scope)
-  const [review, setReview] = useState<any | null>(null)
-  const [preview, setPreview] = useState<any | null>(null)
-  const refresh = () => { qc.invalidateQueries({ queryKey: ['registry-all-reports'] }); qc.invalidateQueries({ queryKey: ['registry-registered'] }) }
-  const late = (orgs.data ?? []).filter(o => o.report_owed && !o.annual_report_done && o.lifecycle === 'active')
-  const remind = async (o: { id: number; name: string }) => {
-    try { const r = await apiClient.post(`${REGISTRY}/${o.id}/remind-report/`); toast.success(r.data?.has_leader === false ? 'This organization has no leader account to notify.' : `A reminder was sent to ${o.name}.`) } catch (e) { toast.error(errorText(e)) }
-  }
-  return (
-    <div className="space-y-4">
-      <h3 className="font-display font-bold">Annual Accomplishment Reports Not Yet Submitted ({late.length})</h3>
-      <p className="text-sm text-ink-600">Every registered organization sends one annual accomplishment report for the previous year. The organizations below have not sent theirs. They submit it themselves under Organization Registration, then Reports. You may send them a reminder.</p>
-      <Table head={['Organization', 'Report Missing', 'What Is Needed', 'Action']} empty={late.length ? undefined : 'Every active registered organization has submitted its annual accomplishment report.'}>
-        {late.map(o => (
-          <tr key={o.id} className="border-b border-ink-50 align-top">
-            <td className="p-2.5"><Name r={o} /><p className="text-xs text-ink-500">Registered on {fmtDate(o.local_reg_date)}</p></td>
-            <td className="p-2.5 text-sm"><span className="badge-yellow">Not Submitted</span><p className="mt-1 font-semibold text-ink-800">Annual Accomplishment Report for {o.report_year}</p></td>
-            <td className="p-2.5 text-xs leading-5 text-ink-700">The activities conducted, the number of youth beneficiaries, the accomplishments and the challenges encountered, with supporting documents if there are any.</td>
-            <td className="p-2.5"><button onClick={() => remind(o)} className="btn-secondary btn-sm whitespace-nowrap">Send Reminder</button></td>
-          </tr>
-        ))}
-      </Table>
-      <h3 className="font-display font-bold">Reports and Updates Submitted</h3>
-      <Table head={['Organization', 'Kind', 'Year', 'Title', 'Beneficiaries', 'Status', 'Actions']} empty={reports.data?.length ? undefined : 'No report submitted yet.'}>
-        {(reports.data ?? []).map(r => (
-          <tr key={r.id} className="border-b border-ink-50 align-top">
-            <td className="p-2.5"><Name r={{ name: r.organization, is_demo: r.is_demo }} /></td><td className="p-2.5 text-xs">{r.kind_display}</td><td className="p-2.5 text-xs">{r.year}</td>
-            <td className="p-2.5 text-xs"><strong>{r.title}</strong>{r.accomplishments && <span className="block text-ink-600">{r.accomplishments}</span>}{r.amount_note && <span className="block text-ink-600">Summary: {r.amount_note}</span>}</td>
-            <td className="p-2.5 text-center">{r.beneficiaries}</td><td className="p-2.5"><span className={r.status === 'accepted' ? 'badge-green' : r.status === 'revision' ? 'badge-yellow' : 'badge-gray'}>{r.status_display}</span>{r.review_note && <span className="block text-[11px] text-ink-500">{r.review_note}</span>}</td>
-            <td className="p-2.5"><div className="flex gap-1">{r.file_url && <button onClick={() => setPreview(r)} className="btn-ghost btn-sm"><Eye size={13} /></button>}<button onClick={() => setReview(r)} className="btn-secondary btn-sm">Evaluate</button></div></td>
-          </tr>
-        ))}
-      </Table>
-      {review && (
-        <AskModal title={`Evaluate: ${review.title}`} confirm="Save evaluation" onClose={() => setReview(null)}
-          fields={[{ key: 'status', label: 'Result', type: 'select', options: [['accepted', 'Accepted'], ['revision', 'Needs revision']], value: 'accepted' }, { key: 'note', label: 'Comment (required for needs revision)', type: 'textarea' }]}
-          onSubmit={async v => { await apiClient.post(`${REGISTRY}/reports/${review.id}/review/`, v); toast.success('Saved'); refresh() }} />
-      )}
-      {preview?.file_url && <DocPreview url={preview.file_url} name={preview.original_name || preview.title} onClose={() => setPreview(null)} />}
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------------------------------------------------------------------------
-// 8. Renewals
-// ---------------------------------------------------------------------------------------------------------------------------------
-
-export function RenewalsSection({ scope }: { scope: Scope }) {
-  const qc = useQueryClient()
-  const q = useQuery({ queryKey: ['registry-renewals', scope], queryFn: async () => (await apiClient.get(`${REGISTRY}/renewals/`, { params: { scope } })).data as (RegRow & { renewal: any })[] })
-  const [decide, setDecide] = useState<(RegRow & { renewal: any }) | null>(null)
-  const refresh = () => { qc.invalidateQueries({ queryKey: ['registry-renewals'] }); qc.invalidateQueries({ queryKey: ['registry-stats'] }); qc.invalidateQueries({ queryKey: ['registry-registered'] }) }
-  const state: Record<string, [string, string]> = { valid: ['badge-green', 'Valid'], due: ['badge-yellow', 'Renewal due'], expired: ['badge-red', 'Expired'], none: ['badge-gray', '-'] }
-  if (q.isLoading) return <PageSpinner />
-  return (
-    <div className="space-y-3">
-      <p className="text-xs text-ink-600">The renewal period and the reminder window are set under Database &amp; Reports. Leaders are reminded automatically by the daily <code>send_renewal_reminders</code> task.</p>
-      <Table head={['Organization', 'Registered', 'Expires / renew by', 'Days left', 'Renewal status', 'Renewal application', 'Action']} empty={q.data?.length ? undefined : 'No registered organization yet.'}>
-        {(q.data ?? []).map(r => (
-          <tr key={r.id} className="border-b border-ink-50">
-            <td className="p-2.5"><Name r={r} /></td><td className="p-2.5 text-xs">{fmtDate(r.local_reg_date)}</td><td className="p-2.5 text-xs">{fmtDate(r.valid_until)}</td>
-            <td className={cn('p-2.5 text-center font-bold', (r.days_left ?? 1) < 0 ? 'text-red-700' : (r.days_left ?? 999) <= 60 ? 'text-amber-700' : '')}>{r.days_left ?? '-'}</td>
-            <td className="p-2.5"><span className={state[r.renewal_state][0]}>{state[r.renewal_state][1]}</span></td>
-            <td className="p-2.5 text-xs">{r.renewal ? <><span className="badge-blue">{r.renewal.status_display}</span><span className="block text-ink-500">{r.renewal.note}</span></> : 'None'}</td>
-            <td className="p-2.5">{r.renewal?.status === 'submitted' && <button onClick={() => setDecide(r)} className="btn-secondary btn-sm">Decide</button>}</td>
-          </tr>
-        ))}
-      </Table>
-      {decide && (
-        <AskModal title={`Renewal of ${decide.name}`} confirm="Save decision" onClose={() => setDecide(null)}
-          fields={[{ key: 'status', label: 'Decision', type: 'select', options: [['approved', 'Renew the registration'], ['returned', 'Return for corrections'], ['rejected', 'Do not renew']], value: 'approved' }, { key: 'valid_until', label: 'New valid-until date (optional: default is the configured period)', type: 'date' }, { key: 'note', label: 'Comment (required unless renewing)', type: 'textarea' }]}
-          onSubmit={async v => { await apiClient.post(`${REGISTRY}/renewals/${decide.renewal.id}/decide/`, v); toast.success('Saved'); refresh() }} />
-      )}
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------------------------------------------------------------------------
 // 9. Suspension and revocation records
 // ---------------------------------------------------------------------------------------------------------------------------------
 
@@ -292,8 +208,6 @@ export function Analytics({ scope }: { scope: Scope }) {
         <KpiCard label={plural(a.registered ?? 0, 'Locally Registered Organization')} value={a.registered ?? 0} icon={Building2} tone="blue" />
         <KpiCard label={plural(active, 'Active Organization')} value={active} icon={CheckCircle2} tone="green" hint="Registered and in good standing" />
         <KpiCard label="Inactive or Suspended" value={a.inactive ?? 0} icon={PauseCircle} tone="slate" />
-        <KpiCard label="Pending Renewal" value={a.pending_renewal ?? 0} icon={CalendarClock} tone="gold" hint="Ending soon or already ended" />
-        <KpiCard label={`Incomplete ${a.report_year ?? ''} ${plural(a.incomplete_reports ?? 0, 'Annual Report')}`.replace('  ', ' ')} value={a.incomplete_reports ?? 0} icon={FileWarning} tone="red" />
         <KpiCard label="Endorsed to NYC" value={c.endorsed ?? 0} icon={Send} tone="violet" hint={`${c.nyc_registered ?? 0} confirmed by NYC / YORP`} />
       </div>
 
@@ -326,8 +240,8 @@ export function SettingsPanel() {
   return (
     <section className="card space-y-3 p-4">
       <h3 className="flex items-center gap-2 font-display font-bold"><Award size={16} /> Registration Policy and Certificate Signatory</h3>
-      <p className="text-xs text-ink-600">Change these when the local registration policy changes. New approvals and renewals use them; existing registrations keep their dates.</p>
-      <div className="grid gap-3 sm:grid-cols-3"><F k="validity_years" label="Registration validity (years)" type="number" /><F k="reminder_days" label="Renewal reminder (days before)" type="number" /><F k="min_members" label="Minimum active members" type="number" /></div>
+      <p className="text-xs text-ink-600">Change these when the local registration policy changes. New approvals use them.</p>
+      <div className="grid gap-3 sm:grid-cols-3"><F k="min_members" label="Minimum active members" type="number" /></div>
       <div className="grid gap-3 sm:grid-cols-3"><F k="issuing_office" label="Issuing office" /><F k="signatory_name" label="Authorized signatory (printed name)" /><F k="signatory_title" label="Signatory position" /></div>
       <button onClick={save} className="btn-primary btn-sm">Save policy</button>
     </section>
@@ -342,29 +256,23 @@ export { StatusBadge, apiPath }
 
 const useDetail = (id: number) => useQuery({ queryKey: ['registry-detail', id], queryFn: async () => (await apiClient.get(`${REGISTRY}/${id}/detail/`)).data as RegDetail })
 const refreshAll = (qc: ReturnType<typeof useQueryClient>, id: number) => {
-  for (const k of ['registry-detail', 'registry-registered', 'registry-stats', 'registry-records', 'registry-renewals', 'registry-apps']) qc.invalidateQueries({ queryKey: k === 'registry-detail' ? [k, id] : [k] })
+  for (const k of ['registry-detail', 'registry-registered', 'registry-stats', 'registry-records', 'registry-apps']) qc.invalidateQueries({ queryKey: k === 'registry-detail' ? [k, id] : [k] })
 }
 
 export function CertPanel({ id }: { id: number }) {
   const qc = useQueryClient()
   const q = useDetail(id)
-  const [until, setUntil] = useState('')
   const d = q.data
   if (!d) return <PageSpinner />
-  const save = async () => { try { await apiClient.post(`${REGISTRY}/${id}/validity/`, { valid_until: until }); toast.success('Validity saved'); refreshAll(qc, id) } catch (e) { toast.error(errorText(e)) } }
   return (
     <div className="space-y-3 text-sm">
       <p className="rounded-xl border border-ink-200 bg-white p-3 text-xs text-ink-600">This is the <strong>local</strong> registration with the Lucena City LYDO. It is not NYC / YORP accreditation. The certificate is made from this approved record; no signature or seal is drawn, so sign the printed copy.</p>
       <dl className="grid gap-3 rounded-xl border border-ink-200 bg-white p-4 sm:grid-cols-2">
-        {([['Registration no.', d.local_reg_number], ['Certificate ID', d.certificate_number], ['Registered on', fmtDate(d.local_reg_date)], ['Valid until', `${fmtDate(d.valid_until)}${d.days_left != null ? ` (${d.days_left >= 0 ? `${d.days_left} days left` : 'expired'})` : ''}`]] as [string, string][]).map(([k, v]) => <div key={k}><dt className="text-[11px] font-bold uppercase text-ink-500">{k}</dt><dd className="font-semibold text-ink-900">{v || '-'}</dd></div>)}
+        {([['Registration no.', d.local_reg_number], ['Certificate ID', d.certificate_number], ['Registered on', fmtDate(d.local_reg_date)]] as [string, string][]).map(([k, v]) => <div key={k}><dt className="text-[11px] font-bold uppercase text-ink-500">{k}</dt><dd className="font-semibold text-ink-900">{v || '-'}</dd></div>)}
       </dl>
       <div className="flex flex-wrap gap-2">
         <button onClick={() => openCertificate(id).catch(e => toast.error(errorText(e)))} className="btn-primary btn-sm"><Download size={14} /> View / download PDF</button>
         <button onClick={() => openCertificate(id, true).catch(e => toast.error(errorText(e)))} className="btn-secondary btn-sm"><Printer size={14} /> Print</button>
-      </div>
-      <div className="flex flex-wrap items-end gap-2 rounded-xl border border-ink-200 bg-white p-3">
-        <label className="text-xs font-semibold">Change the valid-until date<input type="date" className="input mt-1 block" value={until} onChange={e => setUntil(e.target.value)} /></label>
-        <button onClick={save} disabled={!until} className="btn-secondary btn-sm">Save date</button>
       </div>
     </div>
   )
@@ -376,7 +284,7 @@ export function NycPanel({ id }: { id: number }) {
   const [f, setF] = useState<Record<string, string> | null>(null)
   const [preview, setPreview] = useState(false)
   const d = q.data
-  useEffect(() => { if (d && !f) setF({ status: d.nyc.status, endorsement_ref: d.nyc.endorsement_ref, endorsed_at: d.nyc.endorsed_at ?? '', reference: d.nyc.reference, registered_at: d.nyc.registered_at ?? '', remarks: d.nyc.remarks }) }, [d, f])
+  useEffect(() => { if (d && !f) setF({ status: d.nyc.status, endorsed_at: d.nyc.endorsed_at ?? '', reference: d.nyc.reference, registered_at: d.nyc.registered_at ?? '', remarks: d.nyc.remarks }) }, [d, f])
   if (!d || !f) return <PageSpinner />
   const set = (k: string, v: string) => setF({ ...f, [k]: v })
   const save = async () => { try { await apiClient.post(`${REGISTRY}/${id}/nyc/`, f); toast.success('Saved'); refreshAll(qc, id) } catch (e) { toast.error(errorText(e)) } }
@@ -388,13 +296,13 @@ export function NycPanel({ id }: { id: number }) {
   return (
     <div className="space-y-4 text-sm">
       <ol className="grid gap-2 sm:grid-cols-3">
-        {steps.map(([n, t, h, done]) => <li key={n} className={cn('rounded-xl border p-3', done ? 'border-emerald-300 bg-emerald-50' : 'border-ink-200 bg-white')}><p className="text-xs font-bold text-ink-500">Step {n} {done && '· done'}</p><p className="font-bold text-ink-900">{t}</p><p className="text-xs text-ink-600">{h}</p></li>)}
+        {steps.map(([n, t, h, done]) => <li key={n} className={cn('rounded-xl border p-3', done ? 'border-emerald-300 bg-emerald-50' : 'border-ink-200 bg-white')}><p className="text-xs font-bold text-ink-500">{done ? 'Done' : 'Not yet'}</p><p className="font-bold text-ink-900">{t}</p><p className="text-xs text-ink-600">{h}</p></li>)}
       </ol>
       <div className="grid gap-3 rounded-xl border border-ink-200 bg-white p-4 sm:grid-cols-2">
         <label className="text-xs font-semibold sm:col-span-2">Where the endorsement stands
           <select className="input mt-1 w-full font-normal" value={f.status} onChange={e => set('status', e.target.value)}>{NYC_OPTIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
         </label>
-        <label className="text-xs font-semibold">Endorsement reference no.<input className="input mt-1 w-full font-normal" value={f.endorsement_ref} onChange={e => set('endorsement_ref', e.target.value)} /></label>
+        <label className="text-xs font-semibold">Endorsement reference no.<input className="input mt-1 w-full bg-ink-50 font-normal" readOnly value={d.nyc.endorsement_ref} placeholder="Given automatically when you save it as endorsed" /></label>
         <label className="text-xs font-semibold">Date of endorsement<input type="date" className="input mt-1 w-full font-normal" value={f.endorsed_at} onChange={e => set('endorsed_at', e.target.value)} /></label>
         <label className="text-xs font-semibold">NYC / YORP reference no. (only from NYC)<input className="input mt-1 w-full font-normal" value={f.reference} onChange={e => set('reference', e.target.value)} /></label>
         <label className="text-xs font-semibold">Date NYC confirmed it<input type="date" className="input mt-1 w-full font-normal" value={f.registered_at} onChange={e => set('registered_at', e.target.value)} /></label>
@@ -438,51 +346,6 @@ export function StatusPanel({ id }: { id: number }) {
           fields={[{ key: 'justification', label: 'Administrative justification', type: 'textarea', required: true }, { key: 'remarks', label: 'Supporting remarks or reference to documents', type: 'textarea' }]}
           onSubmit={async v => { await apiClient.post(`${REGISTRY}/${id}/lifecycle/`, { action: ask, ...v }); toast.success('Saved'); refreshAll(qc, id) }} />
       )}
-    </div>
-  )
-}
-
-export function ActivityPanel({ id }: { id: number }) {
-  const qc = useQueryClient()
-  const reports = useQuery({ queryKey: ['registry-org-reports', id], queryFn: async () => (await apiClient.get(`${REGISTRY}/${id}/reports/`)).data as any[] })
-  const renewals = useQuery({ queryKey: ['registry-renewals', 'all'], queryFn: async () => (await apiClient.get(`${REGISTRY}/renewals/`)).data as (RegRow & { renewal: any })[] })
-  const [review, setReview] = useState<any | null>(null)
-  const [decide, setDecide] = useState<any | null>(null)
-  const [preview, setPreview] = useState<any | null>(null)
-  const me = (renewals.data ?? []).find(r => r.id === id)
-  const refresh = () => { qc.invalidateQueries({ queryKey: ['registry-org-reports', id] }); refreshAll(qc, id); qc.invalidateQueries({ queryKey: ['registry-all-reports'] }) }
-  return (
-    <div className="space-y-4 text-sm">
-      <section className="rounded-xl border border-ink-200 bg-white p-4">
-        <h4 className="font-bold">Renewal</h4>
-        {me ? (
-          <>
-            <p className="mt-1">Valid until <strong>{fmtDate(me.valid_until)}</strong>{me.days_left != null && ` (${me.days_left >= 0 ? `${countOf(me.days_left, 'day')} left` : 'expired'})`}.</p>
-            {me.renewal ? <p className="mt-1 text-xs">Last renewal application: <span className="badge-blue">{me.renewal.status_display}</span> {me.renewal.note}</p> : <p className="mt-1 text-xs text-ink-500">No renewal application yet.</p>}
-            {me.renewal?.status === 'submitted' && <button onClick={() => setDecide(me)} className="btn-secondary btn-sm mt-2">Decide on the renewal</button>}
-          </>
-        ) : <p className="text-xs text-ink-500">Loading…</p>}
-      </section>
-      <section className="rounded-xl border border-ink-200 bg-white p-4">
-        <h4 className="font-bold">Reports and Updates From the Organization</h4>
-        {(reports.data ?? []).length === 0 ? <p className="mt-1 text-xs text-ink-500">Nothing submitted yet.</p> : (
-          <ul className="mt-2 space-y-2">{(reports.data ?? []).map(r => (
-            <li key={r.id} className="rounded-lg bg-ink-50 p-2.5">
-              <p className="font-semibold">{r.title} <span className="text-xs font-normal text-ink-500">({r.kind_display}, {r.year}, {r.beneficiaries} beneficiaries)</span></p>
-              {r.accomplishments && <p className="text-xs text-ink-700">{r.accomplishments}</p>}
-              <p className="mt-1 flex flex-wrap items-center gap-2 text-xs"><span className={r.status === 'accepted' ? 'badge-green' : r.status === 'revision' ? 'badge-yellow' : 'badge-gray'}>{r.status_display}</span>{r.review_note}
-                {r.file_url && <button onClick={() => setPreview(r)} className="btn-ghost btn-sm"><Eye size={12} /> File</button>}<button onClick={() => setReview(r)} className="btn-secondary btn-sm">Evaluate</button></p>
-            </li>
-          ))}</ul>
-        )}
-      </section>
-      {review && <AskModal title={`Evaluate: ${review.title}`} confirm="Save evaluation" onClose={() => setReview(null)}
-        fields={[{ key: 'status', label: 'Result', type: 'select', options: [['accepted', 'Accepted'], ['revision', 'Needs revision']], value: 'accepted' }, { key: 'note', label: 'Comment (required for needs revision)', type: 'textarea' }]}
-        onSubmit={async v => { await apiClient.post(`${REGISTRY}/reports/${review.id}/review/`, v); toast.success('Saved'); refresh() }} />}
-      {decide && <AskModal title={`Renewal of ${decide.name}`} confirm="Save decision" onClose={() => setDecide(null)}
-        fields={[{ key: 'status', label: 'Decision', type: 'select', options: [['approved', 'Renew the registration'], ['returned', 'Return for corrections'], ['rejected', 'Do not renew']], value: 'approved' }, { key: 'valid_until', label: 'New valid-until date (optional)', type: 'date' }, { key: 'note', label: 'Comment (required unless renewing)', type: 'textarea' }]}
-        onSubmit={async v => { await apiClient.post(`${REGISTRY}/renewals/${decide.renewal.id}/decide/`, v); toast.success('Saved'); qc.invalidateQueries({ queryKey: ['registry-renewals'] }); refresh() }} />}
-      {preview?.file_url && <DocPreview url={preview.file_url} name={preview.original_name || preview.title} onClose={() => setPreview(null)} />}
     </div>
   )
 }

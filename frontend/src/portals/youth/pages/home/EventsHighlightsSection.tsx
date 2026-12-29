@@ -48,11 +48,9 @@ export function EventsHighlightsSection({ events, isLoading }: { events: HomeEve
     <section id="events" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
       <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="eyebrow mb-3">Calendar &amp; Events</p>
           <h2 className="max-w-3xl font-display text-3xl font-extrabold tracking-tighter2 text-ink-900 sm:text-4xl">
-            Events for every young person in Lucena.
+            Events for every young person in Lucena
           </h2>
-          <p className="mt-3 max-w-2xl text-ink-600">See what is coming up and what already happened. No account needed to look; sign in to register for an event.</p>
         </div>
         <Link to="/events" className="btn-secondary self-start whitespace-nowrap sm:self-end">
           Browse all events <ArrowRight size={16} />

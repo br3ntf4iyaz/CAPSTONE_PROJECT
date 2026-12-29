@@ -79,14 +79,9 @@ export default function YouthLoginPage() {
           />
 
           <div className="relative">
-            <p className="eyebrow-on-dark mb-4">Welcome back</p>
             <h1 className="font-display font-extrabold text-5xl xl:text-6xl tracking-tighter2 leading-[1.05] mb-6">
-              Pick up where you left off.
+              Pick up where you left off
             </h1>
-            <p className="text-primary-100 text-lg leading-relaxed max-w-md">
-              Your programs, upcoming events, and the latest from LYDO are
-              waiting on your dashboard.
-            </p>
           </div>
 
           <div className="relative flex flex-col gap-3 max-w-sm">
@@ -109,9 +104,8 @@ export default function YouthLoginPage() {
         <main className="lg:col-span-3 flex items-center justify-center px-4 sm:px-8 py-12 lg:py-16">
           <div className="w-full max-w-md">
             <div className="mb-10">
-              <p className="eyebrow mb-3">Sign in</p>
               <h2 className="font-display font-extrabold text-4xl text-ink-900 tracking-tighter2 mb-3">
-                Sign in to your account.
+                Sign in to your account
               </h2>
               <p className="text-ink-600 leading-relaxed">
                 Don't have one yet?{' '}

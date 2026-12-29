@@ -108,6 +108,10 @@ if os.getenv("DATABASE_URL"):
 
 AUTH_USER_MODEL = "accounts.User"
 
+# LYDO only POSTS job and scholarship openings: people apply with the employer or provider. The older application
+# records stay readable; new ones are refused unless this is switched on.
+ACCEPT_APPLICATIONS = os.getenv("ACCEPT_APPLICATIONS", "False").lower() in ("1", "true", "yes")
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
@@ -162,7 +166,7 @@ REST_FRAMEWORK = {
         "verification_check": os.getenv("VERIFICATION_CHECK_RATE", "60/min"),
         "scholarship_apply": os.getenv("SCHOLARSHIP_APPLY_RATE", "15/day"),
         "sk_photo": os.getenv("SK_PHOTO_RATE", "40/hour"),
-        "event_checkin": os.getenv("EVENT_CHECKIN_RATE", "10/min"),
+        "event_scan": os.getenv("EVENT_SCAN_RATE", "90/min"),
         "auth_login": os.getenv("AUTH_LOGIN_RATE", "10/min"),
         "auth_email": os.getenv("AUTH_EMAIL_RATE", "5/hour"),
     },

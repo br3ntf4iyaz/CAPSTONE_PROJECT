@@ -50,6 +50,7 @@ export const eventsApi = {
   get: (id: number) => apiClient.get<Event>(`/events/${id}/`),
   register: (id: number) => apiClient.post(`/events/${id}/register/`),
   unregister: (id: number) => apiClient.post(`/events/${id}/unregister/`),
+  myRegistrationDetails: () => apiClient.get('/events/registration-details/'),
   create: (data: Partial<Event>) => apiClient.post('/events/', data),
 }
 
@@ -154,14 +155,6 @@ export const skApi = {
     apiClient.get('/sk-requirements/requirements/', { params }),
   updateRequirement: (id: number, data: Record<string, unknown>) =>
     apiClient.patch(`/sk-requirements/requirements/${id}/`, data),
-  markSubmitted: (id: number, file?: File) => {
-    const form = new FormData()
-    form.append('status', 'submitted')
-    if (file) form.append('file', file)
-    return apiClient.post(`/sk-requirements/requirements/${id}/mark_submitted/`, form, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    })
-  },
   complianceSummary: () =>
     apiClient.get('/sk-requirements/barangays/compliance_summary/'),
 }

@@ -1,3 +1,5 @@
+from django.utils import timezone
+from django.db.models import Q
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
@@ -129,7 +131,8 @@ class JobViewSet(JobPhotosMixin, viewsets.ModelViewSet):
 
         # Non-admin users only see active jobs
         if not is_admin:
-            qs = qs.filter(is_active=True)
+            # a posting is open until its deadline: after that only LYDO sees it
+            qs = qs.filter(is_active=True).filter(Q(application_deadline__isnull=True) | Q(application_deadline__gte=timezone.localdate()))
 
         # Filter by query params
         job_type = self.request.query_params.get('job_type')

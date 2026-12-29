@@ -178,7 +178,7 @@ export default function AdminLibraryPage() {
 
       <div className="table-wrap">
         {filtered.length === 0 ? (
-          <EmptyState icon={Library} title="No resources found" description="Add resources like laws, plans, and ordinances." className="py-12" />
+          <EmptyState icon={Library} title="No resources found" description="Add resources like laws, plans, and ordinances" className="py-12" />
         ) : (
           <table>
             <thead>
