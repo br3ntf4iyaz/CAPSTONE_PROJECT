@@ -51,7 +51,7 @@ export default function OrganizationKinds() {
         {shown.organizations.length === 0 ? <p className="p-6 text-center text-sm text-ink-500">No organization of this kind has applied yet.</p> : (
           <div className="table-wrap max-h-96 overflow-auto">
             <table>
-              <thead><tr><th>Organization</th><th>Barangay</th><th>Application</th><th>Standing</th><th>Registration no.</th><th>Valid until</th><th>NYC</th></tr></thead>
+              <thead><tr><th>Organization</th><th>Barangay</th><th>Application</th><th>Standing</th><th>Registration no.</th><th>NYC</th></tr></thead>
               <tbody>
                 {shown.organizations.map(o => (
                   <tr key={o.id}>
@@ -60,7 +60,6 @@ export default function OrganizationKinds() {
                     <td>{o.application}</td>
                     <td>{o.standing || '—'}</td>
                     <td className="font-mono text-xs">{o.registration_number || '—'}</td>
-                    <td>{o.valid_until && o.approved ? formatDate(o.valid_until) : '—'}</td>
                     <td>{o.nyc || '—'}</td>
                   </tr>
                 ))}

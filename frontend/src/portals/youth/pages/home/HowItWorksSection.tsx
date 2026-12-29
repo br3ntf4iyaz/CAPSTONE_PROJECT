@@ -13,7 +13,7 @@ const ROLES = [
     { icon: CalendarDays, title: 'Events', text: 'Open Events, pick one and press Register', to: '/events' },
     { icon: Briefcase, title: 'Jobs and scholarships', text: 'See the openings, then apply directly with the employer or provider', to: '/opportunities' },
     { icon: GraduationCap, title: 'Courses', text: 'Finish a course to get a certificate', to: '/learn' },
-    { icon: Users, title: 'Youth organizations', text: 'Find one and apply to join', to: '/organizations' },
+    { icon: Users, title: 'Youth organizations', text: 'Find one and see how to join', to: '/organizations' },
     { icon: HelpCircle, title: 'Questions', text: 'Read the common questions or message LYDO', to: '/help-center' },
   ] },
   { title: 'SK officials', items: [

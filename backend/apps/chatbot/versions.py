@@ -17,7 +17,7 @@ TRACKED = {
     'programs.YouthProgram': 'title category second_category status barangay description objectives target_beneficiaries start_date end_date location is_published',
     'resources.Scholarship': 'title provider description coverage amount deadline slots requirements eligibility instructions application_url opens_on closes_on accepting_applications is_published',
     'jobs.JobOpportunity': 'title company_or_org location job_type description requirements salary_range application_deadline application_link is_active',
-    'youth_orgs.YouthOrganization': 'name classification barangay description status is_active registration_number registration_valid_until',
+    'youth_orgs.YouthOrganization': 'name classification barangay description status is_active registration_number',
     'sk_requirements.SKBarangay': 'barangay_name sk_chairperson address facebook_url is_active',
     'compliance.SKComplianceRecord': 'barangay_id category year quarter month status title published_at',
     'resources.Resource': 'title description category law_number year_enacted tags external_url source_url is_published',

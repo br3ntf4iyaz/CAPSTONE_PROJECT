@@ -65,44 +65,6 @@ const useRegistered = (scope: Scope, extra: Record<string, string> = {}) =>
   useQuery({ queryKey: ['registry-registered', scope, extra], queryFn: async () => (await apiClient.get(`${REGISTRY}/registered/`, { params: { scope, ...extra } })).data as (RegRow & { annual_report_done: boolean; report_year: number; report_owed: boolean })[] })
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// 6. LYDC participation
-// ---------------------------------------------------------------------------------------------------------------------------------
-
-export function LydcSection({ scope }: { scope: Scope }) {
-  const qc = useQueryClient()
-  const q = useQuery({ queryKey: ['registry-lydc', scope], queryFn: async () => (await apiClient.get(`${REGISTRY}/lydc/`, { params: { scope } })).data as { nominations: any[]; registered: any[] } })
-  const [add, setAdd] = useState<number | null>(null)
-  const refresh = () => qc.invalidateQueries({ queryKey: ['registry-lydc'] })
-  const patch = useMutation({ mutationFn: ({ id, body }: { id: number; body: object }) => apiClient.patch(`${REGISTRY}/lydc/${id}/`, body), onSuccess: refresh, onError: e => toast.error(errorText(e)) })
-  if (q.isLoading) return <PageSpinner />
-  return (
-    <div className="space-y-4">
-      <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Local registration does <strong>not</strong> give an organization a seat or a vote in the Local Youth Development Council. LYDO verifies each representative and decides eligibility under the LYDC rules; both are off until you turn them on.</div>
-      <h3 className="font-display font-bold">Locally Registered Organizations</h3>
-      <Table head={['Organization', 'Contact person', 'Contact', 'Nomination']} empty={q.data?.registered.length ? undefined : 'No active registered organization.'}>
-        {q.data?.registered.map(o => <tr key={o.id} className="border-b border-ink-50"><td className="p-2.5"><Name r={o} /></td><td className="p-2.5 text-xs">{o.contact_person}</td><td className="p-2.5 text-xs">{o.contact_phone} · {o.contact_email}</td><td className="p-2.5"><button onClick={() => setAdd(o.id)} className="btn-secondary btn-sm"><Plus size={13} /> Record nominee</button></td></tr>)}
-      </Table>
-      <h3 className="font-display font-bold">Nominations and Participation</h3>
-      <Table head={['Organization', 'Representative', 'Contact', 'Nominated', 'Verified', 'Eligible', 'Participation']} empty={q.data?.nominations.length ? undefined : 'No nomination recorded yet.'}>
-        {q.data?.nominations.map(n => (
-          <tr key={n.id} className="border-b border-ink-50 align-top">
-            <td className="p-2.5"><Name r={{ name: n.organization, is_demo: n.is_demo }} /></td><td className="p-2.5 text-xs">{n.representative}<span className="block text-ink-500">{n.position}</span></td><td className="p-2.5 text-xs">{n.contact}</td><td className="p-2.5 text-xs">{fmtDate(n.nominated_at)}</td>
-            <td className="p-2.5"><input type="checkbox" checked={n.verified} onChange={e => patch.mutate({ id: n.id, body: { verified: e.target.checked } })} aria-label="Verified" /></td>
-            <td className="p-2.5"><input type="checkbox" checked={n.eligible} disabled={!n.verified} onChange={e => patch.mutate({ id: n.id, body: { eligible: e.target.checked } })} aria-label="Eligible" /></td>
-            <td className="p-2.5"><textarea defaultValue={n.participation} rows={2} className="input w-full text-xs" placeholder="Meetings / activities attended" onBlur={e => e.target.value !== n.participation && patch.mutate({ id: n.id, body: { participation: e.target.value } })} /></td>
-          </tr>
-        ))}
-      </Table>
-      {add && (
-        <AskModal title="Record a nominated representative" confirm="Save nominee" onClose={() => setAdd(null)}
-          fields={[{ key: 'representative', label: 'Representative name', required: true }, { key: 'position', label: 'Position in the organization' }, { key: 'contact', label: 'Contact' }, { key: 'nominated_at', label: 'Nomination date', type: 'date', value: new Date().toISOString().slice(0, 10) }, { key: 'remarks', label: 'Remarks', type: 'textarea' }]}
-          onSubmit={async v => { await apiClient.post(`${REGISTRY}/lydc/`, { organization: add, ...v }); toast.success('Recorded'); refresh() }} />
-      )}
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------------------------------------------------------------------------
 // 9. Suspension and revocation records
 // ---------------------------------------------------------------------------------------------------------------------------------
 
@@ -115,50 +77,6 @@ export function LifecycleRecords({ scope }: { scope: Scope }) {
       <Table head={['Date', 'Organization', 'Action', 'From → To', 'Justification and remarks', 'Administrator']} empty={q.data?.length ? undefined : 'No status change recorded yet.'}>
         {(q.data ?? []).map(e => <tr key={e.id} className="border-b border-ink-50 align-top"><td className="whitespace-nowrap p-2.5 text-xs">{fmtDate(e.at)}</td><td className="p-2.5"><Name r={{ name: e.organization, is_demo: e.is_demo }} /></td><td className="p-2.5 font-semibold capitalize">{e.action}</td><td className="p-2.5 text-xs">{e.from} → {e.to}</td><td className="p-2.5 text-xs">{e.note}</td><td className="p-2.5 text-xs">{e.by}</td></tr>)}
       </Table>
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------------------------------------------------------------------------
-// 10. Capacity building
-// ---------------------------------------------------------------------------------------------------------------------------------
-
-export function CapacitySection() {
-  const qc = useQueryClient()
-  const q = useQuery({ queryKey: ['registry-opps-admin'], queryFn: async () => (await apiClient.get(`${REGISTRY}/opportunities/`)).data as any[] })
-  const cfg = useQuery({ queryKey: ['registry-config'], queryFn: async () => (await apiClient.get(`${REGISTRY}/config/`)).data })
-  const [edit, setEdit] = useState<any | 'new' | null>(null)
-  const refresh = () => qc.invalidateQueries({ queryKey: ['registry-opps-admin'] })
-  const KINDS: [string, string][] = [['training', 'Training'], ['seminar', 'Seminar'], ['technical', 'Technical assistance'], ['program', 'Youth development program'], ['partnership', 'Partnership opportunity'], ['grant', 'City-level grant opportunity']]
-  const o = edit && edit !== 'new' ? edit : null
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-ink-600">Registered organizations see the published opportunities they are eligible for. Nothing here promises funding: grants stay subject to actual availability and approval.</p>
-        <button onClick={() => setEdit('new')} className="btn-primary btn-sm"><Plus size={14} /> New opportunity</button>
-      </div>
-      <Table head={['Opportunity', 'Kind', 'Eligibility', 'Deadline', 'Published', 'Participation', 'Actions']} empty={q.data?.length ? undefined : 'No opportunity yet.'}>
-        {(q.data ?? []).map(x => (
-          <tr key={x.id} className="border-b border-ink-50 align-top">
-            <td className="p-2.5"><strong>{x.title}</strong><span className="block text-xs text-ink-600">{x.description}</span></td><td className="p-2.5 text-xs">{x.kind_display}</td>
-            <td className="p-2.5 text-xs">{x.eligible_kind ? x.eligible_kind.toUpperCase() : 'YO and YSO'}{x.eligible_center ? `, ${cfg.data?.centers.find((c: any) => c.key === x.eligible_center)?.label}` : ''}{x.eligibility ? <span className="block text-ink-500">{x.eligibility}</span> : null}</td>
-            <td className="p-2.5 text-xs">{fmtDate(x.deadline)}</td><td className="p-2.5">{x.is_published ? <span className="badge-green">Published</span> : <span className="badge-gray">Draft</span>}</td>
-            <td className="p-2.5 text-xs">{x.records.length ? x.records.map((r: any) => <span key={r.org_id} className="block">{r.organization}: {r.status}</span>) : 'None'}</td>
-            <td className="p-2.5"><div className="flex gap-1"><button onClick={() => setEdit(x)} className="btn-secondary btn-sm">Edit</button><button aria-label="Delete" onClick={async () => { if (await confirmDialog({ title: `Delete "${x.title}"?`, description: 'The opportunity and its participation records are removed.', confirmLabel: 'Delete', tone: 'danger' })) { await apiClient.delete(`${REGISTRY}/opportunities/${x.id}/`); refresh() } }} className="btn-ghost btn-sm text-red-700"><Trash2 size={13} /></button></div></td>
-          </tr>
-        ))}
-      </Table>
-      {edit && (
-        <AskModal key={o?.id ?? 'new'} title={o ? 'Edit opportunity' : 'New opportunity'} confirm="Save" onClose={() => setEdit(null)}
-          fields={[
-            { key: 'title', label: 'Title', required: true, value: o?.title }, { key: 'kind', label: 'Kind', type: 'select', options: KINDS, value: o?.kind ?? 'training' },
-            { key: 'description', label: 'Description', type: 'textarea', value: o?.description }, { key: 'eligibility', label: 'Eligibility criteria', type: 'textarea', value: o?.eligibility },
-            { key: 'eligible_kind', label: 'Open to', type: 'select', options: [['', 'YO and YSO'], ['yo', 'Youth Organizations only'], ['yso', 'Youth-Serving Organizations only']], value: o?.eligible_kind ?? '' },
-            { key: 'eligible_center', label: 'Center of Participation', type: 'select', options: [['', 'Any center'], ...((cfg.data?.centers ?? []).map((c: any) => [c.key, c.label] as [string, string]))], value: o?.eligible_center ?? '' },
-            { key: 'deadline', label: 'Deadline', type: 'date', value: o?.deadline ?? '' }, { key: 'is_published', label: 'Show to registered organizations', type: 'select', options: [['', 'Not yet (draft)'], ['1', 'Publish']], value: o?.is_published ? '1' : '' },
-          ]}
-          onSubmit={async v => { const body = { ...v, is_published: v.is_published === '1', deadline: v.deadline || null }; o ? await apiClient.patch(`${REGISTRY}/opportunities/${o.id}/`, body) : await apiClient.post(`${REGISTRY}/opportunities/`, body); toast.success('Saved'); refresh() }} />
-      )}
     </div>
   )
 }
@@ -208,7 +126,7 @@ export function Analytics({ scope }: { scope: Scope }) {
         <KpiCard label={plural(a.registered ?? 0, 'Locally Registered Organization')} value={a.registered ?? 0} icon={Building2} tone="blue" />
         <KpiCard label={plural(active, 'Active Organization')} value={active} icon={CheckCircle2} tone="green" hint="Registered and in good standing" />
         <KpiCard label="Inactive or Suspended" value={a.inactive ?? 0} icon={PauseCircle} tone="slate" />
-        <KpiCard label="Endorsed to NYC" value={c.endorsed ?? 0} icon={Send} tone="violet" hint={`${c.nyc_registered ?? 0} confirmed by NYC / YORP`} />
+        <KpiCard label="Registered with NYC / YORP" value={c.nyc_registered ?? 0} icon={Send} tone="violet" hint="Only what NYC itself confirmed" />
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -284,32 +202,26 @@ export function NycPanel({ id }: { id: number }) {
   const [f, setF] = useState<Record<string, string> | null>(null)
   const [preview, setPreview] = useState(false)
   const d = q.data
-  useEffect(() => { if (d && !f) setF({ status: d.nyc.status, endorsed_at: d.nyc.endorsed_at ?? '', reference: d.nyc.reference, registered_at: d.nyc.registered_at ?? '', remarks: d.nyc.remarks }) }, [d, f])
+  useEffect(() => { if (d && !f) setF({ status: d.nyc.status, reference: d.nyc.reference, registered_at: d.nyc.registered_at ?? '' }) }, [d, f])
   if (!d || !f) return <PageSpinner />
   const set = (k: string, v: string) => setF({ ...f, [k]: v })
   const save = async () => { try { await apiClient.post(`${REGISTRY}/${id}/nyc/`, f); toast.success('Saved'); refreshAll(qc, id) } catch (e) { toast.error(errorText(e)) } }
-  const steps: [string, string, string, boolean][] = [
-    ['1', 'LYDO local registration', 'Done when LYDO approves the application.', d.app_status === 'approved'],
-    ['2', 'Endorsement to NYC', 'LYDO prepares and sends the endorsement.', ['endorsed', 'submitted', 'evaluation', 'registered'].includes(d.nyc.status)],
-    ['3', 'NYC / YORP registration', 'Only NYC can confirm it. Record the reference number NYC gave.', d.nyc.status === 'registered'],
-  ]
   return (
     <div className="space-y-4 text-sm">
-      <ol className="grid gap-2 sm:grid-cols-3">
-        {steps.map(([n, t, h, done]) => <li key={n} className={cn('rounded-xl border p-3', done ? 'border-emerald-300 bg-emerald-50' : 'border-ink-200 bg-white')}><p className="text-xs font-bold text-ink-500">{done ? 'Done' : 'Not yet'}</p><p className="font-bold text-ink-900">{t}</p><p className="text-xs text-ink-600">{h}</p></li>)}
-      </ol>
+      <p className="rounded-xl border border-ink-200 bg-white p-3 text-xs text-ink-600">Registration with the National Youth Commission (NYC / YORP) is done with NYC itself, outside LYDOP. Record it here only when NYC confirmed it, with the reference number NYC gave.</p>
       <div className="grid gap-3 rounded-xl border border-ink-200 bg-white p-4 sm:grid-cols-2">
-        <label className="text-xs font-semibold sm:col-span-2">Where the endorsement stands
+        <label className="text-xs font-semibold sm:col-span-2">NYC registration
           <select className="input mt-1 w-full font-normal" value={f.status} onChange={e => set('status', e.target.value)}>{NYC_OPTIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
         </label>
-        <label className="text-xs font-semibold">Endorsement reference no.<input className="input mt-1 w-full bg-ink-50 font-normal" readOnly value={d.nyc.endorsement_ref} placeholder="Given automatically when you save it as endorsed" /></label>
-        <label className="text-xs font-semibold">Date of endorsement<input type="date" className="input mt-1 w-full font-normal" value={f.endorsed_at} onChange={e => set('endorsed_at', e.target.value)} /></label>
-        <label className="text-xs font-semibold">NYC / YORP reference no. (only from NYC)<input className="input mt-1 w-full font-normal" value={f.reference} onChange={e => set('reference', e.target.value)} /></label>
-        <label className="text-xs font-semibold">Date NYC confirmed it<input type="date" className="input mt-1 w-full font-normal" value={f.registered_at} onChange={e => set('registered_at', e.target.value)} /></label>
-        <label className="text-xs font-semibold sm:col-span-2">Remarks<textarea rows={2} className="input mt-1 w-full font-normal" value={f.remarks} onChange={e => set('remarks', e.target.value)} /></label>
+        {f.status === 'registered' && (
+          <>
+            <label className="text-xs font-semibold">NYC / YORP reference no.<input className="input mt-1 w-full font-normal" value={f.reference} onChange={e => set('reference', e.target.value)} /></label>
+            <label className="text-xs font-semibold">Date NYC confirmed it<input type="date" className="input mt-1 w-full font-normal" value={f.registered_at} onChange={e => set('registered_at', e.target.value)} /></label>
+          </>
+        )}
         <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
           <button onClick={save} className="btn-primary btn-sm">Save</button>
-          <label className="btn-secondary btn-sm cursor-pointer">Upload endorsement document<input type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden" onChange={async e => {
+          <label className="btn-secondary btn-sm cursor-pointer">Upload NYC document<input type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden" onChange={async e => {
             const file = e.target.files?.[0]; e.target.value = ''; if (!file) return
             const fd = new FormData(); fd.append('file', file)
             try { await apiClient.post(`${REGISTRY}/${id}/nyc-document/`, fd, { headers: { 'Content-Type': 'multipart/form-data' } }); toast.success('Uploaded'); refreshAll(qc, id) } catch (er) { toast.error(errorText(er)) }
@@ -317,7 +229,7 @@ export function NycPanel({ id }: { id: number }) {
           {d.nyc.has_document && <button onClick={() => setPreview(true)} className="btn-ghost btn-sm"><Eye size={13} /> View document</button>}
         </div>
       </div>
-      {preview && <DocPreview url={`/api${REGISTRY}/${id}/nyc-document/`} name="NYC endorsement document" onClose={() => setPreview(false)} />}
+      {preview && <DocPreview url={`/api${REGISTRY}/${id}/nyc-document/`} name="NYC document" onClose={() => setPreview(false)} />}
     </div>
   )
 }

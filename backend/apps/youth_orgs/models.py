@@ -46,8 +46,8 @@ class YouthOrganization(models.Model):
     accepting_members = models.BooleanField(default=True)  # shown as the recruitment status
     # How this organization takes members: through LYDOP (its own officers review the applications), through its own link
     # (Google Form, Facebook), or only by contacting it directly. LYDO never approves members for an organization.
-    MODE_CHOICES = [('in_app', 'Apply here in LYDOP'), ('external', 'Apply through the organization\'s own link'), ('contact', 'Contact the organization')]
-    application_mode = models.CharField(max_length=10, choices=MODE_CHOICES, default='in_app')
+    MODE_CHOICES = [('external', 'Apply through the organization\'s own link'), ('contact', 'Contact the organization')]
+    application_mode = models.CharField(max_length=10, choices=MODE_CHOICES, default='contact')
     external_apply_url = models.URLField(max_length=300, blank=True)
     acronym = models.CharField(max_length=30, blank=True)
     registration_number = models.CharField(max_length=60, blank=True)  # the YORP registration number LYDO or NYC gave
@@ -56,7 +56,6 @@ class YouthOrganization(models.Model):
     # the colour of its card and profile in the directory (empty: follows the kind of organization)
     ACCENT_CHOICES = [('blue', 'Blue'), ('emerald', 'Green'), ('rose', 'Red'), ('amber', 'Yellow'), ('violet', 'Purple'), ('orange', 'Orange'), ('teal', 'Teal'), ('sky', 'Sky blue')]
     accent = models.CharField(max_length=10, choices=ACCENT_CHOICES, blank=True)
-    registration_valid_until = models.DateField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
     is_compliant = models.BooleanField(default=False)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
@@ -96,17 +95,11 @@ class YouthOrganization(models.Model):
     local_reg_number = models.CharField(max_length=40, blank=True)   # LYDO LOCAL registration, not NYC
     local_reg_date = models.DateField(null=True, blank=True)
     certificate_number = models.CharField(max_length=40, blank=True)
-    NYC_CHOICES = [
-        ('not_endorsed', 'Not Yet Endorsed'), ('for_preparation', 'For Endorsement Preparation'), ('endorsed', 'Endorsed to NYC'),
-        ('submitted', 'Submitted to NYC'), ('evaluation', 'Under NYC Evaluation'), ('registered', 'NYC Registered / YORP Verified'),
-        ('returned', 'Returned by NYC'), ('not_approved', 'Not Approved by NYC'),
-    ]
-    nyc_status = models.CharField(max_length=15, choices=NYC_CHOICES, default='not_endorsed')
-    nyc_endorsement_ref = models.CharField(max_length=60, blank=True)
-    nyc_endorsed_at = models.DateField(null=True, blank=True)
+    # NYC registration comes from NYC itself. LYDO only records the result it was given.
+    NYC_CHOICES = [('not_registered', 'Not registered with NYC'), ('registered', 'NYC Registered / YORP Verified')]
+    nyc_status = models.CharField(max_length=15, choices=NYC_CHOICES, default='not_registered')
     nyc_reference = models.CharField(max_length=60, blank=True)      # given by NYC, only when NYC confirmed it
     nyc_registered_at = models.DateField(null=True, blank=True)
-    nyc_remarks = models.TextField(blank=True)
     nyc_document = models.FileField(upload_to='org_nyc/', storage=private_storage, null=True, blank=True)
 
     class Meta:
@@ -200,52 +193,6 @@ def ensure_default_requirements(org):
         OrgRequirement.objects.bulk_create(
             [OrgRequirement(organization=org, name=n) for n in missing]
         )
-
-
-class OrgMembershipApplication(models.Model):
-    """A signed-in young person asking to join a PUBLIC organization. The organization's submitter or LYDO decides."""
-    STATUS_CHOICES = [
-        ('pending', 'Pending verification'), ('reviewing', 'Under review'), ('revision', 'Revision required'),
-        ('accepted', 'Approved'), ('declined', 'Rejected'), ('revoked', 'Revoked'),
-    ]
-
-    organization = models.ForeignKey(YouthOrganization, on_delete=models.CASCADE, related_name='membership_applications')
-    applicant = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='org_applications')
-    message = models.TextField(blank=True)
-    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='pending')
-    decision_note = models.TextField(blank=True)  # the applicant reads this
-    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
-    decided_at = models.DateTimeField(null=True, blank=True)
-    privacy_consent_at = models.DateTimeField(null=True, blank=True)
-    # the applicant's details as they were when the application was sent (never documents or ID photos)
-    snapshot = models.JSONField(default=dict, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        ordering = ['-created_at']
-        constraints = [models.UniqueConstraint(fields=['organization', 'applicant'], name='one_application_per_org_and_person')]
-
-    def __str__(self):
-        return f'{self.applicant} -> {self.organization.name} ({self.status})'
-
-    @property
-    def reference_number(self):
-        return f'LYD-M-{self.pk:06d}'
-
-
-class OrgMembershipEvent(models.Model):
-    """Every step of a membership application, kept for good (applied, revision asked, resubmitted, approved, revoked ...)."""
-    application = models.ForeignKey(OrgMembershipApplication, on_delete=models.CASCADE, related_name='events')
-    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
-    action = models.CharField(max_length=20)
-    from_status = models.CharField(max_length=10, blank=True)
-    to_status = models.CharField(max_length=10, blank=True)
-    note = models.TextField(blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ['created_at', 'id']
 
 
 # ---------------------------------------------------------------------------
@@ -354,9 +301,7 @@ class OrgRegistryEvent(models.Model):
 
 
 class RegistrySettings(models.Model):
-    """One row. The renewal period and the certificate signatory are policy, so LYDO can change them."""
-    validity_years = models.PositiveSmallIntegerField(default=3)
-    reminder_days = models.PositiveSmallIntegerField(default=60)
+    """One row. The certificate signatory and the least number of members are policy, so LYDO can change them."""
     issuing_office = models.CharField(max_length=200, default='Lucena City Local Youth Development Office')
     signatory_name = models.CharField(max_length=120, blank=True)
     signatory_title = models.CharField(max_length=120, blank=True)
@@ -366,89 +311,3 @@ class RegistrySettings(models.Model):
     def get(cls):
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
-
-
-class OrgReport(models.Model):
-    KIND = [('annual', 'Annual accomplishment report'), ('activity', 'Activity report / project update'), ('financial', 'Financial report')]
-    STATUS = [('submitted', 'Submitted'), ('accepted', 'Accepted'), ('revision', 'Needs revision')]
-    organization = models.ForeignKey(YouthOrganization, on_delete=models.CASCADE, related_name='reports')
-    kind = models.CharField(max_length=10, choices=KIND)
-    year = models.PositiveSmallIntegerField()
-    title = models.CharField(max_length=200)
-    activities = models.TextField(blank=True)
-    description = models.TextField(blank=True)
-    beneficiaries = models.PositiveIntegerField(default=0)
-    accomplishments = models.TextField(blank=True)
-    challenges = models.TextField(blank=True)
-    amount_note = models.CharField(max_length=200, blank=True)   # financial: a summary only, no bank or account details
-    file = models.FileField(upload_to=_doc_path, storage=private_storage, null=True, blank=True)
-    original_name = models.CharField(max_length=200, blank=True)
-    status = models.CharField(max_length=10, choices=STATUS, default='submitted')
-    review_note = models.TextField(blank=True)
-    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
-    reviewed_at = models.DateTimeField(null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ['-created_at']
-
-
-class OrgRenewal(models.Model):
-    STATUS = [('submitted', 'Renewal submitted'), ('returned', 'Returned'), ('approved', 'Renewed'), ('rejected', 'Not renewed')]
-    organization = models.ForeignKey(YouthOrganization, on_delete=models.CASCADE, related_name='renewals')
-    status = models.CharField(max_length=10, choices=STATUS, default='submitted')
-    note = models.TextField(blank=True)               # what the leader says changed
-    file = models.FileField(upload_to=_doc_path, storage=private_storage, null=True, blank=True)
-    original_name = models.CharField(max_length=200, blank=True)
-    review_note = models.TextField(blank=True)
-    new_valid_until = models.DateField(null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    decided_at = models.DateTimeField(null=True, blank=True)
-
-    class Meta:
-        ordering = ['-created_at']
-
-
-class OrgLydcNomination(models.Model):
-    """A registered organization's representative for the Local Youth Development Council. Registration alone gives no seat or vote."""
-    organization = models.ForeignKey(YouthOrganization, on_delete=models.CASCADE, related_name='lydc_nominations')
-    representative = models.CharField(max_length=200)
-    position = models.CharField(max_length=100, blank=True)
-    contact = models.CharField(max_length=100, blank=True)
-    nominated_at = models.DateField()
-    verified = models.BooleanField(default=False)
-    eligible = models.BooleanField(default=False)      # decided by LYDO under the LYDC rules, never automatic
-    participation = models.TextField(blank=True)       # meetings and activities attended
-    remarks = models.TextField(blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ['-nominated_at', '-id']
-
-
-class OrgOpportunity(models.Model):
-    KIND = [('training', 'Training'), ('seminar', 'Seminar'), ('technical', 'Technical assistance'), ('program', 'Youth development program'),
-            ('partnership', 'Partnership opportunity'), ('grant', 'City-level grant opportunity')]
-    title = models.CharField(max_length=200)
-    kind = models.CharField(max_length=12, choices=KIND)
-    description = models.TextField(blank=True)
-    eligibility = models.TextField(blank=True)
-    eligible_kind = models.CharField(max_length=3, blank=True)       # '' = YO and YSO
-    eligible_center = models.CharField(max_length=30, blank=True)    # '' = any center
-    deadline = models.DateField(null=True, blank=True)
-    is_published = models.BooleanField(default=False)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ['-created_at']
-
-
-class OrgOpportunityRecord(models.Model):
-    opportunity = models.ForeignKey(OrgOpportunity, on_delete=models.CASCADE, related_name='records')
-    organization = models.ForeignKey(YouthOrganization, on_delete=models.CASCADE, related_name='opportunity_records')
-    status = models.CharField(max_length=12, default='interested')   # interested, participated
-    note = models.CharField(max_length=300, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        unique_together = [('opportunity', 'organization')]

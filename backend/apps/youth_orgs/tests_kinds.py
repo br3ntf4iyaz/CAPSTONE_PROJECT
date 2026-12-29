@@ -1,6 +1,4 @@
-from datetime import timedelta
 
-from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from apps.accounts.models import User
@@ -12,10 +10,9 @@ URL = '/api/youth-orgs/registry/stats/?scope=actual'
 class OrganizationKindStatsTests(APITestCase):
     def setUp(self):
         self.admin = User.objects.create_user(email='ad@t.local', password='x', role='lgu_admin')
-        later = timezone.localdate() + timedelta(days=400)
 
         def org(name, kind, state, **extra):
-            return YouthOrganization.objects.create(name=name, org_kind=kind, app_status=state, barangay='Cotta', registration_valid_until=later, **extra)
+            return YouthOrganization.objects.create(name=name, org_kind=kind, app_status=state, barangay='Cotta', **extra)
 
         org('Youth A', 'yo', 'approved', lifecycle='active')
         org('Youth B', 'yo', 'submitted')

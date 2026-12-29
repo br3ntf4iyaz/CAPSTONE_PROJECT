@@ -47,9 +47,9 @@ ORGS = [
         classification='community_based', sub_classification='youth_org',
         description=('The Lucena chapter of Kaya Natin! Youth (KNY). In October 2024 it teamed up with the '
                      'MSEUF student council to collect in-kind donations for the victims of Severe Tropical Storm Kristine, and it also took donations online.'),
-        how_to_join='Demo listing: use the button below to apply for membership in LYDOP.',
-        application_mode='in_app',  # the one demo club that takes applications inside LYDOP, so the join flow can be shown
-        accepting_members=True,  # open for the demo: the system is not in real use yet
+        how_to_join='Contact the chapter through its Facebook page to ask about joining.',
+        application_mode='contact',
+        accepting_members=True,
         accent='amber',
         source=LUZONIAN,
     ),

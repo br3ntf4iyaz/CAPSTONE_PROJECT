@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { X, Clock, CheckCircle2, Ban, Save, Info } from 'lucide-react'
+import { X, Clock, CheckCircle2, Ban, Save } from 'lucide-react'
 import toast from 'react-hot-toast'
 import apiClient from '@/api/client'
 import { cn } from '@/utils'
 import { ACCENT_OPTIONS, ACCENTS } from '../orgAccent'
 import { apiErrorMessage } from '../scholarshipApps'
 import OfficersEditor, { type OfficerRow } from './OfficersEditor'
-import { OrgApplicationsPanel } from './OrgJoin'
 import OrgLogoField from './OrgLogoField'
 
 interface Owned {
@@ -17,7 +16,7 @@ interface Owned {
   logo_url: string | null
   description: string; contact_person: string; contact_email: string; contact_phone: string
   mission: string; membership_requirements: string; how_to_join: string; facebook_url: string
-  accepting_members: boolean; application_mode: 'in_app' | 'external' | 'contact'; external_apply_url: string; accent: string
+  accepting_members: boolean; application_mode: 'external' | 'contact'; external_apply_url: string; accent: string
   officers: { id: number; position: string; position_label: string; custom_title: string; name: string; is_me: boolean }[]
   my_position: string
 }
@@ -28,9 +27,9 @@ const STATUS = {
   rejected: { label: 'Not approved', cls: 'border-red-200 bg-red-50 text-red-700', Icon: Ban, text: 'LYDO did not approve this registration. Read the note below.' },
 } as const
 
-type Tab = 'details' | 'officers' | 'applications'
+type Tab = 'details' | 'officers'
 
-/** For the leader who registered an organization: edit its public profile, manage its officers and review who applied. */
+/** For the leader who registered an organization: edit its public profile, manage its officers. */
 export default function ManageOrganization({ orgId, onClose }: { orgId: number; onClose: () => void }) {
   const qc = useQueryClient()
   const [tab, setTab] = useState<Tab>('details')
@@ -70,7 +69,7 @@ export default function ManageOrganization({ orgId, onClose }: { orgId: number; 
   const set = <K extends keyof Owned>(k: K, v: Owned[K]) => setF(p => ({ ...p, [k]: v }))
   const org = q.data
   const st = org ? STATUS[org.status] : null
-  const mode = f.application_mode ?? 'in_app'
+  const mode = f.application_mode ?? 'contact'
 
   return createPortal(
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Manage organization" onClick={onClose}>
@@ -92,7 +91,7 @@ export default function ManageOrganization({ orgId, onClose }: { orgId: number; 
         )}
 
         <div className="flex gap-1 border-b border-ink-100 px-3 pt-2" role="tablist">
-          {([['details', 'Details'], ['officers', 'Officers'], ['applications', 'Member applications']] as [Tab, string][]).map(([k, l]) => (
+          {([['details', 'Details'], ['officers', 'Officers']] as [Tab, string][]).map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
               className={cn('rounded-t-lg px-3 py-2 text-sm font-semibold', tab === k ? 'bg-primary-50 text-primary-800' : 'text-ink-500 hover:text-ink-800')}>{l}</button>
           ))}
@@ -134,20 +133,17 @@ export default function ManageOrganization({ orgId, onClose }: { orgId: number; 
                 </div>
               </div>
               <div className="space-y-2 rounded-xl border border-primary-100 bg-primary-50/40 p-3">
-                <p className="text-sm font-semibold text-ink-800">Membership</p>
+                <p className="text-sm font-semibold text-ink-800">How people join you</p>
+                <p className="text-xs text-ink-600">LYDOP only lists your organization. People join through you, not through the system.</p>
                 <label className="flex items-center gap-2 text-sm text-ink-700"><input type="checkbox" checked={!!f.accepting_members} onChange={e => set('accepting_members', e.target.checked)} /> Open for new members</label>
                 <label className="block"><span className="text-xs font-medium text-ink-600">How people apply</span>
                   <select className="input mt-0.5 w-full" value={mode} onChange={e => set('application_mode', e.target.value as Owned['application_mode'])}>
-                    <option value="in_app">In-App Application (reviewed by your officers in LYDOP)</option>
-                    <option value="external">External link (Google Form, Facebook)</option>
-                    <option value="contact">Contact only</option>
+                    <option value="external">Your own link (Google Form, Facebook)</option>
+                    <option value="contact">Contact you directly</option>
                   </select></label>
                 {mode === 'external' && (
                   <label className="block"><span className="text-xs font-medium text-ink-600">Link where people apply</span>
                     <input className="input mt-0.5 w-full" value={f.external_apply_url ?? ''} onChange={e => set('external_apply_url', e.target.value)} placeholder="https://forms.gle/..." /></label>
-                )}
-                {mode === 'in_app' && (
-                  <p className="flex gap-1.5 text-xs text-primary-900"><Info size={13} className="mt-0.5 shrink-0" /> Applicants are told clearly that <strong>your officers, not LYDO</strong>, review and approve their application. You approve or ask for a fix in the Member applications tab.</p>
                 )}
                 <label className="block"><span className="text-xs font-medium text-ink-600">Requirements to join</span>
                   <textarea className="input mt-0.5 w-full resize-none" rows={2} maxLength={1000} value={f.membership_requirements ?? ''} onChange={e => set('membership_requirements', e.target.value)} /></label>
@@ -164,12 +160,6 @@ export default function ManageOrganization({ orgId, onClose }: { orgId: number; 
               <OfficersEditor value={officers} onChange={setOfficers} />
               <button type="button" onClick={() => saveOfficers.mutate()} disabled={saveOfficers.isPending} className="btn-primary gap-1.5"><Save size={14} /> {saveOfficers.isPending ? 'Saving…' : 'Save officers'}</button>
             </div>
-          )}
-
-          {org && tab === 'applications' && (
-            org.status === 'approved'
-              ? <div className="-mx-4"><OrgApplicationsPanel orgId={org.id} /></div>
-              : <p className="rounded-xl bg-ink-50 p-4 text-sm text-ink-600">Member applications start once LYDO verifies your organization and it appears in the directory.</p>
           )}
         </div>
       </div>

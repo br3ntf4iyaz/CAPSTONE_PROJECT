@@ -40,7 +40,7 @@ export interface RegDetail extends RegRow {
   officers_list: { id: number; name: string; position: string; is_adviser: boolean; age: number | null; barangay: string; contact: string; guardian_consent: boolean }[]
   history: { id: number; kind: string; action: string; from_value: string; to_value: string; note: string; at: string; by: string }[]
   blockers: string[]; approve_blockers?: string[]
-  nyc: { status: string; status_display: string; endorsement_ref: string; endorsed_at: string | null; reference: string; registered_at: string | null; remarks: string; has_document: boolean }
+  nyc: { status: string; status_display: string; reference: string; registered_at: string | null; has_document: boolean }
   is_owner: boolean; can_edit: boolean; can_edit_details: boolean; min_members: number; endorser: string
 }
 
@@ -61,12 +61,10 @@ export const APP_STATUS: Record<string, { label: string; cls: string }> = {
 export const DOC_STATUS: Record<string, string> = { pending: 'badge-gray', verified: 'badge-green', revision: 'badge-yellow', rejected: 'badge-red' }
 export const LIFE: Record<string, string> = { active: 'badge-green', suspended: 'badge-yellow', deactivated: 'badge-gray', revoked: 'badge-red', inactive: 'badge-gray' }
 export const NYC_STATUS: Record<string, string> = {
-  not_endorsed: 'badge-gray', for_preparation: 'badge-gray', endorsed: 'badge-blue', submitted: 'badge-blue', evaluation: 'badge-purple',
-  registered: 'badge-green', returned: 'badge-yellow', not_approved: 'badge-red',
+  not_registered: 'badge-gray', registered: 'badge-green',
 }
 export const NYC_OPTIONS = [
-  ['not_endorsed', 'Not Yet Endorsed'], ['for_preparation', 'For Endorsement Preparation'], ['endorsed', 'Endorsed to NYC'], ['submitted', 'Submitted to NYC'],
-  ['evaluation', 'Under NYC Evaluation'], ['registered', 'NYC Registered / YORP Verified'], ['returned', 'Returned by NYC'], ['not_approved', 'Not Approved by NYC'],
+  ['not_registered', 'Not registered with NYC'], ['registered', 'NYC Registered / YORP Verified'],
 ] as const
 
 export function StatusBadge({ status }: { status: string }) {

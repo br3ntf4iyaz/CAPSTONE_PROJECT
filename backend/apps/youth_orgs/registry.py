@@ -32,8 +32,7 @@ from apps.accounts.uploads import check_upload, private_file_response
 from apps.notifications.views import create_notification
 
 from .models import (
-    ENDORSERS, REGISTRY_DOCUMENTS, OrgDocument, OrgLydcNomination, OrgMemberRecord, OrgOfficerRecord, OrgOpportunity,
-    OrgOpportunityRecord, OrgRegistryEvent, RegistrySettings, YouthOrganization, ensure_registry_documents,
+    ENDORSERS, REGISTRY_DOCUMENTS, OrgDocument, OrgMemberRecord, OrgOfficerRecord, OrgRegistryEvent, RegistrySettings, YouthOrganization, ensure_registry_documents,
 )
 from .serializers import sanitize
 from rest_framework.exceptions import ValidationError as DRFValidationError
@@ -219,7 +218,7 @@ def row(org):
         'lifecycle': org.lifecycle, 'lifecycle_display': org.get_lifecycle_display(),
         'local_reg_number': org.local_reg_number, 'local_reg_date': org.local_reg_date,
         'nyc_status': org.nyc_status, 'nyc_status_display': org.get_nyc_status_display(),
-        'certificate_number': org.certificate_number, 'nyc_endorsement_ref': org.nyc_endorsement_ref,
+        'certificate_number': org.certificate_number,
     }
 
 
@@ -242,9 +241,8 @@ def detail(org, request):
                      'at': e.created_at, 'by': (e.actor.full_name or e.actor.email) if e.actor else ''} for e in org.registry_events.select_related('actor')[:80]],
         'blockers': submit_blockers(org),
         'approve_blockers': profile_blockers(org) + member_blockers(org) + document_blockers(org, verified=True),
-        'nyc': {'status': org.nyc_status, 'status_display': org.get_nyc_status_display(), 'endorsement_ref': org.nyc_endorsement_ref,
-                'endorsed_at': org.nyc_endorsed_at, 'reference': org.nyc_reference, 'registered_at': org.nyc_registered_at, 'remarks': org.nyc_remarks,
-                'has_document': bool(org.nyc_document)},
+        'nyc': {'status': org.nyc_status, 'status_display': org.get_nyc_status_display(), 'reference': org.nyc_reference,
+                'registered_at': org.nyc_registered_at, 'has_document': bool(org.nyc_document)},
         'is_owner': org.submitted_by_id == request.user.id, 'can_edit': org.app_status in EDITABLE and org.submitted_by_id == request.user.id,
         'can_edit_details': org.submitted_by_id == request.user.id and (org.app_status in EDITABLE or (org.app_status == 'approved' and org.lifecycle not in ENDED)),
         'min_members': RegistrySettings.get().min_members, 'endorser': ENDORSERS.get(org.classification, ''),
@@ -713,11 +711,9 @@ class RegistryViewSet(viewsets.ViewSet):
         for cs in reg.values_list('centers', flat=True):
             for c in cs or []:
                 centers[CENTER_LABEL.get(c, c)] = centers.get(CENTER_LABEL.get(c, c), 0) + 1
-        reg_ids = set(reg.values_list('pk', flat=True))
         todo = {
             'applications_waiting': sub.filter(app_status__in=PENDING_STATES).count(),
             'under_review': sub.filter(app_status='under_evaluation').count(),
-            'lydc_to_verify': OrgLydcNomination.objects.filter(verified=False, organization_id__in=reg_ids).count(),
             'waiting_for_applicants': sub.filter(app_status='returned').count(),
         }
         def of_kind(kind):
@@ -748,7 +744,7 @@ class RegistryViewSet(viewsets.ViewSet):
             'cards': {
                 'total': sub.count(), 'pending': sub.filter(app_status__in=PENDING_STATES).count(), 'under_review': sub.filter(app_status='under_evaluation').count(),
                 'returned': sub.filter(app_status='returned').count(), 'approved': sub.filter(app_status='approved').count(),
-                'rejected': sub.filter(app_status='rejected').count(), 'endorsed': reg.filter(nyc_status__in=['endorsed', 'submitted', 'evaluation', 'registered']).count(),
+                'rejected': sub.filter(app_status='rejected').count(), 
                 'nyc_registered': reg.filter(nyc_status='registered').count(),
                 'active': reg.filter(lifecycle='active').count(), 'suspended': reg.filter(lifecycle='suspended').count(),
                 'drafts': base.filter(app_status='draft').count(),
@@ -996,41 +992,33 @@ class RegistryViewSet(viewsets.ViewSet):
               f'"{org.name}": {why}', '/organizations')
         return Response(detail(org, request))
 
-    # ---- NYC endorsement tracking (separate from local registration) ----
+    # ---- NYC registration: only the result that NYC itself gave, entered by LYDO ----
     @action(detail=True, methods=['post'], url_path='nyc')
     def nyc(self, request, pk=None):
         org = self._org(request, pk, admin_only=True)
         if org.app_status != 'approved' or org.lifecycle != 'active':
-            return _fail('detail', 'Only an active, locally registered organization can be endorsed to NYC.', 409)
+            return _fail('detail', 'Only an active, locally registered organization can be recorded as NYC registered.', 409)
         d = request.data
         new = d.get('status')
         if new not in dict(YouthOrganization.NYC_CHOICES):
-            return _fail('status', 'Choose one of the NYC tracking statuses.')
-        endorsed, registered = _date(d.get('endorsed_at')), _date(d.get('registered_at'))
-        nyc_ref = _text(d, 'reference', 60)
-        if new in ('endorsed', 'submitted', 'evaluation', 'registered') and not (endorsed or org.nyc_endorsed_at):
-            return _fail('endorsed_at', 'Write the date of the endorsement.')
+            return _fail('status', 'Choose registered or not registered.')
+        nyc_ref, registered = _text(d, 'reference', 60), _date(d.get('registered_at'))
         if new == 'registered' and not (nyc_ref and registered):
-            return _fail('reference', 'NYC / YORP registered needs the NYC reference number and the date NYC confirmed it. Record this only from NYC\'s own confirmation.')
+            return _fail('reference', 'Write the NYC reference number and the date NYC confirmed it. Record this only from NYC\'s own confirmation.')
         old = org.nyc_status
         org.nyc_status = new
-        org.nyc_endorsed_at = endorsed or org.nyc_endorsed_at
-        # LYDO's own endorsement number: given by the system once the organization is endorsed, never typed, and then it stays
-        if new in ('endorsed', 'submitted', 'evaluation', 'registered') and not org.nyc_endorsement_ref:
-            org.nyc_endorsement_ref = next_registry_number('DEMO-END' if org.is_demo else 'LYDO-END', 'nyc_endorsement_ref')
-        org.nyc_reference = nyc_ref if new == 'registered' else (nyc_ref or org.nyc_reference)
-        org.nyc_registered_at = registered if new == 'registered' else org.nyc_registered_at
-        org.nyc_remarks = _text(d, 'remarks', 1000)
         if new == 'registered':
+            org.nyc_reference, org.nyc_registered_at = nyc_ref, registered
             org.registration_category = 'nyc'
             org.registration_number = nyc_ref
-        elif old == 'registered':
-            org.registration_category = 'lydo'
-            org.registration_number = ''
+        else:
+            org.nyc_reference, org.nyc_registered_at = '', None
+            if old == 'registered':
+                org.registration_category = 'lydo'
+                org.registration_number = ''
         org.save()
-        _log(org, request.user, 'nyc', 'NYC status', old, new, org.nyc_remarks)
+        _log(org, request.user, 'nyc', 'NYC registration', old, new, nyc_ref)
         _audit(request, 'org_nyc_status', org, status=new)
-        _tell(org.submitted_by, 'NYC endorsement update', f'"{org.name}": {org.get_nyc_status_display()}.', '/organizations')
         return Response(detail(org, request))
 
     @action(detail=True, methods=['post', 'get'], url_path='nyc-document')
@@ -1043,115 +1031,8 @@ class RegistryViewSet(viewsets.ViewSet):
             org.nyc_document.delete(save=False)
         org.nyc_document = f
         org.save(update_fields=['nyc_document', 'updated_at'])
-        _log(org, request.user, 'nyc', 'endorsement document uploaded')
+        _log(org, request.user, 'nyc', 'NYC document uploaded')
         return Response(detail(org, request))
-
-    # ---- LYDC ----
-    @action(detail=False, methods=['get', 'post'], url_path='lydc')
-    def lydc(self, request):
-        denied = self._need_admin(request)
-        if denied:
-            return denied
-        if request.method == 'GET':
-            qs = OrgLydcNomination.objects.select_related('organization')
-            sc = request.query_params.get('scope')
-            qs = qs.filter(organization__is_demo=sc == 'demo') if sc in ('demo', 'actual') else qs
-            return Response({'nominations': [lydc_dict(n) for n in qs],
-                             'registered': [{'id': o.pk, 'name': o.name, 'contact_person': o.contact_person, 'contact_email': o.contact_email,
-                                             'contact_phone': o.contact_phone, 'is_demo': o.is_demo}
-                                            for o in self._scope(request, YouthOrganization.objects.filter(REGISTRY, app_status='approved', lifecycle='active'))]})
-        org = get_object_or_404(YouthOrganization, pk=request.data.get('organization'), app_status='approved')
-        name = _text(request.data, 'representative', 200)
-        when = _date(request.data.get('nominated_at')) or timezone.localdate()
-        if not name:
-            return _fail('representative', 'Write the name of the nominated representative.')
-        n = OrgLydcNomination.objects.create(organization=org, representative=name, position=_text(request.data, 'position', 100),
-                                             contact=_text(request.data, 'contact', 100), nominated_at=when, remarks=_text(request.data, 'remarks', 1000))
-        _log(org, request.user, 'lydc', 'representative nominated', '', name)
-        return Response(lydc_dict(n), status=201)
-
-    @action(detail=False, methods=['patch', 'delete'], url_path=r'lydc/(?P<nid>[0-9]+)')
-    def lydc_one(self, request, nid=None):
-        denied = self._need_admin(request)
-        if denied:
-            return denied
-        n = get_object_or_404(OrgLydcNomination, pk=nid)
-        if request.method == 'DELETE':
-            _log(n.organization, request.user, 'lydc', 'nomination removed', '', n.representative)
-            n.delete()
-            return Response(status=204)
-        d = request.data
-        for f in ('verified', 'eligible'):
-            if f in d:
-                setattr(n, f, bool(d[f]))
-        for f, lim in (('participation', 3000), ('remarks', 1000), ('representative', 200), ('position', 100), ('contact', 100)):
-            if f in d:
-                setattr(n, f, _text(d, f, lim))
-        n.save()
-        _log(n.organization, request.user, 'lydc', 'nomination updated', '', f'verified={n.verified} eligible={n.eligible}')
-        return Response(lydc_dict(n))
-
-    # ---- capacity building ----
-    @action(detail=False, methods=['get', 'post'], url_path='opportunities')
-    def opportunities(self, request):
-        admin = _admin(request)
-        if request.method == 'POST':
-            if not admin:
-                return Response({'detail': 'Only LYDO administrators can do this.'}, status=403)
-            return self._save_opportunity(request, OrgOpportunity())
-        qs = OrgOpportunity.objects.all()
-        if not admin:
-            orgs = YouthOrganization.objects.filter(submitted_by=request.user, app_status='approved', lifecycle='active')
-            kinds = set(orgs.values_list('org_kind', flat=True))
-            centers = {c for cs in orgs.values_list('centers', flat=True) for c in (cs or [])}
-            qs = [o for o in qs.filter(is_published=True) if orgs.exists() and (not o.eligible_kind or o.eligible_kind in kinds) and (not o.eligible_center or o.eligible_center in centers)]
-        return Response([opp_dict(o) for o in qs])
-
-    @action(detail=False, methods=['patch', 'delete', 'post'], url_path=r'opportunities/(?P<oid>[0-9]+)(?:/(?P<sub>interest|record))?')
-    def opportunity_one(self, request, oid=None, sub=None):
-        opp = get_object_or_404(OrgOpportunity, pk=oid)
-        if sub == 'interest':      # a registered organization says it wants to join; no promise of funding
-            org = get_object_or_404(YouthOrganization, pk=request.data.get('organization'), submitted_by=request.user, app_status='approved')
-            rec, _ = OrgOpportunityRecord.objects.get_or_create(opportunity=opp, organization=org)
-            return Response({'status': rec.status})
-        denied = self._need_admin(request)
-        if denied:
-            return denied
-        if sub == 'record':
-            org = get_object_or_404(YouthOrganization, pk=request.data.get('organization'))
-            rec, _ = OrgOpportunityRecord.objects.get_or_create(opportunity=opp, organization=org)
-            rec.status = request.data.get('status') if request.data.get('status') in ('interested', 'participated') else rec.status
-            rec.note = _text(request.data, 'note', 300)
-            rec.save()
-            _log(org, request.user, 'capacity', 'participation recorded', '', opp.title, rec.status)
-            return Response(opp_dict(opp))
-        if request.method == 'DELETE':
-            opp.delete()
-            return Response(status=204)
-        return self._save_opportunity(request, opp)
-
-    def _save_opportunity(self, request, opp):
-        d = request.data
-        title = _text(d, 'title', 200) if 'title' in d else opp.title
-        if not title:
-            return _fail('title', 'Write the title.')
-        kind = d.get('kind', opp.kind)
-        if kind not in dict(OrgOpportunity.KIND):
-            return _fail('kind', 'Choose the kind of opportunity.')
-        opp.title, opp.kind = title, kind
-        for f, lim in (('description', 3000), ('eligibility', 2000)):
-            if f in d:
-                setattr(opp, f, _text(d, f, lim))
-        if 'eligible_kind' in d:
-            opp.eligible_kind = d['eligible_kind'] if d['eligible_kind'] in ('yo', 'yso') else ''
-        if 'eligible_center' in d:
-            opp.eligible_center = d['eligible_center'] if d['eligible_center'] in CENTER_KEYS else ''
-        if 'deadline' in d:
-            opp.deadline = _date(d['deadline'])
-        if 'is_published' in d:
-            opp.is_published = bool(d['is_published'])
-        opp.save()
-        return Response(opp_dict(opp), status=201 if request.method == 'POST' else 200)
 
     # ---- policy ----
     @action(detail=False, methods=['get', 'patch'], url_path='settings')
@@ -1176,17 +1057,3 @@ class RegistryViewSet(viewsets.ViewSet):
                     setattr(cfg, f, _text(d, f, 200))
             cfg.save()
         return Response({f: getattr(cfg, f) for f in ('issuing_office', 'signatory_name', 'signatory_title', 'min_members')})
-
-
-def lydc_dict(n):
-    o = n.organization
-    return {'id': n.id, 'org_id': o.pk, 'organization': o.name, 'is_demo': o.is_demo, 'representative': n.representative, 'position': n.position, 'contact': n.contact,
-            'nominated_at': n.nominated_at, 'verified': n.verified, 'eligible': n.eligible, 'participation': n.participation, 'remarks': n.remarks}
-
-
-def opp_dict(o):
-    return {'id': o.id, 'title': o.title, 'kind': o.kind, 'kind_display': o.get_kind_display(), 'description': o.description, 'eligibility': o.eligibility,
-            'eligible_kind': o.eligible_kind, 'eligible_center': o.eligible_center, 'deadline': o.deadline, 'is_published': o.is_published,
-            'records': [{'org_id': r.organization_id, 'organization': r.organization.name, 'status': r.status, 'note': r.note}
-                        for r in o.records.select_related('organization')],
-            'note': 'Opportunities are subject to actual program availability and approval. No funding is promised.'}

@@ -33,7 +33,7 @@ def _org_registration():
         '4. Advocacy and Centers of Participation (health, education, economic empowerment, social inclusion and equity, peace-building and security, governance, active citizenship, environment, global mobility, agriculture).\n'
         f'5. Documents (PDF, JPG or PNG, up to 10 MB each). Required: {required}. Optional: {optional}. '
         f'The endorsement comes from: community-based, {ENDORSERS["community_based"]}; school-based, {ENDORSERS["school_based"]}; faith-based, {ENDORSERS["faith_based"]}.\n'
-        '6. Review and submit. You can save a draft any time. (To join an organization that already exists, use "Youth Organizations" instead.)\n'
+        '6. Review and submit. You can save a draft any time. (To find an organization that already exists, use "Youth Organizations" instead.)\n'
         'After submitting, LYDO checks it by hand. If it is returned, replace the flagged documents in step 5 and resubmit in step 6. '
         'Approval is LYDO local registration; NYC / YORP registration is separate and not automatic. A local registration has no expiry and no renewal: it lasts until LYDO revokes it.'
     )
@@ -74,7 +74,7 @@ TOPICS = [
      _static('Identity verification: open "Verify ID" (signed in). Choose an ID type (for example PhilSys National ID, Driver\'s License, Passport, UMID, PhilHealth, Postal, PRC, Voter\'s, SSS, School or Barangay ID), '
              'upload its front and back, do the live selfie check (blink or turn your head), give your home address (proof of residency is optional; PDF, JPG or PNG up to 10 MB), give consent and submit. '
              'Clear ones are approved at once; the others wait for LYDO. The status is Waiting, Verified or Returned. If LYDO returns it, open "Verify ID" to read the reason, fix it and send it again. '
-             'A verified account is needed to register for events, join or register an organization, and post, react, comment or share in the Community. "My Digital ID" then appears in My Space.')),
+             'A verified account is needed to register for events, register an organization, and post, react, comment or share in the Community. "My Digital ID" then appears in My Space.')),
     ('events', r'event|activit|aktibidad|seminar|kalendaryo|calendar|check\s*-?in|attendance|dadalo|sumali sa',
      _static('Events: open "Events", choose one and press "Register" (needs a verified account). Your details are filled in from your ID, and you check them before you register. There is no approval: you are registered at once. '
              'You can unregister, and save the event to your calendar app. On the day, show your digital ID (your QR code) at the event, and LYDO staff scan it to record your attendance.')),
@@ -82,10 +82,9 @@ TOPICS = [
      _static('Jobs and scholarships: LYDO only posts the openings and does not receive applications. Open "Opportunities", then "Jobs" or "Scholarships", read the requirements and "How to apply", '
              'then apply directly with the employer or scholarship provider through their link or contact details.')),
     ('join_org', r'join|sumali|sasali|magpa-?member|member|miyembro|organi[sz]ation|organisasyon|samahan',
-     _static('Joining a youth organization: open "Youth Organizations", choose one and ask to join (needs a verified account and a correct birthdate in your profile), agree to the privacy notice and send. '
-             'Some organizations take applications through their own link instead. The organization itself decides on membership (LYDO does not approve members); if it has no officer account yet, LYDO passes your request on. '
-             'Statuses: Pending, Reviewing, Needs revision (fix and send again), Accepted, Declined (you may apply again), Revoked. '
-             'Organization officers answer requests in "Member Applications".')),
+     _static('Youth organizations are only listed in the directory: the system does not take membership applications. Open "Youth Organizations", choose one and read how it takes members '
+             '(its own link, or its contact details), whether it is recruiting now, and its requirements. Then join through the organization itself. '
+             'LYDO registers organizations, it does not approve members.')),
     ('register_org', r'(regist\w*|creat\w*|gumawa|gagawa|bumuo|magtayo|rehistro|magrehistro|accredit\w*|renew\w*)\W+(\w+\W+){0,4}?(org\b|organi[sz]ation|organisasyon|samahan)|yorp|organization\s+registration|(org\b|organi[sz]ation|organisasyon)\W+(\w+\W+){0,2}?(regist\w*|accredit\w*|requirement\w*)',
      _org_registration),
     ('sk_compliance', r'compl(?:y|ie|ian)\w*|cbydp|abyip|\brcb\b|\bmil\b|purchase\s+request|annual\s+budget|sk\s+(requirement|document|report)\w*|disclosure|fpdpb|transparency|katitikan|kk\s+assembly|linggo\s+ng\s+kabataan',

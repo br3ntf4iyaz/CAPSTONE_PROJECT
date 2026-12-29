@@ -18,8 +18,6 @@ BADGES = [
      'Complete your profile to 100%: photo, details, skills, interests, a verified email and a verified ID.', ''),
     ('Project Leader', 'project', 'Registered a youth organization that LYDO approved.',
      'Register your youth organization in Organizations and get it approved.', 'general_youth,youth_org_leader'),
-    ('Team Player', 'project', 'Became an approved member of a youth organization.',
-     'Apply to join an organization in Organizations and get accepted.', 'general_youth,youth_org_leader'),
     ('Event Goer', 'special', 'Were scanned in at your first event.',
      'Register for an event and get scanned in at the door with your digital ID.', ''),
     ('Voice of the Youth', 'special', 'Answered a LYDO survey.',
@@ -33,4 +31,4 @@ BADGES = [
 # Badges that cannot be earned on the platform, so they are hidden instead of promising something impossible.
 # (Leaderboard Top 10 has no leaderboard to earn it on. Community Builder, First Steps, Verified Youth and Points Collector were
 # earned by the same actions as Event Goer, Internship Ready and the course badges, so each action now earns one badge only.)
-RETIRED = ['Career Starter', 'Leaderboard Top 10', 'Community Builder', 'First Steps', 'Verified Youth', 'Points Collector']
+RETIRED = ['Team Player', 'Career Starter', 'Leaderboard Top 10', 'Community Builder', 'First Steps', 'Verified Youth', 'Points Collector']

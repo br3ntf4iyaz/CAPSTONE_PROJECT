@@ -19,7 +19,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.youth_orgs.models import (
-    OrgDocument, OrgLydcNomination, OrgMemberRecord, OrgOfficerRecord, OrgOpportunity, OrgRegistryEvent, YouthOrganization,
+    OrgDocument, OrgMemberRecord, OrgOfficerRecord, OrgRegistryEvent, YouthOrganization,
     ensure_registry_documents,
 )
 from apps.youth_orgs.registry import next_registry_number
@@ -115,10 +115,6 @@ class Command(BaseCommand):
             doomed.delete()
             for d in DEMOS:
                 self.install(d)
-            if not OrgOpportunity.objects.filter(title__startswith='[DEMO]').exists():
-                OrgOpportunity.objects.create(title='[DEMO] Sample youth leadership training', kind='training', is_published=True,
-                                              description='A sample opportunity to show how LYDO publishes capacity-building activities. Not a real event.',
-                                              eligibility='Sample eligibility: registered organizations. Subject to actual program availability and approval; no funding is promised.')
         self.stdout.write(self.style.SUCCESS('Done. Three demonstration organizations are installed, flagged DEMO ONLY.'))
 
     def install(self, d):
@@ -197,13 +193,6 @@ class Command(BaseCommand):
             org.certificate_number = org.certificate_number or next_registry_number('DEMO-CERT', 'certificate_number')
             org.local_reg_date = today - timedelta(days=400)
             org.registration_category = 'lydo'
-            org.nyc_status, org.nyc_endorsement_ref, org.nyc_endorsed_at = 'submitted', 'DEMO-NYC-END-0001', today - timedelta(days=10)
-            org.nyc_remarks = 'Sample tracking only. NOT a real endorsement; NYC has not confirmed anything.'
             org.save()
             ev('approved', 'under_evaluation', 'approved', 'Sample approval for LOCAL registration.')
-            OrgRegistryEvent.objects.create(organization=org, kind='nyc', action='NYC status', from_value='not_endorsed', to_value='submitted',
-                                            note='Sample endorsement tracking (demo).')
-            if not org.lydc_nominations.exists():
-                OrgLydcNomination.objects.create(organization=org, representative='Sample President (demo)', position='President', contact='09000000000',
-                                                 nominated_at=today - timedelta(days=5), remarks='Sample nomination. No council seat or vote is implied.')
         self.stdout.write(f'  installed: {org.name}')

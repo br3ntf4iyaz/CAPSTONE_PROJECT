@@ -15,11 +15,11 @@ import {
   type RegDetail, type RegDoc, type RegRow,
 } from '@/portals/orgregistry/shared'
 import {
-  Analytics, CapacitySection, CertPanel, LifecycleRecords, LydcSection, NycPanel, SettingsPanel, StatusPanel,
+  Analytics, CertPanel, LifecycleRecords, NycPanel, SettingsPanel, StatusPanel,
 } from './orgregistry/AdminRegistrySections'
 
 /** LYDO's central place for youth organizations. Five places, by the work LYDO does:
- *  Applications (review) · Registered organizations (one page for each) · Monitoring · Settings and reports. */
+ *  Applications (review) · Registered organizations (one page for each) · Settings and reports. */
 
 export type Scope = 'all' | 'actual' | 'demo'
 
@@ -27,7 +27,6 @@ const MAIN = [
   { key: 'applications', label: 'Organization Applications', one: 'Organization Application' },
   { key: 'registered', label: 'Registered Organizations', one: 'Registered Organization' },
   { key: 'rejected', label: 'Rejected Organizations', one: 'Rejected Organization' },
-  { key: 'monitoring', label: 'LYDC Representatives', one: 'LYDC Representatives' },
   { key: 'settings', label: 'Settings & Reports', one: 'Settings & Reports' },
 ] as const
 type MainKey = typeof MAIN[number]['key']
@@ -58,9 +57,7 @@ export default function AdminOrgRegistryPage() {
   const stats = useQuery({ queryKey: ['registry-stats', scope], queryFn: async () => (await apiClient.get(`${REGISTRY}/stats/`, { params: { scope } })).data })
   const todo = stats.data?.todo ?? {}
   const cards = stats.data?.cards ?? {}
-  const badges: Record<string, number> = {
-    monitoring: todo.lydc_to_verify ?? 0,
-  }
+  const badges: Record<string, number> = {}
   // the number of organizations in each list, shown in brackets: applications still to be decided, and organizations registered with LYDO
   const counts: Record<string, number> = { applications: Math.max(0, (cards.total ?? 0) - (cards.approved ?? 0) - (cards.rejected ?? 0)), registered: cards.approved ?? 0, rejected: cards.rejected ?? 0 }
 
@@ -88,7 +85,6 @@ export default function AdminOrgRegistryPage() {
         : section === 'applications' ? <Applications scope={scope} onOpen={setOpenId} />
         : section === 'registered' ? <Registered scope={scope} onOpen={setOpenId} />
         : section === 'rejected' ? <Applications scope={scope} onOpen={setOpenId} rejectedOnly />
-        : section === 'monitoring' ? <LydcSection scope={scope} />
         : <SettingsArea scope={scope} />}
     </div>
   )
@@ -108,7 +104,7 @@ function Registered({ scope, onOpen }: { scope: Scope; onOpen: (id: number) => v
         <div className="relative min-w-[220px] flex-1"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" /><input className="input w-full pl-8" placeholder="Search name or registration number" value={search} onChange={e => setSearch(e.target.value)} /></div>
         <select className="input" value={life} onChange={e => setLife(e.target.value)}><option value="">All statuses</option>{['active', 'suspended', 'deactivated', 'revoked', 'inactive'].map(x => <option key={x} value={x}>{x[0].toUpperCase() + x.slice(1)}</option>)}</select>
       </div>
-      <p className="text-xs text-ink-600">Open an organization to see its certificate, NYC endorsement, status and reports in one place.</p>
+      <p className="text-xs text-ink-600">Open an organization to see its certificate, NYC registration and status in one place.</p>
       {q.isLoading ? <PageSpinner /> : (
         <div className="overflow-x-auto rounded-2xl border border-ink-100 bg-white">
           <table className="w-full min-w-[940px] text-sm">
@@ -135,7 +131,7 @@ function Registered({ scope, onOpen }: { scope: Scope; onOpen: (id: number) => v
 }
 
 const ORG_TABS = [
-  { key: 'application', label: 'Application' }, { key: 'certificate', label: 'Certificate' }, { key: 'nyc', label: 'NYC Endorsement' },
+  { key: 'application', label: 'Application' }, { key: 'certificate', label: 'Certificate' }, { key: 'nyc', label: 'NYC Registration' },
   { key: 'status', label: 'Status & History' },
 ] as const
 
@@ -165,11 +161,11 @@ function OrgPage({ id, onBack }: { id: number; onBack: () => void }) {
 }
 
 function SettingsArea({ scope }: { scope: Scope }) {
-  const [tab, setTab] = useState<'stats' | 'capacity' | 'records' | 'policy'>('stats')
+  const [tab, setTab] = useState<'stats' | 'records' | 'policy'>('stats')
   return (
     <div className="space-y-4">
-      <Pills small value={tab} onChange={setTab} items={[{ key: 'stats', label: 'Statistics & Export' }, { key: 'capacity', label: 'Trainings & Opportunities' }, { key: 'records', label: 'Suspension & Revocation Records' }, { key: 'policy', label: 'Registration Policy' }]} />
-      {tab === 'stats' ? <Analytics scope={scope} /> : tab === 'capacity' ? <CapacitySection /> : tab === 'records' ? <LifecycleRecords scope={scope} /> : <SettingsPanel />}
+      <Pills small value={tab} onChange={setTab} items={[{ key: 'stats', label: 'Statistics & Export' }, { key: 'records', label: 'Suspension & Revocation Records' }, { key: 'policy', label: 'Registration Policy' }]} />
+      {tab === 'stats' ? <Analytics scope={scope} /> : tab === 'records' ? <LifecycleRecords scope={scope} /> : <SettingsPanel />}
     </div>
   )
 }

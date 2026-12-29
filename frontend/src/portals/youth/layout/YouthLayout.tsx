@@ -789,15 +789,6 @@ export default function YouthLayout() {
   // but _user is in-memory only, so it's null until this fetch completes).
   const meQuery = useMe()
 
-  // a leader sees how many people wait for their decision, on the tab itself (a hook: it stays above every early return)
-  const isLeader = (auth.user as any)?.youth_type === 'youth_org_leader'
-  const waiting = useQuery<{ pending_applications?: number }[]>({
-    queryKey: ['my-org-submissions'],
-    enabled: isLeader && auth.isAuthenticated,
-    refetchInterval: 30_000,
-    queryFn: () => apiClient.get('/youth-orgs/my-submissions/').then(r => (Array.isArray(r.data) ? r.data : r.data.results ?? [])).catch(() => []),
-  })
-
   // No token at all → redirect to login, UNLESS this is a discovery page.
   // Discovery pages are publicly browsable; the public layout's <Outlet /> will
   // render the same child route component so no duplicate route definition needed.
@@ -819,7 +810,7 @@ export default function YouthLayout() {
 
   const tabs = useTabs((auth.user as any).youth_type)
   const { main: mainTabs, more: moreTabs } = splitTabs(tabs, (auth.user as any).youth_type)
-  const badges: Record<string, number> = isLeader ? { '/my-organizations': (waiting.data ?? []).reduce((n, o) => n + (o.pending_applications ?? 0), 0) } : {}
+  const badges: Record<string, number> = {}
 
   return (
     <div className="min-h-screen bg-paper-50 flex flex-col">

@@ -224,7 +224,7 @@ class Organizations(Source):
         officers = [{'position': position_label(x), 'name': x.name} for x in o.officers.all() if x.position in PUBLIC_POSITIONS]
         return self.record(o, user, title=o.name, description=text_of(o.description), barangay=o.barangay, category=o.get_classification_display() if o.classification else '',
                            content={'public_officers': officers, 'accepting_members': o.accepting_members, 'facebook': o.facebook_url},
-                           verification_status='verified', status='approved', effective_to=o.registration_valid_until, date_basis='posted',
+                           verification_status='verified', status='approved', date_basis='posted',
                            url=f'/organizations?org={o.pk}')
 
 

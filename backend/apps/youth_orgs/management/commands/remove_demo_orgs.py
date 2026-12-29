@@ -8,7 +8,7 @@ Real organizations and real applications are never touched.
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from apps.youth_orgs.models import OrgOpportunity, YouthOrganization
+from apps.youth_orgs.models import YouthOrganization
 
 
 class Command(BaseCommand):
@@ -30,11 +30,7 @@ class Command(BaseCommand):
                 for d in o.documents.all():
                     if d.file:
                         d.file.delete(save=False)
-                for r in o.reports.all():
-                    if r.file:
-                        r.file.delete(save=False)
                 if o.nyc_document:
                     o.nyc_document.delete(save=False)
             demos.delete()
-            OrgOpportunity.objects.filter(title__startswith='[DEMO]').delete()
         self.stdout.write(self.style.SUCCESS('Done. The demonstration organizations were deleted.'))

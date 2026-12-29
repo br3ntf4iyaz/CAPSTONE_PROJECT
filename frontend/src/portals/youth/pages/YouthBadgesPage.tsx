@@ -72,7 +72,6 @@ const EARN_PLACE: Record<string, { to: string; label: string }> = {
   'SK Champion': { to: '/sk-compliance', label: 'Go to SK Compliance' },
   'Internship Ready': { to: '/profile', label: 'Go to My Space' },
   'Project Leader': { to: '/organizations', label: 'Go to Organizations' },
-  'Team Player': { to: '/organizations', label: 'Go to Organizations' },
   'Event Goer': { to: '/calendar', label: 'Go to Events' },
   'Voice of the Youth': { to: '/participate', label: 'Go to Participate' },
   'Poll Voter': { to: '/participate', label: 'Go to Participate' },

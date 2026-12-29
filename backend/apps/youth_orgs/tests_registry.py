@@ -122,8 +122,7 @@ class RegistryWorkflowTests(TestCase):
         org = YouthOrganization.objects.get(pk=oid)
         self.assertEqual((org.app_status, org.status, org.is_active, org.registration_category), ('approved', 'approved', True, 'lydo'))
         self.assertTrue(org.local_reg_number.startswith('LYDO-LR-'))
-        self.assertIsNone(org.registration_valid_until)               # no expiry: it lasts until LYDO revokes it
-        self.assertEqual(org.nyc_status, 'not_endorsed')              # local approval is NOT NYC accreditation
+        self.assertEqual(org.nyc_status, 'not_registered')              # local approval is NOT NYC accreditation
         self.assertEqual(org.registration_number, '')
         # certificate: a real PDF for an approved record
         r = a.get(f'{R}/{oid}/certificate/')
@@ -132,18 +131,15 @@ class RegistryWorkflowTests(TestCase):
         v = self.c().get(f'{R}/verify/{org.certificate_number}/')
         self.assertEqual(v.status_code, 200)
         self.assertNotIn('address', v.json())
-        # NYC tracking is separate and needs NYC's own confirmation to say registered
+        # NYC registration comes from NYC: LYDO only records the result it was given, with NYC's reference and date
         self.assertEqual(a.post(f'{R}/{oid}/nyc/', {'status': 'registered'}, format='json').status_code, 400)
-        self.assertEqual(a.post(f'{R}/{oid}/nyc/', {'status': 'endorsed', 'endorsed_at': '2026-01-05', 'endorsement_ref': 'E-1'}, format='json').status_code, 200)
+        self.assertEqual(a.post(f'{R}/{oid}/nyc/', {'status': 'endorsed'}, format='json').status_code, 400)   # no endorsement steps in the system
+        self.assertEqual(a.post(f'{R}/{oid}/nyc/', {'status': 'registered', 'reference': 'NYC-123', 'registered_at': '2026-01-05'}, format='json').status_code, 200)
         org.refresh_from_db()
-        self.assertEqual(org.nyc_status, 'endorsed')
-        self.assertNotEqual(org.registration_category, 'nyc')
-        # the endorsement number is given by the system (what was typed is ignored) and does not change afterwards
-        number = org.nyc_endorsement_ref
-        self.assertRegex(number, r'^LYDO-END-\d{4}-\d{4}$')
-        self.assertEqual(a.post(f'{R}/{oid}/nyc/', {'status': 'submitted'}, format='json').status_code, 200)
+        self.assertEqual((org.nyc_status, org.registration_category, org.nyc_reference), ('registered', 'nyc', 'NYC-123'))
+        self.assertEqual(a.post(f'{R}/{oid}/nyc/', {'status': 'not_registered'}, format='json').status_code, 200)
         org.refresh_from_db()
-        self.assertEqual(org.nyc_endorsement_ref, number)
+        self.assertEqual((org.nyc_status, org.registration_category, org.nyc_reference), ('not_registered', 'lydo', ''))
         # suspension needs a reason, keeps a history and hides the organization
         self.assertEqual(a.post(f'{R}/{oid}/lifecycle/', {'action': 'suspend'}, format='json').status_code, 400)
         self.assertEqual(a.post(f'{R}/{oid}/lifecycle/', {'action': 'suspend', 'justification': 'Missing reports'}, format='json').status_code, 200)
@@ -154,7 +150,7 @@ class RegistryWorkflowTests(TestCase):
         self.assertEqual(len(recs), 2)
         # stats come from the records
         cards = a.get(f'{R}/stats/').json()['cards']
-        self.assertEqual((cards['total'], cards['approved'], cards['endorsed']), (1, 1, 1))
+        self.assertEqual((cards['total'], cards['approved'], cards['nyc_registered']), (1, 1, 0))
 
     def test_privacy_and_access(self):
         oid = self.draft()
@@ -236,23 +232,6 @@ class RegistryWorkflowTests(TestCase):
         a = self.c(self.admin)
         self.assertEqual(a.get(f'{R}/stats/?scope=actual').json()['cards']['total'], 1)
         self.assertEqual(a.get(f'{R}/stats/').json()['cards']['total'], 4)
-
-    def test_lydc_and_opportunities(self):
-        call_command('seed_demo_orgs', '--yes', stdout=__import__('io').StringIO())
-        org = YouthOrganization.objects.get(is_demo=True, app_status='approved')
-        org.submitted_by = self.leader
-        org.save()
-        c, a = self.c(self.leader), self.c(self.admin)
-        # LYDC: a nomination gives no seat or vote by itself
-        n = a.post(f'{R}/lydc/', {'organization': org.pk, 'representative': 'Rep One'}, format='json').json()
-        self.assertFalse(n['eligible'])
-        self.assertEqual(a.patch(f'{R}/lydc/{n["id"]}/', {'verified': True, 'eligible': True}, format='json').json()['eligible'], True)
-        # capacity building: published and eligible opportunities show to the registered leader; no funding promise
-        opp = a.post(f'{R}/opportunities/', {'title': 'Grant info', 'kind': 'grant', 'is_published': True, 'eligible_kind': 'yo'}, format='json').json()
-        self.assertIn('no funding is promised', opp['note'].lower())
-        titles = [o['title'] for o in c.get(f'{R}/opportunities/').json()]
-        self.assertIn('Grant info', titles)
-        self.assertEqual(self.c(self.other).get(f'{R}/opportunities/').json(), [])
 
     def test_document_reviews_notify_whoever_registered_the_organization(self):
         # a youth organization leader, an SK official and a general youth can all register an organization, and all are told what LYDO decided
@@ -355,14 +334,13 @@ class DetailsAndLengthTests(TestCase):
     def test_my_organizations_carries_what_the_page_shows(self):
         oid = self.approved()
         row = [x for x in self.c(self.leader).get('/api/youth-orgs/my-submissions/').data if x['id'] == oid][0]
-        self.assertEqual((row['status'], row['local_reg_number'], row['pending_applications'], row['members'], row['logo_url']), ('approved', 'LYDO-LR-1', 0, 0, None))
+        self.assertEqual((row['status'], row['local_reg_number'], row['logo_url']), ('approved', 'LYDO-LR-1', None))
 
     def test_a_registration_has_no_expiry_renewal_or_report_to_send(self):
         call_command('seed_demo_orgs', '--yes', stdout=__import__('io').StringIO())
         org = YouthOrganization.objects.get(is_demo=True, app_status='approved')
         org.submitted_by = self.leader
         org.save()
-        self.assertIsNone(org.registration_valid_until)
         c, a = self.c(self.leader), self.c(self.admin)
         self.assertEqual(c.post(f'{R}/{org.pk}/renew/', {}, format='json').status_code, 404)
         self.assertEqual(c.post(f'{R}/{org.pk}/reports/', {}, format='json').status_code, 404)

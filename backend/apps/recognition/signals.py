@@ -15,7 +15,6 @@ WATCHED = {
     'applications.OpportunityApplication': 'applicant',
     'applications.ScholarshipApplication': 'applicant',
     'youth_orgs.YouthOrganization': 'submitted_by',
-    'youth_orgs.OrgMembershipApplication': 'applicant',
     'compliance.ComplianceRecord': 'user',
     'compliance.SKComplianceRecord': 'submitted_by',
 }

@@ -24,7 +24,7 @@ def _checks():
     from apps.community.models import CommunityPost
     from apps.compliance.models import SKComplianceRecord
     from apps.events.models import PollResponse, SurveyResponse
-    from apps.youth_orgs.models import OrgMembershipApplication, YouthOrganization
+    from apps.youth_orgs.models import YouthOrganization
 
     def internship_ready(u):
         # 100% already means a verified email and a verified ID as well as a full profile
@@ -37,7 +37,6 @@ def _checks():
         'Governance Star': lambda u: _attended(u).filter(event__event_type__in=['town_hall', 'consultation']).exists(),
         'SK Champion': lambda u: SKComplianceRecord.objects.filter(submitted_by=u, status__in=['verified', 'published']).exists(),
         'Project Leader': lambda u: YouthOrganization.objects.filter(submitted_by=u, status='approved').exists(),
-        'Team Player': lambda u: OrgMembershipApplication.objects.filter(applicant=u, status='accepted').exists(),
         'Voice of the Youth': lambda u: SurveyResponse.objects.filter(user=u).exists(),
         'Poll Voter': lambda u: PollResponse.objects.filter(user=u).exists(),
         'Community Voice': lambda u: CommunityPost.objects.filter(author=u).exists(),

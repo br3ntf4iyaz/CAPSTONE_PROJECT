@@ -4,7 +4,7 @@ from rest_framework.test import APIClient
 
 from apps.notifications.models import Notification
 
-from .models import OrgAccomplishment, OrgMembershipApplication, OrgRequirement, YouthOrganization
+from .models import OrgAccomplishment, OrgRequirement, YouthOrganization
 
 User = get_user_model()
 
@@ -74,44 +74,12 @@ class PublicOrganizationTests(TestCase):
             self.assertIn(client.get(f'/api/youth-orgs/{pk}/requirements/').status_code, (401, 403))
             self.assertIn(client.patch(f'/api/youth-orgs/{pk}/', {'name': 'x'}, format='json').status_code, (401, 403))
             self.assertIn(client.post(f'/api/youth-orgs/{pk}/approve/', {}, format='json').status_code, (401, 403))
-            self.assertIn(client.get(f'/api/youth-orgs/{pk}/applications/').status_code, (401, 403))
-        self.assertEqual(self.anon.get('/api/youth-orgs/my-applications/').status_code, 401)
 
-    # TEST 3 (server side): a visitor cannot apply
-    def test_a_visitor_cannot_apply(self):
-        self.assertEqual(self.anon.post(f'/api/youth-orgs/{self.public.pk}/apply/', {'message': 'hi'}, format='json').status_code, 401)
-        self.assertFalse(OrgMembershipApplication.objects.exists())
-
-    # TEST 5, 6, 7
-    def test_signed_in_users_apply_once_and_the_leader_is_told(self):
-        url = f'/api/youth-orgs/{self.public.pk}/apply/'
-        r = self.yc.post(url, {'message': 'I love volunteering', 'consent': 'true'}, format='json')
-        self.assertEqual(r.status_code, 201, r.data)
-        self.assertEqual(self.yc.post(url, {}, format='json').status_code, 400)  # only once
-        self.assertEqual(self.skc.post(url, {'consent': 'true'}, format='json').status_code, 201)  # an SK official may apply too
-        self.assertTrue(Notification.objects.filter(user=self.leader, title='New membership application').exists())
-        self.assertTrue(Notification.objects.filter(user=self.youth, title='Membership application sent').exists())
-        self.assertFalse(Notification.objects.filter(user=self.admin, title='New membership application').exists())  # the organization's officers review it, not LYDO
-        self.assertEqual(self.lc.post(url, {}, format='json').status_code, 400)  # the leader already manages it
-        self.assertEqual(len(self.yc.get('/api/youth-orgs/my-applications/').data), 1)
-
-    def test_nobody_can_apply_to_an_organization_that_is_not_public_or_not_accepting(self):
-        self.assertEqual(self.yc.post(f'/api/youth-orgs/{self.pending.pk}/apply/', {}, format='json').status_code, 404)
-        self.assertEqual(self.yc.post(f'/api/youth-orgs/{self.closed.pk}/apply/', {}, format='json').status_code, 400)
-
-    def test_only_the_leader_and_admin_see_and_decide_applications(self):
-        self.yc.post(f'/api/youth-orgs/{self.public.pk}/apply/', {'message': 'hi', 'consent': 'true'}, format='json')
-        app = OrgMembershipApplication.objects.get()
-        list_url = f'/api/youth-orgs/{self.public.pk}/applications/'
-        self.assertEqual(self.yc.get(list_url).status_code, 403)
-        self.assertEqual(self.sc.get(list_url).status_code, 403)
-        self.assertEqual(len(self.lc.get(list_url).data), 1)
-        self.assertEqual(len(self.ac.get(list_url).data), 1)
-        decide = f'/api/youth-orgs/{self.public.pk}/decide-application/'
-        self.assertEqual(self.yc.post(decide, {'application': app.pk, 'status': 'accepted'}, format='json').status_code, 403)
-        self.assertEqual(self.lc.post(decide, {'application': app.pk, 'status': 'declined'}, format='json').status_code, 400)  # needs a reason
-        self.assertEqual(self.lc.post(decide, {'application': app.pk, 'status': 'accepted'}, format='json').status_code, 200)
-        self.assertTrue(Notification.objects.filter(user=self.youth, title='Membership approved').exists())
+    def test_there_is_no_joining_only_a_directory(self):
+        """Nobody applies to an organization through the system: the directory only shows how to join, on the organization's own terms."""
+        for who in (self.anon, self.yc, self.lc):
+            self.assertIn(who.post(f'/api/youth-orgs/{self.public.pk}/apply/', {'consent': 'true'}, format='json').status_code, (401, 404, 405))
+        self.assertEqual(self.yc.get('/api/youth-orgs/my-applications/').status_code, 404)
 
     def test_the_public_profile_tells_the_leader_they_can_manage(self):
         self.assertTrue(self.lc.get(f'/api/youth-orgs/{self.public.pk}/').data['can_manage'])

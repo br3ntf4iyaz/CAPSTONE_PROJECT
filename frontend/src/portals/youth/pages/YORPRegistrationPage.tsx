@@ -13,7 +13,7 @@ import {
   type RegDetail, type RegDoc, type RegRow,
 } from '@/portals/orgregistry/shared'
 
-/** The leader's registration page: a guided 7-step application, the status tracker, and (once registered) opportunities. */
+/** The leader's registration page: a guided 7-step application, the status tracker, and, once registered, the certificate. */
 
 const STEPS = ['Classification', 'Organization Profile', 'Prepare Documents', 'Advocacy & Centers', 'Documents', 'Review', 'Submitted']
 
@@ -116,56 +116,28 @@ function OrgCard({ row, onOpen }: { row: RegRow; onOpen: () => void }) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// Registered: status, certificate, opportunities. Local registration and NYC are shown apart on purpose.
+// Registered: status and certificate. Local registration and NYC are shown apart on purpose.
 // ---------------------------------------------------------------------------------------------------------------------------------
 
 function RegisteredPanel({ row, detail }: { row: RegRow; detail?: RegDetail }) {
-  const [tab, setTab] = useState<'status' | 'opportunities'>('status')
-  const qc = useQueryClient()
-  const opps = useQuery({ queryKey: ['registry-opps'], enabled: tab === 'opportunities', queryFn: async () => (await apiClient.get(`${REGISTRY}/opportunities/`)).data as any[] })
-  const interest = useMutation({
-    mutationFn: (id: number) => apiClient.post(`${REGISTRY}/opportunities/${id}/interest/`, { organization: row.id }),
-    onSuccess: () => toast.success('LYDO was told you are interested. This is not an approval or a funding promise.'),
-    onError: e => toast.error(errorText(e)),
-  })
-  const tabs = [['status', 'Registration'], ['opportunities', 'Opportunities']] as const
   return (
     <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
-      <div className="mb-3 flex flex-wrap gap-1">
-        {tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={cn('rounded-full px-3 py-1 text-xs font-bold', tab === k ? 'bg-primary-700 text-white' : 'bg-white text-ink-700')}>{l}</button>)}
+      <div className="grid gap-3 text-sm sm:grid-cols-2">
+        <div className="rounded-lg bg-white p-3">
+          <p className="text-[11px] font-bold uppercase text-ink-500">LYDO local registration</p>
+          <p className="font-bold text-emerald-800">{row.lifecycle_display}: No. {row.local_reg_number}</p>
+          <p className="text-xs text-ink-600">Registered {fmtDate(row.local_reg_date)}. It stays valid until LYDO revokes it.</p>
+          <div className="mt-2 flex gap-2">
+            <button onClick={() => openCertificate(row.id).catch(e => toast.error(errorText(e)))} className="btn-secondary btn-sm">View certificate</button>
+            <button onClick={() => openCertificate(row.id, true).catch(e => toast.error(errorText(e)))} className="btn-ghost btn-sm">Print</button>
+          </div>
+        </div>
+        <div className="rounded-lg bg-white p-3">
+          <p className="text-[11px] font-bold uppercase text-ink-500">NYC / YORP (separate from local registration)</p>
+          <p><span className={NYC_STATUS[row.nyc_status] ?? 'badge-gray'}>{row.nyc_status_display}</span></p>
+          <p className="mt-1 text-xs text-ink-600">NYC registration is done with NYC itself. LYDO records it here once NYC confirms it. {detail?.nyc.reference ? `NYC reference: ${detail.nyc.reference}` : ''}</p>
+        </div>
       </div>
-      {tab === 'status' && (
-        <div className="grid gap-3 text-sm sm:grid-cols-2">
-          <div className="rounded-lg bg-white p-3">
-            <p className="text-[11px] font-bold uppercase text-ink-500">LYDO local registration</p>
-            <p className="font-bold text-emerald-800">{row.lifecycle_display}: No. {row.local_reg_number}</p>
-            <p className="text-xs text-ink-600">Registered {fmtDate(row.local_reg_date)}. It stays valid until LYDO revokes it.</p>
-            <div className="mt-2 flex gap-2">
-              <button onClick={() => openCertificate(row.id).catch(e => toast.error(errorText(e)))} className="btn-secondary btn-sm">View certificate</button>
-              <button onClick={() => openCertificate(row.id, true).catch(e => toast.error(errorText(e)))} className="btn-ghost btn-sm">Print</button>
-            </div>
-          </div>
-          <div className="rounded-lg bg-white p-3">
-            <p className="text-[11px] font-bold uppercase text-ink-500">NYC / YORP (separate from local registration)</p>
-            <p><span className={NYC_STATUS[row.nyc_status] ?? 'badge-gray'}>{row.nyc_status_display}</span></p>
-            <p className="mt-1 text-xs text-ink-600">LYDO updates this only from the actual endorsement and NYC's own confirmation. {detail?.nyc.reference ? `NYC reference: ${detail.nyc.reference}` : ''}</p>
-          </div>
-        </div>
-      )}
-      {tab === 'opportunities' && (
-        <div className="space-y-2 text-sm">
-          {(opps.data ?? []).length === 0 && <p className="rounded-lg bg-white p-3 text-ink-600">No opportunity for your organization right now.</p>}
-          {(opps.data ?? []).map(o => (
-            <div key={o.id} className="rounded-lg bg-white p-3">
-              <p className="font-bold">{o.title} <span className="badge-blue ml-1">{o.kind_display}</span></p>
-              <p className="text-ink-700">{o.description}</p>
-              {o.eligibility && <p className="text-xs text-ink-600">Who can join: {o.eligibility}</p>}
-              <p className="text-[11px] text-ink-500">{o.note}</p>
-              <button onClick={() => interest.mutate(o.id)} className="btn-secondary btn-sm mt-2">We are interested</button>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   )
 }

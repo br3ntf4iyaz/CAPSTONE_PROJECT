@@ -27,8 +27,8 @@ const GUIDES: Guide[] = [
     steps: ['Pick a scholarship or job and read what it needs.', 'Press Apply and send your details.', 'Follow your application under My applications.'],
   },
   {
-    title: 'Join or register an organization', icon: Users, tone: 'bg-violet-100 text-violet-700', to: '/organizations', cta: 'Open Organizations',
-    steps: ['Find an organization and press Apply to join.', 'Or register your own and wait for LYDO to approve it.', 'You are told when a decision is made.'],
+    title: 'Find or register an organization', icon: Users, tone: 'bg-violet-100 text-violet-700', to: '/organizations', cta: 'Open Organizations',
+    steps: ['Browse the directory and read how an organization takes members.', 'Join through the organization itself, with its link or contact details.', 'Or register your own and wait for LYDO to approve it.'],
   },
   {
     title: 'Earn badges and certificates', icon: Award, tone: 'bg-rose-100 text-rose-700', to: '/badges', cta: 'See my badges',

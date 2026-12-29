@@ -181,7 +181,7 @@ export default function YouthDashboardPage() {
   const myOrgQ = useQuery({
     queryKey: ['my-org-submissions'],
     queryFn: () =>
-      apiClient.get('/youth-orgs/my-submissions/').then(r => toArray<{ id: number; name: string; status: string; pending_applications?: number }>(r.data)),
+      apiClient.get('/youth-orgs/my-submissions/').then(r => toArray<{ id: number; name: string; status: string }>(r.data)),
     enabled: isOrgLeader && !!user,
     staleTime: 1000 * 60 * 5,
   })
@@ -308,7 +308,7 @@ export default function YouthDashboardPage() {
 
       {/* ── What matters for the role ─────────────────────────────────────── */}
       {youthType === 'sk' && <SKCouncilCard />}
-      {isOrgLeader && !myOrgQ.isLoading && <OrganizationCard org={myOrg} waiting={orgs.reduce((n, o) => n + (o.pending_applications ?? 0), 0)} />}
+      {isOrgLeader && !myOrgQ.isLoading && <OrganizationCard org={myOrg} />}
 
       <FeaturedHighlights />
 

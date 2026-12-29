@@ -3,7 +3,7 @@ from rest_framework import serializers
 from apps.accounts.uploads import IMAGE_EXTS, DOC_EXTS, check_upload
 
 from . import officers as off
-from .models import OrgAccomplishment, OrgMembershipApplication, OrgMembershipEvent, OrgRequirement, YouthOrganization
+from .models import OrgAccomplishment, OrgRequirement, YouthOrganization
 
 BLEACH_ALLOWED_TAGS = ['b', 'i', 'u', 'em', 'strong', 'p', 'br', 'ul', 'ol', 'li', 'a']
 BLEACH_ALLOWED_ATTRS = {'a': ['href', 'title', 'rel']}
@@ -76,10 +76,6 @@ class OrgListSerializer(serializers.ModelSerializer):
     logo_url = serializers.SerializerMethodField()
     requirements_total = serializers.SerializerMethodField()
     requirements_submitted = serializers.SerializerMethodField()
-    has_officer_reviewer = serializers.SerializerMethodField()
-
-    def get_has_officer_reviewer(self, obj):
-        return obj.submitted_by_id is not None
 
     def get_requirements_total(self, obj):
         return len(obj.requirements.all())  # prefetched by the viewset
@@ -103,7 +99,6 @@ class OrgListSerializer(serializers.ModelSerializer):
             'application_mode',
             'acronym',
             'registration_number',
-            'has_officer_reviewer',
             'status',
             'created_at',
             'logo_url',
@@ -165,7 +160,6 @@ class OrgDetailSerializer(serializers.ModelSerializer):
             'external_apply_url',
             'acronym',
             'registration_number',
-            'registration_valid_until',
             'source_url',
             'accent',
             'is_active',
@@ -207,7 +201,7 @@ class OrgDetailSerializer(serializers.ModelSerializer):
         return sanitize(value)
 
     def validate(self, attrs):
-        mode = attrs.get('application_mode', getattr(self.instance, 'application_mode', 'in_app'))
+        mode = attrs.get('application_mode', getattr(self.instance, 'application_mode', 'contact'))
         url = attrs.get('external_apply_url', getattr(self.instance, 'external_apply_url', ''))
         if mode == 'external' and not url:
             raise serializers.ValidationError({'external_apply_url': 'Add the link where people apply, or choose another way to apply.'})
@@ -235,12 +229,12 @@ class OrgOwnerSerializer(OrgDetailSerializer):
     class Meta(OrgDetailSerializer.Meta):
         fields = [
             'id', 'name', 'acronym', 'classification', 'sub_classification', 'registration_category', 'registration_number',
-            'registration_valid_until', 'barangay', 'status', 'admin_notes', 'is_active', 'created_at',
+            'barangay', 'status', 'admin_notes', 'is_active', 'created_at',
             'description', 'contact_person', 'contact_email', 'contact_phone', 'mission', 'membership_requirements', 'how_to_join',
             'facebook_url', 'accepting_members', 'application_mode', 'external_apply_url', 'accent', 'officers', 'my_position',
         ]
         read_only_fields = ['id', 'name', 'classification', 'sub_classification', 'registration_category', 'registration_number',
-                            'registration_valid_until', 'barangay', 'status', 'admin_notes', 'is_active', 'created_at', 'officers', 'my_position']
+                            'barangay', 'status', 'admin_notes', 'is_active', 'created_at', 'officers', 'my_position']
 
     def validate_description(self, value):
         return sanitize(value)
@@ -251,11 +245,8 @@ class OrgSubmissionSerializer(serializers.ModelSerializer):
 
     requirements = serializers.SerializerMethodField()
     officers = serializers.SerializerMethodField()
-    pending_applications = serializers.SerializerMethodField()
-    members = serializers.SerializerMethodField()
     logo_url = serializers.SerializerMethodField()
     local_reg_number = serializers.CharField(read_only=True)
-    registration_valid_until = serializers.DateField(read_only=True)
     my_position = serializers.CharField(write_only=True, required=False, allow_blank=True)
     my_position_custom = serializers.CharField(write_only=True, required=False, allow_blank=True)
     officers_input = serializers.JSONField(write_only=True, required=False)
@@ -266,20 +257,13 @@ class OrgSubmissionSerializer(serializers.ModelSerializer):
             'id', 'name', 'classification', 'sub_classification',
             'registration_category', 'barangay', 'description',
             'contact_person', 'contact_email', 'contact_phone',
-            'status', 'admin_notes', 'created_at', 'requirements', 'officers', 'pending_applications', 'members', 'logo_url', 'local_reg_number', 'registration_valid_until',
+            'status', 'admin_notes', 'created_at', 'requirements', 'officers', 'logo_url', 'local_reg_number',
             'org_kind', 'app_status', 'is_demo', 'accent', 'my_position', 'my_position_custom', 'officers_input', 'accepting_members', 'application_mode', 'external_apply_url', 'acronym',
         ]
         read_only_fields = ['status', 'admin_notes', 'created_at', 'accepting_members', 'application_mode', 'external_apply_url', 'acronym', 'org_kind', 'app_status', 'is_demo', 'accent']
 
     def get_officers(self, obj):
         return off.officers_for(obj, self.context.get('request'), True)
-
-    def get_pending_applications(self, obj):
-        # people waiting for the leader's decision
-        return obj.membership_applications.filter(status__in=('pending', 'reviewing')).count()
-
-    def get_members(self, obj):
-        return obj.membership_applications.filter(status='accepted').count()
 
     def get_logo_url(self, obj):
         request = self.context.get('request')
@@ -337,29 +321,6 @@ class OrgSubmissionSerializer(serializers.ModelSerializer):
 class OrgPublicListSerializer(serializers.ModelSerializer):
     logo_url = serializers.SerializerMethodField()
     is_mine = serializers.SerializerMethodField()
-    my_membership = serializers.SerializerMethodField()
-    lydo_note = serializers.SerializerMethodField()
-    not_approved = serializers.SerializerMethodField()
-
-    def get_not_approved(self, obj):
-        # true only for a person tied to an organization that LYDO did not approve (nobody else can reach such an organization)
-        return obj.status != 'approved' or not obj.is_active
-
-    def _my_application(self, obj):
-        return (self.context.get('my_applications') or {}).get(obj.pk)
-
-    def get_my_membership(self, obj):
-        """Where the signed-in person stands with this organization: member, waiting for approval, needs a correction, not approved."""
-        app = self._my_application(obj)
-        if app is None:
-            return None
-        return {'status': app.status, 'status_display': app.get_status_display(), 'reference_number': app.reference_number,
-                'decision_note': app.decision_note, 'decided_at': app.decided_at, 'applied_at': app.created_at}
-
-    def get_lydo_note(self, obj):
-        # the reason LYDO wrote, only for people tied to the organization and only when it was not approved
-        return obj.admin_notes if obj.status == 'rejected' and self._my_application(obj) is not None else ''
-
     def get_is_mine(self, obj):
         request = self.context.get('request')
         user = getattr(request, 'user', None)
@@ -370,7 +331,7 @@ class OrgPublicListSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'name', 'classification', 'sub_classification', 'registration_category', 'barangay', 'description',
             'contact_person', 'is_compliant', 'accepting_members', 'logo_url', 'created_at',
-            'application_mode', 'external_apply_url', 'acronym', 'accent', 'is_mine', 'not_approved', 'my_membership', 'lydo_note',
+            'application_mode', 'external_apply_url', 'acronym', 'accent', 'is_mine',
             'is_demo', 'org_kind', 'org_kind_display', 'advocacy', 'primary_center_label', 'local_registered', 'nyc_registered',
         ]
 
@@ -398,13 +359,12 @@ class OrgPublicListSerializer(serializers.ModelSerializer):
 class OrgPublicDetailSerializer(OrgPublicListSerializer):
     accomplishments = OrgAccomplishmentSerializer(many=True, read_only=True)
     can_manage = serializers.SerializerMethodField()
-    has_officer_reviewer = serializers.SerializerMethodField()
     officers = serializers.SerializerMethodField()
 
     class Meta(OrgPublicListSerializer.Meta):
         fields = OrgPublicListSerializer.Meta.fields + [
             'mission', 'membership_requirements', 'how_to_join', 'facebook_url', 'contact_email', 'contact_phone',
-            'registration_number', 'registration_valid_until', 'source_url', 'has_officer_reviewer', 'officers',
+            'registration_number', 'source_url', 'officers',
             'accomplishments', 'can_manage',
         ]
 
@@ -422,49 +382,7 @@ class OrgPublicDetailSerializer(OrgPublicListSerializer):
         sees_all = bool(user and user.is_authenticated and (obj.submitted_by_id == user.id or getattr(user, 'role', '') in ('lgu_admin', 'super_admin')))
         return off.officers_for(obj, request, sees_all)
 
-    def get_has_officer_reviewer(self, obj):
-        # in-app applications are reviewed by the organization's own officers, when an officer account is linked to it
-        return obj.submitted_by_id is not None
-
     def get_can_manage(self, obj):
         request = self.context.get('request')
         user = getattr(request, 'user', None)
         return bool(user and user.is_authenticated and obj.submitted_by_id == user.id)
-
-
-class OrgMembershipEventSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = OrgMembershipEvent
-        fields = ['id', 'action', 'from_status', 'to_status', 'note', 'created_at']
-
-
-class OrgMembershipApplicationSerializer(serializers.ModelSerializer):
-    organization_name = serializers.CharField(source='organization.name', read_only=True)
-    applicant_name = serializers.SerializerMethodField()
-    applicant_email = serializers.EmailField(source='applicant.email', read_only=True)
-    status_display = serializers.CharField(source='get_status_display', read_only=True)
-    applicant_type = serializers.CharField(source='applicant.youth_type', read_only=True)
-    reference_number = serializers.CharField(read_only=True)
-    history = OrgMembershipEventSerializer(source='events', many=True, read_only=True)
-    snapshot = serializers.SerializerMethodField()
-    org_has_leader = serializers.SerializerMethodField()
-
-    def get_org_has_leader(self, obj):
-        # true: the leader of the organization decides on this application, not LYDO
-        return obj.organization.submitted_by_id is not None
-
-    class Meta:
-        model = OrgMembershipApplication
-        fields = ['id', 'reference_number', 'organization', 'organization_name', 'applicant_name', 'applicant_email', 'message', 'status', 'status_display',
-                  'decision_note', 'applicant_type', 'snapshot', 'privacy_consent_at', 'history', 'created_at', 'updated_at', 'decided_at', 'org_has_leader']
-        read_only_fields = fields
-
-    def get_snapshot(self, obj):
-        # the organization's leader sees who the person is, but not their phone number
-        snap = dict(obj.snapshot or {})
-        if not self.context.get('is_admin'):
-            snap.pop('phone', None)
-        return snap
-
-    def get_applicant_name(self, obj):
-        return obj.applicant.full_name or obj.applicant.email

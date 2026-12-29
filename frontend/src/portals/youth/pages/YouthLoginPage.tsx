@@ -9,7 +9,6 @@ import { useLogin, loginErrorMessage } from '@/hooks/useAuth'
 import { cn } from '@/utils'
 import { Spinner } from '@/components/ui/Spinner'
 import { GoogleSignInButton } from '@/components/ui/GoogleSignInButton'
-import { peekRememberedNext } from '../components/OrgJoin'
 
 // Google sign-in is turned off until the live site is added to the Google client's allowed origins. To turn it back on: remove "false && ".
 const GOOGLE_ENABLED = false && !!import.meta.env.VITE_GOOGLE_CLIENT_ID
@@ -26,8 +25,7 @@ export default function YouthLoginPage() {
   const rawNext = searchParams.get('next')
   // Only allow safe relative paths — reject external URLs and protocol-relative URLs
   const safeNext = rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : null
-  // no ?next=, e.g. after creating an account and verifying the email: use the organization picked before
-  const redirectTo = safeNext ?? peekRememberedNext()
+  const redirectTo = safeNext
 
   const login = useLogin({
     allowedRoles: ['youth', 'lgu_admin', 'super_admin'],

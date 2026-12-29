@@ -14,7 +14,6 @@ import { QueryError } from '@/components/ui/QueryError'
 import { cn } from '@/utils'
 import { confirmDialog } from '@/components/ui/ConfirmDialog'
 import { useAuthStore } from '@/store/authStore'
-import { JoinFlow, OrgApplicationsPanel, clearRememberedNext } from '../components/OrgJoin'
 import ManageOrganization from '../components/ManageOrganization'
 import { accentOf } from '../orgAccent'
 import OfficersEditor, { POSITIONS, type OfficerRow } from '../components/OfficersEditor'
@@ -34,7 +33,7 @@ interface YouthOrg {
   contact_person: string
   is_compliant: boolean
   accepting_members?: boolean
-  application_mode?: 'in_app' | 'external' | 'contact'
+  application_mode?: 'external' | 'contact'
   external_apply_url?: string
   acronym?: string
   accent?: string
@@ -46,9 +45,6 @@ interface YouthOrg {
   primary_center_label?: string
   local_registered?: boolean
   nyc_registered?: boolean
-  not_approved?: boolean            // LYDO did not approve it (only people tied to it can still see it)
-  my_membership?: MyMembership | null
-  lydo_note?: string
 }
 
 interface OrgDetail extends YouthOrg {
@@ -58,9 +54,7 @@ interface OrgDetail extends YouthOrg {
   facebook_url?: string
   can_manage?: boolean
   registration_number?: string
-  registration_valid_until?: string | null
   source_url?: string
-  has_officer_reviewer?: boolean
   officers?: { id: number; position: string; position_label: string; name: string; is_public: boolean }[]
   contact_email: string
   contact_phone: string
@@ -73,7 +67,6 @@ interface OrgDetail extends YouthOrg {
 
 interface MySubmission {
   id: number
-  pending_applications?: number
   name: string
   classification: string
   barangay: string
@@ -125,76 +118,6 @@ const REG_COLORS: Record<string, string> = {
 const isOpen = (o: { accepting_members?: boolean }) => o.accepting_members !== false
 
 
-/** Where the signed-in person stands with an organization. Only the people tied to it (members, applicants) ever have one. */
-interface MyMembership { status: 'pending' | 'reviewing' | 'revision' | 'accepted' | 'declined' | 'revoked'; status_display: string; reference_number: string; decision_note: string; decided_at: string | null; applied_at: string }
-
-const ON_DATE = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' }) : '')
-
-/** A short chip for the card of the organization in the list. */
-function MembershipChip({ org }: { org: { my_membership?: MyMembership | null; not_approved?: boolean } }) {
-  const m = org.my_membership
-  if (!m) return null
-  const look: Record<MyMembership['status'], [string, string]> = {
-    accepted: ['You are a member', 'border-emerald-300 bg-emerald-50 text-emerald-800'],
-    pending: ['Waiting for approval', 'border-amber-300 bg-amber-50 text-amber-800'],
-    reviewing: ['Under review', 'border-sky-300 bg-sky-50 text-sky-800'],
-    revision: ['Needs a correction', 'border-orange-300 bg-orange-50 text-orange-800'],
-    declined: ['Application not approved', 'border-red-300 bg-red-50 text-red-800'],
-    revoked: ['Membership revoked', 'border-red-300 bg-red-50 text-red-800'],
-  }
-  const [text, cls] = look[m.status]
-  const Icon = m.status === 'accepted' ? CheckCircle2 : m.status === 'declined' || m.status === 'revoked' ? XCircle : Clock
-  return <span className={cn('inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold', cls)}><Icon size={12} /> {text}</span>
-}
-
-/** In the profile of an organization: the state of the person's application or membership, instead of the Apply button. */
-function MembershipPanel({ org, onJoin }: { org: OrgDetail; onJoin: (o: { id: number; name: string }) => void }) {
-  const m = org.my_membership
-  return (
-    <div className="space-y-2">
-      {org.not_approved && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-900">
-          <p className="flex items-center gap-1.5 font-bold"><XCircle size={15} /> LYDO did not approve this organization</p>
-          {org.lydo_note && <p className="mt-1 leading-5"><strong>Reason from LYDO:</strong> {org.lydo_note}</p>}
-          <p className="mt-1 text-xs text-red-800">It is hidden from the public directory. You can still see it because you applied to it or are a member.</p>
-        </div>
-      )}
-      {m && m.status === 'accepted' && org.not_approved && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900">
-          <p className="flex items-center gap-1.5 font-bold"><Info size={15} /> You were approved as a member, but LYDO does not approve this organization now</p>
-          <p className="mt-1 text-xs">Reference {m.reference_number}.</p>
-        </div>
-      )}
-      {m && m.status === 'accepted' && !org.not_approved && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-900">
-          <p className="flex items-center gap-1.5 font-bold"><CheckCircle2 size={15} /> You are approved: you are a member of this organization</p>
-          <p className="mt-1 text-xs text-emerald-800">{m.decided_at ? `Approved on ${ON_DATE(m.decided_at)}. ` : ''}Reference {m.reference_number}.</p>
-        </div>
-      )}
-      {m && (m.status === 'pending' || m.status === 'reviewing') && (
-        <div className={cn('rounded-xl border p-3.5 text-sm', m.status === 'pending' ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-sky-200 bg-sky-50 text-sky-900')}>
-          <p className="flex items-center gap-1.5 font-bold"><Clock size={15} /> {m.status === 'pending' ? 'Application sent: waiting for approval' : 'Your application is being reviewed'}</p>
-          <p className="mt-1 text-xs">Sent on {ON_DATE(m.applied_at)}. Reference {m.reference_number}. You will be notified when it is decided.</p>
-        </div>
-      )}
-      {m && m.status === 'revision' && (
-        <div className="rounded-xl border border-orange-200 bg-orange-50 p-3.5 text-sm text-orange-900">
-          <p className="flex items-center gap-1.5 font-bold"><Info size={15} /> Your application needs a correction</p>
-          {m.decision_note && <p className="mt-1 leading-5">{m.decision_note}</p>}
-          {!org.not_approved && <button type="button" onClick={() => onJoin({ id: org.id, name: org.name })} className="btn-primary mt-3 w-full">Fix and send it again</button>}
-        </div>
-      )}
-      {m && (m.status === 'declined' || m.status === 'revoked') && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-900">
-          <p className="flex items-center gap-1.5 font-bold"><XCircle size={15} /> {m.status === 'declined' ? 'Your application was not approved' : 'Your membership was revoked'}</p>
-          {m.decision_note && <p className="mt-1 leading-5"><strong>Reason:</strong> {m.decision_note}</p>}
-          {m.status === 'declined' && !org.not_approved && isOpen(org) && <button type="button" onClick={() => onJoin({ id: org.id, name: org.name })} className="btn-primary mt-3 w-full">Apply again</button>}
-        </div>
-      )}
-    </div>
-  )
-}
-
 /** The leader deletes an organization they registered, also after LYDO approved it. Asks first and says what happens. */
 function useDeleteMyOrg(onDeleted?: () => void) {
   const qc = useQueryClient()
@@ -204,7 +127,6 @@ function useDeleteMyOrg(onDeleted?: () => void) {
       toast.success('Organization deleted')
       qc.invalidateQueries({ queryKey: ['my-org-submissions'] })
       qc.invalidateQueries({ queryKey: ['youth-orgs-directory'] })
-      qc.invalidateQueries({ queryKey: ['my-members'] })
       onDeleted?.()
     },
     onError: (e: any) => toast.error(e?.response?.data?.detail ?? 'Could not delete the organization.'),
@@ -213,7 +135,7 @@ function useDeleteMyOrg(onDeleted?: () => void) {
     const ok = await confirmDialog({
       title: `Delete ${org.name}?`,
       description: status === 'approved'
-        ? 'LYDO already approved this organization and it is listed in the directory. If you delete it, it leaves the directory for good, its member applications are deleted and its members and applicants are told. This cannot be undone.'
+        ? 'LYDO already approved this organization and it is listed in the directory. If you delete it, it leaves the directory for good, This cannot be undone.'
         : 'It is deleted for good. You can register it again later if you wish.',
       confirmLabel: 'Yes, delete it',
       tone: 'danger',
@@ -231,7 +153,7 @@ function MembershipBadge({ org }: { org: { accepting_members?: boolean } }) {
 }
 
 // ── Org Detail Modal ───────────────────────────────────────────────────────────
-function OrgDetailModal({ orgId, onClose, onJoin, onManage, viewer }: { orgId: number; onClose: () => void; onJoin: (o: { id: number; name: string }) => void; onManage: (id: number) => void; viewer: Viewer }) {
+function OrgDetailModal({ orgId, onClose, onManage, viewer }: { orgId: number; onClose: () => void; onManage: (id: number) => void; viewer: Viewer }) {
   const del = useDeleteMyOrg(onClose)
   const { data: org, isLoading } = useQuery<OrgDetail>({
     queryKey: ['org-detail', orgId],
@@ -356,10 +278,10 @@ function OrgDetailModal({ orgId, onClose, onJoin, onManage, viewer }: { orgId: n
                 </Section>
               )}
 
-              {/* Membership: how this organization takes members (the organization decides) */}
-              <Section title="How to join" aside={org.not_approved ? undefined : <MembershipBadge org={org} />}>
+              {/* How this organization takes members: through the organization itself, never through the system */}
+              <Section title="How to join" aside={<MembershipBadge org={org} />}>
                 <div className="space-y-3">
-                  <p className="text-[13px] leading-5 text-ink-600">LYDO registers and verifies youth organizations. Membership is decided by <strong className="text-ink-800">the organization itself</strong>, not by LYDO.</p>
+                  <p className="text-[13px] leading-5 text-ink-600">LYDO registers and lists youth organizations. You join through <strong className="text-ink-800">the organization itself</strong>: LYDOP does not take membership applications.</p>
                   {org.membership_requirements && (
                     <div>
                       <h4 className="mb-0.5 text-sm font-bold text-ink-900">Requirements</h4>
@@ -377,36 +299,24 @@ function OrgDetailModal({ orgId, onClose, onJoin, onManage, viewer }: { orgId: n
                       <a href={org.facebook_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-[#1877F2]/30 px-3.5 py-1.5 text-xs font-semibold text-[#1877F2] hover:bg-[#1877F2]/5">Facebook page</a>
                     </div>
                   )}
-                  {!org.can_manage && <MembershipPanel org={org} onJoin={onJoin} />}
                   {org.can_manage ? (
                     <div className="space-y-2">
                       <p className="inline-flex items-center gap-1.5 rounded-full border border-primary-200 bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-800"><ShieldCheck size={12} /> Your Organization</p>
                       <button type="button" onClick={() => onManage(org.id)} className="btn-primary w-full">Manage Organization</button>
-                      <Link to="/my-organizations" onClick={onClose} className="btn-secondary flex w-full items-center justify-center gap-1.5"><Users size={15} /> Member applications: you decide who joins</Link>
                       <button type="button" disabled={del.pending} onClick={() => del.ask({ id: org.id, name: org.name }, org.status)}
                         className="w-full rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">Delete this organization…</button>
                     </div>
-                  ) : (org.not_approved || org.my_membership) ? null : !isOpen(org) ? (
+                  ) : !isOpen(org) ? (
                     <p className="rounded-xl bg-ink-50 p-3 text-center text-sm font-semibold text-ink-600">Membership is closed right now.</p>
                   ) : org.application_mode === 'external' && org.external_apply_url ? (
                     <a href={org.external_apply_url} target="_blank" rel="noopener noreferrer" className="btn-primary flex w-full items-center justify-center gap-1.5">
-                      Apply / Join via the organization&apos;s link <ExternalLink size={14} />
+                      Join through the organization&apos;s link <ExternalLink size={14} />
                     </a>
-                  ) : org.application_mode === 'contact' ? (
-                    org.how_to_join ? null : <p className="rounded-xl bg-primary-50 p-3 text-[13px] leading-5 text-primary-900">To join, please contact the organization directly using the details above.</p>
-                  ) : (
-                    <>
-                      <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[13px] leading-5 text-amber-900">
-                        {org.has_officer_reviewer === false
-                          ? 'You can apply here in LYDOP. This organization has no officer account in LYDOP yet, so LYDO will pass your application on to the organization. LYDO does not approve memberships.'
-                          : 'You can apply here in LYDOP. The officers of this organization review your application and decide whether to approve it. LYDO does not approve memberships.'}
-                      </p>
-                      <button type="button" onClick={() => onJoin({ id: org.id, name: org.name })} className="btn-primary w-full">Apply for membership in LYDOP</button>
-                    </>
+                  ) : org.how_to_join ? null : (
+                    <p className="rounded-xl bg-primary-50 p-3 text-[13px] leading-5 text-primary-900">To join, please contact the organization directly using the details above.</p>
                   )}
                 </div>
               </Section>
-              {org.can_manage && <div className="-mx-6 border-t border-ink-100 pt-2"><OrgApplicationsPanel orgId={org.id} /></div>}
 
               <Section title={org.accomplishments.length > 0 ? 'Activities & accomplishments (' + org.accomplishments.length + ')' : 'Activities & accomplishments'}>
                 {org.accomplishments.length === 0 ? (
@@ -588,7 +498,6 @@ function MySubmissions({ onManage }: { onManage: (id: number) => void }) {
       {subs.map(s => {
         const cfg = STATUS_CONFIG[s.status] ?? STATUS_CONFIG.pending
         const Icon = cfg.icon
-        const waiting = s.pending_applications ?? 0
         const look = accentOf({ accent: s.accent, classification: s.classification })   // the colour of this organization, the same as in the list below
         return (
           <div key={s.id} className={cn('relative overflow-hidden rounded-3xl border border-l-[6px] p-5 shadow-md', look.card)}>
@@ -616,20 +525,9 @@ function MySubmissions({ onManage }: { onManage: (id: number) => void }) {
             )}
             {s.status === 'pending' && <p className="mt-2 text-xs text-ink-500">Visible only to you and LYDO until it is verified.</p>}
             {s.status === 'rejected' && <SubmittedDetails id={s.id} />}
-            {s.status === 'approved' && waiting > 0 && (
-              <Link to="/my-organizations" className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-900 hover:bg-amber-100">
-                <span>{waiting} {waiting === 1 ? 'person is' : 'people are'} waiting for your decision</span>
-                <span className="text-xs underline">Decide</span>
-              </Link>
-            )}
             <div className="mt-4 flex flex-wrap items-center gap-2">
               {s.org_kind && <Link to="/yorp-registration" className={cn('inline-flex items-center rounded-xl px-3 py-1.5 text-sm font-semibold text-white shadow-sm transition', look.button.split(' ').filter(c => !c.startsWith('group-')).join(' '), 'hover:brightness-110')}>Registration status</Link>}
               {s.status !== 'rejected' && <button type="button" onClick={() => onManage(s.id)} className="btn-secondary btn-sm">Manage Organization</button>}
-              {s.status === 'approved' && (
-                <Link to="/my-organizations" className="btn-secondary btn-sm">
-                  {plural(waiting || 2, 'Member application')}{waiting > 0 && <span className="ml-1.5 rounded-full bg-amber-500 px-1.5 text-[11px] font-extrabold text-white">{waiting}</span>}
-                </Link>
-              )}
             </div>
             {s.status !== 'rejected' && s.requirements.length > 0 && <RequirementChecklist org={s} />}
           </div>
@@ -651,7 +549,6 @@ export default function OrgDirectoryPage() {
   const [search, setSearch] = useState('')
   const [classFilter, setClassFilter] = useState('')
   const [selectedId, setSelectedId] = useState<number | null>(null)
-  const [joinOrg, setJoinOrg] = useState<{ id: number; name: string } | null>(null)
   const [barangay, setBarangay] = useState('')
   const [openOnly, setOpenOnly] = useState(false)
   const [params, setParams] = useSearchParams()
@@ -681,18 +578,15 @@ export default function OrgDirectoryPage() {
       }),
   })
 
-  // a link such as /organizations?org=5&join=1 (also what the sign-in page returns to) opens that organization,
-  // and the apply form once the person is signed in
+  // a link such as /organizations?org=5 opens that organization
   useEffect(() => {
     const id = Number(params.get('org'))
     if (id) {
       setSelectedId(id)
-      if (auth.isAuthenticated) clearRememberedNext()
-      if (params.get('join') === '1' && auth.isAuthenticated) setJoinOrg({ id, name: orgs.find(o => o.id === id)?.name ?? 'this organization' })
-      if (params.get('join') !== '1' || auth.isAuthenticated) setParams({}, { replace: true })
+      setParams({}, { replace: true })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params, auth.isAuthenticated])
+  }, [params])
 
   // every barangay of the city (from the SK directory, which is public), plus any other place an organization named
   const { data: cityBarangays = [] } = useQuery<string[]>({
@@ -705,7 +599,7 @@ export default function OrgDirectoryPage() {
     [cityBarangays, orgs],
   )
 
-  const directoryOrgs = orgs.filter(o => o.sub_classification !== 'sk_council' && !o.not_approved)
+  const directoryOrgs = orgs.filter(o => o.sub_classification !== 'sk_council')
 
   const filtered = orgs.filter(o => {
     if (o.sub_classification === 'sk_council') return false
@@ -720,9 +614,8 @@ export default function OrgDirectoryPage() {
 
   return (
     <div className="space-y-6">
-      {selectedId && <OrgDetailModal orgId={selectedId} onClose={() => setSelectedId(null)} onJoin={o => setJoinOrg(o)} onManage={id => { setSelectedId(null); setManageId(id) }} viewer={viewer} />}
+      {selectedId && <OrgDetailModal orgId={selectedId} onClose={() => setSelectedId(null)} onManage={id => { setSelectedId(null); setManageId(id) }} viewer={viewer} />}
       {manageId && <ManageOrganization orgId={manageId} onClose={() => setManageId(null)} />}
-      {joinOrg && <JoinFlow org={joinOrg} onClose={() => setJoinOrg(null)} />}
 
       {/* Hero: what this page is, three numbers, and the one thing most people come to do */}
       <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 via-primary-800 to-primary-900 p-7 text-white shadow-xl shadow-primary-900/15 sm:p-9">
@@ -880,9 +773,8 @@ export default function OrgDirectoryPage() {
                         {/* Where it stands */}
                         <div className="mt-2 flex flex-wrap items-center gap-1.5">
                           <span className={cn('badge text-[10px]', REG_COLORS[org.registration_category] ?? 'badge-gray')}>{REG_LABELS[org.registration_category] ?? org.registration_category}</span>
-                          {!org.not_approved && <MembershipBadge org={org} />}
+                          <MembershipBadge org={org} />
                           {org.is_demo && <span className="inline-flex rounded-full border border-red-300 bg-red-50 px-2 py-0.5 text-[10px] font-extrabold uppercase text-red-700">Demo only – not an officially registered organization</span>}
-                          {org.not_approved && <span className="inline-flex items-center gap-1 rounded-full border border-red-300 bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-800"><XCircle size={10} /> Not approved by LYDO</span>}
                           {org.is_mine && <span className="inline-flex items-center gap-1 rounded-full border border-primary-300 bg-primary-50 px-2 py-0.5 text-[10px] font-bold text-primary-800"><ShieldCheck size={10} /> Your Organization</span>}
                           {viewer.isSK && inMyBarangay(org) && <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800"><MapPin size={10} /> In your barangay</span>}
                         </div>
@@ -896,18 +788,11 @@ export default function OrgDirectoryPage() {
                               className="rounded-full border-2 border-primary-300 bg-primary-50 px-4 py-1.5 text-xs font-bold text-primary-800 hover:border-primary-500">
                               Manage Organization
                             </button>
-                          ) : org.my_membership && !org.not_approved ? (
-                            <MembershipChip org={org} />
-                          ) : org.not_approved ? null : isOpen(org) && org.application_mode === 'external' && org.external_apply_url ? (
+                          ) : isOpen(org) && org.application_mode === 'external' && org.external_apply_url ? (
                             <a href={org.external_apply_url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}
                               className="inline-flex items-center gap-1 rounded-full border-2 border-primary-200 bg-white px-4 py-1.5 text-xs font-bold text-primary-700 hover:border-primary-400">
-                              Apply via link <ExternalLink size={12} />
+                              Join via link <ExternalLink size={12} />
                             </a>
-                          ) : isOpen(org) && (org.application_mode ?? 'in_app') === 'in_app' ? (
-                            <button type="button" onClick={e => { e.stopPropagation(); setJoinOrg({ id: org.id, name: org.name }) }}
-                              className="rounded-full border-2 border-primary-200 bg-white px-4 py-1.5 text-xs font-bold text-primary-700 hover:border-primary-400">
-                              Apply in LYDOP
-                            </button>
                           ) : (
                             <button type="button" onClick={e => { e.stopPropagation(); setSelectedId(org.id) }}
                               className="rounded-full border-2 border-primary-200 bg-white px-4 py-1.5 text-xs font-bold text-primary-700 hover:border-primary-400">
