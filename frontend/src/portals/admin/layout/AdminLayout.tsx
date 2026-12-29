@@ -435,7 +435,7 @@ export default function AdminLayout() {
       return {
         '/admin/sk-compliance': skq,
         // one menu entry for both lists: the badge adds them up, and the tabs inside show each one
-        '/admin/verification': ver.filter(v => v.status === 'pending' || v.status === 'reviewing').length,
+        '/admin/verification': ver.filter(v => v.status === 'pending').length,
         // LYDO only verifies organizations; the members of an organization are decided by its own leader
         '/admin/yorp': orgWaiting,
         '/admin/support': openTickets,

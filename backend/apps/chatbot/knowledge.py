@@ -73,7 +73,7 @@ TOPICS = [
     ('verify_id', r'verif\w*|\bid\b|identity|valid\s+id|selfie|badge\s+na\s+verified|digital\s+id|philsys|national\s+id',
      _static('Identity verification: open "Verify ID" (signed in). Choose an ID type (for example PhilSys National ID, Driver\'s License, Passport, UMID, PhilHealth, Postal, PRC, Voter\'s, SSS, School or Barangay ID), '
              'upload its front and back, do the live selfie check (blink or turn your head), give your home address (proof of residency is optional; PDF, JPG or PNG up to 10 MB), give consent and submit. '
-             'LYDO reviews it: Pending, Reviewing, Approved, Needs revision or Rejected. If it needs a correction or is rejected, open "Verify ID" to see what to fix. '
+             'Clear ones are approved at once; the others wait for LYDO. The status is Waiting, Verified or Returned. If LYDO returns it, open "Verify ID" to read the reason, fix it and send it again. '
              'A verified account is needed to register for events, join or register an organization, and post, react, comment or share in the Community. "My Digital ID" then appears in My Space.')),
     ('events', r'event|activit|aktibidad|seminar|kalendaryo|calendar|check\s*-?in|attendance|dadalo|sumali sa',
      _static('Events: open "Events", choose one and press "Register" (needs a verified account). Your details are filled in from your ID, and you check them before you register. There is no approval: you are registered at once. '

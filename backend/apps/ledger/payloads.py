@@ -19,7 +19,7 @@ RECOGNITION_CERT = 'recognition_cert'
 YORP_DECISION = 'yorp_decision'
 PPA_SUBMISSION = 'ppa_submission'
 
-ID_FINAL = ('approved', 'rejected')
+ID_FINAL = ('approved', 'revision')
 YORP_FINAL = ('approved', 'rejected')
 # Once a PPA/policy has been submitted for review, its content must not change silently.
 # (draft / revision_requested are excluded: the submitter is legitimately editing then.)

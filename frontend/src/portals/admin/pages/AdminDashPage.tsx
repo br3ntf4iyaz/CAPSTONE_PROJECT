@@ -159,7 +159,7 @@ export default function AdminDashPage() {
   const activeCount     = totals.programs.active
   const upcomingCount   = totals.upcoming_events
   const reviewCount     = totals.submissions.needs_review
-  const pendingVerifs   = verifications.filter(v => v.status === 'pending' || v.status === 'reviewing')
+  const pendingVerifs   = verifications.filter(v => v.status === 'pending')
   const overdueSkCount  = skBarangays.filter(b => b.overdue_count > 0).length
   const pendingOrgs     = orgWaitingQ.data ?? 0
   const pendingApps     = totals.applications.jobs_waiting + totals.applications.scholarships_waiting

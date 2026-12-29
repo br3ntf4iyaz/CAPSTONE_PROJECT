@@ -16,7 +16,7 @@ class VerificationLifecycleTests(TestCase):
     def setUp(self):
         self.admin = User.objects.create_user(email='ad@t.local', password='x', role='lgu_admin', is_active=True)
         self.person = User.objects.create_user(email='p@t.local', password='x', role='youth', is_active=True)
-        self.v = IDVerification.objects.create(user=self.person, id_type='national_id', status='reviewing')
+        self.v = IDVerification.objects.create(user=self.person, id_type='national_id', status='pending')
         self.ac, self.pc = APIClient(), APIClient()
         self.ac.force_authenticate(self.admin)
         self.pc.force_authenticate(self.person)
@@ -39,11 +39,11 @@ class VerificationLifecycleTests(TestCase):
         self.assertEqual(self.patch('revision', 'Please upload a clearer front photo').status_code, 200)
         self.v.refresh_from_db()
         self.assertEqual(self.v.status, 'revision')
-        self.assertTrue(Notification.objects.filter(user=self.person, title='Revision required').exists())
+        self.assertTrue(Notification.objects.filter(user=self.person, title='Verification returned').exists())
         self.assertEqual(id_status(self.person), 'revision')
 
-    def test_revision_rejected_and_suspended_people_are_blocked_from_applying(self):
-        for status in ('revision', 'rejected', 'suspended'):
+    def test_waiting_and_returned_people_are_blocked_from_applying(self):
+        for status in ('pending', 'revision'):
             IDVerification.objects.filter(pk=self.v.pk).update(status=status)
             self.person.refresh_from_db()
             req = type('R', (), {'user': User.objects.get(pk=self.person.pk)})()
@@ -53,24 +53,24 @@ class VerificationLifecycleTests(TestCase):
             self.assertEqual(ctx.exception.detail['code'], 'verify_first')
             self.assertEqual(ctx.exception.detail['verification_status'], status)
 
-    def test_suspend_restore_and_reject_rules(self):
-        self.assertEqual(self.patch('suspended', 'Misuse reported to LYDO').status_code, 400)  # only a verified account can be suspended
+    def test_suspend_and_restore_rules(self):
         self.patch('approved')
-        self.assertEqual(self.patch('suspended').status_code, 400)  # a reason is needed
-        self.assertEqual(self.patch('suspended', 'Misuse reported to LYDO').status_code, 200)
-        self.assertEqual(self.patch('revision', 'try this').status_code, 400)  # a suspended account is restored or rejected only
-        r = self.patch('approved')
+        self.assertEqual(self.patch('revision').status_code, 400)  # a reason is needed
+        self.assertEqual(self.patch('revision', 'Misuse reported to LYDO').status_code, 200)
+        self.v.refresh_from_db()
+        self.assertEqual(self.v.status, 'revision')
+        r = self.patch('approved')  # one click to restore
         self.assertEqual(r.status_code, 200)
         self.assertEqual([e['action'] for e in r.data['history']], ['approved', 'suspended', 'restored'])
         self.assertTrue(AuditLog.objects.filter(action='verification_suspended').exists())
         self.assertTrue(AuditLog.objects.filter(action='verification_restored').exists())
-        self.assertTrue(Notification.objects.filter(user=self.person, title='Account suspended').exists())
+        self.assertTrue(Notification.objects.filter(user=self.person, title='Verification suspended').exists())
 
-    def test_a_suspended_person_cannot_resubmit_to_clear_it(self):
-        IDVerification.objects.filter(pk=self.v.pk).update(status='suspended')
-        r = self.pc.post('/api/verification/submit/', {'consent': 'true', 'id_type': 'national_id'})
-        self.assertEqual(r.status_code, 403)
-        self.assertEqual(IDVerification.objects.get(pk=self.v.pk).status, 'suspended')
+    def test_a_verified_account_cannot_be_approved_again_or_set_to_other_statuses(self):
+        self.patch('approved')
+        self.assertEqual(self.patch('approved').status_code, 400)
+        for gone in ('rejected', 'suspended', 'reviewing'):
+            self.assertEqual(self.patch(gone, 'some reason').status_code, 400)
 
     def test_only_admins_decide_and_view_the_documents(self):
         self.assertEqual(self.pc.patch(self.url, {'status': 'approved'}, format='json').status_code, 403)
@@ -82,10 +82,10 @@ class VerificationLifecycleTests(TestCase):
         self.assertIn('/file/residency_doc/', row['residency_doc_url'])
         self.assertEqual(row['applicant']['email'], 'p@t.local')
 
-    def test_only_a_rejected_record_can_be_deleted_by_an_admin_and_it_is_logged(self):
+    def test_only_a_returned_record_can_be_deleted_by_an_admin_and_it_is_logged(self):
         self.v.id_image.save('front.jpg', SimpleUploadedFile('front.jpg', b'x'), save=True)
-        self.assertEqual(self.ac.delete(self.url).status_code, 400)  # still under review
-        self.patch('rejected', 'The photo is not of a real ID')
+        self.assertEqual(self.ac.delete(self.url).status_code, 400)  # still waiting
+        self.patch('revision', 'The photo is not of a real ID')
         self.assertEqual(self.pc.delete(self.url).status_code, 403)
         self.assertEqual(self.ac.delete(self.url).status_code, 204)
         self.assertFalse(IDVerification.objects.filter(pk=self.v.pk).exists())

@@ -206,7 +206,7 @@ def evaluate(v, face_distance, face_matched) -> dict:
         clash = (
             IDVerification.objects.filter(ocr_result__id_number_norm=norm)
             .exclude(user_id=v.user_id)
-            .exclude(status=IDVerification.Status.REJECTED)
+            .exclude(status=IDVerification.Status.REVISION)
             .exists()
         )
         if clash:
@@ -268,7 +268,7 @@ def evaluate(v, face_distance, face_matched) -> dict:
             flags.append("low_confidence")
         auto = auto_approve_enabled() and face_ok and not flags and confidence >= threshold
     return {
-        "status": "approved" if auto else "reviewing",
+        "status": "approved" if auto else "pending",
         "confidence": confidence,
         "flags": sorted(set(flags)),
         "image_checks": images,

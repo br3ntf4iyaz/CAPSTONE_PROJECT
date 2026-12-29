@@ -22,7 +22,6 @@ def sender_problem(user):
     if state != 'approved':
         return ('verify_first', {
             'pending': 'Your identity verification is still waiting for review. You can send feedback once LYDO approves it.',
-            'reviewing': 'Your identity is being reviewed. You can send feedback once LYDO approves it.',
         }.get(state, 'Only verified accounts can send feedback. Verify your identity (Verify ID) first.'))
     return None
 

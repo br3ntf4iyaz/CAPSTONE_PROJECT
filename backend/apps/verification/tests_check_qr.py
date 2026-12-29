@@ -53,13 +53,13 @@ class VerificationQrTests(TestCase):
 
     def test_a_suspended_account_or_a_made_up_code_is_just_not_valid_with_nothing_about_anyone(self):
         t = self._token()
-        IDVerification.objects.filter(pk=self.v.pk).update(status='suspended')
+        IDVerification.objects.filter(pk=self.v.pk).update(status='revision')
         self.assertEqual(self.anon.get(f'/api/verification/check/{t}/').data, {'valid': False})
         self.assertEqual(self.anon.get('/api/verification/check/abcdefghijklmnopqrstuvwxyz123456/').data, {'valid': False})
         self.assertEqual(self.anon.get('/api/verification/check/short/').data, {'valid': False})
 
     def test_an_account_that_is_not_verified_gets_no_code(self):
-        IDVerification.objects.filter(pk=self.v.pk).update(status='reviewing')
+        IDVerification.objects.filter(pk=self.v.pk).update(status='pending')
         self.assertEqual(self.c.get('/api/verification/mine/check-link/').status_code, 404)
         other = User.objects.create_user(email='o@t.local', password='x', role='youth', is_active=True)
         oc = APIClient()

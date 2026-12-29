@@ -92,7 +92,7 @@ class MembershipFlowTests(TestCase):
     def test_a_person_who_lost_verification_cannot_be_approved(self):
         self.verify()
         app_id = self.apply().data['id']
-        self.verify(status='suspended')
+        self.verify(status='revision')
         r = self.lc.post(self.decide, {'application': app_id, 'status': 'accepted'}, format='json')
         self.assertEqual(r.status_code, 400)
         self.assertEqual(OrgMembershipApplication.objects.get(pk=app_id).status, 'pending')

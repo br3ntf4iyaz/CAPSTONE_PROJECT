@@ -911,11 +911,11 @@ export default function YouthProfilePage() {
               )}
             </div>
           </div>
-        ) : verification.status === 'rejected' ? (
+        ) : verification.status === 'revision' ? (
           <div className="flex items-start gap-3">
             <ShieldX size={18} className="text-red-500 flex-shrink-0 mt-0.5" />
             <div className="flex-1">
-              <p className="text-sm font-semibold text-red-700 mb-0.5">Verification rejected</p>
+              <p className="text-sm font-semibold text-red-700 mb-0.5">Verification returned</p>
               <p className="text-sm text-gray-500 mb-3">{verification.ai_notes || verification.admin_notes || 'Please resubmit with a clearer photo.'}</p>
               <Link to="/verify-identity" className="btn-primary btn-sm text-xs inline-flex">
                 Try again →

@@ -28,7 +28,7 @@ class AdminTodoView(APIView):
             SKBarangay.objects.filter(is_active=True, chairperson_photo__isnull=True).count()
         from apps.community.models import ContentReport
         reports = ContentReport.objects.filter(status='open').count()
-        ids = IDVerification.objects.filter(status__in=['pending', 'reviewing']).count()
+        ids = IDVerification.objects.filter(status='pending').count()
 
         sk_feedback = SKFeedback.objects.filter(status='received').count()
 

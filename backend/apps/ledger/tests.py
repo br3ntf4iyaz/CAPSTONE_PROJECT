@@ -139,18 +139,18 @@ class IDDecisionTests(Base):
     def test_decision_is_anchored_and_verified(self):
         self.assertEqual(self.result()['status'], 'verified')
 
-    def test_reviewing_status_is_not_anchored(self):
+    def test_pending_status_is_not_anchored(self):
         with self.commit():
-            IDVerification.objects.create(user=self.other, id_type='passport', status='reviewing')
+            IDVerification.objects.create(user=self.other, id_type='passport', status='pending')
         self.assertEqual(Anchor.objects.filter(kind='id_decision').count(), 1)
 
-    def test_flipping_a_rejection_to_approval_is_detected(self):
-        IDVerification.objects.filter(pk=self.v.pk).update(status='rejected')
+    def test_flipping_a_return_to_approval_is_detected(self):
+        IDVerification.objects.filter(pk=self.v.pk).update(status='revision')
         self.assertEqual(self.result()['status'], 'changed')
 
     def test_a_later_legitimate_decision_gets_its_own_anchor(self):
         with self.commit():
-            self.v.status = 'rejected'
+            self.v.status = 'revision'
             self.v.admin_notes = 'Blurry photo'
             self.v.save()
         self.assertEqual(Anchor.objects.filter(kind='id_decision', ref=str(self.v.pk)).count(), 2)

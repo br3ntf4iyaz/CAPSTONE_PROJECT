@@ -8,7 +8,7 @@ from rest_framework.permissions import BasePermission
 
 
 def id_status(user):
-    """'none' (never started), 'pending', 'reviewing', 'approved' or 'rejected'."""
+    """'none' (never started), 'pending', 'approved' or 'revision' (returned)."""
     try:
         return user.id_verification.status or 'none'
     except Exception:
@@ -25,10 +25,7 @@ def is_id_verified(user):
 
 _MESSAGES = {
     'pending': 'Your identity verification is still waiting for review. You can apply as soon as it is approved.',
-    'reviewing': 'Your identity verification is being reviewed. You can apply as soon as it is approved.',
-    'rejected': 'Your identity verification was not approved. Please verify again to be able to apply.',
-    'revision': 'Your verification needs a correction before you can apply. Open Verify Identity to see what to fix.',
-    'suspended': 'Your verified status is suspended, so you cannot apply right now. Please contact LYDO.',
+    'revision': 'Your verification was returned. Open Verify Identity to see what to fix, then send it again.',
 }
 
 

@@ -14,12 +14,9 @@ def id_upload_path(instance, filename):
 
 class IDVerification(models.Model):
     class Status(models.TextChoices):
-        PENDING   = "pending",   "Pending"
-        REVIEWING = "reviewing", "Under review"
-        APPROVED  = "approved",  "Approved"
-        REJECTED  = "rejected",  "Rejected"
-        REVISION  = "revision",  "Revision required"
-        SUSPENDED = "suspended", "Suspended"
+        PENDING   = "pending",   "Waiting for review"
+        APPROVED  = "approved",  "Verified"
+        REVISION  = "revision",  "Returned"
 
     class IDType(models.TextChoices):
         NATIONAL_ID      = "national_id",      "PhilSys National ID"

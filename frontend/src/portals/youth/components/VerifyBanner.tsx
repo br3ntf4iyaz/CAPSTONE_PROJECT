@@ -15,7 +15,7 @@ export default function VerifyBanner() {
     staleTime: 60_000,
   })
   if (!youth || !data || data.id_verified) return null
-  const waiting = data.id_verification_status === 'pending' || data.id_verification_status === 'reviewing'
+  const waiting = data.id_verification_status === 'pending'
   const Icon = waiting ? Clock : ShieldCheck
   return (
     <div className={`flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center ${waiting ? 'border-amber-200 bg-amber-50' : 'border-primary-200 bg-primary-50'}`}>

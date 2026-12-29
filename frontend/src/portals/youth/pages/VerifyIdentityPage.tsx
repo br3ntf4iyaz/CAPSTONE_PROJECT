@@ -21,7 +21,7 @@ import type { CaptureMeta } from '../components/CameraCapture'
 
 interface Verification {
   id?: number
-  status: 'none' | 'pending' | 'reviewing' | 'approved' | 'rejected' | 'revision' | 'suspended'
+  status: 'none' | 'pending' | 'approved' | 'revision'
   status_display?: string
   reference_number?: string
   address?: string
@@ -45,7 +45,7 @@ interface Verification {
 
 const HISTORY_LABEL: Record<string, string> = {
   submitted: 'Submitted', resubmitted: 'Corrected and resubmitted', approved: 'Verified', rejected: 'Rejected',
-  revision: 'Revision requested', suspended: 'Suspended', restored: 'Restored', revoked: 'Verification taken back',
+  revision: 'Returned to you', suspended: 'Suspended', restored: 'Restored', revoked: 'Verification taken back',
 }
 
 /** Every step of this verification, newest last. Nothing is ever erased. */
@@ -293,24 +293,8 @@ export default function VerifyIdentityPage() {
     )
   }
 
-  // ── Suspended: cannot resubmit, must contact LYDO ───────────────────────────
-  if (verification?.status === 'suspended') {
-    return (
-      <div className="max-w-lg mx-auto px-4 py-16 text-center space-y-4">
-        <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-alert-100">
-          <ShieldX size={40} className="text-alert-600" />
-        </div>
-        <h1 className="font-display font-extrabold text-3xl text-ink-900">Account suspended</h1>
-        <p className="text-ink-600 leading-relaxed">Your verified status is suspended, so you cannot apply for programs, jobs, scholarships or youth organizations for now</p>
-        {verification.admin_notes && <p className="mx-auto max-w-sm rounded-xl border border-alert-200 bg-alert-50 p-3 text-sm text-alert-800">{verification.admin_notes}</p>}
-        <p className="text-sm text-ink-500">Please contact the LYDO office to ask about restoring it.</p>
-        <VerificationHistory v={verification} />
-      </div>
-    )
-  }
-
-  // ── Reviewing / pending ─────────────────────────────────────────────────────
-  if ((verification?.status === 'reviewing' || verification?.status === 'pending') && !retake && !restart) {
+  // ── Waiting for review ──────────────────────────────────────────────────────
+  if (verification?.status === 'pending' && !retake && !restart) {
     return (
       <div className="max-w-lg mx-auto px-4 py-16 text-center space-y-4">
         <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-primary-100">
@@ -344,9 +328,6 @@ export default function VerifyIdentityPage() {
       </div>
     )
   }
-
-  // ── Rejected — allow re-submit ──────────────────────────────────────────────
-  const wasRejected = verification?.status === 'rejected'
 
   // ── Submission success screen ───────────────────────────────────────────────
   if (step === 5) {
@@ -405,29 +386,18 @@ export default function VerifyIdentityPage() {
         </p>
       </header>
 
-      {/* ── Rejected notice ─────────────────────────────────────────── */}
-      {wasRejected && (
-        <div className="flex items-start gap-3 p-4 rounded-2xl bg-alert-50 border border-alert-200">
-          <ShieldX size={18} className="text-alert-600 flex-shrink-0 mt-0.5" />
-          <div>
-            <p className="text-sm font-bold text-alert-800 mb-0.5">Previous submission rejected</p>
-            <p className="text-sm text-alert-700">
-              {verification?.admin_notes || verification?.ai_notes || 'Please try again with a clearer photo.'}
-            </p>
-          </div>
-        </div>
-      )}
+      {/* ── Returned notice ─────────────────────────────────────────── */}
       {verification?.status === 'revision' && (
         <div className="flex items-start gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200">
           <Clock size={18} className="text-amber-600 flex-shrink-0 mt-0.5" />
           <div>
-            <p className="text-sm font-bold text-amber-900 mb-0.5">Revision required</p>
+            <p className="text-sm font-bold text-amber-900 mb-0.5">Your verification was returned</p>
             <p className="text-sm text-amber-800">{verification.admin_notes || 'Please correct your documents and send them again.'}</p>
             <p className="mt-1 text-xs text-amber-700">Your earlier submission and this message are kept in your history. Send the corrected documents below.</p>
           </div>
         </div>
       )}
-      {verification?.reference_number && (wasRejected || verification.status === 'revision') && <VerificationHistory v={verification} />}
+      {verification?.reference_number && verification.status === 'revision' && <VerificationHistory v={verification} />}
 
       {/* ── Step indicators ─────────────────────────────────────────── */}
       {retake && (

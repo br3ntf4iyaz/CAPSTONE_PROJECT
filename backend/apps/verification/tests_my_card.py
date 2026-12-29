@@ -61,7 +61,7 @@ class MyVerifiedCardTests(TestCase):
         other = APIClient()
         other.force_authenticate(self.other)
         self.assertEqual(other.get('/api/verification/mine/file/id_image/').status_code, 404)
-        self.v.status = 'reviewing'
+        self.v.status = 'pending'
         self.v.save()
         self.assertEqual(self.c.get('/api/verification/mine/file/id_image/').status_code, 404)
         self.assertIsNone(self.c.get('/api/verification/').data['verified_at'])

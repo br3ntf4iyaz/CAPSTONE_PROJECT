@@ -11,14 +11,18 @@ def _note(note):
 def message_for(action, note=""):
     return {
         "approved": ("Identity verified", "Your account is verified. You can now apply for jobs, scholarships, programs and youth organizations."),
-        "rejected": ("Verification rejected", "Your account verification was rejected." + _note(note) + " You may submit again with clear documents."),
-        "revision": ("Revision required", "Your verification needs a correction." + _note(note) + " Open Verify Identity to fix it and submit again."),
-        "suspended": ("Account suspended", "Your verified status was suspended." + _note(note) + " You cannot apply for anything until it is restored. Please contact LYDO."),
+        "revision": ("Verification returned", "Your verification was returned." + _note(note) + " Open Verify Identity to fix it and submit again."),
+        "suspended": ("Verification suspended", "Your verified status was suspended." + _note(note) + " You cannot apply for anything until LYDO restores it or you submit your documents again."),
         "restored": ("Account verification restored", "Your verified status was restored. You can apply again."),
-        "revoked": ("Verification revoked", "Your verified status was taken back." + _note(note) + " You may submit your documents again."),
         "submitted": ("Verification under review", "Your documents need a quick check by the LYDO team. We will notify you of the result."),
         "resubmitted": ("Verification resubmitted", "Thank you. Your corrected documents were sent to the LYDO team for review."),
     }[action]
+
+
+def was_suspended(v):
+    """True when the last decision on this person was a suspension, so approving them again is a restore."""
+    last = v.events.exclude(action__in=["submitted", "resubmitted"]).order_by("-id").first() if hasattr(v, "events") else None
+    return bool(last and last.action == "suspended")
 
 
 def record(v, action, actor=None, from_status="", note=""):

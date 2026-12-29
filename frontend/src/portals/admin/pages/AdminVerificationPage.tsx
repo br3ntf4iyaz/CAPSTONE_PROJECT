@@ -24,7 +24,7 @@ interface VerificationRecord {
   id: number
   id_type: string
   id_type_display: string
-  status: 'pending' | 'reviewing' | 'approved' | 'rejected' | 'revision' | 'suspended'
+  status: 'pending' | 'approved' | 'revision'
   status_display: string
   reference_number?: string
   address?: string
@@ -61,16 +61,13 @@ interface VerificationRecord {
 
 const STATUS_COLORS: Record<string, string> = {
   pending:   'badge-yellow',
-  reviewing: 'bg-blue-100 text-blue-700',
   approved:  'badge-green',
-  rejected:  'badge-red',
   revision:  'bg-amber-100 text-amber-800',
-  suspended: 'bg-ink-800 text-white',
 }
 
-type Decision = 'approved' | 'rejected' | 'revision' | 'suspended'
+type Decision = 'approved' | 'revision'
 const DECISION_DONE: Record<Decision, string> = {
-  approved: 'Account approved.', rejected: 'Verification rejected.', revision: 'Revision requested. The person was told what to fix.', suspended: 'Account suspended.',
+  approved: 'Account approved.', revision: 'Returned. The person was told what to fix.',
 }
 
 const VERDICT_COLORS: Record<string, string> = {
@@ -97,7 +94,7 @@ function ReviewModal({ record, onClose, onAction }: {
         admin_notes: notes,
       }).then(r => r.data),
     onSuccess: (_, newStatus) => {
-      toast.success(record.status === 'suspended' && newStatus === 'approved' ? 'Account restored.' : DECISION_DONE[newStatus])
+      toast.success(DECISION_DONE[newStatus])
       onAction()
       onClose()
     },
@@ -106,12 +103,12 @@ function ReviewModal({ record, onClose, onAction }: {
     },
   })
 
-  const canAct = record.status === 'pending' || record.status === 'reviewing' || record.status === 'rejected' || record.status === 'revision'
+  const canAct = record.status === 'pending' || record.status === 'revision'
   const noteOk = notes.trim().length >= 5
   const [confirmDelete, setConfirmDelete] = useState(false)
   const remove = useMutation({
     mutationFn: () => apiClient.delete(`/verification/admin/${record.id}/`),
-    onSuccess: () => { toast.success('Rejected record deleted. The person can verify again.'); onAction(); onClose() },
+    onSuccess: () => { toast.success('Returned record deleted. The person can verify again.'); onAction(); onClose() },
     onError: (err: any) => toast.error(err?.response?.data?.detail || 'Could not delete'),
   })
   const openResidency = async () => {
@@ -120,12 +117,11 @@ function ReviewModal({ record, onClose, onAction }: {
       window.open(URL.createObjectURL(res.data as Blob), '_blank', 'noopener')
     } catch { toast.error('Could not open the document.') }
   }
-  const [revoking, setRevoking] = useState(false)
   const [suspending, setSuspending] = useState(false)
-  const revoke = useMutation({
-    mutationFn: () => apiClient.patch(`/verification/admin/${record.id}/`, { status: suspending ? 'suspended' : 'rejected', admin_notes: notes }).then(r => r.data),
-    onSuccess: () => { toast.success(suspending ? 'Account suspended. Nothing can be applied for until it is restored.' : 'Verification revoked. The user can submit again.'); onAction(); onClose() },
-    onError: (err: any) => toast.error(err?.response?.data?.detail || 'Could not revoke'),
+  const suspend = useMutation({
+    mutationFn: () => apiClient.patch(`/verification/admin/${record.id}/`, { status: 'revision', admin_notes: notes }).then(r => r.data),
+    onSuccess: () => { toast.success('Suspended. Nothing can be applied for until you restore it or the person sends new documents.'); onAction(); onClose() },
+    onError: (err: any) => toast.error(err?.response?.data?.detail || 'Could not suspend'),
   })
   const ocr = record.ocr_result
   const checks = record.client_checks ?? {}
@@ -299,9 +295,9 @@ function ReviewModal({ record, onClose, onAction }: {
             <span className="font-semibold">Admin notes:</span> {record.admin_notes}
           </div>
         )}
-        {record.admin_notes && record.status === 'rejected' && (
-          <div className="p-3 bg-red-50 rounded-xl border border-red-100 text-sm text-red-700">
-            <span className="font-semibold">Rejection reason:</span> {record.admin_notes}
+        {record.admin_notes && record.status === 'revision' && (
+          <div className="p-3 bg-amber-50 rounded-xl border border-amber-100 text-sm text-amber-800">
+            <span className="font-semibold">Reason given:</span> {record.admin_notes}
           </div>
         )}
 
@@ -321,9 +317,9 @@ function ReviewModal({ record, onClose, onAction }: {
         )}
 
         {/* Action area */}
-        {(canAct || record.status === 'suspended') && (
+        {record.status === 'pending' && (
           <div>
-            <label className="label">{record.status === 'suspended' ? 'Note (required to reject; optional to restore)' : 'Message to the person (required to ask for a revision or to reject)'}</label>
+            <label className="label">Message to the person (required to return it)</label>
             <textarea
               className="input min-h-[80px]"
               value={notes}
@@ -335,23 +331,18 @@ function ReviewModal({ record, onClose, onAction }: {
 
         {record.status === 'approved' && (
           <div className="rounded-xl border border-red-100 bg-red-50/50 p-3 space-y-2">
-            {!revoking ? (
-              <div className="flex flex-wrap gap-4">
-                <button onClick={() => setRevoking(true)} className="text-sm font-semibold text-red-700 inline-flex items-center gap-1.5">
-                  <RotateCcw size={14} /> Revoke this verification…
-                </button>
-                <button onClick={() => { setRevoking(true); setSuspending(true) }} className="text-sm font-semibold text-ink-800 inline-flex items-center gap-1.5">
-                  <XCircle size={14} /> Suspend this account…
-                </button>
-              </div>
+            {!suspending ? (
+              <button onClick={() => setSuspending(true)} className="text-sm font-semibold text-red-700 inline-flex items-center gap-1.5">
+                <XCircle size={14} /> Suspend this verification…
+              </button>
             ) : (
               <>
-                <label className="label">{suspending ? 'Reason for suspending (required, the person reads it and it is saved in the audit log)' : 'Reason for revoking (required, saved in the audit log)'}</label>
-                <textarea className="input min-h-[70px]" value={notes} onChange={e => setNotes(e.target.value)} placeholder={suspending ? 'Why is this account being suspended?' : 'Why is this verification being taken back?'} />
+                <label className="label">Reason for suspending (required, the person reads it and it is saved in the audit log)</label>
+                <textarea className="input min-h-[70px]" value={notes} onChange={e => setNotes(e.target.value)} placeholder="Why is this verification being suspended?" />
                 <div className="flex gap-2 justify-end">
-                  <button onClick={() => { setRevoking(false); setSuspending(false) }} className="btn-secondary btn-sm">Cancel</button>
-                  <button onClick={() => revoke.mutate()} disabled={revoke.isPending || notes.trim().length < 5} className="btn-sm bg-red-600 text-white hover:bg-red-700 disabled:opacity-50">
-                    {revoke.isPending ? 'Saving…' : suspending ? 'Suspend account' : 'Revoke verification'}
+                  <button onClick={() => setSuspending(false)} className="btn-secondary btn-sm">Cancel</button>
+                  <button onClick={() => suspend.mutate()} disabled={suspend.isPending || notes.trim().length < 5} className="btn-sm bg-red-600 text-white hover:bg-red-700 disabled:opacity-50">
+                    {suspend.isPending ? 'Saving…' : 'Suspend'}
                   </button>
                 </div>
               </>
@@ -359,13 +350,13 @@ function ReviewModal({ record, onClose, onAction }: {
           </div>
         )}
 
-        {record.status === 'rejected' && (
+        {record.status === 'revision' && (
           <div className="rounded-xl border border-red-100 bg-red-50/50 p-3">
             {!confirmDelete ? (
-              <button onClick={() => setConfirmDelete(true)} className="text-sm font-semibold text-red-700 inline-flex items-center gap-1.5"><Trash2 size={14} /> Delete this rejected record…</button>
+              <button onClick={() => setConfirmDelete(true)} className="text-sm font-semibold text-red-700 inline-flex items-center gap-1.5"><Trash2 size={14} /> Delete this returned record…</button>
             ) : (
               <div className="space-y-2">
-                <p className="text-sm text-red-800">Delete this rejected verification and its photos for good? This cannot be undone. The person can verify again from the start. The deletion is kept in the audit log.</p>
+                <p className="text-sm text-red-800">Delete this returned verification and its photos for good? This cannot be undone. The person can verify again from the start. The deletion is kept in the audit log.</p>
                 <div className="flex gap-2 justify-end">
                   <button onClick={() => setConfirmDelete(false)} className="btn-secondary btn-sm">Keep it</button>
                   <button onClick={() => remove.mutate()} disabled={remove.isPending} className="btn-sm bg-red-600 text-white hover:bg-red-700 disabled:opacity-50">{remove.isPending ? 'Deleting…' : 'Yes, delete'}</button>
@@ -377,37 +368,19 @@ function ReviewModal({ record, onClose, onAction }: {
 
         <div className="flex flex-wrap gap-2 justify-end pt-1">
           <button onClick={onClose} className="btn-secondary btn-sm">Close</button>
-          {record.status === 'suspended' && (
-            <>
-              <button onClick={() => { setPendingAction('rejected'); mutation.mutate('rejected') }} disabled={mutation.isPending || !noteOk}
-                className="btn-sm bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 disabled:opacity-50 flex items-center gap-1">
-                <XCircle size={13} /> Reject
-              </button>
-              <button onClick={() => { setPendingAction('approved'); mutation.mutate('approved') }} disabled={mutation.isPending} className="btn-primary btn-sm flex items-center gap-1">
-                <CheckCircle2 size={13} /> {mutation.isPending ? 'Restoring…' : 'Restore account'}
-              </button>
-            </>
+          {record.status === 'pending' && (
+            <button
+              onClick={() => { setPendingAction('revision'); mutation.mutate('revision') }}
+              disabled={mutation.isPending || !noteOk}
+              title={noteOk ? '' : 'Write what the person must fix first'}
+              className="btn-sm bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 disabled:opacity-50 flex items-center gap-1"
+            >
+              <RotateCcw size={13} />
+              {mutation.isPending && pendingAction === 'revision' ? 'Sending…' : 'Return to the person'}
+            </button>
           )}
           {canAct && (
             <>
-              <button
-                onClick={() => { setPendingAction('revision'); mutation.mutate('revision') }}
-                disabled={mutation.isPending || !noteOk}
-                title={noteOk ? '' : 'Write what the person must fix first'}
-                className="btn-sm bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 disabled:opacity-50 flex items-center gap-1"
-              >
-                <RotateCcw size={13} />
-                {mutation.isPending && pendingAction === 'revision' ? 'Sending…' : 'Request revision'}
-              </button>
-              <button
-                onClick={() => { setPendingAction('rejected'); mutation.mutate('rejected') }}
-                disabled={mutation.isPending || !noteOk}
-                title={noteOk ? '' : 'Write the reason first'}
-                className="btn-sm bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 disabled:opacity-50 flex items-center gap-1"
-              >
-                <XCircle size={13} />
-                {mutation.isPending && pendingAction === 'rejected' ? 'Rejecting…' : 'Reject'}
-              </button>
               <button
                 onClick={() => { setPendingAction('approved'); mutation.mutate('approved') }}
                 disabled={mutation.isPending}
@@ -466,20 +439,17 @@ function AcceptedIdTypes() {
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
-type TabKey = 'all' | 'pending' | 'reviewing' | 'revision' | 'spot' | 'approved' | 'rejected' | 'suspended'
+type TabKey = 'all' | 'pending' | 'spot' | 'approved' | 'revision'
 
-/** Approved automatically, but with small doubts an admin may want to look at (and can revoke). */
+/** Approved automatically, but with small doubts an admin may want to look at (and can suspend). */
 const isSpotCheck = (r: VerificationRecord) => r.status === 'approved' && !!r.auto_approved && (r.decision_flags?.length ?? 0) > 0
 
 const TABS: { key: TabKey; label: string; tone: FilterTone }[] = [
   { key: 'all',       label: 'All',               tone: 'blue' },
-  { key: 'pending',   label: 'Pending',           tone: 'amber' },
-  { key: 'reviewing', label: 'Under review',      tone: 'sky' },
+  { key: 'pending',   label: 'Waiting',           tone: 'amber' },
   { key: 'spot',      label: 'Spot check',        tone: 'orange' },
   { key: 'approved',  label: 'Verified',          tone: 'green' },
-  { key: 'revision',  label: 'Revision required', tone: 'violet' },
-  { key: 'rejected',  label: 'Rejected',          tone: 'red' },
-  { key: 'suspended', label: 'Suspended',         tone: 'slate' },
+  { key: 'revision',  label: 'Returned',          tone: 'violet' },
 ]
 
 export default function AdminVerificationPage() {
@@ -488,12 +458,12 @@ export default function AdminVerificationPage() {
   const [selected, setSelected] = useState<VerificationRecord | null>(null)
   const rowDelete = useMutation({
     mutationFn: (id: number) => apiClient.delete(`/verification/admin/${id}/`),
-    onSuccess: () => { toast.success('Rejected record deleted.'); qc.invalidateQueries({ queryKey: ['admin-verifications'] }) },
+    onSuccess: () => { toast.success('Returned record deleted.'); qc.invalidateQueries({ queryKey: ['admin-verifications'] }) },
     onError: (err: any) => toast.error(err?.response?.data?.detail || 'Could not delete'),
   })
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
   const [bulkNotes, setBulkNotes] = useState('')
-  const [bulkPendingAction, setBulkPendingAction] = useState<'approved' | 'rejected' | null>(null)
+  const [bulkPendingAction, setBulkPendingAction] = useState<'approved' | 'revision' | null>(null)
 
   const params = tab === 'all' ? undefined : { status: tab === 'spot' ? 'approved' : tab }
   const { data: integrity } = useIDDecisionIntegrity()
@@ -521,7 +491,6 @@ export default function AdminVerificationPage() {
 
   const allRecords = everyRecord.filter(r => inGroup(group, r.applicant?.youth_type))
   const pendingCount   = allRecords.filter(r => r.status === 'pending').length
-  const reviewingCount = allRecords.filter(r => r.status === 'reviewing').length
 
   const tabCount = (key: TabKey) => key === 'all' ? allRecords.length
     : key === 'spot' ? allRecords.filter(isSpotCheck).length
@@ -530,14 +499,14 @@ export default function AdminVerificationPage() {
   // ── Bulk action ────────────────────────────────────────────────────────────
 
   const bulkMutation = useMutation({
-    mutationFn: ({ newStatus, notes }: { newStatus: 'approved' | 'rejected'; notes: string }) =>
+    mutationFn: ({ newStatus, notes }: { newStatus: 'approved' | 'revision'; notes: string }) =>
       apiClient.post('/verification/admin/bulk/', {
         ids: Array.from(selectedIds),
         status: newStatus,
         admin_notes: notes,
       }).then(r => r.data),
     onSuccess: (data: any, { newStatus }) => {
-      toast.success(`${countOf(data.updated, 'verification')} ${newStatus}.`)
+      toast.success(`${countOf(data.updated, 'verification')} ${newStatus === 'approved' ? 'approved' : 'returned'}.`)
       setSelectedIds(new Set())
       setBulkNotes('')
       setBulkPendingAction(null)
@@ -551,9 +520,7 @@ export default function AdminVerificationPage() {
 
   // ── Select helpers ─────────────────────────────────────────────────────────
 
-  const actionableRecords = records.filter(r =>
-    r.status === 'pending' || r.status === 'reviewing' || r.status === 'rejected' || r.status === 'revision'
-  )
+  const actionableRecords = records.filter(r => r.status === 'pending' || r.status === 'revision')
   const allActionableSelected =
     actionableRecords.length > 0 && actionableRecords.every(r => selectedIds.has(r.id))
 
@@ -574,7 +541,7 @@ export default function AdminVerificationPage() {
   }
 
   // Quick pick: only submissions whose face matched the ID photo on the device
-  const matchedActionable = actionableRecords.filter(r => r.ai_face_match === true && r.status !== 'rejected')
+  const matchedActionable = actionableRecords.filter(r => r.ai_face_match === true && r.status !== 'revision')
   const selectFaceMatches = () => {
     if (matchedActionable.length === 0) { toast('No face-matched submissions to select.'); return }
     setSelectedIds(new Set(matchedActionable.map(r => r.id)))
@@ -615,8 +582,7 @@ export default function AdminVerificationPage() {
   return (
     <div className="space-y-5">
       <PageHero compact eyebrow="To review" title="ID Verification" description="Review identity documents submitted by youth users" icon={ShieldCheck}>
-        <HeroPill><AlertCircle size={15} className="text-accent-300" /> {pendingCount} Pending</HeroPill>
-        <HeroPill><Eye size={15} className="text-sky-300" /> {reviewingCount} Under Review</HeroPill>
+        <HeroPill><AlertCircle size={15} className="text-accent-300" /> {pendingCount} Waiting</HeroPill>
         <button onClick={selectFaceMatches} className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-4 py-1.5 text-sm font-semibold backdrop-blur-sm transition-colors hover:bg-white/25 disabled:opacity-50" title="Select submissions whose face matched the ID photo">
           <CheckSquare size={14} /> Select face matches
         </button>
@@ -661,12 +627,12 @@ export default function AdminVerificationPage() {
           />
           <div className="flex gap-2 flex-shrink-0">
             <button
-              onClick={() => { setBulkPendingAction('rejected'); bulkMutation.mutate({ newStatus: 'rejected', notes: bulkNotes }) }}
+              onClick={() => { setBulkPendingAction('revision'); bulkMutation.mutate({ newStatus: 'revision', notes: bulkNotes }) }}
               disabled={bulkMutation.isPending}
               className="btn-sm bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 flex items-center gap-1"
             >
               <XCircle size={13} />
-              {bulkMutation.isPending && bulkPendingAction === 'rejected' ? 'Rejecting…' : 'Reject All'}
+              {bulkMutation.isPending && bulkPendingAction === 'revision' ? 'Returning…' : 'Return all'}
             </button>
             <button
               onClick={() => { setBulkPendingAction('approved'); bulkMutation.mutate({ newStatus: 'approved', notes: bulkNotes }) }}
@@ -718,7 +684,7 @@ export default function AdminVerificationPage() {
             </thead>
             <tbody>
               {records.map(rec => {
-                const isActionable = rec.status === 'pending' || rec.status === 'reviewing' || rec.status === 'rejected' || rec.status === 'revision'
+                const isActionable = rec.status === 'pending' || rec.status === 'revision'
                 return (
                   <tr key={rec.id} className={selectedIds.has(rec.id) ? 'bg-primary-50/50' : undefined}>
                     <td>
@@ -735,10 +701,10 @@ export default function AdminVerificationPage() {
                     <td className="text-sm">{rec.id_type_display}</td>
                     <td>
                       <span className={cn('badge text-xs', STATUS_COLORS[rec.status] ?? 'badge-gray')}>
-                        {rec.status === 'approved' ? 'Verified' : rec.status === 'reviewing' ? 'Pending review' : rec.status_display}
+                        {rec.status_display}
                       </span>
                       {rec.auto_approved && <span className="ml-1.5 text-[10px] font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5">Auto</span>}
-                      <IntegrityBadge result={integrity?.results[String(rec.id)]} className="ml-1.5" intactLabel={rec.status === 'rejected' ? 'Record intact' : undefined} />
+                      <IntegrityBadge result={integrity?.results[String(rec.id)]} className="ml-1.5" intactLabel={rec.status === 'revision' ? 'Record intact' : undefined} />
                     </td>
                     <td>
                       {rec.ai_verdict ? (
@@ -762,12 +728,12 @@ export default function AdminVerificationPage() {
                       >
                         <Eye size={12} /> Review
                       </button>
-                      {rec.status === 'rejected' && (
+                      {rec.status === 'revision' && (
                         <button
                           type="button"
-                          title="Delete this rejected record"
-                          aria-label={`Delete the rejected record of ${rec.user_name}`}
-                          onClick={async () => { if (await confirmDialog({ title: 'Delete this rejected verification?', description: `The rejected verification of ${rec.user_name} will be deleted for good. The photos are removed and this cannot be undone.`, confirmLabel: 'Delete verification', tone: 'danger' })) rowDelete.mutate(rec.id) }}
+                          title="Delete this returned record"
+                          aria-label={`Delete the returned record of ${rec.user_name}`}
+                          onClick={async () => { if (await confirmDialog({ title: 'Delete this returned verification?', description: `The returned verification of ${rec.user_name} will be deleted for good. The photos are removed and this cannot be undone.`, confirmLabel: 'Delete verification', tone: 'danger' })) rowDelete.mutate(rec.id) }}
                           className="ml-1 inline-flex rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50"
                         >
                           <Trash2 size={13} />

@@ -9,7 +9,7 @@ from apps.verification.models import IDVerification
 class Command(BaseCommand):
     help = (
         'Retention policy: delete the stored ID photos and selfies of decided verifications '
-        '(approved or rejected) older than N days. The decision itself is kept. '
+        '(verified or returned) older than N days. The decision itself is kept. '
         'Dry run by default: pass --apply.'
     )
 
@@ -20,9 +20,9 @@ class Command(BaseCommand):
     def handle(self, *args, **opts):
         cutoff = timezone.now() - timedelta(days=opts['days'])
         qs = IDVerification.objects.filter(
-            status__in=[IDVerification.Status.APPROVED, IDVerification.Status.REJECTED],
+            status__in=[IDVerification.Status.APPROVED, IDVerification.Status.REVISION],
         ).filter(reviewed_at__lt=cutoff) | IDVerification.objects.filter(
-            status__in=[IDVerification.Status.APPROVED, IDVerification.Status.REJECTED],
+            status__in=[IDVerification.Status.APPROVED, IDVerification.Status.REVISION],
             reviewed_at__isnull=True, updated_at__lt=cutoff,
         )
         files = 0

@@ -176,11 +176,6 @@ class VerificationSubmitView(APIView):
                     {"detail": "Your identity is already verified."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-            if existing and existing.status == IDVerification.Status.SUSPENDED:
-                return Response(
-                    {"detail": "Your verified status is suspended. Please contact LYDO.", "code": "suspended"},
-                    status=status.HTTP_403_FORBIDDEN,
-                )
             was = existing.status if existing else ""
             if existing:
                 serializer = IDVerificationSubmitSerializer(existing, data=request.data, partial=False)
@@ -197,7 +192,7 @@ class VerificationSubmitView(APIView):
             replaced = [f.name for f in (existing.id_image, existing.id_back_image, existing.selfie_image, existing.residency_doc) if f] if existing else []
             v = serializer.save(
                 user=request.user,
-                status=IDVerification.Status.REVIEWING,
+                status=IDVerification.Status.PENDING,
                 ai_verdict="",
                 ai_confidence=None,
                 ai_notes="",
@@ -214,7 +209,7 @@ class VerificationSubmitView(APIView):
             _apply_decision(v, request.data)
             v.save()
             kept = {v.id_image.name, v.id_back_image.name, v.selfie_image.name, v.residency_doc.name if v.residency_doc else ""}
-            flow.record(v, "resubmitted" if was in ("revision", "rejected") else "submitted", request.user, was)
+            flow.record(v, "resubmitted" if was == "revision" else "submitted", request.user, was)
             for old_name in replaced:
                 if old_name not in kept:
                     v.id_image.storage.delete(old_name)  # do not keep replaced ID photos
@@ -256,7 +251,7 @@ def _notify_and_audit(request, v):
 # ── Admin endpoints ────────────────────────────────────────────────────────────
 
 class AdminVerificationListView(APIView):
-    """GET /api/verification/admin/  — list all pending/reviewing submissions."""
+    """GET /api/verification/admin/  — list all submissions."""
     permission_classes = [IsAuthenticated, IsAdminRole]
 
     def get(self, request):
@@ -278,7 +273,7 @@ class AdminVerificationListView(APIView):
 
 
 class AdminVerificationDetailView(APIView):
-    """PATCH /api/verification/admin/<id>/  — manually approve or reject.  DELETE — remove a REJECTED record for good."""
+    """PATCH /api/verification/admin/<id>/  — manually approve or return.  DELETE — remove a RETURNED record for good."""
     permission_classes = [IsAuthenticated, IsAdminRole]
 
     def delete(self, request, pk):
@@ -286,8 +281,8 @@ class AdminVerificationDetailView(APIView):
             v = IDVerification.objects.select_related("user").get(pk=pk)
         except IDVerification.DoesNotExist:
             return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
-        if v.status != IDVerification.Status.REJECTED:
-            return Response({"detail": "Only a rejected verification can be deleted."}, status=status.HTTP_400_BAD_REQUEST)
+        if v.status != IDVerification.Status.REVISION:
+            return Response({"detail": "Only a returned verification can be deleted."}, status=status.HTTP_400_BAD_REQUEST)
         info = {"target_user": v.user.email, "reference": v.reference_number, "id_type": v.id_type, "note": v.admin_notes}
         files = [f for f in (v.id_image, v.id_back_image, v.selfie_image, v.residency_doc) if f]
         with transaction.atomic():
@@ -314,40 +309,33 @@ class AdminVerificationDetailView(APIView):
 
         S = IDVerification.Status
         new_status = request.data.get("status")
-        if new_status not in (S.APPROVED, S.REJECTED, S.REVISION, S.SUSPENDED):
+        if new_status not in (S.APPROVED, S.REVISION):
             return Response(
-                {"detail": "status must be 'approved', 'rejected', 'revision' or 'suspended'."},
+                {"detail": "status must be 'approved' or 'revision'."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
         note = str(request.data.get("admin_notes", "")).strip()
         old = v.status
-        revoking = restoring = False
+        suspending = restoring = False
         if old == S.APPROVED:
             # A verified result can only be taken back on purpose, with a written reason (and it is logged).
-            if new_status not in (S.REJECTED, S.SUSPENDED):
+            if new_status != S.REVISION:
                 return Response({"detail": "This identity is already verified."}, status=status.HTTP_400_BAD_REQUEST)
             if len(note) < 5:
                 return Response({"detail": "Write the reason, so the person knows why."}, status=status.HTTP_400_BAD_REQUEST)
-            revoking = new_status == S.REJECTED
-        elif old == S.SUSPENDED:
-            if new_status == S.APPROVED:
-                restoring = True
-            elif new_status == S.REJECTED and len(note) >= 5:
-                pass
-            else:
-                return Response({"detail": "A suspended account can be restored, or rejected with a reason."}, status=status.HTTP_400_BAD_REQUEST)
-        elif new_status in (S.REVISION, S.SUSPENDED, S.REJECTED) and len(note) < 5:
+            suspending = True
+        elif new_status == S.REVISION and len(note) < 5:
             return Response({"detail": "Write what the person must fix or why, so they can read it."}, status=status.HTTP_400_BAD_REQUEST)
-        if new_status == S.SUSPENDED and old != S.APPROVED:
-            return Response({"detail": "Only a verified account can be suspended."}, status=status.HTTP_400_BAD_REQUEST)
+        elif new_status == S.APPROVED and flow.was_suspended(v):
+            restoring = True
 
         v.status      = new_status
         v.admin_notes = note if note else ("" if (restoring or new_status == S.APPROVED) else v.admin_notes)
         v.reviewed_by = request.user
         v.reviewed_at = timezone.now()
         v.save(update_fields=["status", "admin_notes", "reviewed_by", "reviewed_at"])
-        event = "restored" if restoring else ("revoked" if revoking else new_status)
+        event = "restored" if restoring else ("suspended" if suspending else new_status)
         flow.record(v, event, request.user, old, note)
         flow.notify(v, event, note)
 
@@ -357,10 +345,9 @@ class AdminVerificationDetailView(APIView):
             def _get_ip(req):
                 x_fwd = req.META.get("HTTP_X_FORWARDED_FOR")
                 return x_fwd.split(",")[0].strip() if x_fwd else req.META.get("REMOTE_ADDR")
-            action_key = {"approved": "verification_approved", "rejected": "verification_rejected",
-                          "revision": "verification_revision_requested", "suspended": "verification_suspended"}[new_status]
-            if revoking:
-                action_key = "verification_revoked"
+            action_key = {"approved": "verification_approved", "revision": "verification_revision_requested"}[new_status]
+            if suspending:
+                action_key = "verification_suspended"
             if restoring:
                 action_key = "verification_restored"
             AuditLog.objects.create(
@@ -386,15 +373,15 @@ def notify_decision(verification, approved, note=""):
         if approved:
             title, message = "Identity verified", "Your identity was approved. You can now apply for jobs, scholarships and other opportunities."
         else:
-            title = "Identity not approved"
-            message = "Your identity verification was not approved." + (f" Reason: {note}" if note else "") + " Please verify again with a clear photo of a valid ID."
+            title = "Verification returned"
+            message = "Your identity verification was returned." + (f" Reason: {note}" if note else "") + " Open Verify Identity to fix it and send it again."
         Notification.objects.create(user=verification.user, title=title, message=message, notification_type="system", link="/verify-identity")
     except Exception:
         pass
 
 
 class AdminVerificationBulkView(APIView):
-    """POST /api/verification/admin/bulk/  — bulk approve or reject."""
+    """POST /api/verification/admin/bulk/  — bulk approve or return."""
     permission_classes = [IsAuthenticated, IsAdminRole]
 
     def post(self, request):
@@ -407,20 +394,15 @@ class AdminVerificationBulkView(APIView):
                 {"detail": "ids must be a non-empty list."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        if new_status not in (IDVerification.Status.APPROVED, IDVerification.Status.REJECTED):
+        if new_status not in (IDVerification.Status.APPROVED, IDVerification.Status.REVISION):
             return Response(
-                {"detail": "status must be 'approved' or 'rejected'."},
+                {"detail": "status must be 'approved' or 'revision'."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
         targets = IDVerification.objects.filter(
             pk__in=ids,
-            status__in=[
-                IDVerification.Status.PENDING,
-                IDVerification.Status.REVIEWING,
-                IDVerification.Status.REJECTED,
-                IDVerification.Status.REVISION,
-            ],
+            status__in=[IDVerification.Status.PENDING, IDVerification.Status.REVISION],
         )
         to_notify = list(targets.select_related("user"))
         previous = {r.pk: r.status for r in to_notify}
@@ -433,7 +415,7 @@ class AdminVerificationBulkView(APIView):
 
         for row in to_notify:
             row.refresh_from_db()
-            flow.record(row, "approved" if new_status == IDVerification.Status.APPROVED else "rejected", request.user, previous.get(row.pk, ""), admin_notes)
+            flow.record(row, "approved" if new_status == IDVerification.Status.APPROVED else "revision", request.user, previous.get(row.pk, ""), admin_notes)
             notify_decision(row, new_status == IDVerification.Status.APPROVED, admin_notes)
 
         try:
@@ -446,7 +428,7 @@ class AdminVerificationBulkView(APIView):
             action_key = (
                 "verification_approved"
                 if new_status == IDVerification.Status.APPROVED
-                else "verification_rejected"
+                else "verification_revision_requested"
             )
             AuditLog.objects.create(
                 user=request.user,

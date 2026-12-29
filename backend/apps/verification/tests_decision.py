@@ -115,7 +115,7 @@ class AutomaticDecisionTests(TestCase):
                 _, client = self._client()
                 r = self._submit(client, **over)
                 self.assertEqual(r.status_code, 201)
-                self.assertEqual(r.data["status"], "reviewing")
+                self.assertEqual(r.data["status"], "pending")
                 self.assertFalse(r.data["auto_approved"])
                 self.assertIn(flag, r.data["decision_flags"])
 
@@ -129,7 +129,7 @@ class AutomaticDecisionTests(TestCase):
     def test_strict_mode_always_requires_the_live_check(self):
         _, client = self._client()
         r = self._submit(client, checks={**GOOD_CHECKS, "selfie": {"liveness": False}})
-        self.assertEqual(r.data["status"], "reviewing")
+        self.assertEqual(r.data["status"], "pending")
         self.assertIn("liveness_failed", r.data["decision_flags"])
 
     # ── fast mode (the default): approve unless something is clearly wrong ──────────────────────
@@ -165,7 +165,7 @@ class AutomaticDecisionTests(TestCase):
         for flag, over in hard.items():
             with self.subTest(flag=flag):
                 _, r = self._fast(**over)
-                self.assertEqual(r.data["status"], "reviewing")
+                self.assertEqual(r.data["status"], "pending")
                 self.assertIn(flag, r.data["decision_flags"])
 
     def test_fast_mode_one_id_number_cannot_verify_two_accounts(self):
@@ -173,16 +173,16 @@ class AutomaticDecisionTests(TestCase):
         _, first = self._fast(ocr=ocr)
         self.assertEqual(first.data["status"], "approved")
         _, second = self._fast(ocr=ocr)
-        self.assertEqual(second.data["status"], "reviewing")
+        self.assertEqual(second.data["status"], "pending")
         self.assertIn("duplicate_id", second.data["decision_flags"])
 
     def test_forged_or_missing_device_results_never_auto_approve(self):
         _, client = self._client()
         r = self._submit(client, checks={}, ocr={})
-        self.assertEqual(r.data["status"], "reviewing")
+        self.assertEqual(r.data["status"], "pending")
         _, client = self._client()
         r = self._submit(client, client_checks="not json{", ocr_result="[]")
-        self.assertEqual(r.data["status"], "reviewing")
+        self.assertEqual(r.data["status"], "pending")
 
     def test_consent_is_required(self):
         _, client = self._client()
@@ -210,9 +210,9 @@ class AutomaticDecisionTests(TestCase):
         ac.force_authenticate(admin)
         url = f"/api/verification/admin/{record.pk}/"
         self.assertEqual(ac.patch(url, {"status": "approved"}, format="json").status_code, 400)
-        self.assertEqual(ac.patch(url, {"status": "rejected"}, format="json").status_code, 400)
-        self.assertEqual(ac.patch(url, {"status": "rejected", "admin_notes": "Spot check failed"}, format="json").status_code, 200)
-        self.assertTrue(AuditLog.objects.filter(action="verification_revoked").exists())
+        self.assertEqual(ac.patch(url, {"status": "revision"}, format="json").status_code, 400)
+        self.assertEqual(ac.patch(url, {"status": "revision", "admin_notes": "Spot check failed"}, format="json").status_code, 200)
+        self.assertTrue(AuditLog.objects.filter(action="verification_suspended").exists())
 
     def test_photos_are_private_and_only_admins_can_open_them(self):
         user, client = self._client()
@@ -244,7 +244,7 @@ class AutomaticDecisionTests(TestCase):
         with mock.patch.dict(os.environ, {"VERIFICATION_MODE": "fast"}):
             user, client = self._client()
             first = self._submit(client, dist="0.72", matched="false")
-            self.assertEqual(first.data["status"], "reviewing")
+            self.assertEqual(first.data["status"], "pending")
             self.assertIn("face_mismatch", first.data["decision_flags"])
             old_selfie = IDVerification.objects.get(user=user).selfie_image.name
 
@@ -260,7 +260,7 @@ class AutomaticDecisionTests(TestCase):
             _, client = self._client()
             self._submit(client, dist="0.72", matched="false")
             again = self._retake(client, dist="0.75", matched="false")
-            self.assertEqual(again.data["status"], "reviewing")
+            self.assertEqual(again.data["status"], "pending")
             third = self._retake(client)
             self.assertEqual(third.data["status"], "approved")
 
@@ -281,5 +281,5 @@ class AutomaticDecisionTests(TestCase):
     def test_a_person_waiting_for_review_can_submit_again(self):
         with mock.patch.dict(os.environ, {"VERIFICATION_MODE": "fast"}):
             _, client = self._client()
-            self.assertEqual(self._submit(client, dist="0.72", matched="false").data["status"], "reviewing")
+            self.assertEqual(self._submit(client, dist="0.72", matched="false").data["status"], "pending")
             self.assertEqual(self._submit(client).data["status"], "approved")
